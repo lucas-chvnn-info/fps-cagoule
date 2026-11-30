@@ -328,37 +328,12 @@
         <summary></summary>
         <div class="grille-jeux petite"></div>
       </details>
-      <div class="carte pendant-parties">
-        <h2>Pendant les parties</h2>
-        <div class="options-partie">
-          <label class="option-partie"><input type="checkbox" id="boost-auto"><span class="pastille"><svg viewBox="0 0 24 24"><path d="M13.5 2 4 13.5h6.5L9.5 22 20 9.5h-6.6z"/></svg></span><strong>Boost auto</strong></label>
-          <label class="option-partie" title="Plan Performances optimales, minuteur à 0,5 ms, mémoire vidée. Le PC chauffe un peu plus."><input type="checkbox" id="boost-max"><span class="pastille"><svg viewBox="0 0 24 24"><path d="M12 2.5c.6 3.2 4.8 5.3 4.8 10.2a4.8 4.8 0 0 1-9.6 0c0-2.3 1.2-3.7 2.3-4.6.1 2 1 3.2 2.3 3.4-.6-3.1-.4-6 .2-9z"/></svg></span><strong>Boost max</strong></label>
-          <label class="option-partie"><input type="checkbox" id="mesure-fps"><span class="pastille"><svg viewBox="0 0 24 24"><path d="M3 17l5.5-5.5 4 3.5L20 7"/><path d="M15 7h5v5"/></svg></span><strong>Mesurer les FPS</strong></label>
-          <label class="option-partie" title="Ces programmes restent ouverts mais passent après le jeu"><input type="checkbox" id="priorite-basse"><span class="pastille"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></span><strong>Ralentir les applis de fond</strong></label>
-        </div>
-        <div class="grille-2 listes-partie">
-          <div>
-            <h3>Ralentis <span class="discret">(Discord, musique…)</span></h3>
-            <div id="fond-liste" class="puces"></div>
-            <div class="ligne-form"><select id="fond-choix"><option value="">Ajouter un programme ouvert…</option></select><button id="btn-fond-ajout" class="petit">Ajouter</button></div>
-          </div>
-          <div>
-            <h3>Fermés</h3>
-            <div id="fermer-liste" class="puces"></div>
-            <div class="ligne-form"><select id="fermer-choix"><option value="">Ajouter un programme ouvert…</option></select><button id="btn-fermer-ajout" class="petit">Ajouter</button></div>
-          </div>
-        </div>
-      </div>
     </section>
 
     <!-- Rainbow Six : tracker et réglages propres à R6 -->
     <section id="page-r6" class="page">
       <header>
         <h1>Rainbow Six</h1>
-        <div class="onglets-r6" role="tablist">
-          <button class="actif" data-onglet-r6="tracker" role="tab">Tracker</button>
-          <button data-onglet-r6="reglages" role="tab">Réglages</button>
-        </div>
       </header>
       <div id="r6-tracker">
         <div class="carte r6-barre">
@@ -375,39 +350,6 @@
         <div id="r6-duos" class="carte r6-duos" hidden></div>
         <div id="r6-historique" class="carte r6-historique" hidden></div>
       </div>
-      <div id="r6-reglages" hidden>
-        <div class="carte interrupteurs">
-          <h2>Pendant les parties</h2>
-        <label class="bascule"><input type="checkbox" id="degats-fin-manche"><span></span> Dégâts à la fin de chaque manche (Rainbow Six)</label>
-        <label class="bascule"><input type="checkbox" id="tableau-r6"><span></span> Tableau de la partie avec Ctrl+X (Rainbow Six)</label>
-          <label class="bascule"><input type="checkbox" id="tracker-r6"><span></span> Tracker : rangs et stats Ubisoft des joueurs</label>
-        </div>
-      <div class="carte ligne-carte" id="carte-ubisoft">
-        <div>
-          <h2>Compte Ubisoft (facultatif)</h2>
-          <p class="discret" id="ubisoft-etat">Les rangs viennent du serveur FPS Cagoule : rien à faire.</p>
-        </div>
-        <div class="boutons" id="ubisoft-connecte" hidden><button id="btn-ubisoft-deconnecter" class="petit">Se déconnecter</button></div>
-        <div class="clips-connexion" id="ubisoft-formulaire">
-          <input id="ubisoft-email" type="email" spellcheck="false" autocomplete="username" placeholder="E-mail Ubisoft" aria-label="E-mail du compte Ubisoft">
-          <input id="ubisoft-mdp" type="password" autocomplete="current-password" placeholder="Mot de passe" aria-label="Mot de passe du compte Ubisoft">
-          <button id="btn-ubisoft-connecter" class="petit principal">Se connecter</button>
-        </div>
-      </div>
-        <div class="carte r6-clips-carte">
-          <section class="clips-bloc clips-grise r6-clips">
-            <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg>Clips auto</h3>
-            <label class="bascule clips-auto" title="À chaque fin de manche, FPS Cagoule lit le replay de R6 et garde tes multi-kills."><input type="checkbox" id="clips-auto"><span></span> Dans Rainbow Six Siege</label>
-            <div class="clips-ligne"><span class="etiquette-option">Garder</span><div class="choix-duree" id="clips-kills" aria-label="Multi-kills à garder">
-            <button data-kills="2">2K</button><button data-kills="3">3K</button><button data-kills="4">4K</button><button data-kills="5">ACE</button>
-          </div></div>
-            <div class="clips-ligne" id="discord-auto"><span class="etiquette-option" title="Le clip est partagé et posté dans ton salon Discord sans rien toucher">Sur Discord</span><div class="choix-duree" id="discord-kills" aria-label="Multi-kills postés tout seuls sur Discord">
-            <button data-kills="2">2K</button><button data-kills="3">3K</button><button data-kills="4">4K</button><button data-kills="5">ACE</button>
-          </div></div>
-            <small class="clips-aide">Le « Match Replay » doit être activé dans R6.</small>
-          </section>
-        </div>
-      </div>
     </section>
 
     <!-- Clips -->
@@ -417,69 +359,6 @@
         <div class="actions-entete"><button id="btn-clips-dossier">Ouvrir le dossier</button>
           <button id="btn-clips-journal" class="discret-btn" title="Ce que l'app a fait pour tes clips auto (replays lus, clips faits ou ratés)">Journal</button></div>
       </header>
-      <div class="carte clips-reglages">
-        <div class="clips-tete">
-          <label class="bascule clips-interrupteur"><input type="checkbox" id="clips-actif"><span></span><div><strong>Enregistrer mes parties</strong><small id="clips-etat-texte"></small></div></label>
-          <button id="btn-clips-reglages" class="petit discret-btn clips-replier" aria-expanded="false" aria-controls="clips-corps"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>Réglages</span></button>
-        </div>
-        <div id="clips-installation" class="clips-installation" hidden>
-          <div class="barre"><div id="clips-barre"></div></div>
-          <small id="clips-installation-texte">Téléchargement de l'enregistreur…</small>
-        </div>
-        <button id="clips-resume" class="clips-resume" title="Ouvrir les réglages"></button>
-        <div id="clips-corps" class="clips-corps" hidden>
-          <section class="clips-bloc clips-grise">
-            <h3><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" class="plein"/></svg>Enregistrement</h3>
-            <div class="clips-ligne"><span class="etiquette-option">Durée gardée</span><div class="choix-duree" id="clips-duree">
-              <button data-duree="30">30 s</button><button data-duree="60">1 min</button><button data-duree="180">3 min</button>
-            </div></div>
-            <div class="clips-ligne"><span class="etiquette-option">Touche</span><button id="clips-touche" class="touche-clavier" title="Clique puis appuie sur la touche voulue">F8</button></div>
-            <div class="clips-ligne"><span class="etiquette-option">Qualité</span><div class="choix-duree" id="clips-qualite">
-              <button data-qualite="standard" title="12 Mbit/s : fichiers légers">Standard</button><button data-qualite="haute" title="20 Mbit/s : conseillé">Haute</button><button data-qualite="ultra" title="40 Mbit/s : presque sans perte, fichiers lourds">Ultra</button>
-            </div></div>
-            <small id="clips-poids" class="clips-aide"></small>
-            <div class="clips-ligne"><span class="etiquette-option">Sons</span><div class="choix-duree" id="clips-sons" aria-label="Sons enregistrés">
-              <button data-son="pc" title="Le jeu, Discord, la musique : tout ce que tu entends">Jeu et PC</button><button data-son="micro" title="Ta voix, sur une piste à part">Micro</button>
-            </div></div>
-            <small id="clips-sons-aide" class="clips-aide"></small>
-          </section>
-          <section class="clips-bloc clips-bloc-large">
-            <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a4 4 0 0 1-.6-7.96A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/></svg>Rangement et partage</h3>
-            <div class="clips-dossier">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-          <span id="clips-dossier-chemin" class="chemin-dossier"></span>
-          <button id="btn-clips-changer" class="petit">Changer</button>
-          <button id="btn-clips-defaut" class="petit discret-btn" hidden>Remettre Vidéos</button>
-        </div>
-        <div id="clips-dossier-edition" class="clips-dossier-edition" hidden>
-          <input id="clips-dossier-saisie" type="text" spellcheck="false" placeholder="\\192.168.1.204\fichiers\Clips" aria-label="Dossier des clips">
-          <button id="btn-clips-parcourir" class="petit">Parcourir…</button>
-          <button id="btn-clips-valider" class="petit principal">Valider</button>
-          <button id="btn-clips-annuler-dossier" class="petit discret-btn">Annuler</button>
-        </div>
-        <div id="clips-connexion" class="clips-connexion" hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
-          <span>Ton serveur demande ses identifiants</span>
-          <input id="clips-identifiant" type="text" spellcheck="false" autocomplete="username" placeholder="Identifiant" aria-label="Identifiant du serveur">
-          <input id="clips-mdp" type="password" autocomplete="current-password" placeholder="Mot de passe" aria-label="Mot de passe du serveur">
-          <button id="btn-clips-connexion" class="petit principal">Se connecter</button>
-        </div>
-        <div class="clips-dossier clips-partage">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>
-          <span class="etiquette-option">Partage</span>
-          <span id="partage-resume" class="chemin-dossier"></span>
-          <button id="btn-partage-regler" class="petit">Régler</button>
-        </div>
-        <div id="partage-edition" class="clips-dossier-edition" hidden>
-          <input id="partage-dossier" type="text" spellcheck="false" placeholder="\\192.168.1.204\fichiers\Partages" aria-label="Dossier publié sur le web" title="Dossier que ton site web publie">
-          <input id="partage-url" type="text" spellcheck="false" placeholder="https://clips.lucas-chvnn.ch" aria-label="Adresse du site" title="Adresse publique de ce dossier">
-          <input id="partage-discord" type="password" spellcheck="false" placeholder="Webhook Discord (facultatif)" aria-label="Webhook du salon Discord" title="Salon Discord → Modifier le salon → Intégrations → Webhooks → Copier l'URL du webhook">
-          <button id="btn-partage-valider" class="petit principal">Valider</button>
-          <button id="btn-partage-annuler" class="petit discret-btn">Annuler</button>
-        </div>
-          </section>
-        </div>
-      </div>
       <div id="clips-outils" class="clips-outils" hidden>
         <div id="clips-fil" class="clips-fil"></div>
         <label class="recherche"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input type="search" id="clips-recherche" placeholder="Rechercher un clip…" aria-label="Rechercher un clip"></label>
@@ -497,9 +376,6 @@
     <!-- Écrans -->
     <section id="page-ecrans" class="page">
       <header><h1>Écrans</h1></header>
-      <div class="carte interrupteurs">
-        <label class="bascule"><input type="checkbox" id="couleurs-en-jeu"><span></span> Mes couleurs de jeu pendant les parties</label>
-      </div>
       <div id="ecrans" class="grille-2"><p class="discret">Chargement…</p></div>
     </section>
 
@@ -572,41 +448,174 @@
     <!-- Réglages -->
     <section id="page-reglages" class="page">
       <header><h1>Réglages</h1></header>
-      <div class="carte interrupteurs">
-        <label class="bascule"><input type="checkbox" id="demarrage-auto"><span></span> Lancer avec Windows</label>
-        <label class="bascule"><input type="checkbox" id="overlay"><span></span> Compteur FPS par-dessus le jeu</label>
-        <label class="bascule"><input type="checkbox" id="maj-auto"><span></span> Mises à jour automatiques</label>
-        <label class="bascule" id="ligne-discord" hidden><input type="checkbox" id="discord"><span></span> Statut Discord pendant les parties</label>
+      <div class="onglets-r6 onglets-reglages" role="tablist">
+        <button class="actif" data-onglet-reglages="general" role="tab">Général</button>
+        <button data-onglet-reglages="parties" role="tab">En jeu</button>
+        <button data-onglet-reglages="clips" role="tab">Clips</button>
+        <button data-onglet-reglages="r6" role="tab">Rainbow Six</button>
+        <button data-onglet-reglages="sauvegarde" role="tab">Sauvegarde</button>
       </div>
-      <div class="carte ligne-carte">
-        <h2>Assistant de départ</h2>
-        <button id="btn-assistant">Relancer l'assistant</button>
-      </div>
-      <div class="carte ligne-carte" id="carte-sauvegarde">
-        <div><h2>Sauvegarde de mes réglages</h2><p id="sauvegarde-etat" class="discret"></p></div>
-        <div class="boutons">
-          <button id="btn-sauvegarde-code" class="petit" hidden>Mon code</button>
-          <button id="btn-sauvegarde-restaurer" class="petit">Récupérer</button>
-          <label class="bascule" title="Sauvegarder automatiquement après chaque changement"><input type="checkbox" id="sauvegarde-actif" aria-label="Sauvegarde automatique"><span></span></label>
+      <div class="reglages-panneau" data-panneau="general">
+        <div class="carte interrupteurs">
+          <label class="bascule"><input type="checkbox" id="demarrage-auto"><span></span> Lancer avec Windows</label>
+          <label class="bascule"><input type="checkbox" id="maj-auto"><span></span> Mises à jour automatiques</label>
+        </div>
+        <div class="carte ligne-carte">
+          <div><h2>Mises à jour</h2><p id="maj-texte" class="discret"></p></div>
+          <div class="boutons">
+            <button id="btn-maj">Rechercher</button>
+            <button id="btn-maj-installer" class="principal" hidden>Installer maintenant</button>
+          </div>
+        </div>
+        <div class="carte ligne-carte">
+          <h2>Assistant de départ</h2>
+          <button id="btn-assistant">Relancer l'assistant</button>
+        </div>
+        <div class="carte ligne-carte">
+          <h2>Tout remettre comme avant</h2>
+          <button id="btn-tout-remettre">Remettre</button>
         </div>
       </div>
-      <div class="carte ligne-carte">
-        <h2>Partager mes réglages avec un pote</h2>
-        <div class="boutons">
-          <button class="principal" id="btn-exporter">Copier mon code</button>
-          <button id="btn-importer">Coller un code</button>
+      <div class="reglages-panneau" data-panneau="parties" hidden>
+        <div class="carte interrupteurs">
+          <label class="bascule"><input type="checkbox" id="overlay"><span></span> Compteur FPS par-dessus le jeu</label>
+          <label class="bascule" id="ligne-discord" hidden><input type="checkbox" id="discord"><span></span> Statut Discord pendant les parties</label>
+          <label class="bascule"><input type="checkbox" id="couleurs-en-jeu"><span></span> Mes couleurs de jeu pendant les parties</label>
+        </div>
+        <div class="carte pendant-parties">
+          <h2>Pendant les parties</h2>
+          <div class="options-partie">
+            <label class="option-partie"><input type="checkbox" id="boost-auto"><span class="pastille"><svg viewBox="0 0 24 24"><path d="M13.5 2 4 13.5h6.5L9.5 22 20 9.5h-6.6z"/></svg></span><strong>Boost auto</strong></label>
+            <label class="option-partie" title="Plan Performances optimales, minuteur à 0,5 ms, mémoire vidée. Le PC chauffe un peu plus."><input type="checkbox" id="boost-max"><span class="pastille"><svg viewBox="0 0 24 24"><path d="M12 2.5c.6 3.2 4.8 5.3 4.8 10.2a4.8 4.8 0 0 1-9.6 0c0-2.3 1.2-3.7 2.3-4.6.1 2 1 3.2 2.3 3.4-.6-3.1-.4-6 .2-9z"/></svg></span><strong>Boost max</strong></label>
+            <label class="option-partie"><input type="checkbox" id="mesure-fps"><span class="pastille"><svg viewBox="0 0 24 24"><path d="M3 17l5.5-5.5 4 3.5L20 7"/><path d="M15 7h5v5"/></svg></span><strong>Mesurer les FPS</strong></label>
+            <label class="option-partie" title="Ces programmes restent ouverts mais passent après le jeu"><input type="checkbox" id="priorite-basse"><span class="pastille"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></span><strong>Ralentir les applis de fond</strong></label>
+          </div>
+          <div class="grille-2 listes-partie">
+            <div>
+              <h3>Ralentis <span class="discret">(Discord, musique…)</span></h3>
+              <div id="fond-liste" class="puces"></div>
+              <div class="ligne-form"><select id="fond-choix"><option value="">Ajouter un programme ouvert…</option></select><button id="btn-fond-ajout" class="petit">Ajouter</button></div>
+            </div>
+            <div>
+              <h3>Fermés</h3>
+              <div id="fermer-liste" class="puces"></div>
+              <div class="ligne-form"><select id="fermer-choix"><option value="">Ajouter un programme ouvert…</option></select><button id="btn-fermer-ajout" class="petit">Ajouter</button></div>
+            </div>
+          </div>
         </div>
       </div>
-      <div class="carte ligne-carte">
-        <div><h2>Mises à jour</h2><p id="maj-texte" class="discret"></p></div>
-        <div class="boutons">
-          <button id="btn-maj">Rechercher</button>
-          <button id="btn-maj-installer" class="principal" hidden>Installer maintenant</button>
+      <div class="reglages-panneau" data-panneau="clips" hidden>
+        <div class="carte clips-reglages">
+          <div class="clips-tete">
+            <label class="bascule clips-interrupteur"><input type="checkbox" id="clips-actif"><span></span><div><strong>Enregistrer mes parties</strong><small id="clips-etat-texte"></small></div></label>
+          </div>
+          <div id="clips-installation" class="clips-installation" hidden>
+            <div class="barre"><div id="clips-barre"></div></div>
+            <small id="clips-installation-texte">Téléchargement de l'enregistreur…</small>
+          </div>
+          <div id="clips-corps" class="clips-corps">
+            <section class="clips-bloc clips-grise">
+              <h3><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" class="plein"/></svg>Enregistrement</h3>
+              <div class="clips-ligne"><span class="etiquette-option">Durée gardée</span><div class="choix-duree" id="clips-duree">
+                <button data-duree="30">30 s</button><button data-duree="60">1 min</button><button data-duree="180">3 min</button>
+              </div></div>
+              <div class="clips-ligne"><span class="etiquette-option">Touche</span><button id="clips-touche" class="touche-clavier" title="Clique puis appuie sur la touche voulue">F8</button></div>
+              <div class="clips-ligne"><span class="etiquette-option">Qualité</span><div class="choix-duree" id="clips-qualite">
+                <button data-qualite="standard" title="12 Mbit/s : fichiers légers">Standard</button><button data-qualite="haute" title="20 Mbit/s : conseillé">Haute</button><button data-qualite="ultra" title="40 Mbit/s : presque sans perte, fichiers lourds">Ultra</button>
+              </div></div>
+              <small id="clips-poids" class="clips-aide"></small>
+              <div class="clips-ligne"><span class="etiquette-option">Sons</span><div class="choix-duree" id="clips-sons" aria-label="Sons enregistrés">
+                <button data-son="pc" title="Le jeu, Discord, la musique : tout ce que tu entends">Jeu et PC</button><button data-son="micro" title="Ta voix, sur une piste à part">Micro</button>
+              </div></div>
+              <small id="clips-sons-aide" class="clips-aide"></small>
+            </section>
+            <section class="clips-bloc clips-bloc-large">
+              <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a4 4 0 0 1-.6-7.96A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/></svg>Rangement et partage</h3>
+              <div class="clips-dossier">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+            <span id="clips-dossier-chemin" class="chemin-dossier"></span>
+            <button id="btn-clips-changer" class="petit">Changer</button>
+            <button id="btn-clips-defaut" class="petit discret-btn" hidden>Remettre Vidéos</button>
+          </div>
+          <div id="clips-dossier-edition" class="clips-dossier-edition" hidden>
+            <input id="clips-dossier-saisie" type="text" spellcheck="false" placeholder="\\192.168.1.204\fichiers\Clips" aria-label="Dossier des clips">
+            <button id="btn-clips-parcourir" class="petit">Parcourir…</button>
+            <button id="btn-clips-valider" class="petit principal">Valider</button>
+            <button id="btn-clips-annuler-dossier" class="petit discret-btn">Annuler</button>
+          </div>
+          <div id="clips-connexion" class="clips-connexion" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+            <span>Ton serveur demande ses identifiants</span>
+            <input id="clips-identifiant" type="text" spellcheck="false" autocomplete="username" placeholder="Identifiant" aria-label="Identifiant du serveur">
+            <input id="clips-mdp" type="password" autocomplete="current-password" placeholder="Mot de passe" aria-label="Mot de passe du serveur">
+            <button id="btn-clips-connexion" class="petit principal">Se connecter</button>
+          </div>
+          <div class="clips-dossier clips-partage">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>
+            <span class="etiquette-option">Partage</span>
+            <span id="partage-resume" class="chemin-dossier"></span>
+            <button id="btn-partage-regler" class="petit">Régler</button>
+          </div>
+          <div id="partage-edition" class="clips-dossier-edition" hidden>
+            <input id="partage-dossier" type="text" spellcheck="false" placeholder="\\192.168.1.204\fichiers\Partages" aria-label="Dossier publié sur le web" title="Dossier que ton site web publie">
+            <input id="partage-url" type="text" spellcheck="false" placeholder="https://clips.lucas-chvnn.ch" aria-label="Adresse du site" title="Adresse publique de ce dossier">
+            <input id="partage-discord" type="password" spellcheck="false" placeholder="Webhook Discord (facultatif)" aria-label="Webhook du salon Discord" title="Salon Discord → Modifier le salon → Intégrations → Webhooks → Copier l'URL du webhook">
+            <button id="btn-partage-valider" class="petit principal">Valider</button>
+            <button id="btn-partage-annuler" class="petit discret-btn">Annuler</button>
+          </div>
+            </section>
+          </div>
+        </div>
+          <div class="carte r6-clips-carte">
+            <section class="clips-bloc clips-grise r6-clips">
+              <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg>Clips auto</h3>
+              <label class="bascule clips-auto" title="À chaque fin de manche, FPS Cagoule lit le replay de R6 et garde tes multi-kills."><input type="checkbox" id="clips-auto"><span></span> Dans Rainbow Six Siege</label>
+              <div class="clips-ligne"><span class="etiquette-option">Garder</span><div class="choix-duree" id="clips-kills" aria-label="Multi-kills à garder">
+              <button data-kills="2">2K</button><button data-kills="3">3K</button><button data-kills="4">4K</button><button data-kills="5">ACE</button>
+            </div></div>
+              <div class="clips-ligne" id="discord-auto"><span class="etiquette-option" title="Le clip est partagé et posté dans ton salon Discord sans rien toucher">Sur Discord</span><div class="choix-duree" id="discord-kills" aria-label="Multi-kills postés tout seuls sur Discord">
+              <button data-kills="2">2K</button><button data-kills="3">3K</button><button data-kills="4">4K</button><button data-kills="5">ACE</button>
+            </div></div>
+              <small class="clips-aide">Le « Match Replay » doit être activé dans R6.</small>
+            </section>
+          </div>
+      </div>
+      <div class="reglages-panneau" data-panneau="r6" hidden>
+          <div class="carte interrupteurs">
+            <h2>Suivi des parties</h2>
+          <label class="bascule"><input type="checkbox" id="degats-fin-manche"><span></span> Dégâts à la fin de chaque manche</label>
+          <label class="bascule"><input type="checkbox" id="tableau-r6"><span></span> Tableau de la partie avec Ctrl+X</label>
+            <label class="bascule"><input type="checkbox" id="tracker-r6"><span></span> Tracker : rangs et stats Ubisoft des joueurs</label>
+          </div>
+        <div class="carte ligne-carte" id="carte-ubisoft">
+          <div>
+            <h2>Compte Ubisoft (facultatif)</h2>
+            <p class="discret" id="ubisoft-etat">Les rangs viennent du serveur FPS Cagoule : rien à faire.</p>
+          </div>
+          <div class="boutons" id="ubisoft-connecte" hidden><button id="btn-ubisoft-deconnecter" class="petit">Se déconnecter</button></div>
+          <div class="clips-connexion" id="ubisoft-formulaire">
+            <input id="ubisoft-email" type="email" spellcheck="false" autocomplete="username" placeholder="E-mail Ubisoft" aria-label="E-mail du compte Ubisoft">
+            <input id="ubisoft-mdp" type="password" autocomplete="current-password" placeholder="Mot de passe" aria-label="Mot de passe du compte Ubisoft">
+            <button id="btn-ubisoft-connecter" class="petit principal">Se connecter</button>
+          </div>
         </div>
       </div>
-      <div class="carte ligne-carte">
-        <h2>Tout remettre comme avant</h2>
-        <button id="btn-tout-remettre">Remettre</button>
+      <div class="reglages-panneau" data-panneau="sauvegarde" hidden>
+        <div class="carte ligne-carte" id="carte-sauvegarde">
+          <div><h2>Sauvegarde de mes réglages</h2><p id="sauvegarde-etat" class="discret"></p></div>
+          <div class="boutons">
+            <button id="btn-sauvegarde-code" class="petit" hidden>Mon code</button>
+            <button id="btn-sauvegarde-restaurer" class="petit">Récupérer</button>
+            <label class="bascule" title="Sauvegarder automatiquement après chaque changement"><input type="checkbox" id="sauvegarde-actif" aria-label="Sauvegarde automatique"><span></span></label>
+          </div>
+        </div>
+        <div class="carte ligne-carte">
+          <h2>Partager mes réglages avec un pote</h2>
+          <div class="boutons">
+            <button class="principal" id="btn-exporter">Copier mon code</button>
+            <button id="btn-importer">Coller un code</button>
+          </div>
+        </div>
       </div>
     </section>
   </main>

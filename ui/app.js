@@ -86,6 +86,7 @@ document.querySelectorAll('button[data-page]').forEach((b) =>
     if (b.dataset.page === 'fps') chargerSessions();
     if (b.dataset.page === 'clips') chargerClips();
     if (b.dataset.page === 'r6') chargerR6();
+    if (b.dataset.page === 'reglages') chargerOngletReglages();
     if (b.dataset.page === 'jeux') {
       chargerChoixFermer();
       chargerModesJeu();
@@ -2934,18 +2935,6 @@ function afficherClips() {
   document.querySelectorAll('#discord-kills button').forEach((b) => b.classList.toggle('actif', webhook && (reglages.discord_auto_kills || []).includes(Number(b.dataset.kills))));
   $('#discord-auto').classList.toggle('sans-webhook', !webhook);
   $('#discord-auto').title = webhook ? '' : 'Règle d\'abord le partage avec un webhook Discord';
-  // Résumé des réglages (réglages repliés)
-  const multis = (l) => [...l].sort().map((n) => (n >= 5 ? 'ACE' : `${n}K`)).join(' ');
-  const resume = [
-    dureeTexte(reglages.clips_duree_s),
-    reglages.clips_touche?.nom || 'F8',
-    { standard: 'Standard', haute: 'Haute', ultra: 'Ultra' }[reglages.clips_qualite] || 'Haute',
-    sons.length ? sons.map((s) => ({ pc: 'Jeu', micro: 'Micro' })[s]).join(' + ') : 'Sans son',
-    reglages.clips_auto && reglages.clips_auto_kills?.length ? `Auto ${multis(reglages.clips_auto_kills)}` : 'Clips auto coupés',
-    webhook && reglages.discord_auto_kills?.length ? `Discord ${multis(reglages.discord_auto_kills)}` : null,
-  ].filter(Boolean);
-  $('#clips-resume').innerHTML = resume.map((t) => `<span>${esc(t)}</span>`).join('');
-  $('#clips-resume').classList.toggle('inactif', !reglages.clips);
   afficherPartage();
   if (clipsEtat) {
     $('#clips-dossier-chemin').textContent = clipsEtat.dossier;
@@ -2958,7 +2947,7 @@ function afficherClips() {
   grille.innerHTML = '';
   if (!clipsListe.length) {
     $('#clips-outils').hidden = true;
-    grille.innerHTML = `<div class="clips-vide"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10.5l5-3v9l-5-3z"/></svg><span>${reglages.clips ? `En jeu, appuie sur <kbd>${esc(touche)}</kbd> pour garder les ${dureeTexte(reglages.clips_duree_s)} d'avant.` : 'Active l\'enregistrement pour garder tes meilleurs moments.'}</span></div>`;
+    grille.innerHTML = `<div class="clips-vide"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10.5l5-3v9l-5-3z"/></svg><span>${reglages.clips ? `En jeu, appuie sur <kbd>${esc(touche)}</kbd> pour garder les ${dureeTexte(reglages.clips_duree_s)} d'avant.` : 'Active l\'enregistrement pour garder tes meilleurs moments.'}</span>${reglages.clips ? '' : '<button class="principal" data-vers-reglages="clips">Activer les clips</button>'}</div>`;
     return;
   }
   $('#clips-outils').hidden = false;
@@ -3281,17 +3270,6 @@ function discordRegle() {
   return !!(partageRegle() && reglages.partage_discord);
 }
 
-/* Réglages des clips : repliés en un résumé, dépliés en trois blocs */
-function ouvrirReglagesClips(ouvert) {
-  $('#clips-corps').hidden = !ouvert;
-  $('#clips-resume').hidden = ouvert;
-  $('#btn-clips-reglages').setAttribute('aria-expanded', String(ouvert));
-  $('#btn-clips-reglages').classList.toggle('actif', ouvert);
-  try { localStorage.setItem('clipsReglages', ouvert ? '1' : '0'); } catch {}
-}
-$('#btn-clips-reglages').addEventListener('click', () => ouvrirReglagesClips($('#clips-corps').hidden));
-$('#clips-resume').addEventListener('click', () => ouvrirReglagesClips(true));
-try { ouvrirReglagesClips(localStorage.getItem('clipsReglages') === '1'); } catch { ouvrirReglagesClips(false); }
 
 $('#clips-sons').addEventListener('click', (e) => {
   const b = e.target.closest('[data-son]');
@@ -3368,7 +3346,7 @@ async function validerDossier(bouton, connexion = false) {
     if (msg.startsWith('connexion:')) {
       // Le serveur veut un identifiant : on le demande une fois, Windows le retient ensuite
       $('#clips-dossier-saisie').value = msg.slice('connexion:'.length);
-      ouvrirReglagesClips(true);
+      ouvrirReglages('clips');
       $('#clips-connexion').hidden = false;
       $('#clips-identifiant').focus();
     } else toast(`Erreur : ${msg}`, 7000);
@@ -4521,6 +4499,9 @@ async function init() {
 /* ---------- Nouveautés après une mise à jour ---------- */
 
 const ICONES_NOUVEAUTES = {
+  recherche: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>',
+  sauvegarde: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a4 4 0 0 1-.6-7.96A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/><path d="M12 16v-5M9.5 13.5 12 11l2.5 2.5"/></svg>',
+  duo: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><circle cx="16.5" cy="9" r="2.5"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M14 14.5a4.5 4.5 0 0 1 6.5 4.5"/></svg>',
   jouer: JOUER,
   courbe: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-6 4 3 5-7 4 4"/><path d="M3 21h18"/></svg>',
   chaud: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14.5V5a2 2 0 1 1 4 0v9.5a4 4 0 1 1-4 0z"/><path d="M12 9v7"/></svg>',
@@ -4532,6 +4513,12 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.31.0': [
+    { icone: 'reglages', titre: 'Tous les réglages au même endroit', texte: 'La roue dentée en haut à droite : Général, En jeu, Clips, Rainbow Six et Sauvegarde.' },
+    { icone: 'recherche', titre: 'Ctrl+K', texte: 'Tape « dns », « clips auto » ou le nom d\'un jeu : l\'app t\'y emmène.' },
+    { icone: 'sauvegarde', titre: 'Réglages sauvegardés', texte: 'Réglages → Sauvegarde : tout est gardé, chiffré avec ton code, et revient sur n\'importe quel PC.' },
+    { icone: 'duo', titre: 'Tes duos', texte: 'Page Rainbow Six : avec quel pote tu gagnes le plus.' },
+  ],
   '0.30.4': [
     { icone: 'clips', titre: 'Clips fiables', texte: 'Plus jamais l\'image d\'une autre partie : la capture se relance seule si elle bloque.' },
   ],
@@ -4665,17 +4652,7 @@ init();
 // --- Page Rainbow Six : tracker (tes comptes, recherche d'un joueur) et réglages propres à R6 ---
 const r6 = { comptes: [], choisi: null, demande: 0 };
 
-document.querySelectorAll('[data-onglet-r6]').forEach((b) =>
-  b.addEventListener('click', () => {
-    document.querySelectorAll('[data-onglet-r6]').forEach((x) => x.classList.toggle('actif', x === b));
-    $('#r6-tracker').hidden = b.dataset.ongletR6 !== 'tracker';
-    $('#r6-reglages').hidden = b.dataset.ongletR6 !== 'reglages';
-    if (b.dataset.ongletR6 === 'tracker') afficherProfilR6();
-  })
-);
-
 async function chargerR6() {
-  afficherClips(); // choix des clips auto, dans l'onglet Réglages
   r6.comptes = await invoke('r6_comptes');
   if (!r6.choisi && r6.comptes.length) r6.choisi = { profil: r6.comptes[0].profil, pseudo: r6.comptes[0].pseudo, moi: true };
   afficherComptesR6();
@@ -4768,7 +4745,7 @@ async function afficherProfilR6() {
   const parties = await invoke('r6_parties', { profil: c.profil });
   // Stats Ubisoft
   let stats, note = '';
-  if (!reglages.tracker_r6) note = 'Le tracker est désactivé (onglet Réglages).';
+  if (!reglages.tracker_r6) note = 'Le tracker est désactivé (Réglages → Rainbow Six).';
   else {
     profil.hidden = false;
     profil.innerHTML = `<div class="r6-tete"><div><h2>${esc(c.pseudo)}</h2><small class="discret">Chargement des stats…</small></div></div>`;
@@ -5156,7 +5133,7 @@ const MOTS_PAGES = {
 const indexFixe = [];
 document.querySelectorAll('.page').forEach((page) => {
   const id = page.id.replace('page-', '');
-  page.querySelectorAll('h2, h3, label.bascule').forEach((el) => {
+  page.querySelectorAll('h2, h3, label.bascule, label.option-partie').forEach((el) => {
     if (el.closest('#r6-profil, #r6-saisons, #r6-historique, #r6-duos, #r6-resultats')) return;
     const titre = (el.matches('label') ? el.textContent : el.childNodes[0]?.textContent || el.textContent).replace(/\s+/g, ' ').trim();
     if (titre.length < 3 || titre.length > 70) return;
@@ -5173,7 +5150,10 @@ function entreesRecherche() {
   const pages = [...document.querySelectorAll('button[data-page]')]
     .filter((b) => getComputedStyle(b).display !== 'none' || b.id === 'btn-coin-reglages')
     .map((b) => ({ titre: nomPage(b.dataset.page), sous: 'Page', page: b.dataset.page, mots: MOTS_PAGES[b.dataset.page] || '', poids: 3 }));
-  const fixes = indexFixe.map((x) => ({ ...x, sous: nomPage(x.page), poids: 2 }));
+  const fixes = indexFixe.map((x) => {
+    const onglet = x.el.closest('.reglages-panneau')?.dataset.panneau;
+    return { ...x, sous: onglet ? `Réglages · ${NOMS_ONGLETS_REGLAGES[onglet]}` : nomPage(x.page), poids: 2 };
+  });
   const opti = tweaks
     .filter((t) => t.disponible)
     .map((t) => ({ titre: t.titre, sous: ['Optimisations', (CATEGORIES_OPTI.find(([c]) => c === t.categorie) || [])[1]].filter(Boolean).join(' · '), page: 'optimisations', tweak: t, mots: t.description, poids: 1 }));
@@ -5250,9 +5230,8 @@ async function allerAuResultat(r) {
     if (plie) plie.open = true;
   }
   if (!el) return;
-  if (el.closest('#r6-reglages')) document.querySelector('[data-onglet-r6="reglages"]').click();
-  if (el.closest('#r6-tracker')) document.querySelector('[data-onglet-r6="tracker"]').click();
-  if (el.closest('#clips-corps') && $('#clips-corps').hidden) ouvrirReglagesClips(true);
+  const onglet = el.closest('.reglages-panneau')?.dataset.panneau;
+  if (onglet) ouvrirReglages(onglet);
   requestAnimationFrame(() => {
     const cible = el.closest('.tweak, .tuile-jeu, label.bascule') || el.closest('.carte') || el;
     cible.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -5291,4 +5270,66 @@ document.addEventListener('keydown', (e) => {
     if ($('#recherche').hidden) ouvrirRecherche();
     else fermerRecherche();
   }
+});
+
+
+/* ---------- Page Réglages : tout au même endroit, en onglets ---------- */
+const NOMS_ONGLETS_REGLAGES = { general: 'Général', parties: 'En jeu', clips: 'Clips', r6: 'Rainbow Six', sauvegarde: 'Sauvegarde' };
+let ongletReglages = 'general';
+try {
+  if (NOMS_ONGLETS_REGLAGES[localStorage.getItem('ongletReglages')]) ongletReglages = localStorage.getItem('ongletReglages');
+} catch {}
+
+function montrerOngletReglages() {
+  document.querySelectorAll('[data-onglet-reglages]').forEach((b) => {
+    const actif = b.dataset.ongletReglages === ongletReglages;
+    b.classList.toggle('actif', actif);
+    b.setAttribute('aria-selected', String(actif));
+  });
+  document.querySelectorAll('.reglages-panneau').forEach((p) => (p.hidden = p.dataset.panneau !== ongletReglages));
+}
+montrerOngletReglages();
+
+/** Ce que chaque onglet doit charger quand il s'affiche */
+function chargerOngletReglages() {
+  if (ongletReglages === 'parties') chargerChoixFermer().catch(() => {});
+  if (ongletReglages === 'clips') chargerClips();
+  if (ongletReglages === 'sauvegarde' || ongletReglages === 'r6') afficherReglages();
+}
+
+function choisirOngletReglages(onglet) {
+  ongletReglages = onglet;
+  memoriserLocal('ongletReglages', onglet);
+  montrerOngletReglages();
+  chargerOngletReglages();
+}
+
+/** Ouvre la page Réglages sur un onglet (boutons « Réglages » des pages Jeux, Clips, Rainbow Six) */
+function ouvrirReglages(onglet) {
+  ongletReglages = onglet;
+  memoriserLocal('ongletReglages', onglet);
+  montrerOngletReglages();
+  if (!$('#page-reglages').classList.contains('actif')) allerA('reglages');
+  else chargerOngletReglages();
+}
+
+document.querySelectorAll('[data-onglet-reglages]').forEach((b) => b.addEventListener('click', () => choisirOngletReglages(b.dataset.ongletReglages)));
+// La roue dentée ouvre l'onglet de la page où l'on est (Clips, Rainbow Six, Mes jeux)
+const ONGLET_DE_PAGE = { clips: 'clips', r6: 'r6', jeux: 'parties', ecrans: 'parties' };
+document.addEventListener(
+  'click',
+  (e) => {
+    if (!e.target.closest('#btn-coin-reglages')) return;
+    const page = document.querySelector('.page.actif')?.id.replace('page-', '');
+    if (ONGLET_DE_PAGE[page]) {
+      ongletReglages = ONGLET_DE_PAGE[page];
+      memoriserLocal('ongletReglages', ongletReglages);
+      montrerOngletReglages();
+    }
+  },
+  true
+);
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-vers-reglages]');
+  if (b) ouvrirReglages(b.dataset.versReglages);
 });

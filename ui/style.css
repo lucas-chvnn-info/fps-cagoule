@@ -1345,3 +1345,13 @@ kbd { font: 600 12px/1 inherit; padding: 3px 7px; border-radius: 6px; background
 .choix-sauvegarde span { display: flex; flex-direction: column; }
 .alerte-texte { color: var(--rouge) !important; }
 .assistant-restaurer { margin-top: 14px; }
+
+/* Page Réglages en onglets, et boutons « Réglages » des pages */
+.onglets-reglages { display: flex; flex-wrap: wrap; align-self: flex-start; }
+.reglages-panneau { display: flex; flex-direction: column; gap: 18px; animation: fondu .2s ease; }
+.reglages-panneau[hidden] { display: none; }
+.btn-vers-reglages { display: inline-flex; align-items: center; gap: 8px; }
+.btn-vers-reglages svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform .4s; }
+.btn-vers-reglages:hover svg { transform: rotate(60deg); }
+.clips-vide button { margin-top: 12px; }
+#r6-tracker { display: flex; flex-direction: column; gap: 18px; }
