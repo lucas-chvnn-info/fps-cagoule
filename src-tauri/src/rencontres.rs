@@ -260,6 +260,74 @@ impl Rencontres {
     }
 }
 
+/// Un coéquipier avec qui tu as joué plusieurs fois (tous tes comptes confondus)
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct Duo {
+    pub profil: String,
+    pub pseudo: String,
+    /// Parties ensemble, et celles dont on connaît le score
+    pub parties: u32,
+    pub jouees: u32,
+    pub victoires: u32,
+    /// Tes kills / morts avec lui (parties suivies en entier)
+    pub kills: u32,
+    pub morts: u32,
+    pub derniere_ms: u64,
+}
+
+/// Tes duos et, pour comparer, ton taux de victoire sur toutes tes parties
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct Duos {
+    pub duos: Vec<Duo>,
+    pub jouees: u32,
+    pub victoires: u32,
+}
+
+impl Rencontres {
+    /// Coéquipiers vus au moins `min` fois avec un score connu, le meilleur taux de victoire d'abord
+    pub fn duos(&self, min: u32) -> Duos {
+        let mes_comptes: std::collections::HashSet<&str> = self.parties.iter().map(|p| p.moi.as_str()).collect();
+        let mut out = Duos::default();
+        let mut tous: HashMap<&str, Duo> = HashMap::new();
+        for partie in &self.parties {
+            let r = partie.resultat.as_ref();
+            let gagnee = r.is_some_and(|r| r.nous > r.eux);
+            if r.is_some() {
+                out.jouees += 1;
+                out.victoires += gagnee as u32;
+            }
+            for j in partie.joueurs.iter().filter(|j| j.avec && !mes_comptes.contains(j.profil.as_str())) {
+                let d = tous.entry(j.profil.as_str()).or_insert_with(|| Duo {
+                    profil: j.profil.clone(),
+                    pseudo: j.pseudo.clone(),
+                    parties: 0,
+                    jouees: 0,
+                    victoires: 0,
+                    kills: 0,
+                    morts: 0,
+                    derniere_ms: 0,
+                });
+                d.parties += 1;
+                if partie.date_ms >= d.derniere_ms {
+                    (d.derniere_ms, d.pseudo) = (partie.date_ms, j.pseudo.clone());
+                }
+                if let Some(r) = r {
+                    d.jouees += 1;
+                    d.victoires += gagnee as u32;
+                    if !r.partiel {
+                        d.kills += r.kills;
+                        d.morts += r.morts;
+                    }
+                }
+            }
+        }
+        let taux = |d: &Duo| d.victoires as f64 / d.jouees.max(1) as f64;
+        out.duos = tous.into_values().filter(|d| d.jouees >= min).collect();
+        out.duos.sort_by(|a, b| taux(b).total_cmp(&taux(a)).then(b.jouees.cmp(&a.jouees)));
+        out
+    }
+}
+
 /// Parties des dossiers « MatchReplay » à relire : pas encore dans l'historique, ou sans résultat.
 /// (dossier du match, premier replay, dernier replay, date, déjà connue)
 pub fn parties_a_relire(dossiers: &[PathBuf], connues: &Rencontres) -> Vec<(String, PathBuf, PathBuf, u64, bool)> {
@@ -329,5 +397,26 @@ mod tests {
         assert_eq!(s["x"].ensemble.get("y"), Some(&2));
         assert_eq!(s["kalls"].ensemble.get("moi"), Some(&2));
         assert_eq!(s["moi"].avec + s["moi"].contre, 0);
+    }
+
+    #[test]
+    fn duos() {
+        let score = |nous, eux, partiel| Some(Resultat { nous, eux, kills: 5, morts: 2, partiel, ..Default::default() });
+        let mut parties = vec![
+            partie("m1", "moi", &[("kalls", true), ("x", false)]),
+            partie("m2", "moi", &[("kalls", true), ("luc4s", true)]),
+            partie("m3", "luc4s", &[("kalls", true)]),
+            partie("m4", "moi", &[("kalls", true), ("z", true)]),
+        ];
+        parties[0].resultat = score(4, 2, false);
+        parties[1].resultat = score(1, 4, false);
+        parties[2].resultat = score(4, 3, true);
+        let r = Rencontres { chemin: PathBuf::new(), parties };
+        let d = r.duos(3);
+        // Mon autre compte (luc4s) n'est pas un duo ; z n'a pas assez de parties ; m4 sans score
+        assert_eq!(d.duos.len(), 1);
+        let k = &d.duos[0];
+        assert_eq!((k.parties, k.jouees, k.victoires, k.kills, k.morts), (4, 3, 2, 10, 4));
+        assert_eq!((d.jouees, d.victoires), (3, 2));
     }
 }

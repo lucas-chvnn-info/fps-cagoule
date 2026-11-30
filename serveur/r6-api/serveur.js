@@ -4,6 +4,10 @@
 //   GET /v1/stats?joueurs=profil:pseudo,…        { profil: stats | null }   (20 joueurs au plus, cache 6 h)
 //   GET /v1/chercher?pseudo=…                    [[profil, pseudo]]
 //   GET /v1/saisons?profil=…                     [stats de chaque saison vue, la plus récente d'abord]
+//   GET /v1/sauvegarde?id=<64 hex>               { versions: [{ quand, donnees }] }  (la plus récente d'abord)
+//   PUT /v1/sauvegarde?id=<64 hex>  (texte)      { ok, versions }
+// Sauvegardes des réglages de l'app : chiffrées dans l'app avec le code de l'utilisateur, l'id est l'empreinte
+// du code. Ici on ne garde que du base64 illisible : 10 versions par id, dans .data/sauvegardes/.
 // Arenyze cherche par pseudo ; Ubisoft ne donne que la saison en cours, chaque saison vue est donc gardée dans
 // .data/saisons.json. Variables : ARENYZE_CLE (clé d'API de r6.arenyze.com), PORT (3103 par défaut).
 'use strict';
@@ -192,6 +196,55 @@ async function stats(joueurs) {
   return out;
 }
 
+// --- Sauvegardes des réglages (opaques) ---
+const SAUVEGARDES = path.join(DONNEES, 'sauvegardes');
+fs.mkdirSync(SAUVEGARDES, { recursive: true });
+const ID_SAUVEGARDE = /^[0-9a-f]{64}$/;
+const BASE64 = /^[A-Za-z0-9+/=]+$/;
+const TAILLE_MAX = 200_000;
+const VERSIONS_MAX = 10;
+const IDS_MAX = 5000;
+const ecritures = new Map(); // ip -> dates des envois de la dernière heure
+
+function lireSauvegarde(id) {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(SAUVEGARDES, id + '.json'), 'utf8'));
+  } catch {
+    return [];
+  }
+}
+
+function ecrireSauvegarde(id, ip, donnees) {
+  const maintenant = Date.now();
+  const l = (ecritures.get(ip) || []).filter((t) => t > maintenant - 3600e3);
+  if (l.length >= 30) return [429, { erreur: 'Trop de sauvegardes, réessaie plus tard' }];
+  l.push(maintenant);
+  ecritures.set(ip, l);
+  const fichier = path.join(SAUVEGARDES, id + '.json');
+  if (!fs.existsSync(fichier) && fs.readdirSync(SAUVEGARDES).length >= IDS_MAX) return [507, { erreur: 'Serveur plein' }];
+  const versions = lireSauvegarde(id);
+  if (versions[0]?.donnees !== donnees) versions.unshift({ quand: maintenant, donnees });
+  else versions[0].quand = maintenant;
+  versions.length = Math.min(versions.length, VERSIONS_MAX);
+  fs.writeFileSync(fichier + '.tmp', JSON.stringify(versions));
+  fs.renameSync(fichier + '.tmp', fichier);
+  return [200, { ok: true, versions: versions.length }];
+}
+
+function lireCorps(req) {
+  return new Promise((ok, non) => {
+    let t = '', trop = false;
+    req.setEncoding('utf8');
+    req.on('data', (m) => {
+      if (trop) return;
+      t += m;
+      if (t.length > TAILLE_MAX) (trop = true), (t = '');
+    });
+    req.on('end', () => (trop ? non(new Error('trop gros')) : ok(t)));
+    req.on('error', non);
+  });
+}
+
 async function chercher(pseudo) {
   const v = await profilArenyze(pseudo);
   // Identifiant : au niveau de la famille de plateformes, sinon dans les profils du compte
@@ -223,10 +276,23 @@ http
   .createServer(async (req, res) => {
     const url = new URL(req.url, 'http://local');
     const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',')[0].trim();
-    if (req.method !== 'GET') return repondre(res, 405, { erreur: 'GET seulement' });
+    if (req.method !== 'GET' && !(req.method === 'PUT' && url.pathname === '/v1/sauvegarde')) return repondre(res, 405, { erreur: 'GET seulement' });
     if (url.pathname === '/sante') return repondre(res, 200, { ok: true, cle: !!CLE });
     if (trop(ip)) return repondre(res, 429, { erreur: 'Trop de demandes, réessaie dans une minute' });
     try {
+      if (url.pathname === '/v1/sauvegarde') {
+        const id = (url.searchParams.get('id') || '').toLowerCase();
+        if (!ID_SAUVEGARDE.test(id)) return repondre(res, 400, { erreur: 'id invalide' });
+        if (req.method === 'GET') return repondre(res, 200, { versions: lireSauvegarde(id) });
+        let corps;
+        try {
+          corps = (await lireCorps(req)).trim();
+        } catch {
+          return repondre(res, 413, { erreur: 'Sauvegarde trop grosse' });
+        }
+        if (!corps || !BASE64.test(corps)) return repondre(res, 400, { erreur: 'Sauvegarde invalide' });
+        return repondre(res, ...ecrireSauvegarde(id, ip, corps));
+      }
       if (url.pathname === '/v1/stats') {
         // joueurs=profil:pseudo,… (le pseudo sert à interroger Arenyze, le profil à ranger les stats)
         const joueurs = (url.searchParams.get('joueurs') || '').split(',').map((x) => x.split(':')).filter(([p, n]) => PROFIL.test((p || '').toLowerCase()) && PSEUDO.test(n || '')).map(([p, n]) => [p.toLowerCase(), n]).slice(0, 20);

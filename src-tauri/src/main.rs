@@ -576,6 +576,32 @@ fn r6_parties(app: AppHandle, profil: String) -> Vec<rencontres::PartieVue> {
     etat(&app).rencontres.lock().unwrap().parties_de(&profil, 30)
 }
 
+/// Sauvegarde des réglages : `id` = empreinte du code (64 hex), `donnees` = réglages chiffrés dans l'interface (base64)
+#[tauri::command(async)]
+fn sauvegarde_envoyer(app: AppHandle, id: String, donnees: String) -> Res<serde_json::Value> {
+    if id.len() != 64 || !id.bytes().all(|o| o.is_ascii_hexdigit()) || donnees.len() > 200_000 || !donnees.bytes().all(|o| o.is_ascii_alphanumeric() || b"+/=".contains(&o)) {
+        return Err("Sauvegarde invalide.".into());
+    }
+    let base = etat(&app).stock.donnees.lock().unwrap().reglages.tracker_serveur.clone();
+    ubisoft::serveur_envoyer(&base, &format!("/v1/sauvegarde?id={id}"), &donnees)
+}
+
+/// Versions gardées sur le serveur pour cet `id` : [{ quand, donnees }], la plus récente d'abord
+#[tauri::command(async)]
+fn sauvegarde_lire(app: AppHandle, id: String) -> Res<serde_json::Value> {
+    if id.len() != 64 || !id.bytes().all(|o| o.is_ascii_hexdigit()) {
+        return Err("Code invalide.".into());
+    }
+    let base = etat(&app).stock.donnees.lock().unwrap().reglages.tracker_serveur.clone();
+    ubisoft::serveur(&base, &format!("/v1/sauvegarde?id={id}"))
+}
+
+/// Tes coéquipiers réguliers (3 parties au moins) et ton taux de victoire avec chacun
+#[tauri::command]
+fn r6_duos(app: AppHandle) -> rencontres::Duos {
+    etat(&app).rencontres.lock().unwrap().duos(3)
+}
+
 /// Stats Ubisoft de profils (cache de 20 min) ; None = rien reçu (nom caché…)
 #[tauri::command(async)]
 fn r6_stats(app: AppHandle, joueurs: Vec<(String, String)>) -> Res<std::collections::HashMap<String, Option<ubisoft::StatsUbi>>> {
@@ -1186,6 +1212,9 @@ fn main() {
             ubisoft_connecter,
             r6_comptes,
             r6_parties,
+            r6_duos,
+            sauvegarde_envoyer,
+            sauvegarde_lire,
             r6_stats,
             r6_chercher,
             r6_saisons,

@@ -27,6 +27,7 @@
       <img src="icone.png" alt="" width="36" height="36">
       <div><strong>FPS Cagoule</strong><span id="version"></span></div>
     </div>
+    <button id="btn-recherche" class="btn-recherche" title="Rechercher un réglage, une page, un jeu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><span>Rechercher</span><kbd>Ctrl K</kbd></button>
     <nav>
       <button data-page="accueil" class="actif"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="10" rx="1.5"/><rect x="13" y="3" width="8" height="6" rx="1.5"/><rect x="13" y="11" width="8" height="10" rx="1.5"/><rect x="3" y="15" width="8" height="6" rx="1.5"/></svg><span>Tableau de bord</span></button>
       <div class="groupe-nav" data-groupe="jeux">
@@ -371,6 +372,7 @@
         <div id="r6-message" class="carte r6-message" hidden></div>
         <div id="r6-profil" class="carte r6-profil" hidden></div>
         <div id="r6-saisons" class="carte r6-saisons" hidden></div>
+        <div id="r6-duos" class="carte r6-duos" hidden></div>
         <div id="r6-historique" class="carte r6-historique" hidden></div>
       </div>
       <div id="r6-reglages" hidden>
@@ -580,6 +582,14 @@
         <h2>Assistant de départ</h2>
         <button id="btn-assistant">Relancer l'assistant</button>
       </div>
+      <div class="carte ligne-carte" id="carte-sauvegarde">
+        <div><h2>Sauvegarde de mes réglages</h2><p id="sauvegarde-etat" class="discret"></p></div>
+        <div class="boutons">
+          <button id="btn-sauvegarde-code" class="petit" hidden>Mon code</button>
+          <button id="btn-sauvegarde-restaurer" class="petit">Récupérer</button>
+          <label class="bascule" title="Sauvegarder automatiquement après chaque changement"><input type="checkbox" id="sauvegarde-actif" aria-label="Sauvegarde automatique"><span></span></label>
+        </div>
+      </div>
       <div class="carte ligne-carte">
         <h2>Partager mes réglages avec un pote</h2>
         <div class="boutons">
@@ -610,6 +620,14 @@
         <button id="assistant-retour">Retour</button>
         <button id="assistant-suivant" class="principal">Suivant</button>
       </div>
+    </div>
+  </div>
+  <div id="recherche" class="fenetre palette" hidden>
+    <div class="recherche-boite" role="dialog" aria-modal="true" aria-label="Rechercher">
+      <div class="recherche-champ"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>
+        <input id="recherche-texte" type="text" placeholder="Clips, DNS, résolution, Valorant…" autocomplete="off" spellcheck="false" aria-label="Rechercher">
+        <kbd>Échap</kbd></div>
+      <ul id="recherche-resultats" role="listbox"></ul>
     </div>
   </div>
   <div id="toast" role="status" hidden></div>

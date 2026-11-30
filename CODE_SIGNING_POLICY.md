@@ -43,6 +43,11 @@ The app only connects to the network for these user-visible features:
 - **Clip sharing** (off until the user sets it up): when the user clicks Share, the clip is copied to a folder the user chose
   (usually their own web server) and, only if the user entered a Discord webhook, a message with the clip title and link is posted
   to that webhook (`discord.com/api/webhooks/…`).
+- **Rainbow Six tracker** (off by default): when the user turns it on, the Ubisoft names and profile IDs of the players in the
+  user's Rainbow Six matches are sent to the FPS Cagoule stats server (`r6.lucas-chvnn.ch`), which returns their public ranks and stats.
+- **Settings backup** (off by default): when the user turns it on, the app's settings, game list and active optimizations are
+  encrypted on the PC (AES-256-GCM, key derived from a 16-character code that only the user has) and sent to `r6.lucas-chvnn.ch`.
+  The server only stores the encrypted text, under a hash of the code, and cannot read it. The code restores everything on another PC.
 - **Play button**: opens the game through its launcher (Steam, Epic, Ubisoft Connect, Riot Client) like a desktop shortcut.
   Switching Steam accounts only edits Steam's own local files (`loginusers.vdf`, auto-login registry value) on the user's PC.
 

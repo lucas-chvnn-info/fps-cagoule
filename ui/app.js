@@ -1225,6 +1225,7 @@ function optionsResolution(p) {
 async function sauverProfils() {
   await appel('profils_set', { profils });
   afficherProfils();
+  planifierSauvegarde();
 }
 
 /** Jeux installés qui ne sont pas encore dans la liste */
@@ -1284,6 +1285,7 @@ async function detecterJeuxAuto() {
 
 async function sauverReglages() {
   await appel('reglages_set', { reglages });
+  planifierSauvegarde();
 }
 
 function afficherReglages() {
@@ -1295,6 +1297,7 @@ function afficherReglages() {
   $('#tableau-r6').checked = reglages.tableau_r6;
   $('#tracker-r6').checked = reglages.tracker_r6;
   afficherUbisoft();
+  afficherSauvegarde();
   $('#maj-auto').checked = reglages.maj_auto;
   $('#couleurs-en-jeu').checked = reglages.couleurs_en_jeu;
   $('#priorite-basse').checked = reglages.priorite_basse;
@@ -4248,7 +4251,9 @@ const ETAPES_ASSISTANT = [
   {
     html: () => `<h2 id="assistant-titre">Bienvenue dans FPS Cagoule</h2>
       <p>3 étapes pour régler ton PC pour jouer.</p>
-      <p class="discret">Tout reste annulable.</p>`,
+      <p class="discret">Tout reste annulable.</p>
+      <button class="${codeSauvegardeLocal() ? 'principal' : 'discret-btn'} assistant-restaurer" id="assistant-restaurer">
+        ${codeSauvegardeLocal() ? 'Récupérer mes réglages sauvegardés' : 'J\'ai un code de sauvegarde'}</button>`,
   },
   {
     html: () => `<h2 id="assistant-titre">Jusqu'où on va ?</h2>
@@ -4343,6 +4348,9 @@ $('#assistant-etape').addEventListener('click', (e) => {
   const v = b.dataset.valeur;
   assistant[b.dataset.champ] = v === 'true' ? true : v === 'false' ? false : v;
   afficherAssistant();
+});
+$('#assistant-etape').addEventListener('click', (e) => {
+  if (e.target.closest('#assistant-restaurer')) restaurerSauvegarde({ assistant: true });
 });
 $('#assistant-etape').addEventListener('change', (e) => {
   if (e.target.dataset.champ) assistant[e.target.dataset.champ] = e.target.checked;
@@ -4504,6 +4512,7 @@ async function init() {
   else {
     setTimeout(montrerNouveautes, 2400);
     setTimeout(detecterJeuxAuto, 4000);
+    setTimeout(verifierSauvegarde, 6000);
   }
   // Première installation : les nouveautés de cette version ne sont pas montrées
   if (!reglages?.assistant_fait) montrerNouveautes();
@@ -4734,7 +4743,7 @@ async function afficherProfilR6() {
   const message = $('#r6-message'), profil = $('#r6-profil'), histo = $('#r6-historique');
   // Suivi R6 désactivé (par défaut) : un bouton pour tout activer
   if (!reglages.tracker_r6 && !reglages.tableau_r6 && !reglages.degats_fin_manche) {
-    profil.hidden = histo.hidden = $('#r6-saisons').hidden = true;
+    profil.hidden = histo.hidden = $('#r6-saisons').hidden = $('#r6-duos').hidden = true;
     message.hidden = false;
     message.innerHTML = `<div class="r6-active"><div><strong>Suivi Rainbow Six désactivé</strong>
       <small class="discret">Dégâts de fin de manche, tableau Ctrl+X, rangs et historique des joueurs.</small></div>
@@ -4749,7 +4758,7 @@ async function afficherProfilR6() {
     return;
   }
   if (!c) {
-    profil.hidden = histo.hidden = $('#r6-saisons').hidden = true;
+    profil.hidden = histo.hidden = $('#r6-saisons').hidden = $('#r6-duos').hidden = true;
     message.hidden = false;
     message.innerHTML = '<span class="discret">Joue une partie de Rainbow Six avec le Match Replay activé, ou cherche un joueur.</span>';
     return;
@@ -4806,6 +4815,7 @@ async function afficherProfilR6() {
       }).join('')}
       ${saisons.length < 2 ? '<p class="discret r6-note">L\'historique se remplit au fil des saisons : Ubisoft ne donne que la saison en cours, FPS Cagoule garde chaque saison vue.</p>' : ''}`;
   }
+  afficherDuosR6(c.moi, demande);
   // Historique local
   histo.hidden = !parties.length;
   if (!parties.length) return;
@@ -4830,6 +4840,455 @@ async function afficherProfilR6() {
   histo.innerHTML = `<h2>${c.moi ? 'Tes dernières parties' : 'Vos parties'}</h2>${parties.map(ligne).join('')}`;
 }
 
+// Tes coéquipiers réguliers : avec qui tu gagnes le plus (tous tes comptes)
+async function afficherDuosR6(moi, demande) {
+  const zone = $('#r6-duos');
+  if (!moi) return (zone.hidden = true);
+  const d = await invoke('r6_duos').catch(() => null);
+  if (demande !== r6.demande) return;
+  zone.hidden = !d?.duos.length;
+  if (zone.hidden) return;
+  const moyenne = d.jouees ? d.victoires / d.jouees : 0;
+  const ligne = (x, i) => {
+    const taux = x.victoires / x.jouees;
+    const ecart = Math.round(100 * (taux - moyenne));
+    const kd = x.morts ? (x.kills / x.morts).toFixed(2) : '';
+    return `<button class="r6-duo${i === 0 ? ' premier' : ''}" data-duo="${esc(x.profil)}" data-nom="${esc(x.pseudo)}"
+      title="${x.victoires} victoire${x.victoires > 1 ? 's' : ''} sur ${x.jouees} partie${x.jouees > 1 ? 's' : ''}${kd ? ` · ton KD avec lui : ${kd}` : ''}">
+      <span class="place">${i === 0 ? '♛' : i + 1}</span>
+      <span class="nom">${esc(x.pseudo)}<small>${x.parties} partie${x.parties > 1 ? 's' : ''} ensemble</small></span>
+      <span class="barre"><i style="width:${Math.round(100 * taux)}%"></i></span>
+      <span class="taux">${Math.round(100 * taux)} %</span>
+      <span class="ecart ${ecart > 0 ? 'plus' : ecart < 0 ? 'moins' : ''}">${ecart > 0 ? '+' : ''}${ecart} %</span>
+    </button>`;
+  };
+  zone.innerHTML = `<h2>Tes duos<small class="discret">${Math.round(100 * moyenne)} % de victoires en moyenne</small></h2>${d.duos.slice(0, 8).map(ligne).join('')}`;
+}
+
+$('#r6-duos').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-duo]');
+  if (b) choisirJoueurR6(b.dataset.duo, b.dataset.nom);
+});
+
 window.__TAURI__.event.listen('degats', () => {
   if ($('#page-r6').classList.contains('actif')) chargerR6();
+});
+
+
+/* ---------- Sauvegarde des réglages sur le serveur FPS Cagoule ----------
+   Réglages, jeux et optimisations actives, chiffrés ici (AES-GCM, clé tirée du code) : le serveur ne garde que
+   du texte illisible, rangé sous l'empreinte du code. Le code (16 caractères) permet de tout récupérer ailleurs. */
+const ALPHABET_CODE = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const sauvegarde = { minuteur: null, enCours: false, erreur: '' };
+
+const normaliserCode = (c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const codeValide = (c) => normaliserCode(c).length === 16 && [...normaliserCode(c)].every((x) => ALPHABET_CODE.includes(x));
+const formaterCode = (c) => normaliserCode(c).match(/.{1,4}/g)?.join('-') || '';
+
+function nouveauCode() {
+  const o = crypto.getRandomValues(new Uint8Array(16));
+  return formaterCode([...o].map((x) => ALPHABET_CODE[x & 31]).join(''));
+}
+
+// Le code est aussi gardé par l'interface : si config.json est perdu, on peut encore proposer de restaurer
+function codeSauvegardeLocal() {
+  try {
+    return localStorage.getItem('sauvegardeCode') || '';
+  } catch {
+    return '';
+  }
+}
+function memoriserLocal(cle, valeur) {
+  try {
+    if (valeur == null) localStorage.removeItem(cle);
+    else localStorage.setItem(cle, String(valeur));
+  } catch {}
+}
+
+const enBase64 = (o) => {
+  let t = '';
+  for (let i = 0; i < o.length; i += 0x8000) t += String.fromCharCode(...o.subarray(i, i + 0x8000));
+  return btoa(t);
+};
+const depuisBase64 = (b) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0));
+const enHex = (buf) => [...new Uint8Array(buf)].map((x) => x.toString(16).padStart(2, '0')).join('');
+
+async function clesSauvegarde(code) {
+  const n = normaliserCode(code), te = new TextEncoder();
+  const id = enHex(await crypto.subtle.digest('SHA-256', te.encode('fps-cagoule/sauvegarde/id/' + n)));
+  const base = await crypto.subtle.importKey('raw', te.encode(n), 'PBKDF2', false, ['deriveKey']);
+  const cle = await crypto.subtle.deriveKey(
+    { name: 'PBKDF2', salt: te.encode('fps-cagoule/sauvegarde/cle'), iterations: 200000, hash: 'SHA-256' },
+    base,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt']
+  );
+  return { id, cle };
+}
+
+async function chiffrer(cle, texte) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, cle, new TextEncoder().encode(texte)));
+  const tout = new Uint8Array(12 + c.length);
+  tout.set(iv);
+  tout.set(c, 12);
+  return enBase64(tout);
+}
+
+async function dechiffrer(cle, b64) {
+  const o = depuisBase64(b64);
+  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: o.slice(0, 12) }, cle, o.slice(12)));
+}
+
+async function contenuSauvegarde() {
+  if (!tweaks.length) tweaks = await invoke('tweaks_liste').catch(() => []);
+  return {
+    v: 1,
+    reglages: { ...reglages, sauvegarde_code: null },
+    profils: await invoke('profils_get'),
+    tweaks: tweaks.filter((t) => t.actif && t.niveau !== 'risque').map((t) => t.id).sort(),
+  };
+}
+
+/** Après chaque changement : sauvegarde 15 s plus tard (une seule pour une rafale de clics) */
+function planifierSauvegarde() {
+  if (!reglages?.sauvegarde_code || !reglages.assistant_fait) return;
+  clearTimeout(sauvegarde.minuteur);
+  sauvegarde.minuteur = setTimeout(() => sauvegarderMaintenant(), 15000);
+}
+
+async function sauvegarderMaintenant(forcer = false) {
+  const code = reglages?.sauvegarde_code;
+  if (!code || sauvegarde.enCours) return;
+  sauvegarde.enCours = true;
+  try {
+    const contenu = await contenuSauvegarde();
+    const texte = JSON.stringify(contenu);
+    const empreinte = enHex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(normaliserCode(code) + texte)));
+    let derniere = '';
+    try {
+      derniere = localStorage.getItem('sauvegardeEmpreinte') || '';
+    } catch {}
+    if (forcer || empreinte !== derniere) {
+      const { id, cle } = await clesSauvegarde(code);
+      await invoke('sauvegarde_envoyer', { id, donnees: await chiffrer(cle, JSON.stringify({ ...contenu, date: Date.now(), version: etat?.version })) });
+      memoriserLocal('sauvegardeEmpreinte', empreinte);
+    }
+    memoriserLocal('sauvegardeDate', Date.now());
+    sauvegarde.erreur = '';
+  } catch (err) {
+    sauvegarde.erreur = String(err);
+  } finally {
+    sauvegarde.enCours = false;
+    afficherSauvegarde();
+  }
+}
+
+function depuisQuand(ms) {
+  const m = Math.round((Date.now() - ms) / 60000);
+  if (m < 1) return 'à l\'instant';
+  if (m < 60) return `il y a ${m} min`;
+  if (m < 48 * 60) return `il y a ${Math.round(m / 60)} h`;
+  return `il y a ${Math.round(m / 1440)} jours`;
+}
+
+function afficherSauvegarde() {
+  if (!reglages) return;
+  const actif = !!reglages.sauvegarde_code;
+  $('#sauvegarde-actif').checked = actif;
+  $('#btn-sauvegarde-code').hidden = !actif;
+  let date = 0;
+  try {
+    date = Number(localStorage.getItem('sauvegardeDate')) || 0;
+  } catch {}
+  $('#sauvegarde-etat').textContent = !actif
+    ? 'Réglages, jeux et optimisations gardés sur le serveur FPS Cagoule, chiffrés : lisibles seulement avec ton code.'
+    : sauvegarde.erreur
+      ? `Pas sauvegardé : ${sauvegarde.erreur}`
+      : date
+        ? `Sauvegardé ${depuisQuand(date)} · chiffré avec ton code`
+        : 'Première sauvegarde en cours…';
+  $('#sauvegarde-etat').classList.toggle('alerte-texte', actif && !!sauvegarde.erreur);
+}
+
+$('#sauvegarde-actif').addEventListener('change', async (e) => {
+  if (e.target.checked) {
+    if (!crypto?.subtle) {
+      e.target.checked = false;
+      return toast('Chiffrement indisponible sur ce PC.');
+    }
+    reglages.sauvegarde_code = codeSauvegardeLocal() || nouveauCode();
+    memoriserLocal('sauvegardeCode', reglages.sauvegarde_code);
+    await appel('reglages_set', { reglages });
+    afficherSauvegarde();
+    sauvegarderMaintenant(true);
+    montrerCodeSauvegarde();
+  } else {
+    reglages.sauvegarde_code = null;
+    memoriserLocal('sauvegardeCode', null);
+    memoriserLocal('sauvegardeDate', null);
+    memoriserLocal('sauvegardeEmpreinte', null);
+    await appel('reglages_set', { reglages });
+    afficherSauvegarde();
+  }
+});
+
+async function montrerCodeSauvegarde() {
+  const code = reglages.sauvegarde_code;
+  const copier = () => navigator.clipboard.writeText(code).then(() => true, () => false);
+  const copie = await copier();
+  const encore = await confirmer(
+    'Ton code de sauvegarde',
+    `<div class="code-sauvegarde">${esc(code)}</div>
+     <p class="discret">${copie ? 'Copié. ' : ''}Garde-le bien (Discord, notes…) : sur un autre PC, il récupère tes réglages, tes jeux et tes optimisations.</p>`,
+    'Copier',
+    { non: 'Fermer' }
+  );
+  if (encore && (await copier())) toast('Code copié');
+}
+$('#btn-sauvegarde-code').addEventListener('click', montrerCodeSauvegarde);
+$('#btn-sauvegarde-restaurer').addEventListener('click', () => restaurerSauvegarde());
+
+/** Cherche les sauvegardes d'un code, en fait choisir une et l'applique */
+async function restaurerSauvegarde({ assistant: depuisAssistant = false, code = '' } = {}) {
+  if (!crypto?.subtle) return toast('Chiffrement indisponible sur ce PC.');
+  code = code || reglages?.sauvegarde_code || codeSauvegardeLocal();
+  const assistantOuvert = !$('#assistant').hidden;
+  if (assistantOuvert) $('#assistant').hidden = true;
+  try {
+    const ok = await confirmer(
+      'Récupérer mes réglages',
+      `<p>Ton code de sauvegarde :</p><input id="code-restaurer" class="code-sauvegarde-champ" value="${esc(code)}" placeholder="XXXX-XXXX-XXXX-XXXX" spellcheck="false" autocomplete="off">`,
+      'Chercher'
+    );
+    if (!ok) return;
+    code = formaterCode($('#code-restaurer').value);
+    if (!codeValide(code)) return toast('Code incomplet : 16 lettres et chiffres.');
+    toast('Recherche de ta sauvegarde…');
+    const { id, cle } = await clesSauvegarde(code);
+    const r = await invoke('sauvegarde_lire', { id });
+    const versions = [];
+    for (const v of r?.versions || []) {
+      try {
+        versions.push({ quand: v.quand, d: JSON.parse(await dechiffrer(cle, v.donnees)) });
+      } catch {}
+    }
+    if (!versions.length) return toast('Aucune sauvegarde pour ce code.', 6000);
+    const date = (ms) => new Date(ms).toLocaleString('fr-CH', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+    const choix = await confirmer(
+      'Quelle sauvegarde ?',
+      `<div class="choix-sauvegardes">${versions
+        .map(
+          (v, i) => `<label class="choix-sauvegarde"><input type="radio" name="version-sauvegarde" value="${i}" ${i === 0 ? 'checked' : ''}>
+          <span><strong>${date(v.quand)}</strong><small class="discret">${v.d.profils?.length || 0} jeux · ${v.d.tweaks?.length || 0} optimisations</small></span></label>`
+        )
+        .join('')}</div>`,
+      'Restaurer'
+    );
+    if (!choix) return;
+    const d = versions[Number(document.querySelector('input[name="version-sauvegarde"]:checked')?.value) || 0].d;
+    // Réglages et jeux
+    Object.assign(reglages, d.reglages || {}, { sauvegarde_code: code, assistant_fait: depuisAssistant ? false : true });
+    memoriserLocal('sauvegardeCode', code);
+    await appel('reglages_set', { reglages });
+    if (Array.isArray(d.profils) && d.profils.length) {
+      profils = d.profils;
+      await appel('profils_set', { profils });
+      afficherProfils();
+    }
+    afficherReglages();
+    appliquerMode();
+    toast('Réglages récupérés');
+    // Optimisations : celles qui ne sont pas encore actives ici (jamais les risquées)
+    if (!tweaks.length) tweaks = await invoke('tweaks_liste').catch(() => []);
+    const ids = (d.tweaks || []).filter((x) => tweaks.some((t) => t.id === x && t.disponible && !t.actif && t.niveau !== 'risque'));
+    if (ids.length && !depuisAssistant) {
+      const oui = await confirmer('Tes optimisations', `<p>${ids.length} optimisation${ids.length > 1 ? 's' : ''} de ta sauvegarde ${ids.length > 1 ? 'ne sont' : 'n\'est'} pas active${ids.length > 1 ? 's' : ''} sur ce PC.</p>`, 'Les activer', { non: 'Plus tard' });
+      if (oui) await appliquerTweaks(ids);
+    }
+  } catch (err) {
+    toast(String(err), 7000);
+  } finally {
+    if (assistantOuvert) $('#assistant').hidden = false;
+  }
+}
+
+/** Au démarrage : réglages perdus (code connu de l'interface mais plus dans config.json), ou sauvegarde du jour */
+async function verifierSauvegarde() {
+  const local = codeSauvegardeLocal();
+  if (!reglages.sauvegarde_code && local) {
+    const oui = await confirmer('Réglages perdus ?', '<p>Tes réglages ont été remis à zéro. Les récupérer depuis ta sauvegarde ?</p>', 'Récupérer', { non: 'Non merci' });
+    if (oui) return restaurerSauvegarde({ code: local });
+    memoriserLocal('sauvegardeCode', null);
+    return;
+  }
+  if (!reglages.sauvegarde_code) return;
+  if (!local) memoriserLocal('sauvegardeCode', reglages.sauvegarde_code);
+  let date = 0;
+  try {
+    date = Number(localStorage.getItem('sauvegardeDate')) || 0;
+  } catch {}
+  // Les optimisations changent aussi ailleurs que dans les réglages : un contrôle par jour
+  if (Date.now() - date > 24 * 3600e3) sauvegarderMaintenant();
+}
+
+
+/* ---------- Recherche rapide (Ctrl+K) : pages, réglages, optimisations, jeux ---------- */
+const sansAccents = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+// Mots qu'on tape souvent et qui ne sont pas dans les titres
+const MOTS_PAGES = {
+  accueil: 'score analyse tableau bord',
+  jeux: 'boost profil priorite resolution etire lancer',
+  r6: 'rainbow six siege tracker rang ranked kd duo stats.cc ctrl+x degats',
+  clips: 'video enregistrer medal replay montage partage discord touche f8',
+  fps: 'statistiques fps 1% low courbe sessions',
+  optimisations: 'tweaks reglages windows boost',
+  nettoyage: 'nettoyer fichiers temporaires desinstaller programmes espace disque',
+  pilotes: 'drivers nvidia amd mise a jour',
+  analyse: 'tests ping souris memoire ram bios dns',
+  benchmark: 'performances score cpu gpu disque',
+  ecrans: 'resolution hz frequence ecran couleurs vibrance gamma 4:3 etire',
+  oc: 'overclocking overclock carte graphique gpu frequence memoire',
+  reglages: 'parametres options sauvegarde code partager mise a jour demarrage windows',
+};
+// Index des éléments fixes de l'interface, pris avant que les listes dynamiques ne se remplissent
+const indexFixe = [];
+document.querySelectorAll('.page').forEach((page) => {
+  const id = page.id.replace('page-', '');
+  page.querySelectorAll('h2, h3, label.bascule').forEach((el) => {
+    if (el.closest('#r6-profil, #r6-saisons, #r6-historique, #r6-duos, #r6-resultats')) return;
+    const titre = (el.matches('label') ? el.textContent : el.childNodes[0]?.textContent || el.textContent).replace(/\s+/g, ' ').trim();
+    if (titre.length < 3 || titre.length > 70) return;
+    indexFixe.push({ titre, page: id, el });
+  });
+});
+
+function nomPage(id) {
+  const b = document.querySelector(`nav button[data-page="${id}"] span`);
+  return b ? b.textContent : id === 'reglages' ? 'Réglages' : id;
+}
+
+function entreesRecherche() {
+  const pages = [...document.querySelectorAll('button[data-page]')]
+    .filter((b) => getComputedStyle(b).display !== 'none' || b.id === 'btn-coin-reglages')
+    .map((b) => ({ titre: nomPage(b.dataset.page), sous: 'Page', page: b.dataset.page, mots: MOTS_PAGES[b.dataset.page] || '', poids: 3 }));
+  const fixes = indexFixe.map((x) => ({ ...x, sous: nomPage(x.page), poids: 2 }));
+  const opti = tweaks
+    .filter((t) => t.disponible)
+    .map((t) => ({ titre: t.titre, sous: ['Optimisations', (CATEGORIES_OPTI.find(([c]) => c === t.categorie) || [])[1]].filter(Boolean).join(' · '), page: 'optimisations', tweak: t, mots: t.description, poids: 1 }));
+  const jeux = profils.map((p) => ({ titre: p.nom, sous: 'Mes jeux', page: 'jeux', jeu: p.nom, poids: 1 }));
+  return [...pages, ...fixes, ...opti, ...jeux];
+}
+
+const recherche = { resultats: [], choisi: 0 };
+
+function chercherDans(texte) {
+  const mots = sansAccents(texte).split(/\s+/).filter(Boolean);
+  if (!mots.length) return entreesRecherche().filter((e) => e.sous === 'Page');
+  const vus = new Set();
+  return entreesRecherche()
+    .map((e) => {
+      const titre = sansAccents(e.titre), tout = `${titre} ${sansAccents(e.sous)} ${sansAccents(e.mots)}`;
+      if (!mots.every((m) => tout.includes(m))) return null;
+      // Le titre compte plus que les mots-clés ; le début du titre plus que le reste
+      const score = e.poids + mots.reduce((s, m) => s + (titre.startsWith(m) ? 4 : titre.includes(m) ? 2 : sansAccents(e.mots).startsWith(m) ? 1 : 0), 0);
+      return { ...e, score };
+    })
+    .filter((e) => e && !vus.has(e.titre + e.sous) && vus.add(e.titre + e.sous))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 9);
+}
+
+function afficherRecherche() {
+  recherche.resultats = chercherDans($('#recherche-texte').value);
+  recherche.choisi = Math.min(recherche.choisi, Math.max(0, recherche.resultats.length - 1));
+  $('#recherche-resultats').innerHTML = recherche.resultats.length
+    ? recherche.resultats
+        .map((r, i) => {
+          const icone = document.querySelector(`nav button[data-page="${r.page}"] svg, #btn-coin-reglages[data-page="${r.page}"] svg`)?.outerHTML || '';
+          return `<li role="option" data-i="${i}" class="${i === recherche.choisi ? 'actif' : ''}" aria-selected="${i === recherche.choisi}">
+          <span class="recherche-icone">${icone}</span><span class="recherche-titre">${esc(r.titre)}</span><small>${esc(r.sous)}</small></li>`;
+        })
+        .join('')
+    : '<li class="vide">Rien trouvé</li>';
+}
+
+function ouvrirRecherche() {
+  if (!$('#fenetre').hidden || !$('#assistant').hidden) return;
+  $('#recherche').hidden = false;
+  $('#recherche-texte').value = '';
+  recherche.choisi = 0;
+  afficherRecherche();
+  $('#recherche-texte').focus();
+  // Les optimisations ne sont chargées qu'en ouvrant leur page : on les charge pour la recherche
+  if (!tweaks.length)
+    invoke('tweaks_liste')
+      .then((t) => {
+        tweaks = t;
+        if (!$('#recherche').hidden) afficherRecherche();
+      })
+      .catch(() => {});
+}
+const fermerRecherche = () => ($('#recherche').hidden = true);
+
+/** Va au résultat : sa page, son onglet, puis le fait clignoter */
+async function allerAuResultat(r) {
+  fermerRecherche();
+  if (!r) return;
+  allerA(r.page);
+  let el = r.el;
+  if (r.tweak) {
+    choisirCategorie(r.tweak.categorie);
+    await chargerTweaks().catch(() => {});
+    el = document.querySelector(`.tweak[data-id="${CSS.escape(r.tweak.id)}"]`);
+  }
+  if (r.jeu) {
+    await new Promise((ok) => setTimeout(ok, 300));
+    el = document.querySelector(`#grille-jeux .tuile-jeu[data-i="${profils.findIndex((p) => p.nom === r.jeu)}"], #page-jeux .tuile-jeu[data-i="${profils.findIndex((p) => p.nom === r.jeu)}"]`);
+    const plie = el?.closest('details');
+    if (plie) plie.open = true;
+  }
+  if (!el) return;
+  if (el.closest('#r6-reglages')) document.querySelector('[data-onglet-r6="reglages"]').click();
+  if (el.closest('#r6-tracker')) document.querySelector('[data-onglet-r6="tracker"]').click();
+  if (el.closest('#clips-corps') && $('#clips-corps').hidden) ouvrirReglagesClips(true);
+  requestAnimationFrame(() => {
+    const cible = el.closest('.tweak, .tuile-jeu, label.bascule') || el.closest('.carte') || el;
+    cible.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    cible.classList.remove('trouve');
+    void cible.offsetWidth;
+    cible.classList.add('trouve');
+    setTimeout(() => cible.classList.remove('trouve'), 2200);
+  });
+}
+
+$('#btn-recherche').addEventListener('click', ouvrirRecherche);
+$('#recherche').addEventListener('click', (e) => {
+  if (e.target.id === 'recherche') return fermerRecherche();
+  const li = e.target.closest('li[data-i]');
+  if (li) allerAuResultat(recherche.resultats[Number(li.dataset.i)]);
+});
+$('#recherche-texte').addEventListener('input', () => {
+  recherche.choisi = 0;
+  afficherRecherche();
+});
+$('#recherche-texte').addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    const n = recherche.resultats.length;
+    if (n) recherche.choisi = (recherche.choisi + (e.key === 'ArrowDown' ? 1 : n - 1)) % n;
+    afficherRecherche();
+    document.querySelector('#recherche-resultats li.actif')?.scrollIntoView({ block: 'nearest' });
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    allerAuResultat(recherche.resultats[recherche.choisi]);
+  } else if (e.key === 'Escape') fermerRecherche();
+});
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    if ($('#recherche').hidden) ouvrirRecherche();
+    else fermerRecherche();
+  }
 });
