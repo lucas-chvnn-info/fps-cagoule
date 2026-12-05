@@ -182,6 +182,31 @@ pub fn lancer(app: AppHandle) {
         .expect("fil de surveillance");
 }
 
+/// Hors des parties, toutes les 5 min : clips gardés sur le PC pendant une panne du serveur, envoyés s'il répond
+fn envoyer_clips_en_attente(app: &AppHandle, etat: &Etat) {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static EN_COURS: AtomicBool = AtomicBool::new(false);
+    static DERNIER: Mutex<Option<Instant>> = Mutex::new(None);
+    {
+        let mut d = DERNIER.lock().unwrap();
+        if d.is_some_and(|t| t.elapsed() < Duration::from_secs(300)) || !crate::clips::a_des_clips_en_attente(&etat.stock) {
+            return;
+        }
+        *d = Some(Instant::now());
+    }
+    if EN_COURS.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let app = app.clone();
+    thread::spawn(move || {
+        let etat = app.state::<Arc<Etat>>();
+        if crate::clips::envoyer_en_attente(&etat.stock) > 0 {
+            let _ = app.emit("clips_miniatures", ());
+        }
+        EN_COURS.store(false, Ordering::SeqCst);
+    });
+}
+
 /// Renvoie vrai si un jeu est en cours.
 fn verifier(app: &AppHandle) -> bool {
     let etat = app.state::<Arc<Etat>>();
@@ -203,6 +228,7 @@ fn verifier(app: &AppHandle) -> bool {
             true
         }
         None => {
+            envoyer_clips_en_attente(app, &etat);
             let (profils, reglages) = {
                 let d = etat.stock.donnees.lock().unwrap();
                 (d.profils.clone(), d.reglages.clone())

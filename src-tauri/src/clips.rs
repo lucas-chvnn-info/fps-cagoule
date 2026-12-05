@@ -874,7 +874,9 @@ pub fn sauver(stock: &Stockage, dossier_tampon: &Path, jeu: &str, secondes: u32,
     }
     // Dossier choisi (serveur…) ; s'il est injoignable, le clip reste sur le PC
     let mut dossier_jeu = dossier_clips(stock).join(nom_fichier(jeu));
+    let mut sur_le_pc = false;
     if fs::create_dir_all(&dossier_jeu).is_err() {
+        sur_le_pc = true;
         dossier_jeu = dossier_defaut().join(nom_fichier(jeu));
         fs::create_dir_all(&dossier_jeu).map_err(|e| e.to_string())?;
     }
@@ -942,7 +944,124 @@ pub fn sauver(stock: &Stockage, dossier_tampon: &Path, jeu: &str, secondes: u32,
         return Err("l'image du jeu n'a pas été capturée (la capture redémarre, réessaie dans quelques secondes)".into());
     }
     miniature(stock, &sortie);
+    if sur_le_pc {
+        mettre_en_attente(stock, &sortie);
+    }
     Ok((sortie, if duree > 0.0 { duree } else { secondes as f64 }))
+}
+
+// --- Clips restés sur le PC (serveur injoignable au moment du clip) ---
+
+fn fichier_attente(stock: &Stockage) -> PathBuf {
+    stock.dossier().join("clips-en-attente.json")
+}
+
+fn lire_attente(stock: &Stockage) -> Vec<PathBuf> {
+    fs::read_to_string(fichier_attente(stock)).ok().and_then(|t| serde_json::from_str::<Vec<PathBuf>>(&t).ok()).unwrap_or_default()
+}
+
+fn ecrire_attente(stock: &Stockage, l: &[PathBuf]) {
+    let f = fichier_attente(stock);
+    if l.is_empty() {
+        let _ = fs::remove_file(f);
+    } else if let Ok(t) = serde_json::to_string(l) {
+        let _ = fs::write(f, t);
+    }
+}
+
+pub fn a_des_clips_en_attente(stock: &Stockage) -> bool {
+    fichier_attente(stock).is_file()
+}
+
+fn mettre_en_attente(stock: &Stockage, clip: &Path) {
+    let mut l = lire_attente(stock);
+    if !l.iter().any(|x| x == clip) {
+        l.push(clip.to_path_buf());
+    }
+    ecrire_attente(stock, &l);
+    noter(stock, &format!("Serveur injoignable : clip gardé sur le PC, envoyé dès que le serveur répond ({})", clip.display()));
+}
+
+/// Clips de Vidéos\FPS Cagoule alors qu'un autre dossier (serveur) est choisi : (nombre, octets)
+pub fn locaux(stock: &Stockage) -> (usize, u64) {
+    let defaut = dossier_defaut();
+    if dossier_clips(stock) == defaut {
+        return (0, 0);
+    }
+    let l = videos(&defaut);
+    (l.len(), l.iter().filter_map(|(p, _)| fs::metadata(p).ok()).map(|m| m.len()).sum())
+}
+
+/// Déplace des clips de Vidéos\FPS Cagoule vers le dossier choisi, avec leurs repères et leur miniature.
+/// Copie, vérifie la taille, puis supprime l'original. Renvoie le nombre de clips déplacés.
+fn deplacer_vers_dossier(stock: &Stockage, clips: &[PathBuf]) -> Result<usize, String> {
+    let defaut = dossier_defaut();
+    let cible = dossier_clips(stock);
+    if cible == defaut {
+        return Ok(0);
+    }
+    if !accessible(&cible) {
+        return Err("Le dossier des clips (serveur) est injoignable pour l'instant.".into());
+    }
+    let mut n = 0;
+    for clip in clips {
+        if !clip.is_file() {
+            continue;
+        }
+        // Même sous-dossier (le jeu) que dans Vidéos\FPS Cagoule
+        let relatif = clip.parent().and_then(|p| p.strip_prefix(&defaut).ok()).map(Path::to_path_buf).unwrap_or_default();
+        let dossier = cible.join(relatif);
+        if fs::create_dir_all(&dossier).is_err() {
+            continue;
+        }
+        let nom = clip.file_stem().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        let mut sortie = dossier.join(format!("{nom}.mp4"));
+        let mut k = 2;
+        while sortie.exists() {
+            sortie = dossier.join(format!("{nom} ({k}).mp4"));
+            k += 1;
+        }
+        let taille = fs::metadata(clip).map(|m| m.len()).unwrap_or(0);
+        if fs::copy(clip, &sortie).ok() != Some(taille) {
+            let _ = fs::remove_file(&sortie);
+            continue;
+        }
+        // Repères et miniature : rangés par chemin du clip, ils suivent le nouveau chemin
+        let _ = fs::rename(fichier_marqueurs(stock, clip), fichier_marqueurs(stock, &sortie));
+        let _ = fs::rename(miniatures(stock).join(cle_miniature(clip)), miniatures(stock).join(cle_miniature(&sortie)));
+        let voisins = marqueurs_voisins(clip);
+        if voisins.is_file() {
+            let _ = fs::create_dir_all(marqueurs_voisins(&sortie).parent().unwrap());
+            let _ = fs::copy(&voisins, marqueurs_voisins(&sortie)).map(|_| fs::remove_file(&voisins));
+        }
+        let _ = fs::remove_file(clip);
+        noter(stock, &format!("Clip resté sur le PC envoyé sur le serveur : {}", sortie.display()));
+        n += 1;
+    }
+    Ok(n)
+}
+
+/// Clips gardés sur le PC pendant une panne du serveur : envoyés dès qu'il répond (appelé hors des parties)
+pub fn envoyer_en_attente(stock: &Stockage) -> usize {
+    let l = lire_attente(stock);
+    if l.is_empty() {
+        return 0;
+    }
+    match deplacer_vers_dossier(stock, &l) {
+        Ok(n) => {
+            ecrire_attente(stock, &l.into_iter().filter(|p| p.is_file()).collect::<Vec<_>>());
+            n
+        }
+        Err(_) => 0,
+    }
+}
+
+/// Tous les clips de Vidéos\FPS Cagoule vers le dossier choisi (bouton de Réglages → Clips)
+pub fn envoyer_locaux(stock: &Stockage) -> Result<usize, String> {
+    let l: Vec<PathBuf> = videos(&dossier_defaut()).into_iter().map(|(p, _)| p).collect();
+    let n = deplacer_vers_dossier(stock, &l)?;
+    ecrire_attente(stock, &lire_attente(stock).into_iter().filter(|p| p.is_file()).collect::<Vec<_>>());
+    Ok(n)
 }
 
 /// Chemin sous sa forme courante : « \\?\C:\… » (chemin canonique de Windows) → « C:\… », « \\?\UNC\serveur\… » → « \\serveur\… »

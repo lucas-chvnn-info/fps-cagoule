@@ -2903,10 +2903,33 @@ async function chargerClips() {
   afficherClips();
 }
 
+// Clips restés sur le PC (serveur injoignable au moment du clip) : bouton pour les envoyer
+async function afficherClipsLocaux() {
+  const [n, octets] = await invoke('clips_locaux').catch(() => [0, 0]);
+  $('#clips-locaux').hidden = !n;
+  if (n) $('#clips-locaux-texte').textContent = `${n} clip${n > 1 ? 's' : ''} resté${n > 1 ? 's' : ''} sur ce PC (${taillePetite(octets)})`;
+}
+
+$('#btn-clips-envoyer').addEventListener('click', async (e) => {
+  e.target.classList.add('chargement');
+  e.target.disabled = true;
+  try {
+    const n = await invoke('clips_envoyer_locaux');
+    toast(n ? `${n} clip${n > 1 ? 's' : ''} envoyé${n > 1 ? 's' : ''} sur le serveur` : 'Aucun clip envoyé');
+  } catch (err) {
+    toast(String(err), 7000);
+  } finally {
+    e.target.classList.remove('chargement');
+    e.target.disabled = false;
+    chargerClips();
+  }
+});
+
 const taillePetite = (o) => (o >= Go ? `${(o / Go).toFixed(1).replace('.', ',')} Go` : `${Math.max(1, Math.round(o / 1024 ** 2))} Mo`);
 
 function afficherClips() {
   if (!reglages) return;
+  afficherClipsLocaux();
   const touche = reglages.clips_touche?.nom || 'F8';
   $('#clips-actif').checked = reglages.clips;
   $('#clips-touche').textContent = touche;

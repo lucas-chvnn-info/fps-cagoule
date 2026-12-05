@@ -856,6 +856,21 @@ fn clips_regler(app: AppHandle, actif: bool, duree_s: u32, touche: config::Touch
     Ok(())
 }
 
+/// Clips restés dans Vidéos\\FPS Cagoule alors qu'un dossier serveur est choisi : (nombre, octets)
+#[tauri::command(async)]
+fn clips_locaux(app: AppHandle) -> (usize, u64) {
+    clips::locaux(&etat(&app).stock)
+}
+
+/// Envoie ces clips dans le dossier choisi (serveur) ; renvoie le nombre de clips envoyés
+#[tauri::command(async)]
+fn clips_envoyer_locaux(app: AppHandle) -> Res<usize> {
+    if etat(&app).session.lock().unwrap().is_some() {
+        return Err("Pas pendant une partie : réessaie après.".into());
+    }
+    clips::envoyer_locaux(&etat(&app).stock)
+}
+
 #[tauri::command(async)]
 fn clips_liste(app: AppHandle) -> Vec<clips::Clip> {
     let app2 = app.clone();
@@ -1204,6 +1219,8 @@ fn main() {
             clips_installer,
             clips_regler,
             clips_liste,
+            clips_locaux,
+            clips_envoyer_locaux,
             clips_ouvrir,
             clips_supprimer,
             clips_parcourir,
