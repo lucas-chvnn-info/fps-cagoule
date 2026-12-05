@@ -1104,7 +1104,8 @@ main { position: relative; }
 }
 .clip-visuel::after { display: none; }
 /* Le survol des boutons change leur fond : la miniature doit rester cadrée (sinon elle s'affiche en taille réelle, en haut à gauche) */
-.clips-grille .clip-visuel.clip-visuel:hover:not(:disabled) { box-shadow: none; background-color: #10131b; background-size: cover; background-position: center; }
+.clip-visuel.clip-visuel:hover:not(:disabled) { box-shadow: none; background-color: #10131b; background-size: cover; background-position: center; background-repeat: no-repeat; }
+.tb-clip.tb-clip:hover:not(:disabled), .tb-jeu.tb-jeu:hover:not(:disabled) { background-color: var(--fond); background-size: cover; background-position: center; background-repeat: no-repeat; }
 .clip-lecture {
   width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
   background: rgba(47, 111, 237, .85); box-shadow: 0 0 24px rgba(47, 111, 237, .7); opacity: 0; transform: scale(.7); transition: opacity .2s, transform .25s cubic-bezier(.2, 1.4, .4, 1);
