@@ -4513,6 +4513,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.31.1': [
+    { icone: 'clips', titre: 'Le bon opérateur', texte: 'Tu changes d\'opérateur pendant la préparation ? Tes clips portent enfin le bon nom.' },
+  ],
   '0.31.0': [
     { icone: 'reglages', titre: 'Tous les réglages au même endroit', texte: 'La roue dentée en haut à droite : Général, En jeu, Clips, Rainbow Six et Sauvegarde.' },
     { icone: 'recherche', titre: 'Ctrl+K', texte: 'Tape « dns », « clips auto » ou le nom d\'un jeu : l\'app t\'y emmène.' },
