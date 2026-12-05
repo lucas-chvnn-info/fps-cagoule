@@ -4570,6 +4570,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.31.3': [
+    { icone: 'clips', titre: 'Tes clips favoris', texte: 'Un cœur sur chaque clip, et le filtre « Favoris » pour retrouver tes meilleurs moments.' },
+  ],
   '0.31.2': [
     { icone: 'dossier', titre: 'Plus de clips perdus sur le PC', texte: 'Serveur en panne ? Tes clips attendent sur le PC et partent sur le serveur dès qu\'il revient. Les anciens : Réglages → Clips → Envoyer sur le serveur.' },
   ],
