@@ -566,15 +566,37 @@ fn lire_joueur(c: &mut Curseur, m: &mut Manche, rang: usize, profils: bool) -> O
     Some(())
 }
 
-/// Attaquant qui change d'opérateur pendant la préparation
+/// Attaquant qui change d'opérateur pendant la préparation.
+/// Le joueur est repéré par son identifiant d'interface, 410 octets après l'opérateur (402 avant).
+/// Cet identifiant peut être partagé par un attaquant et un défenseur : on garde celui du même camp que l'opérateur.
 fn lire_changement(c: &mut Curseur, m: &mut Manche) -> Option<()> {
     let op = c.u64()?;
-    c.sauter(402)?;
-    let id_ui = c.u64()?;
-    if let Some(j) = m.joueurs.iter_mut().find(|j| j.id_ui == id_ui && id_ui != 0) {
-        j.operateur_id = op;
+    if op == 0 {
+        return None;
     }
-    Some(())
+    let debut = c.pos;
+    let camp = |id: u64| OPERATEURS.iter().find(|(i, _, _)| *i == id).and_then(|(_, _, a)| *a);
+    for saut in [410, 402] {
+        c.pos = debut;
+        c.sauter(saut)?;
+        let id_ui = c.u64()?;
+        if id_ui == 0 {
+            continue;
+        }
+        let candidats: Vec<usize> = (0..m.joueurs.len()).filter(|&i| m.joueurs[i].id_ui == id_ui).collect();
+        let choisi = match (candidats.len(), camp(op)) {
+            (0, _) => continue,
+            (1, _) => candidats[0],
+            (_, Some(a)) => match candidats.iter().find(|&&i| camp(m.joueurs[i].operateur_id) == Some(a)) {
+                Some(&i) => i,
+                None => continue,
+            },
+            _ => continue,
+        };
+        m.joueurs[choisi].operateur_id = op;
+        return Some(());
+    }
+    None
 }
 
 fn lire_kill(c: &mut Curseur, m: &mut Manche, chrono: u32, ecoule: u32) -> Option<()> {
