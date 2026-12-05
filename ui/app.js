@@ -4536,6 +4536,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.31.2': [
+    { icone: 'dossier', titre: 'Plus de clips perdus sur le PC', texte: 'Serveur en panne ? Tes clips attendent sur le PC et partent sur le serveur dès qu\'il revient. Les anciens : Réglages → Clips → Envoyer sur le serveur.' },
+  ],
   '0.31.1': [
     { icone: 'clips', titre: 'Le bon opérateur', texte: 'Tu changes d\'opérateur pendant la préparation ? Tes clips portent enfin le bon nom.' },
   ],
