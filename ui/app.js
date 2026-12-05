@@ -2978,6 +2978,7 @@ function afficherClips() {
   const filtres = (c) => {
     const d = detailsClip(c);
     return (
+      (!vueClips.favoris || c.favori) &&
       (!vueClips.filtre || genreClip(c) === vueClips.filtre) &&
       (!vueClips.carte || d.carte === vueClips.carte) &&
       (!vueClips.operateur || d.operateur === vueClips.operateur) &&
@@ -2985,18 +2986,20 @@ function afficherClips() {
     );
   };
   document.querySelectorAll('#clips-filtres button').forEach((b) => b.classList.toggle('actif', b.dataset.filtre === vueClips.filtre));
+  $('#clips-favoris').classList.toggle('actif', vueClips.favoris);
+  $('#clips-favoris').setAttribute('aria-pressed', String(vueClips.favoris));
   remplirMenus(clipsListe.filter((c) => !vueClips.jeu || c.jeu === vueClips.jeu));
   // Accueil de la galerie : un dossier par jeu (sauf pendant une recherche ou un filtre)
-  if (!vueClips.jeu && !recherche && !vueClips.filtre && !vueClips.carte && !vueClips.operateur) {
+  if (!vueClips.jeu && !recherche && !vueClips.filtre && !vueClips.carte && !vueClips.operateur && !vueClips.favoris) {
     $('#clips-fil').innerHTML = `<strong>Tous les jeux</strong><span class="discret">${clipsListe.length} clip${clipsListe.length > 1 ? 's' : ''}</span>`;
     const jeux = [...new Set(clipsListe.map((c) => c.jeu))];
     jeux.forEach((jeu, i) => grille.append(dossierJeu(jeu, clipsListe.filter((c) => c.jeu === jeu), i)));
     return;
   }
   const visibles = clipsListe.filter((c) => (!vueClips.jeu || c.jeu === vueClips.jeu) && filtres(c));
-  $('#clips-fil').innerHTML = `<button class="petit discret-btn" data-retour>← Tous les jeux</button><strong>${esc(vueClips.jeu || 'Résultats')}</strong><span class="discret">${visibles.length} clip${visibles.length > 1 ? 's' : ''}</span>`;
+  $('#clips-fil').innerHTML = `<button class="petit discret-btn" data-retour>← Tous les jeux</button><strong>${esc(vueClips.jeu || (vueClips.favoris ? 'Favoris' : 'Résultats'))}</strong><span class="discret">${visibles.length} clip${visibles.length > 1 ? 's' : ''}</span>`;
   if (!visibles.length) {
-    grille.innerHTML = '<div class="clips-vide"><span>Aucun clip ne correspond.</span></div>';
+    grille.innerHTML = `<div class="clips-vide"><span>${vueClips.favoris && !clipsListe.some((c) => c.favori) ? 'Pas encore de favori : clique sur le cœur d\'un clip.' : 'Aucun clip ne correspond.'}</span></div>`;
     return;
   }
   visibles.forEach((c, i) => grille.append(tuileClip(c, i)));
@@ -3016,6 +3019,8 @@ function dossierJeu(jeu, clips, i) {
   fond.className = 'dossier-image';
   if (image) fond.style.backgroundImage = `url("${image}")`;
   const multi = ['ACE', '4K', '3K', '2K'].map((g) => [g, clips.filter((c) => genreClip(c) === g).length]).filter(([, n]) => n);
+  const aimes = clips.filter((c) => c.favori).length;
+  if (aimes) multi.unshift(['♥', aimes]);
   const pied = document.createElement('span');
   pied.className = 'dossier-pied';
   pied.innerHTML = `<strong></strong><small>${clips.length} clip${clips.length > 1 ? 's' : ''}${multi.length ? ' · ' + multi.map(([g, n]) => `${n} ${g}`).join(' · ') : ''}</small>`;
@@ -3027,6 +3032,8 @@ function dossierJeu(jeu, clips, i) {
   });
   return tuile;
 }
+
+const COEUR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.2-9.4C1.6 7.6 3.9 4.5 7.2 4.5c2 0 3.7 1.1 4.8 2.8 1.1-1.7 2.8-2.8 4.8-2.8 3.3 0 5.6 3.1 4.4 6.6-1.7 4.8-9.2 9.4-9.2 9.4z"/></svg>';
 
 function tuileClip(c, i) {
   const tuile = document.createElement('div');
@@ -3044,6 +3051,29 @@ function tuileClip(c, i) {
       : ''
   }`;
   visuel.addEventListener('click', () => ouvrirEditeur(c));
+  const coeur = document.createElement('button');
+  const majCoeur = () => {
+    coeur.className = `clip-coeur${c.favori ? ' actif' : ''}`;
+    coeur.title = c.favori ? 'Retirer des favoris' : 'Ajouter aux favoris';
+    coeur.setAttribute('aria-pressed', String(c.favori));
+  };
+  coeur.innerHTML = COEUR;
+  coeur.setAttribute('aria-label', `Favori : ${c.nom}`);
+  majCoeur();
+  coeur.addEventListener('click', async () => {
+    c.favori = !c.favori;
+    majCoeur();
+    if (c.favori) coeur.classList.add('bat');
+    try {
+      await invoke('clips_favori', { chemin: c.chemin, favori: c.favori });
+    } catch (err) {
+      c.favori = !c.favori;
+      majCoeur();
+      toast(String(err), 6000);
+    }
+    if (vueClips.favoris && !c.favori) afficherClips();
+  });
+  tuile.append(coeur);
   const pied = document.createElement('div');
   pied.className = 'clip-pied';
   const textes = document.createElement('div');
@@ -3151,7 +3181,7 @@ $('#btn-partage-valider').addEventListener('click', async (e) => {
   } catch {}
 });
 
-const vueClips = { jeu: null, filtre: '', recherche: '', carte: '', operateur: '' };
+const vueClips = { jeu: null, filtre: '', recherche: '', carte: '', operateur: '', favoris: false };
 
 /** Cartes de R6 (le reste d'un nom de clip auto est l'opérateur) */
 const CARTES_R6 = new Set(['Bank', 'Bartlett', 'Border', 'Calypso Casino', 'Chalet', 'Clubhouse', 'Coastline', 'Consulate', 'Emerald Plains', 'Favela', 'Fortress', 'Hereford', 'House', 'Kafe', 'Kanal', 'Lair', 'Nighthaven Labs', 'Oregon', 'Outback', 'Presidential Plane', 'Skyscraper', 'Stadium', 'Stadium Bravo', 'Theme Park', 'Tower', 'Villa', 'Yacht', 'Litoral']);
@@ -3193,6 +3223,10 @@ $('#clips-recherche').addEventListener('input', (e) => {
   vueClips.recherche = e.target.value;
   afficherClips();
 });
+$('#clips-favoris').addEventListener('click', () => {
+  vueClips.favoris = !vueClips.favoris;
+  afficherClips();
+});
 $('#clips-filtres').addEventListener('click', (e) => {
   const b = e.target.closest('[data-filtre]');
   if (!b) return;
@@ -3201,7 +3235,7 @@ $('#clips-filtres').addEventListener('click', (e) => {
 });
 $('#clips-fil').addEventListener('click', (e) => {
   if (!e.target.closest('[data-retour]')) return;
-  Object.assign(vueClips, { jeu: null, filtre: '', recherche: '', carte: '', operateur: '' });
+  Object.assign(vueClips, { jeu: null, filtre: '', recherche: '', carte: '', operateur: '', favoris: false });
   $('#clips-recherche').value = '';
   afficherClips();
 });

@@ -891,6 +891,16 @@ fn clips_ouvrir(app: AppHandle, chemin: Option<String>) -> Res<()> {
     }
 }
 
+/// Met ou enlève le cœur d'un clip
+#[tauri::command(async)]
+fn clips_favori(app: AppHandle, chemin: String, favori: bool) -> Res<()> {
+    let e = etat(&app);
+    // Validé, mais rangé sous le chemin de la liste (celui que la galerie compare)
+    clips::clip_valide(&e.stock, &chemin)?;
+    clips::marquer_favori(&e.stock, std::path::Path::new(&chemin), favori);
+    Ok(())
+}
+
 #[tauri::command(async)]
 fn clips_supprimer(app: AppHandle, chemin: String) -> Res<()> {
     // Un clip supprimé ne reste pas en ligne
@@ -1219,6 +1229,7 @@ fn main() {
             clips_installer,
             clips_regler,
             clips_liste,
+            clips_favori,
             clips_locaux,
             clips_envoyer_locaux,
             clips_ouvrir,

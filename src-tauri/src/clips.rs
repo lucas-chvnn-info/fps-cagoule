@@ -1034,6 +1034,7 @@ fn deplacer_vers_dossier(stock: &Stockage, clips: &[PathBuf]) -> Result<usize, S
             let _ = fs::create_dir_all(marqueurs_voisins(&sortie).parent().unwrap());
             let _ = fs::copy(&voisins, marqueurs_voisins(&sortie)).map(|_| fs::remove_file(&voisins));
         }
+        suivre_favori(stock, clip, &sortie);
         let _ = fs::remove_file(clip);
         noter(stock, &format!("Clip resté sur le PC envoyé sur le serveur : {}", sortie.display()));
         n += 1;
@@ -1365,6 +1366,43 @@ pub struct Clip {
     pub marqueurs: Vec<Marqueur>,
     /// Lien public si le clip est partagé
     pub lien: Option<String>,
+    /// Coup de cœur (cœur sur la tuile, filtre « Favoris »)
+    pub favori: bool,
+}
+
+// --- Favoris : chemins des clips aimés, dans clips-favoris.json (minuscules, forme simple) ---
+
+fn fichier_favoris(stock: &Stockage) -> PathBuf {
+    stock.dossier().join("clips-favoris.json")
+}
+
+fn favoris(stock: &Stockage) -> std::collections::BTreeSet<String> {
+    fs::read_to_string(fichier_favoris(stock)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+}
+
+fn cle_favori(clip: &Path) -> String {
+    chemin_simple(clip).to_lowercase()
+}
+
+pub fn marquer_favori(stock: &Stockage, clip: &Path, favori: bool) {
+    let mut f = favoris(stock);
+    let cle = cle_favori(clip);
+    if favori {
+        f.insert(cle);
+    } else {
+        f.remove(&cle);
+    }
+    if let Ok(t) = serde_json::to_string(&f) {
+        let _ = fs::write(fichier_favoris(stock), t);
+    }
+}
+
+/// Le clip a changé de chemin (envoyé sur le serveur…) : son cœur le suit
+fn suivre_favori(stock: &Stockage, avant: &Path, apres: &Path) {
+    if favoris(stock).contains(&cle_favori(avant)) {
+        marquer_favori(stock, avant, false);
+        marquer_favori(stock, apres, true);
+    }
 }
 
 /// Nom montré dans la galerie : sans le « (2) » ajouté pour que deux clips du même nom puissent coexister
@@ -1418,6 +1456,7 @@ pub fn liste(stock: &Stockage, fini: impl FnOnce() + Send + 'static) -> Vec<Clip
     let mut clips = Vec::new();
     let mut sans_miniature = Vec::new();
     let mut deja = std::collections::HashSet::new();
+    let aimes = favoris(stock);
     for racine in dossiers_clips(stock) {
         for (p, jeu) in videos(&racine) {
             if !deja.insert(chemin_simple(&p).to_lowercase()) {
@@ -1436,6 +1475,7 @@ pub fn liste(stock: &Stockage, fini: impl FnOnce() + Send + 'static) -> Vec<Clip
                 miniature: image.map(|o| format!("data:image/jpeg;base64,{}", crate::ps::base64(&o))),
                 marqueurs: marqueurs(stock, &p),
                 lien: crate::liens::lien(stock, &p),
+                favori: aimes.contains(&cle_favori(&p)),
                 chemin: p.to_string_lossy().to_string(),
             });
         }
@@ -1476,6 +1516,7 @@ pub fn supprimer(stock: &Stockage, chemin: &str) -> Result<(), String> {
     let _ = fs::remove_file(miniatures(stock).join(cle_miniature(Path::new(chemin))));
     let _ = fs::remove_file(fichier_marqueurs(stock, Path::new(chemin)));
     let _ = fs::remove_file(marqueurs_voisins(&p));
+    marquer_favori(stock, Path::new(chemin), false);
     fs::remove_file(p).map_err(|e| e.to_string())
 }
 
