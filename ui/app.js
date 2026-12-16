@@ -3587,7 +3587,19 @@ function ficheR6(f) {
       <div class="fr-legende"><span><i class="tete"></i>Tête</span><span><i class="corps"></i>Corps</span><span><i class="membres"></i>Bras et jambes</span></div>`;
   }
   const legende = (f.touches || []).length ? '<div class="fr-legende fr-legende-barre"><span><i class="fait"></i>Tes coups</span><span><i class="recu"></i>Coups reçus</span><small class="discret">sur la barre de temps</small></div>' : '';
-  return `${tete}${legende}<h3>Kill feed</h3><div class="fr-kills">${kills || '<p class="discret">Aucun kill dans cette manche.</p>'}</div>${degats}`;
+  const dansLeClip = (f.gadgets || []).filter((g) => g.t != null);
+  const horsClip = (f.gadgets || []).length - dansLeClip.length;
+  const gadgets = (f.gadgets || []).length
+    ? `<h3>Gadgets<small class="discret">${dansLeClip.length} dans le clip${horsClip ? ` · ${horsClip} avant ou après` : ''}</small></h3>
+      <div class="fr-kills">${dansLeClip
+        .map(
+          (g) => `<button class="fr-kill${g.joueur === moi ? ' mien' : ''}" data-t="${g.t}" title="Voir ce moment">
+          <span class="fr-temps">${tempsCourt(g.t)}</span>${icone(g.operateur)}${g.joueur ? nom(g.joueur) : `<span class="fr-nom">${esc(g.operateur)}</span>`}
+          <span class="fr-gadget">${esc(g.nom)}</span></button>`
+        )
+        .join('') || '<p class="discret">Aucun gadget posé pendant le clip.</p>'}</div>`
+    : '';
+  return `${tete}${legende}<h3>Kill feed</h3><div class="fr-kills">${kills || '<p class="discret">Aucun kill dans cette manche.</p>'}</div>${gadgets}${degats}`;
 }
 
 $('#ed-fiche').addEventListener('click', (e) => {
@@ -3704,6 +3716,17 @@ function dessinerEditeur() {
         `<button class="ed-repere ${m.genre}" style="left:${(m.t / d) * 100}%" data-t="${m.t}" title="${NOMS_REPERES[m.genre] || m.genre} · ${esc(m.detail)}${m.headshot ? ' · headshot' : ''} (${horloge(m.t)})">${ICONES_REPERES[m.genre] || ''}</button>`
     )
     .join('');
+  // Gadgets posés ou lancés pendant le clip : portrait rond de l'opérateur, sous les repères des kills
+  $('#ed-reperes').insertAdjacentHTML(
+    'beforeend',
+    (ed.fiche?.gadgets || [])
+      .filter((g) => g.t != null && g.t <= d + 0.5)
+      .map(
+        (g) =>
+          `<button class="ed-gadget${g.joueur === ed.fiche.moi ? ' mien' : ''}" style="left:${(g.t / d) * 100}%" data-t="${g.t}" title="${esc(g.nom)} · ${esc(g.operateur)}${g.joueur ? ` (${esc(g.joueur === ed.fiche.moi ? 'toi' : g.joueur)})` : ''} (${horloge(g.t)})">${icone(g.operateur)}</button>`
+      )
+      .join('')
+  );
   // Coups de la manche (fiche R6) : tes coups en bleu, ceux reçus en rouge, plus hauts quand ils font mal
   const moi = ed.fiche?.moi;
   $('#ed-touches').innerHTML = (ed.fiche?.touches || [])
@@ -3936,7 +3959,7 @@ function positionTimeline(e) {
   return Math.min(Math.max((e.clientX - r.left) / r.width, 0), 1) * ed.duree;
 }
 $('#ed-timeline').addEventListener('pointerdown', (e) => {
-  const repere = e.target.closest('.ed-repere, .ed-touche');
+  const repere = e.target.closest('.ed-repere, .ed-touche, .ed-gadget');
   if (repere) {
     video.currentTime = Math.max(0, Number(repere.dataset.t) - (repere.classList.contains('ed-touche') ? 1 : 2));
     return majTete();

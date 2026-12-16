@@ -174,6 +174,91 @@ pub struct Bilan {
     /// Horloge de la manche : (tick, secondes de jeu écoulées) à chaque seconde du chrono. Sert à placer
     /// les coups sur la vidéo (les ticks ne sont pas réguliers : environ 150 par seconde, variable)
     pub horloge: Vec<(u32, u32)>,
+    /// Gadgets d'opérateurs posés ou lancés pendant la manche
+    pub gadgets: Vec<GadgetVu>,
+}
+
+
+/// Gadgets d'opérateurs reconnus dans le replay : code des entrées du journal (sections 1 et suivantes) qui
+/// citent l'objet, 8 octets avant son identifiant. Trouvés sur 53 manches (novembre 2026) : chaque code n'apparaît
+/// qu'avec cet opérateur, et le nombre d'objets par manche colle au jeu (3 caméras Valkyrie, 4 brouilleurs Mute…)
+const GADGETS: &[(u32, &str, &str)] = &[
+    (0xaff41639, "Ace", "S.E.L.M.A."),
+    (0xa4b0b8a9, "Alibi", "Prisma"),
+    (0xcb33cdfa, "Denari", "T.R.I.P."), (0x57fe2815, "Denari", "T.R.I.P."), (0x27a6e9b0, "Denari", "T.R.I.P."),
+    (0xb680c3ba, "Frost", "Tapis de bienvenue"), (0xb6805e02, "Frost", "Tapis de bienvenue"),
+    (0x5c82b4e1, "Goyo", "Volcán"), (0x66a3d07c, "Goyo", "Volcán"),
+    (0x6ed87150, "Hibana", "X-KAIROS"),
+    (0xa6460af0, "Jäger", "ADS"), (0xa11fd9d9, "Jäger", "ADS"),
+    (0x36a2345e, "Kaid", "Electroclaw"), (0xd03d021f, "Kaid", "Electroclaw"), (0x36475432, "Kaid", "Electroclaw"), (0xa13e1386, "Kaid", "Electroclaw"),
+    (0xfbf20799, "Kapkan", "Piège EDD"), (0x38793c95, "Kapkan", "Piège EDD"), (0xccb38668, "Kapkan", "Piège EDD"), (0x2bb081d3, "Kapkan", "Piège EDD"),
+    (0xfb260188, "Lesion", "Mine Gu"),
+    (0x58c19058, "Maestro", "Evil Eye"), (0x34e411e6, "Maestro", "Evil Eye"), (0x34e411e5, "Maestro", "Evil Eye"), (0x3b34303c, "Maestro", "Evil Eye"),
+    (0xd3264ab5, "Melusi", "Banshee"), (0x336d761f, "Melusi", "Banshee"), (0x70d9b654, "Melusi", "Banshee"),
+    (0x434eda54, "Mute", "Brouilleur"), (0x91696200, "Mute", "Brouilleur"),
+    (0x2a98622d, "Nomad", "Airjab"), (0x2a206861, "Nomad", "Airjab"),
+    (0x10560833, "Smoke", "Grenade à gaz"),
+    (0x4568f8f0, "Tachanka", "Shumikha"), (0x2273e815, "Tachanka", "Shumikha"),
+    (0x6d0f076a, "Thermite", "Charge exothermique"), (0x76a70d21, "Thermite", "Charge exothermique"),
+    (0x8037cc62, "Thorn", "Razorbloom"), (0x8037cca3, "Thorn", "Razorbloom"), (0x8037ce11, "Thorn", "Razorbloom"), (0x8037cdc5, "Thorn", "Razorbloom"),
+    (0x4038db86, "Thunderbird", "Station Kóna"), (0xa156071e, "Thunderbird", "Station Kóna"), (0xa1560697, "Thunderbird", "Station Kóna"),
+    (0x172fc651, "Valkyrie", "Black Eye"), (0xca06a825, "Valkyrie", "Black Eye"), (0x61646ac6, "Valkyrie", "Black Eye"),
+    (0x97ee9ee2, "Wamai", "Mag-NET"), (0x2ae233f6, "Wamai", "Mag-NET"), (0xc9391c05, "Wamai", "Mag-NET"),
+    (0xca06a782, "Zero", "Argus"), (0x3adf04f9, "Zero", "Argus"), (0x2fa100fe, "Zero", "Argus"),
+];
+
+/// Distance au joueur (m) à partir de laquelle un gadget est posé ou lancé
+const SEPARATION_GADGET: f32 = 0.9;
+
+/// Gadget posé ou lancé pendant la manche
+#[derive(Serialize, Clone, Debug)]
+pub struct GadgetVu {
+    pub tick: u32,
+    pub operateur: &'static str,
+    pub nom: &'static str,
+    /// Joueur qui joue cet opérateur dans la manche
+    pub joueur: Option<String>,
+}
+
+/// Gadgets des objets apparus pendant la manche : on parcourt le journal à la recherche des codes connus ;
+/// l'objet cité 8 octets plus loin est le gadget, daté par sa première position
+fn gadgets(f: &Flux, tr: &HashMap<u32, Trace>, m: &crate::replays_r6::Manche, corps: &HashMap<String, u32>) -> Vec<GadgetVu> {
+    let b = f.b;
+    let Some(&(_, fin0)) = f.sections.first() else { return vec![] };
+    let codes: HashMap<u32, (&'static str, &'static str)> = GADGETS.iter().map(|(c, o, n)| (*c, (*o, *n))).collect();
+    let mut vus: HashMap<u32, (&'static str, &'static str)> = HashMap::new();
+    let mut i = fin0;
+    while i + 12 <= b.len() {
+        let c = u32::from_le_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]]);
+        if let Some(g) = codes.get(&c) {
+            let o = u32::from_le_bytes([b[i + 8], b[i + 9], b[i + 10], b[i + 11]]);
+            if tr.contains_key(&o) {
+                vus.entry(o).or_insert(*g);
+            }
+        }
+        i += 1;
+    }
+    let mut out: Vec<GadgetVu> = vus
+        .into_iter()
+        .filter_map(|(o, (operateur, nom))| {
+            // Personne ne joue cet opérateur : objet du décor ou code partagé, on l'ignore
+            let joueur = m.joueurs.iter().find(|j| j.operateur.as_deref() == Some(operateur)).map(|j| j.pseudo.clone())?;
+            let points = &tr.get(&o)?.points;
+            // Moment de la pose : le gadget quitte le joueur qui le porte (les objets de l'inventaire naissent
+            // collés à lui au début de la manche) ; jamais séparé = pas utilisé
+            let tick = match corps.get(&joueur).and_then(|c| tr.get(c)) {
+                // Les objets encore dans l'inventaire ont une position d'attente à l'origine (0, 0, 0)
+                Some(porteur) => points.iter().filter(|p| p.x.abs() + p.y.abs() + p.z.abs() > 0.05).find(|p| {
+                    // Position du porteur récente (moins de 2 s) : sinon on ne peut rien conclure
+                    etat(&porteur.points, p.tick).is_some_and(|q| p.tick.saturating_sub(q.tick) < 300 && ((p.x - q.x).powi(2) + (p.y - q.y).powi(2) + (p.z - q.z).powi(2)).sqrt() > SEPARATION_GADGET)
+                })?.tick,
+                None => points.iter().find(|p| p.x.abs() + p.y.abs() + p.z.abs() > 0.05)?.tick,
+            };
+            Some(GadgetVu { tick, operateur, nom, joueur: Some(joueur) })
+        })
+        .collect();
+    out.sort_by_key(|g| g.tick);
+    out
 }
 
 const CHRONO: &[u8] = &[0x1F, 0x07, 0xEF, 0xC9];
@@ -733,7 +818,9 @@ pub fn bilan(donnees: &[u8], m: &crate::replays_r6::Manche, historique: &mut Has
     let attaque = m.mon_operateur().and_then(|j| crate::replays_r6::OPERATEURS.iter().find(|o| o.0 == j.operateur_id)).and_then(|o| o.2);
     let feed = feed.iter().map(|(t, _, v)| (*t, v.clone())).collect();
     let horloge = horloge(&f);
-    Some(Bilan { partie: String::new(), map: m.map.clone(), manche: m.manche, moi: m.moi.clone(), nous, eux, gagnee, attaque, joueurs, coups, feed, horloge })
+    let corps: HashMap<String, u32> = acteurs.iter().filter_map(|a| Some((a.pseudo.clone(), a.corps?))).collect();
+    let gadgets = gadgets(&f, &tr, m, &corps);
+    Some(Bilan { partie: String::new(), map: m.map.clone(), manche: m.manche, moi: m.moi.clone(), nous, eux, gagnee, attaque, joueurs, coups, feed, horloge, gadgets })
 }
 
 #[cfg(test)]

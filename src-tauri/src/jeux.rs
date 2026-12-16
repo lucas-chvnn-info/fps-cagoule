@@ -925,6 +925,19 @@ fn fiche_r6(manche: &crate::replays_r6::Manche, bilan: Option<&crate::degats_r6:
             )
         })
         .unwrap_or_default();
+    // Gadgets d'opérateurs : tous ceux de la manche, avec leur moment dans le clip quand ils y tombent
+    let gadgets: Vec<serde_json::Value> = bilan
+        .map(|b| {
+            b.gadgets
+                .iter()
+                .map(|g| {
+                    let t = crate::degats_r6::ecoule_a(&b.horloge, g.tick).and_then(|e| Some(moment(e.floor() as u32)? + e.fract()));
+                    let t = t.filter(|t| (0.0..=secondes).contains(t));
+                    serde_json::json!({ "t": t, "operateur": g.operateur, "nom": g.nom, "joueur": g.joueur })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
     let (nous, eux) = match manche.mon_equipe_entete.map(|e| e as usize & 1) {
         Some(i) => (Some(manche.scores[i]), Some(manche.scores[1 - i])),
         None => (None, None),
@@ -941,6 +954,7 @@ fn fiche_r6(manche: &crate::replays_r6::Manche, bilan: Option<&crate::degats_r6:
         "joueurs": joueurs,
         "kills": kills,
         "touches": touches,
+        "gadgets": gadgets,
         "bilan": bilan,
     })
 }
