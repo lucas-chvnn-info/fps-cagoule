@@ -4683,6 +4683,11 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.32.0': [
+    { icone: 'reglages', titre: 'Nouveau look', texte: 'Plus gris, icônes bleues, et un menu réduit aux icônes : le bouton ☰ affiche le texte. Clips a sa propre entrée.' },
+    { icone: 'clips', titre: 'Tes clips R6 en détail', texte: 'Dans le lecteur : la manche, le kill feed avec les opérateurs, tes dégâts par ennemi, et tes coups sur la barre de temps.' },
+    { icone: 'courbe', titre: 'Plus rapide', texte: 'Les pages Optimisations et Clips s\'ouvrent bien plus vite.' },
+  ],
   '0.31.3': [
     { icone: 'clips', titre: 'Tes clips favoris', texte: 'Un cœur sur chaque clip, et le filtre « Favoris » pour retrouver tes meilleurs moments.' },
   ],
