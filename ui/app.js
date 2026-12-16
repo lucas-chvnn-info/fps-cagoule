@@ -442,8 +442,14 @@ $('#filtres-categories').addEventListener('click', (e) => {
   if (b) choisirCategorie(b.dataset.cat);
 });
 
+/** Liste connue affichée tout de suite, puis relue (Windows peut mettre quelques secondes à répondre) */
 async function chargerTweaks() {
+  if (tweaks.length) afficherTweaks();
   tweaks = await appel('tweaks_liste');
+  afficherTweaks();
+}
+
+function afficherTweaks() {
   document.querySelectorAll('.tweaks[data-categorie]').forEach((ul) => {
     ul.innerHTML = tweaks.filter((t) => t.categorie === ul.dataset.categorie).map(ligneTweak).join('');
   });
@@ -1429,7 +1435,7 @@ async function chargerTableau() {
   // Liste des clips : lue au plus une fois par minute (elle peut être sur le serveur)
   if (Date.now() - tableau.clipsLe > 60000) {
     tableau.clipsLe = Date.now();
-    tableau.clips = clipsListe.length ? clipsListe : await invoke('clips_liste').catch(() => []);
+    tableau.clips = clipsListe.length ? clipsListe : await invoke('clips_liste').then(avecImages).catch(() => []);
   }
   afficherClipsTableau(clipsListe.length ? clipsListe : tableau.clips || []);
 }
@@ -2898,8 +2904,14 @@ let clipsEtat = null;
 let clipsListe = [];
 let clipsInstallation = false;
 
+/** Miniatures : chemins de fichiers, lus comme des images (bien plus léger que de les envoyer en texte) */
+const avecImages = (liste) =>
+  liste.map((c) => (c.miniature && !c.miniature.startsWith('data:') ? { ...c, miniature: window.__TAURI__.core.convertFileSrc(c.miniature) } : c));
+
 async function chargerClips() {
-  [clipsEtat, clipsListe] = await Promise.all([invoke('clips_etat').catch(() => null), invoke('clips_liste').catch(() => [])]);
+  // Galerie déjà connue : affichée tout de suite, puis relue (le dossier peut être sur le serveur)
+  if (clipsListe.length) afficherClips();
+  [clipsEtat, clipsListe] = await Promise.all([invoke('clips_etat').catch(() => null), invoke('clips_liste').then(avecImages).catch(() => [])]);
   // Images des jeux pour les dossiers de la galerie
   if (!vignettes.size) vignettes = new Map((await invoke('jeux_cartes').catch(() => [])).map((c) => [c.nom, c]));
   afficherClips();

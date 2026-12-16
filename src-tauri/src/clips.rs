@@ -89,7 +89,7 @@ fn tampon(stock: &Stockage) -> PathBuf {
     stock.dossier().join("tampon-clips")
 }
 
-fn miniatures(stock: &Stockage) -> PathBuf {
+pub fn miniatures(stock: &Stockage) -> PathBuf {
     stock.dossier().join("miniatures")
 }
 
@@ -1111,12 +1111,17 @@ fn marqueurs_voisins(clip: &Path) -> PathBuf {
 /// Repères du clip : ceux du PC ou ceux rangés à côté du clip, les plus récents l'emportent
 /// (des repères corrigés posés à côté du clip remplacent d'anciens repères du PC)
 pub fn marqueurs(stock: &Stockage, clip: &Path) -> Vec<Marqueur> {
+    marqueurs_avec(stock, clip, true)
+}
+
+/// `voisins` : faux si le dossier du clip n'a pas de « .fps-cagoule » (on évite d'interroger le serveur pour rien)
+fn marqueurs_avec(stock: &Stockage, clip: &Path, voisins: bool) -> Vec<Marqueur> {
     let lire = |f: &Path| {
         let date = fs::metadata(f).and_then(|m| m.modified()).ok()?;
         let liste = fs::read_to_string(f).ok().and_then(|t| serde_json::from_str::<Vec<Marqueur>>(&t).ok())?;
         Some((date, liste))
     };
-    match (lire(&fichier_marqueurs(stock, clip)), lire(&marqueurs_voisins(clip))) {
+    match (lire(&fichier_marqueurs(stock, clip)), if voisins { lire(&marqueurs_voisins(clip)) } else { None }) {
         (Some((dl, l)), Some((dv, v))) => {
             if dv > dl {
                 v
@@ -1457,13 +1462,16 @@ pub fn liste(stock: &Stockage, fini: impl FnOnce() + Send + 'static) -> Vec<Clip
     let mut sans_miniature = Vec::new();
     let mut deja = std::collections::HashSet::new();
     let aimes = favoris(stock);
+    let mut voisins_par_dossier: std::collections::HashMap<PathBuf, bool> = std::collections::HashMap::new();
     for racine in dossiers_clips(stock) {
         for (p, jeu) in videos(&racine) {
             if !deja.insert(chemin_simple(&p).to_lowercase()) {
                 continue;
             }
             let Ok(m) = fs::metadata(&p) else { continue };
-            let image = fs::read(miniatures(stock).join(cle_miniature(&p))).ok();
+            // Chemin de la miniature (l'interface la lit comme une image) plutôt que ses octets en base64
+            let fichier_image = miniatures(stock).join(cle_miniature(&p));
+            let image = fichier_image.is_file().then(|| fichier_image.to_string_lossy().into_owned());
             if image.is_none() && !MINIATURES_ESSAYEES.lock().unwrap().contains(&chemin_simple(&p)) {
                 sans_miniature.push(p.clone());
             }
@@ -1472,8 +1480,14 @@ pub fn liste(stock: &Stockage, fini: impl FnOnce() + Send + 'static) -> Vec<Clip
                 jeu,
                 date: m.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs()),
                 octets: m.len(),
-                miniature: image.map(|o| format!("data:image/jpeg;base64,{}", crate::ps::base64(&o))),
-                marqueurs: marqueurs(stock, &p),
+                miniature: image,
+                marqueurs: {
+                    // Repères rangés à côté du clip : on ne les cherche que si le dossier « .fps-cagoule » existe
+                    // (une seule question au serveur par dossier au lieu d'une par clip)
+                    let dossier = p.parent().map(Path::to_path_buf).unwrap_or_default();
+                    let voisins = *voisins_par_dossier.entry(dossier.clone()).or_insert_with(|| dossier.join(".fps-cagoule").is_dir());
+                    marqueurs_avec(stock, &p, voisins)
+                },
                 lien: crate::liens::lien(stock, &p),
                 favori: aimes.contains(&cle_favori(&p)),
                 chemin: p.to_string_lossy().to_string(),

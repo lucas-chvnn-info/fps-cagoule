@@ -361,8 +361,17 @@ fn ecrire_alimentation(plan: &str, t: &Tweak, valeur: u32) -> bool {
 
 /// Valeur actuelle d'un paramètre de démarrage, None s'il n'est pas défini.
 fn lire_bcd(cle: &str) -> Option<String> {
+    bcd_dans(&lire_bcd_tout()?, cle)
+}
+
+fn lire_bcd_tout() -> Option<String> {
     let sortie = systeme::executer("bcdedit", &["/enum", "{current}"]).ok()?;
-    String::from_utf8_lossy(&sortie.stdout).lines().find_map(|l| {
+    Some(String::from_utf8_lossy(&sortie.stdout).into_owned())
+}
+
+/// Valeur d'un paramètre dans la sortie de « bcdedit /enum {current} »
+fn bcd_dans(texte: &str, cle: &str) -> Option<String> {
+    texte.lines().find_map(|l| {
         let mut mots = l.split_whitespace();
         mots.next().filter(|m| m.eq_ignore_ascii_case(cle)).map(|_| mots.collect::<Vec<_>>().join(" "))
     })
@@ -486,10 +495,23 @@ pub fn liste(stock: &Stockage) -> Vec<TweakEtat> {
         r
     };
     let persos = [plan_perso.clone(), plan_max.clone()];
-    let plans = plans_alimentation(&persos);
-    // Une seule lecture PowerShell pour toutes les optimisations de carte réseau
+    // Les lectures lentes (PowerShell, bcdedit, powercfg) partent en même temps : la page s'ouvre bien plus vite
     let mots: Vec<String> = definitions().iter().flat_map(|t| t.mots_cles.clone()).collect();
-    let cartes = lire_cartes(&mots);
+    let toutes_taches: Vec<String> = definitions().iter().flat_map(|t| t.taches.clone()).collect();
+    let (cartes, (etat_taches, etat_reserve), defender, bcd, plans) = std::thread::scope(|s| {
+        let cartes = s.spawn(|| lire_cartes(&mots));
+        let taches = s.spawn(|| lire_taches_reserve(&toutes_taches));
+        let defender = s.spawn(lire_defender);
+        let bcd = s.spawn(lire_bcd_tout);
+        let plans = s.spawn(|| plans_alimentation(&persos));
+        (
+            cartes.join().unwrap_or_default(),
+            taches.join().unwrap_or_default(),
+            defender.join().unwrap_or_else(|_| Err("lecture impossible".into())),
+            bcd.join().ok().flatten(),
+            plans.join().unwrap_or_default(),
+        )
+    });
     // Réglages AMD : lus en une seule connexion au pilote, seulement si la carte principale est une AMD
     let amd: Option<std::collections::HashMap<String, Option<i32>>> = crate::gpu::principale().filter(|c| c.fabricant == "amd").and_then(|_| {
         crate::amd::avec(|s| {
@@ -501,11 +523,13 @@ pub fn liste(stock: &Stockage) -> Vec<TweakEtat> {
         })
         .ok()
     });
-    let toutes_taches: Vec<String> = definitions().iter().flat_map(|t| t.taches.clone()).collect();
-    let (etat_taches, etat_reserve) = lire_taches_reserve(&toutes_taches);
     definitions()
         .iter()
         .map(|t| {
+            // Réglages d'alimentation retirés de l'app : on ne les lit plus (une quarantaine de powercfg en moins)
+            if t.categorie == "alimentation" {
+                return TweakEtat { tweak: t.clone(), actif: false, annulable: sauvegardes.contains_key(&t.id), disponible: false, attente: None };
+            }
             let (actif, disponible) = match t.special.as_deref() {
                 // Tâches planifiées : proposé si au moins une existe, actif quand toutes celles présentes sont coupées
                 Some("taches") => {
@@ -526,7 +550,7 @@ pub fn liste(stock: &Stockage) -> Vec<TweakEtat> {
                     let actif = valeurs_de(t).iter().all(|v| identique(&lire(v), &v.valeur));
                     (actif, actif || systeme::veille_moderne())
                 }
-                Some("bcd") => (lire_bcd(&t.parametre).is_some_and(|v| v.eq_ignore_ascii_case(&t.cible)), true),
+                Some("bcd") => (bcd.as_deref().and_then(|b| bcd_dans(b, &t.parametre)).is_some_and(|v| v.eq_ignore_ascii_case(&t.cible)), true),
                 Some("nvidia") => {
                     let lus: Result<Vec<bool>, String> = reglages_nvidia(t).iter().map(|(id, v)| crate::nvidia::lire(*id).map(|l| l == Some(*v))).collect();
                     match lus {
@@ -545,7 +569,7 @@ pub fn liste(stock: &Stockage) -> Vec<TweakEtat> {
                     let existe = service_existe(t);
                     (existe && valeurs.iter().all(|v| identique(&lire(v), &v.valeur)), existe)
                 }
-                Some("defender") => match lire_defender() {
+                Some("defender") => match &defender {
                     Ok(d) => (!d.dossiers.is_empty() && d.dossiers.len() == d.exclus.len(), !d.dossiers.is_empty()),
                     Err(_) => (false, false),
                 },

@@ -503,6 +503,8 @@ fn autoriser_dossiers_clips(app: &AppHandle) {
     for d in clips::dossiers_clips(&e.stock) {
         let _ = app.asset_protocol_scope().allow_directory(&d, true);
     }
+    // Miniatures de la galerie, lues comme des images
+    let _ = app.asset_protocol_scope().allow_directory(clips::miniatures(&e.stock), false);
 }
 
 /// Dégâts des manches de la dernière partie de R6, dans l'ordre (lus par la fenêtre de fin de manche)
