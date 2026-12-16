@@ -1028,6 +1028,7 @@ fn deplacer_vers_dossier(stock: &Stockage, clips: &[PathBuf]) -> Result<usize, S
         }
         // Repères et miniature : rangés par chemin du clip, ils suivent le nouveau chemin
         let _ = fs::rename(fichier_marqueurs(stock, clip), fichier_marqueurs(stock, &sortie));
+        let _ = fs::rename(fichier_fiche_r6(stock, clip), fichier_fiche_r6(stock, &sortie));
         let _ = fs::rename(miniatures(stock).join(cle_miniature(clip)), miniatures(stock).join(cle_miniature(&sortie)));
         let voisins = marqueurs_voisins(clip);
         if voisins.is_file() {
@@ -1095,6 +1096,23 @@ pub struct Marqueur {
     pub genre: String,
     pub detail: String,
     pub headshot: bool,
+}
+
+/// Fiche R6 du clip (manche, kills, joueurs, dégâts), rangée comme les repères
+fn fichier_fiche_r6(stock: &Stockage, clip: &Path) -> PathBuf {
+    stock.dossier().join("clips-infos").join(cle_clip(clip, "r6.json"))
+}
+
+pub fn ecrire_fiche_r6(stock: &Stockage, clip: &Path, fiche: &serde_json::Value) {
+    let f = fichier_fiche_r6(stock, clip);
+    let _ = fs::create_dir_all(f.parent().unwrap());
+    if let Ok(t) = serde_json::to_string(fiche) {
+        let _ = fs::write(f, t);
+    }
+}
+
+pub fn fiche_r6(stock: &Stockage, clip: &Path) -> Option<serde_json::Value> {
+    fs::read_to_string(fichier_fiche_r6(stock, clip)).ok().and_then(|t| serde_json::from_str(&t).ok())
 }
 
 fn fichier_marqueurs(stock: &Stockage, clip: &Path) -> PathBuf {
@@ -1529,6 +1547,7 @@ pub fn supprimer(stock: &Stockage, chemin: &str) -> Result<(), String> {
     let p = clip_valide(stock, chemin)?;
     let _ = fs::remove_file(miniatures(stock).join(cle_miniature(Path::new(chemin))));
     let _ = fs::remove_file(fichier_marqueurs(stock, Path::new(chemin)));
+    let _ = fs::remove_file(fichier_fiche_r6(stock, Path::new(chemin)));
     let _ = fs::remove_file(marqueurs_voisins(&p));
     marquer_favori(stock, Path::new(chemin), false);
     fs::remove_file(p).map_err(|e| e.to_string())

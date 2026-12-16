@@ -3509,7 +3509,89 @@ function ouvrirEditeur(c) {
   $('#editeur').hidden = false;
   dessinerEditeur();
   chargerSons(c);
+  chargerFicheR6(c);
 }
+
+/* ---------- Fiche R6 du clip : la manche, le kill feed et les dégâts, à côté de la vidéo ---------- */
+async function chargerFicheR6(c) {
+  const zone = $('#ed-fiche');
+  zone.hidden = true;
+  $('#ed-haut').classList.remove('avec-fiche');
+  const f = await invoke('clips_fiche_r6', { chemin: c.chemin }).catch(() => null);
+  if (ed.clip !== c || !f) return;
+  zone.innerHTML = ficheR6(f);
+  zone.hidden = false;
+  $('#ed-haut').classList.add('avec-fiche');
+}
+
+const tempsCourt = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+
+function ficheR6(f) {
+  const joueur = (pseudo) => (f.joueurs || []).find((j) => j.pseudo === pseudo) || {};
+  const camp = (pseudo) => joueur(pseudo).camp || 'ennemi';
+  const op = (pseudo) => icone(joueur(pseudo).operateur || '');
+  const nom = (pseudo) => `<span class="fr-nom ${camp(pseudo)}" title="${esc(pseudo)}">${pseudo === f.moi ? 'Toi' : esc(pseudo)}</span>`;
+  const moi = f.moi || '';
+  // En-tête : map, manche, camp, score
+  const resultat = f.gagnee === true ? '<span class="fr-badge gagnee">Gagnée</span>' : f.gagnee === false ? '<span class="fr-badge perdue">Perdue</span>' : '';
+  const score = f.nous != null && f.eux != null ? `<b class="fr-score">${f.nous} – ${f.eux}</b>` : '';
+  const tete = `<div class="fr-tete">
+    <div class="fr-moi">${op(moi)}</div>
+    <div><strong>${esc(f.map || 'Rainbow Six')}</strong>
+      <small class="discret">Manche ${f.manche || '?'}${f.attaque === true ? ' · Attaque' : f.attaque === false ? ' · Défense' : ''}${joueur(moi).operateur ? ` · ${esc(joueur(moi).operateur)}` : ''}</small></div>
+    <div class="fr-resultat">${score}${resultat}</div></div>`;
+  // Kill feed : les kills du clip en premier plan, ceux hors du clip estompés ; clic = aller au moment
+  const kills = (f.kills || [])
+    .map((k) => {
+      const t = k.t ?? k.t_ko;
+      const mien = k.tueur === moi || k.victime === moi;
+      return `<button class="fr-kill${mien ? ' mien' : ''}${t == null ? ' hors' : ''}" ${t != null ? `data-t="${t}"` : 'disabled'} title="${t != null ? 'Voir ce moment' : 'Avant ou après le clip'}">
+        <span class="fr-temps">${t != null ? tempsCourt(t) : '—'}</span>
+        ${op(k.tueur)}${nom(k.tueur)}
+        <span class="fr-arme">${k.headshot ? '<svg viewBox="0 0 24 24" aria-label="Headshot"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M14 7l5 5-5 5"/></svg>'}${k.ko ? '<small>KO</small>' : ''}</span>
+        ${op(k.victime)}${nom(k.victime)}</button>`;
+    })
+    .join('');
+  // Dégâts : ce que tu as fait à chaque ennemi (zones), et ce qu'il t'a fait
+  let degats = '';
+  const b = f.bilan;
+  if (b && b.joueurs?.length) {
+    const mesCoups = (b.coups || []).filter((c) => c.tireur === moi);
+    const recus = (b.coups || []).filter((c) => c.victime === moi && c.tireur);
+    const somme = (l, cle) => l.reduce((t, c) => t + (c[cle] || 0), 0);
+    const ennemis = b.joueurs.filter((j) => j.lien === 1 || camp(j.pseudo) === 'ennemi');
+    const lignes = ennemis
+      .map((j) => {
+        const faits = mesCoups.filter((c) => c.victime === j.pseudo);
+        const subis = recus.filter((c) => c.tireur === j.pseudo);
+        const total = somme(faits, 'degats');
+        const recu = somme(subis, 'degats');
+        if (!total && !recu) return '';
+        const zones = [['tete', 'Tête'], ['corps', 'Corps'], ['membres', 'Bras et jambes']]
+          .map(([z, n]) => [z, n, somme(faits, z)])
+          .filter(([, , v]) => v);
+        const tue = (f.kills || []).some((k) => k.tueur === moi && k.victime === j.pseudo);
+        return `<div class="fr-degat${tue ? ' tue' : ''}">
+          <div class="fr-cible">${icone(j.operateur || joueur(j.pseudo).operateur || '')}<span class="fr-nom ennemi">${esc(j.pseudo)}</span>${tue ? '<span class="fr-mort" title="Tué par toi">✕</span>' : ''}
+            <span class="fr-valeurs"><b title="Dégâts que tu lui as faits">${total}</b>${recu ? `<small title="Dégâts qu'il t'a faits">−${recu}</small>` : ''}</span></div>
+          ${total ? `<div class="fr-zones" title="${zones.map(([, n, v]) => `${n} : ${v}`).join(' · ')}">${zones.map(([z, , v]) => `<i class="${z}" style="flex:${v}"></i>`).join('')}</div>` : ''}
+        </div>`;
+      })
+      .join('');
+    const m = b.joueurs.find((j) => j.pseudo === moi);
+    degats = `<h3>Dégâts${m ? `<small class="discret">${m.inflige} faits · ${m.recu} reçus</small>` : ''}</h3>
+      ${lignes || '<p class="discret">Aucun dégât échangé avec un ennemi.</p>'}
+      <div class="fr-legende"><span><i class="tete"></i>Tête</span><span><i class="corps"></i>Corps</span><span><i class="membres"></i>Bras et jambes</span></div>`;
+  }
+  return `${tete}<h3>Kill feed</h3><div class="fr-kills">${kills || '<p class="discret">Aucun kill dans cette manche.</p>'}</div>${degats}`;
+}
+
+$('#ed-fiche').addEventListener('click', (e) => {
+  const k = e.target.closest('[data-t]');
+  if (!k) return;
+  video.currentTime = Math.max(0, Number(k.dataset.t) - 2);
+  video.play().catch(() => {});
+});
 
 /* Sons séparés (jeu, Discord, micro) : chacun joué à part, calé sur la vidéo, avec son volume */
 async function chargerSons(c) {

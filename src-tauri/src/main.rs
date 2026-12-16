@@ -893,6 +893,12 @@ fn clips_ouvrir(app: AppHandle, chemin: Option<String>) -> Res<()> {
     }
 }
 
+/// Fiche R6 d'un clip (manche, kills, opérateurs, dégâts), None pour un clip sans fiche
+#[tauri::command(async)]
+fn clips_fiche_r6(app: AppHandle, chemin: String) -> Option<serde_json::Value> {
+    clips::fiche_r6(&etat(&app).stock, std::path::Path::new(&chemin))
+}
+
 /// Met ou enlève le cœur d'un clip
 #[tauri::command(async)]
 fn clips_favori(app: AppHandle, chemin: String, favori: bool) -> Res<()> {
@@ -1232,6 +1238,7 @@ fn main() {
             clips_regler,
             clips_liste,
             clips_favori,
+            clips_fiche_r6,
             clips_locaux,
             clips_envoyer_locaux,
             clips_ouvrir,

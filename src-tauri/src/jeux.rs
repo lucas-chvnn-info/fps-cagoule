@@ -679,9 +679,12 @@ fn surveiller_replays(app: &AppHandle, etat: &Etat, pid: u32) {
                 Err(e) => return crate::clips::noter(&etat.stock, &format!("{nom} : replay non lu ({e})")),
             };
             drop(octets);
+            // Partagé entre le calcul des dégâts et la fiche des clips
+            let flux = Arc::new(flux);
+            let partie_dossier = fichier.parent().and_then(|d| d.file_name()).map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
             // Dégâts de la manche : calculés à part (moins d'une seconde) pour ne pas retarder le clip
             if degats {
-                let (app, manche, nom) = (app.clone(), manche.clone(), nom.clone());
+                let (app, manche, nom, flux) = (app.clone(), manche.clone(), nom.clone(), flux.clone());
                 let partie = fichier.parent().and_then(|d| d.file_name()).map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
                 let _ = thread::Builder::new().name("degats".into()).spawn(move || {
                     let etat = app.state::<Arc<Etat>>();
@@ -733,11 +736,26 @@ fn surveiller_replays(app: &AppHandle, etat: &Etat, pid: u32) {
                     None => vec![],
                 }
             };
+            // Bilan de la manche pour la fiche des clips (calculé une fois, à la demande ; historique copié
+            // pour ne pas compter deux fois la manche dans celui de la fenêtre des dégâts)
+            let bilan_fiche = std::cell::OnceCell::new();
+            let bilan = || {
+                bilan_fiche
+                    .get_or_init(|| {
+                        let mut historique = etat.degats_historique.lock().unwrap().clone();
+                        crate::degats_r6::bilan(&flux, &manche, &mut historique).map(|mut b| {
+                            b.partie = partie_dossier.clone();
+                            b
+                        })
+                    })
+                    .clone()
+            };
             // Repères des kills, KO et morts sur les clips faits à la touche pendant cette manche
             for (clip, fin, secondes) in manuels {
                 let reperes = reperes_manche(&manche, modifie, fin, secondes);
                 if !reperes.is_empty() {
                     crate::clips::ajouter_marqueurs(&etat.stock, &clip, &reperes);
+                    crate::clips::ecrire_fiche_r6(&etat.stock, &clip, &fiche_r6(&manche, bilan().as_ref(), modifie, fin, secondes));
                 }
             }
             let Some(titre) = crate::replays_r6::titre_clip(&manche) else { return };
@@ -752,6 +770,7 @@ fn surveiller_replays(app: &AppHandle, etat: &Etat, pid: u32) {
                 Ok((chemin, duree)) => {
                     crate::clips::noter(&etat.stock, &format!("{nom} : clip auto « {titre} » ({duree:.0} s) → {}", chemin.display()));
                     crate::clips::ajouter_marqueurs(&etat.stock, &chemin, &reperes_manche(&manche, modifie, fin, duree));
+                    crate::clips::ecrire_fiche_r6(&etat.stock, &chemin, &fiche_r6(&manche, bilan().as_ref(), modifie, fin, duree));
                     signaler_clip(&app, &etat.stock, &chemin);
                     poster_auto(&app, &etat.stock, &chemin, &titre, kills);
                 }
@@ -848,6 +867,56 @@ fn relire_anciennes_parties(app: &AppHandle, etat: &Etat, pid: u32, dossiers: &[
         etat.rencontres.lock().unwrap().sauver();
         crate::clips::noter(&etat.stock, &format!("Rencontres : {lues} anciennes parties relues sur {}", a_relire.len()));
     });
+}
+
+/// Fiche R6 d'un clip, montrée à côté de la vidéo : la manche (map, score, camp, résultat), tous ses kills
+/// avec leur moment dans le clip (None s'il tombe hors du clip), les joueurs et le bilan des dégâts
+fn fiche_r6(manche: &crate::replays_r6::Manche, bilan: Option<&crate::degats_r6::Bilan>, ecriture: SystemTime, fin: SystemTime, secondes: f64) -> serde_json::Value {
+    let debut = fin.checked_sub(Duration::from_secs_f64(secondes));
+    let dans_le_clip = |ecoule: u32| -> Option<f64> {
+        let t = crate::replays_r6::instant(manche, ecoule, ecriture)?.duration_since(debut?).ok()?.as_secs_f64();
+        (t <= secondes).then_some(t)
+    };
+    let mon_equipe = manche.mon_operateur().map(|j| j.equipe);
+    let kills: Vec<serde_json::Value> = manche
+        .kills
+        .iter()
+        .map(|k| {
+            serde_json::json!({
+                "tueur": k.tueur,
+                "victime": k.victime,
+                "headshot": k.headshot,
+                "ko": k.ko.is_some(),
+                "t": dans_le_clip(k.ecoule),
+                "t_ko": k.ko_ecoule.and_then(dans_le_clip),
+            })
+        })
+        .collect();
+    let joueurs: Vec<serde_json::Value> = manche
+        .joueurs
+        .iter()
+        .map(|j| {
+            let camp = if Some(&j.pseudo) == manche.moi.as_ref() { "moi" } else if Some(j.equipe) == mon_equipe { "allie" } else { "ennemi" };
+            serde_json::json!({ "pseudo": j.pseudo, "operateur": j.operateur, "camp": camp })
+        })
+        .collect();
+    let (nous, eux) = match manche.mon_equipe_entete.map(|e| e as usize & 1) {
+        Some(i) => (Some(manche.scores[i]), Some(manche.scores[1 - i])),
+        None => (None, None),
+    };
+    serde_json::json!({
+        "v": 1,
+        "map": manche.map,
+        "manche": manche.manche,
+        "moi": manche.moi,
+        "nous": bilan.map(|b| b.nous).or(nous),
+        "eux": bilan.map(|b| b.eux).or(eux),
+        "gagnee": bilan.and_then(|b| b.gagnee),
+        "attaque": bilan.and_then(|b| b.attaque),
+        "joueurs": joueurs,
+        "kills": kills,
+        "bilan": bilan,
+    })
 }
 
 /// Repères d'une manche qui tombent dans un clip couvrant les `secondes` avant `fin`
