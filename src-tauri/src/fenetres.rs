@@ -25,9 +25,12 @@ pub fn ouvrir_principale(app: &AppHandle) {
             .min_inner_size(920.0, 620.0)
             .center()
             .visible(false)
-            .background_color(Color(11, 12, 16, 255))
+            // Fond du thème (--fond)
+            .background_color(Color(21, 22, 24, 255))
             .on_page_load(|f, p| {
                 if p.event() == PageLoadEvent::Finished {
+                    // Ouverte agrandie sur tout l'écran
+                    let _ = f.maximize();
                     let _ = f.show();
                     let _ = f.set_focus();
                 }
