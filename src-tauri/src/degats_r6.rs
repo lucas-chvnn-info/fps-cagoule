@@ -197,7 +197,7 @@ const GADGETS: &[(u32, &str, &str)] = &[
     (0xd3264ab5, "Melusi", "Banshee"), (0x336d761f, "Melusi", "Banshee"), (0x70d9b654, "Melusi", "Banshee"),
     (0x434eda54, "Mute", "Brouilleur"), (0x91696200, "Mute", "Brouilleur"),
     (0x2a98622d, "Nomad", "Airjab"), (0x2a206861, "Nomad", "Airjab"),
-    (0x10560833, "Smoke", "Grenade à gaz"),
+    // 0x10560833 retiré : vu en masse sur les grenades de la charge de Fuze (clips du 16/12), pas propre à Smoke
     (0x4568f8f0, "Tachanka", "Shumikha"), (0x2273e815, "Tachanka", "Shumikha"),
     (0x6d0f076a, "Thermite", "Charge exothermique"), (0x76a70d21, "Thermite", "Charge exothermique"),
     (0x8037cc62, "Thorn", "Razorbloom"), (0x8037cca3, "Thorn", "Razorbloom"), (0x8037ce11, "Thorn", "Razorbloom"), (0x8037cdc5, "Thorn", "Razorbloom"),
