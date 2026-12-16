@@ -37,29 +37,10 @@ async function appel(cmd, args, bouton) {
 }
 
 // Navigation
-/** Menu en catégories : une seule ouverte à la fois, celle de la page affichée */
-function ouvrirGroupe(groupe) {
-  document.querySelectorAll('.groupe-nav').forEach((g) => {
-    g.classList.toggle('ouvert', g === groupe);
-    g.querySelector('.nav-groupe').setAttribute('aria-expanded', String(g === groupe));
-  });
-}
-document.querySelectorAll('.nav-groupe').forEach((b) =>
-  b.addEventListener('click', () => {
-    const groupe = b.closest('.groupe-nav');
-    if (groupe.classList.contains('ouvert') && !groupe.querySelector('[data-page].actif')) return ouvrirGroupe(null);
-    ouvrirGroupe(groupe);
-    // Ouvrir une catégorie affiche sa première page
-    if (!groupe.querySelector('[data-page].actif')) [...groupe.querySelectorAll('[data-page]')].find((x) => getComputedStyle(x).display !== 'none')?.click();
-  })
-);
-
 document.querySelectorAll('button[data-page]').forEach((b) =>
   b.addEventListener('click', () => {
     document.querySelectorAll('button[data-page], .page').forEach((e) => e.classList.remove('actif'));
     b.classList.add('actif');
-    ouvrirGroupe(b.closest('.groupe-nav'));
-    document.querySelectorAll('.groupe-nav').forEach((g) => g.classList.toggle('contient-actif', g.contains(b)));
     $(`#page-${b.dataset.page}`).classList.add('actif');
     if (b.dataset.page === 'accueil') chargerTableau();
     if (b.dataset.page === 'optimisations') {
@@ -94,6 +75,27 @@ document.querySelectorAll('button[data-page]').forEach((b) =>
     }
   })
 );
+
+/* Menu : réduit aux icônes par défaut ; le bouton du haut affiche le texte (choix gardé) */
+function reduireMenu(reduit) {
+  document.body.classList.toggle('menu-reduit', reduit);
+  $('#btn-menu').setAttribute('aria-expanded', String(!reduit));
+  $('#btn-menu').title = reduit ? 'Afficher le texte du menu' : 'Réduire le menu';
+  // Menu réduit : le nom de chaque page en info-bulle
+  document.querySelectorAll('nav button[data-page]').forEach((b) => (b.title = reduit ? b.querySelector('span')?.textContent || '' : ''));
+  $('#btn-recherche').title = reduit ? 'Rechercher (Ctrl+K)' : 'Rechercher un réglage, une page, un jeu';
+  try {
+    localStorage.setItem('menuTexte', reduit ? '0' : '1');
+  } catch {}
+}
+{
+  let texte = false;
+  try {
+    texte = localStorage.getItem('menuTexte') === '1';
+  } catch {}
+  reduireMenu(!texte);
+}
+$('#btn-menu').addEventListener('click', () => reduireMenu(!document.body.classList.contains('menu-reduit')));
 
 function allerA(page) {
   document.querySelector(`button[data-page="${page}"]`).click();
