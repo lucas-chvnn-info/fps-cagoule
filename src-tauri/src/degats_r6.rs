@@ -103,6 +103,8 @@ pub struct Coup {
     pub membres: u32,
     /// Nombre de balles estimé dans chaque zone : tête, corps, bras et jambes
     pub balles: [u32; 3],
+    /// Moment du coup dans le replay (30 ticks par seconde)
+    pub tick: u32,
 }
 
 /// Bras et jambes : 75 % des dégâts d'un tir au corps
@@ -167,6 +169,48 @@ pub struct Bilan {
     pub attaque: Option<bool>,
     pub joueurs: Vec<JoueurDegats>,
     pub coups: Vec<Coup>,
+    /// Moment de chaque kill dans le replay (tick, victime)
+    pub feed: Vec<(u32, String)>,
+    /// Horloge de la manche : (tick, secondes de jeu écoulées) à chaque seconde du chrono. Sert à placer
+    /// les coups sur la vidéo (les ticks ne sont pas réguliers : environ 150 par seconde, variable)
+    pub horloge: Vec<(u32, u32)>,
+}
+
+const CHRONO: &[u8] = &[0x1F, 0x07, 0xEF, 0xC9];
+
+/// Horloge de la manche, avec les mêmes règles que la lecture du chrono dans replays_r6 (seules les vraies
+/// secondes comptent : ni la remise à 0, ni les sauts au début de l'action ou à la pose du désamorceur)
+fn horloge(f: &Flux) -> Vec<(u32, u32)> {
+    let b = f.b;
+    let (mut out, mut ecoule, mut precedent) = (Vec::new(), 0u32, None::<u32>);
+    let mut p = trouver(b, CHRONO, 0, b.len());
+    while let Some(i) = p {
+        p = trouver(b, CHRONO, i + CHRONO.len(), b.len());
+        let Some(t) = u32_a(b, i + CHRONO.len() + 1) else { continue };
+        if let Some(prec) = precedent {
+            if t < prec && prec - t <= 2 {
+                ecoule += prec - t;
+                if let Some(tick) = f.tick(i) {
+                    out.push((tick, ecoule));
+                }
+            }
+        }
+        precedent = Some(t);
+    }
+    out
+}
+
+/// Secondes de jeu écoulées (avec décimales) à un tick, d'après l'horloge
+pub fn ecoule_a(horloge: &[(u32, u32)], tick: u32) -> Option<f64> {
+    let i = horloge.partition_point(|h| h.0 <= tick);
+    let (a, b) = match (i.checked_sub(1).map(|j| horloge[j]), horloge.get(i).copied()) {
+        (Some(a), Some(b)) => (a, b),
+        (Some(a), None) => return Some(a.1 as f64),
+        (None, Some(b)) => return Some(b.1 as f64),
+        (None, None) => return None,
+    };
+    let part = if b.0 > a.0 { (tick - a.0) as f64 / (b.0 - a.0) as f64 } else { 0.0 };
+    Some(a.1 as f64 + part * (b.1 as f64 - a.1 as f64))
 }
 
 /// Joueurs d'une partie avant la fin de la première manche (replay en cours d'écriture)
@@ -627,7 +671,7 @@ pub fn bilan(donnees: &[u8], m: &crate::replays_r6::Manche, historique: &mut Has
         if v == 0 {
             mort_t.insert(victime_nom.clone(), t);
         }
-        coups.push((t, Coup { tireur, victime: victime_nom, degats: avant - v, certitude, final_: v == 0, tete: 0, corps: 0, membres: 0, balles: [0; 3] }));
+        coups.push((t, Coup { tireur, victime: victime_nom, degats: avant - v, certitude, final_: v == 0, tete: 0, corps: 0, membres: 0, balles: [0; 3], tick: t }));
     }
 
     let mut coups: Vec<Coup> = coups.into_iter().map(|(_, c)| c).collect();
@@ -687,7 +731,9 @@ pub fn bilan(donnees: &[u8], m: &crate::replays_r6::Manche, historique: &mut Has
         None => (0, 0, None),
     };
     let attaque = m.mon_operateur().and_then(|j| crate::replays_r6::OPERATEURS.iter().find(|o| o.0 == j.operateur_id)).and_then(|o| o.2);
-    Some(Bilan { partie: String::new(), map: m.map.clone(), manche: m.manche, moi: m.moi.clone(), nous, eux, gagnee, attaque, joueurs, coups })
+    let feed = feed.iter().map(|(t, _, v)| (*t, v.clone())).collect();
+    let horloge = horloge(&f);
+    Some(Bilan { partie: String::new(), map: m.map.clone(), manche: m.manche, moi: m.moi.clone(), nous, eux, gagnee, attaque, joueurs, coups, feed, horloge })
 }
 
 #[cfg(test)]

@@ -873,10 +873,16 @@ fn relire_anciennes_parties(app: &AppHandle, etat: &Etat, pid: u32, dossiers: &[
 /// avec leur moment dans le clip (None s'il tombe hors du clip), les joueurs et le bilan des dégâts
 fn fiche_r6(manche: &crate::replays_r6::Manche, bilan: Option<&crate::degats_r6::Bilan>, ecriture: SystemTime, fin: SystemTime, secondes: f64) -> serde_json::Value {
     let debut = fin.checked_sub(Duration::from_secs_f64(secondes));
-    let dans_le_clip = |ecoule: u32| -> Option<f64> {
-        let t = crate::replays_r6::instant(manche, ecoule, ecriture)?.duration_since(debut?).ok()?.as_secs_f64();
-        (t <= secondes).then_some(t)
+    // Moment dans le clip (secondes, négatif avant son début)
+    let moment = |ecoule: u32| -> Option<f64> {
+        let quand = crate::replays_r6::instant(manche, ecoule, ecriture)?;
+        let debut = debut?;
+        Some(match quand.duration_since(debut) {
+            Ok(d) => d.as_secs_f64(),
+            Err(e) => -e.duration().as_secs_f64(),
+        })
     };
+    let dans_le_clip = |ecoule: u32| -> Option<f64> { moment(ecoule).filter(|t| (0.0..=secondes).contains(t)) };
     let mon_equipe = manche.mon_operateur().map(|j| j.equipe);
     let kills: Vec<serde_json::Value> = manche
         .kills
@@ -900,6 +906,25 @@ fn fiche_r6(manche: &crate::replays_r6::Manche, bilan: Option<&crate::degats_r6:
             serde_json::json!({ "pseudo": j.pseudo, "operateur": j.operateur, "camp": camp })
         })
         .collect();
+    // Coups sur la vidéo : tick du replay → secondes de jeu écoulées (horloge de la manche) → moment dans le clip
+    let touches: Vec<serde_json::Value> = bilan
+        .and_then(|b| {
+            let moi = manche.moi.as_ref()?;
+            Some(
+                b.coups
+                    .iter()
+                    .filter(|c| c.tireur.as_ref() == Some(moi) || &c.victime == moi)
+                    .filter_map(|c| {
+                        let e = crate::degats_r6::ecoule_a(&b.horloge, c.tick)?;
+                        let t = moment(e.floor() as u32)? + e.fract();
+                        (0.0..=secondes).contains(&t).then(|| {
+                            serde_json::json!({ "t": t, "tireur": c.tireur, "victime": c.victime, "degats": c.degats, "final": c.final_, "tete": c.tete > 0 })
+                        })
+                    })
+                    .collect(),
+            )
+        })
+        .unwrap_or_default();
     let (nous, eux) = match manche.mon_equipe_entete.map(|e| e as usize & 1) {
         Some(i) => (Some(manche.scores[i]), Some(manche.scores[1 - i])),
         None => (None, None),
@@ -915,6 +940,7 @@ fn fiche_r6(manche: &crate::replays_r6::Manche, bilan: Option<&crate::degats_r6:
         "attaque": bilan.and_then(|b| b.attaque),
         "joueurs": joueurs,
         "kills": kills,
+        "touches": touches,
         "bilan": bilan,
     })
 }

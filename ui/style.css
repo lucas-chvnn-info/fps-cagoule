@@ -1460,3 +1460,15 @@ nav button { padding-top: 8.5px; padding-bottom: 8.5px; }
 .fr-legende i { width: 9px; height: 9px; border-radius: 2px; }
 @media (max-width: 1000px) { .ed-haut.avec-fiche { grid-template-columns: minmax(0, 1fr); } .ed-fiche { max-height: 30vh; } }
 .editeur.plein .ed-haut #ed-video { height: 100%; max-height: none; }
+
+/* Coups sur la barre de temps (fiche R6) : une rangée entre les repères et les passages */
+.ed-timeline { height: 72px; }
+.ed-touches { position: absolute; left: 0; right: 0; top: 24px; height: 17px; pointer-events: none; }
+.ed-touche { position: absolute; bottom: 0; width: 3px; margin-left: -1.5px; border-radius: 2px; pointer-events: auto; cursor: pointer; }
+.ed-touche.fait { background: var(--accent-clair); box-shadow: 0 0 6px rgba(111, 157, 255, .6); }
+.ed-touche.recu { background: var(--rouge); opacity: .85; }
+.ed-touche.fatal { width: 4px; margin-left: -2px; }
+.ed-touche:hover { transform: scaleX(1.8); }
+.fr-legende-barre { margin: 10px 0 0; align-items: center; }
+.fr-legende-barre .fait { background: var(--accent-clair); width: 3px; height: 11px; }
+.fr-legende-barre .recu { background: var(--rouge); width: 3px; height: 11px; }

@@ -3516,9 +3516,12 @@ function ouvrirEditeur(c) {
 async function chargerFicheR6(c) {
   const zone = $('#ed-fiche');
   zone.hidden = true;
+  ed.fiche = null;
   $('#ed-haut').classList.remove('avec-fiche');
   const f = await invoke('clips_fiche_r6', { chemin: c.chemin }).catch(() => null);
   if (ed.clip !== c || !f) return;
+  ed.fiche = f;
+  dessinerEditeur();
   zone.innerHTML = ficheR6(f);
   zone.hidden = false;
   $('#ed-haut').classList.add('avec-fiche');
@@ -3583,7 +3586,8 @@ function ficheR6(f) {
       ${lignes || '<p class="discret">Aucun dégât échangé avec un ennemi.</p>'}
       <div class="fr-legende"><span><i class="tete"></i>Tête</span><span><i class="corps"></i>Corps</span><span><i class="membres"></i>Bras et jambes</span></div>`;
   }
-  return `${tete}<h3>Kill feed</h3><div class="fr-kills">${kills || '<p class="discret">Aucun kill dans cette manche.</p>'}</div>${degats}`;
+  const legende = (f.touches || []).length ? '<div class="fr-legende fr-legende-barre"><span><i class="fait"></i>Tes coups</span><span><i class="recu"></i>Coups reçus</span><small class="discret">sur la barre de temps</small></div>' : '';
+  return `${tete}${legende}<h3>Kill feed</h3><div class="fr-kills">${kills || '<p class="discret">Aucun kill dans cette manche.</p>'}</div>${degats}`;
 }
 
 $('#ed-fiche').addEventListener('click', (e) => {
@@ -3699,6 +3703,19 @@ function dessinerEditeur() {
       (m) =>
         `<button class="ed-repere ${m.genre}" style="left:${(m.t / d) * 100}%" data-t="${m.t}" title="${NOMS_REPERES[m.genre] || m.genre} · ${esc(m.detail)}${m.headshot ? ' · headshot' : ''} (${horloge(m.t)})">${ICONES_REPERES[m.genre] || ''}</button>`
     )
+    .join('');
+  // Coups de la manche (fiche R6) : tes coups en bleu, ceux reçus en rouge, plus hauts quand ils font mal
+  const moi = ed.fiche?.moi;
+  $('#ed-touches').innerHTML = (ed.fiche?.touches || [])
+    .filter((c) => c.t <= d + 0.5)
+    .map((c) => {
+      const fait = c.tireur === moi;
+      const titre = fait
+        ? `Tu touches ${esc(c.victime)} : ${c.degats}${c.tete ? ' à la tête' : ''}${c.final ? ' · fatal' : ''}`
+        : `${esc(c.tireur || '?')} te touche : ${c.degats}${c.final ? ' · fatal' : ''}`;
+      const h = Math.round(6 + Math.min(1, c.degats / 100) * 10);
+      return `<span class="ed-touche ${fait ? 'fait' : 'recu'}${c.final ? ' fatal' : ''}" style="left:${(c.t / d) * 100}%;height:${h}px" data-t="${c.t}" title="${titre} (${horloge(c.t)})"></span>`;
+    })
     .join('');
   const garde = morceauxGardes().reduce((t, [a, b]) => t + b - a, 0);
   $('#ed-final').textContent = ed.duree ? `Montage : ${horloge(garde)}` : '';
@@ -3919,9 +3936,9 @@ function positionTimeline(e) {
   return Math.min(Math.max((e.clientX - r.left) / r.width, 0), 1) * ed.duree;
 }
 $('#ed-timeline').addEventListener('pointerdown', (e) => {
-  const repere = e.target.closest('.ed-repere');
+  const repere = e.target.closest('.ed-repere, .ed-touche');
   if (repere) {
-    video.currentTime = Math.max(0, Number(repere.dataset.t) - 2);
+    video.currentTime = Math.max(0, Number(repere.dataset.t) - (repere.classList.contains('ed-touche') ? 1 : 2));
     return majTete();
   }
   const passage = e.target.closest('.ed-passage');
