@@ -4706,6 +4706,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.32.1': [
+    { icone: 'clips', titre: 'Les gadgets dans tes clips R6', texte: 'Caméras Valkyrie, brouilleurs Mute, EDD, Razorbloom, charges Thermite… 21 opérateurs : sur la barre de temps et dans la fiche du clip.' },
+  ],
   '0.32.0': [
     { icone: 'reglages', titre: 'Nouveau look', texte: 'Plus gris, icônes bleues, et un menu réduit aux icônes : le bouton ☰ affiche le texte. Clips a sa propre entrée.' },
     { icone: 'clips', titre: 'Tes clips R6 en détail', texte: 'Dans le lecteur : la manche, le kill feed avec les opérateurs, tes dégâts par ennemi, et tes coups sur la barre de temps.' },
