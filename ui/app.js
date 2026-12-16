@@ -4706,6 +4706,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.32.2': [
+    { icone: 'reglages', titre: 'En grand, tout de suite', texte: 'L\'app s\'ouvre agrandie sur tout l\'écran, et le menu de gauche a un survol plus discret.' },
+  ],
   '0.32.1': [
     { icone: 'clips', titre: 'Les gadgets dans tes clips R6', texte: 'Caméras Valkyrie, brouilleurs Mute, EDD, Razorbloom, charges Thermite… 21 opérateurs : sur la barre de temps et dans la fiche du clip.' },
   ],
