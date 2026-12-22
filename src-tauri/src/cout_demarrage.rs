@@ -60,7 +60,7 @@ pub struct Lent {
 pub fn lents(ralentis: &[(String, u64)]) -> Vec<Lent> {
     let mut l: Vec<(String, u64, usize)> = vec![];
     for (nom, ms) in ralentis {
-        let nom = nom.rsplit('\\').next().unwrap_or(nom).to_lowercase();
+        let nom = nom.trim_end_matches('\0').trim().rsplit('\\').next().unwrap_or_default().to_lowercase();
         match l.iter_mut().find(|x| x.0 == nom) {
             Some(x) => { x.1 += ms; x.2 += 1; }
             None => l.push((nom, *ms, 1)),
@@ -107,7 +107,7 @@ mod tests {
 
     #[test]
     fn programmes_lents() {
-        let l = lents(&[(r"C:\A\Steam.exe".into(), 4000), ("steam.exe".into(), 2000), ("petit.exe".into(), 100), ("onedrive.exe".into(), 1240)]);
+        let l = lents(&[(r"C:\A\Steam.exe".into(), 4000), ("steam.exe\0".into(), 2000), ("petit.exe".into(), 100), ("onedrive.exe".into(), 1240)]);
         assert_eq!(l, [Lent { exe: "steam.exe".into(), retard: 3.0, fois: 2 }, Lent { exe: "onedrive.exe".into(), retard: 1.2, fois: 1 }]);
     }
 }

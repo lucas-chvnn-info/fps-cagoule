@@ -2,6 +2,7 @@ import { resumerSemaine, dessinerSemaineCarte } from './carte-semaine.js';
 import { creerEcran3d } from './ecran3d.js';
 import { evaluer } from './evaluer.js';
 import { creerPc3d, materiel3d } from './pc3d.js';
+import { nouveautesManquees } from './nouveautes.js';
 import { ouvrirSceneBoost } from './scene-boost.js';
 import { fichesPc } from './composants.js';
 import { CHOIX, COULEURS, configurer, phraseDetection } from './monpc.js';
@@ -4147,6 +4148,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.39.0': [
+    { icone: 'chaud', titre: 'Un Windows qui démarre plus vite', texte: 'Optimisations, Démarrage : la mémoire que prend chaque programme lancé avec Windows, ceux qui le ralentissent, et la durée de tes derniers démarrages.' },
+  ],
   '0.38.0': [
     { icone: 'jouer', titre: 'Deux apps, chacune son métier', texte: 'FPS Cagoule se concentre sur ton PC et tes FPS. Les clips et Rainbow Six ont maintenant leur app : R6 Cagoule. Elle reprend tes clips, tes comptes et ton historique toute seule.' },
     { icone: 'courbe', titre: 'Qui mange tes FPS', texte: 'Page Statistiques FPS, après chaque partie : les saccades sur la courbe, les programmes de fond qui ont pris du processeur, et l\'effet réel de chaque pilote ou optimisation.' },
@@ -4163,7 +4167,7 @@ function afficherNouveautes() {
   const n = nouveautes.liste.length;
   const e = nouveautes.liste[nouveautes.etape];
   $('#nouveautes-etape').innerHTML = `<div class="nouveaute-icone">${ICONES_NOUVEAUTES[e.icone] || ''}</div>
-    <p class="nouveaute-version">Nouveau dans la ${esc(etat.version)}</p>
+    <p class="nouveaute-version">Nouveau dans la ${esc(e.version)}</p>
     <h2 id="nouveautes-titre">${esc(e.titre)}</h2>
     <p>${esc(e.texte)}</p>`;
   $('.nouveautes-points').innerHTML = nouveautes.liste.map((_, i) => `<span class="${i === nouveautes.etape ? 'actif' : ''}"></span>`).join('');
@@ -4171,14 +4175,14 @@ function afficherNouveautes() {
   $('#nouveautes-passer').hidden = nouveautes.etape === n - 1;
 }
 
-/** Une fois par version, si ce n'est pas la première installation */
+/** Une fois par mise à jour (versions sautées comprises), si ce n'est pas la première installation */
 function montrerNouveautes() {
   let vue = null;
   try {
     vue = localStorage.getItem('versionVue');
     localStorage.setItem('versionVue', etat.version);
   } catch {}
-  const liste = (NOUVEAUTES[etat.version] || []).filter((e) => e.icone !== 'discord' || etat.discord);
+  const liste = nouveautesManquees(NOUVEAUTES, vue, etat.version).filter((e) => e.icone !== 'discord' || etat.discord);
   if (!liste.length || vue === etat.version || !reglages?.assistant_fait) return;
   Object.assign(nouveautes, { liste, etape: 0 });
   afficherNouveautes();
