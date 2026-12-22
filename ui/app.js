@@ -11,6 +11,7 @@ import { CHOIX, COULEURS, configurer, phraseDetection } from './monpc.js';
 import { comparables, ecart as ecartFps, effets } from './effet.js';
 import { NIVEAUX, calculer, comparer } from './trophees.js';
 import { creerCubes3d } from './cubes3d.js';
+import { choisirParties, creerRelief3d } from './relief3d.js';
 import { creerTrophees3d } from './trophees3d.js';
 import { testerGpu, preparerStabilite, references, testerStabilite } from './benchmark-gpu.js';
 
@@ -3547,6 +3548,7 @@ function afficherCourbe(s) {
       montrer(courant + (e.key === 'ArrowRight' ? 1 : -1) * Math.max(1, Math.round(n / 60)));
     }
   });
+  afficherRelief(s);
   document.querySelectorAll('#sessions tr[data-s]').forEach((tr) => tr.classList.toggle('choisie', sessionsFps[tr.dataset.s] === s));
 }
 
@@ -3570,6 +3572,49 @@ function afficherEffets(sessions, journal) {
       : `<p class="discret ef-attente">${x.dernier && x.manque && x.avant.length >= 3 ? `Encore ${pluriel(x.manque, 'partie')} pour savoir` : 'Trop peu de parties pour comparer'}</p>`;
     return `<div class="ef-ligne"><span class="ef-point ${x.effet?.net ? (x.effet.pct >= 0 ? 'mieux' : 'moins') : ''}"></span><div title="${esc(x.quoi.map(detail).filter(Boolean).join('\n'))}"><strong>${x.quoi.map(nom).join(' + ')}</strong><small>${new Date(x.date * 1000).toLocaleDateString('fr-CH', { day: 'numeric', month: 'long' })}</small></div>${resultat}</div>`;
   }).join('');
+}
+
+/** Les parties du jeu choisi en relief 3D : une crête par partie, cliquable */
+const relief = { vue: null, panne: false, parties: [], cle: '' };
+function afficherRelief(s) {
+  const l = relief.panne ? [] : choisirParties(sessionsFps, s.jeu), carte = $('#relief');
+  carte.hidden = !l.length;
+  if (!l.length) return;
+  if (!relief.vue) {
+    const panne = () => { Object.assign(relief, { vue: null, panne: true }); carte.hidden = true; };
+    try {
+      relief.vue = creerRelief3d($('#relief-3d'), { surEchec: panne, surImage: nommerCretes, surSurvol: bulleRelief, surChoix: (i) => afficherCourbe(relief.parties[i]) });
+    } catch { return panne(); }
+  }
+  const cle = l.map((x) => `${x.jeu}${x.debut}`).join();
+  relief.parties = l;
+  relief.choisie = l.indexOf(s);
+  if (cle !== relief.cle) {
+    relief.cle = cle;
+    relief.vue.montrer(l);
+    $('#relief-jeu').textContent = `${s.jeu} · ${l.length} dernières parties`;
+  }
+  relief.vue.choisir(relief.choisie);
+}
+/** Au bout des crêtes : la partie choisie, la plus récente et la plus ancienne */
+function nommerCretes(bouts, montre) {
+  const zone = $('#relief-noms'), pris = [];
+  zone.innerHTML = !montre ? '' : [...new Set([relief.choisie, 0, bouts.length - 1])].filter((i) => i >= 0).map((i) => {
+    const [x, y] = bouts[i];
+    if (pris.some((v) => Math.abs(v - y) < 32)) return '';
+    pris.push(y);
+    const p = relief.parties[i];
+    return `<span class="${i === relief.choisie ? 'choisi' : ''}" style="left:${(x + 10).toFixed(1)}px;top:${y.toFixed(1)}px"><b>${Math.round(p.moyenne)} FPS</b>${new Date(p.debut * 1000).toLocaleDateString('fr-CH', { day: 'numeric', month: 'short' })}</span>`;
+  }).join('');
+}
+function bulleRelief(i, x, y) {
+  const b = $('#relief-bulle'), p = relief.parties[i];
+  b.hidden = !p;
+  if (!p) return;
+  b.querySelector('strong').textContent = `${Math.round(p.moyenne)} FPS`;
+  b.querySelector('span').textContent = `${dateCourte(p.debut)} · ${duree(p.duree_s)}`;
+  b.style.left = `${Math.min(Math.max(x, 90), $('#relief-3d').clientWidth - 90)}px`;
+  b.style.top = `${y}px`;
 }
 
 async function chargerSessions() {
@@ -4231,6 +4276,7 @@ const ICONES_NOUVEAUTES = {
 
 const NOUVEAUTES = {
   '0.40.0': [
+    { icone: 'montage', titre: 'Tes parties en relief', texte: 'Page Statistiques FPS : une crête par partie, en 3D. Clique dessus pour l\'ouvrir, fais glisser pour tourner.' },
     { icone: 'courbe', titre: 'Ton écran est-il bien rempli ?', texte: 'Page Statistiques FPS : combien de temps tes FPS suivent vraiment ton écran, et quoi faire sinon. Marche aussi pour tes anciennes parties.' },
   ],
   '0.39.0': [
