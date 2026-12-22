@@ -348,7 +348,7 @@ button.principal.max { background: linear-gradient(135deg, #1f4fc4, #2f6fed); bo
 button.principal.max:hover:not(:disabled) { background: linear-gradient(135deg, #2a5fe0, #4a86ff); }
 h2.section.danger { color: var(--rouge); }
 h2.section { margin: 10px 0 -6px; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--discret); }
-.badge.violet { background: rgba(127, 80, 255, .16); color: #a98bff; }
+.badge.violet { background: rgba(92, 200, 255, .13); color: #7fd0ff; }
 
 /* Fenêtre de confirmation */
 .fenetre { position: fixed; inset: 0; background: rgba(0, 0, 0, .6); display: flex; align-items: center; justify-content: center; z-index: 10; }
@@ -1670,7 +1670,7 @@ input[type="range"]:disabled { opacity: .45; cursor: default; }
 .p3-jauge i { display: block; height: 100%; border-radius: 2px; background: var(--accent-clair); transition: width .8s cubic-bezier(.2, .8, .3, 1); }
 .p3-alerte { margin: 0 0 12px; padding: 9px 11px; border-radius: 9px; background: rgba(255, 181, 71, .1); color: var(--orange); font-size: 13px; }
 .p3-eclater { position: absolute; left: 18px; bottom: 16px; }
-@media (max-width: 1000px) { .p3-carte { grid-template-columns: 1fr; } .p3-fiche { border-left: 0; border-top: 1px solid var(--bordure); } .p3-scene { height: 380px; } .p3-eclater { bottom: auto; top: 14px; } }
+@media (max-width: 1000px) { .p3-carte { grid-template-columns: 1fr; } .p3-fiche { border-left: 0; border-top: 1px solid var(--bordure); } .p3-scene { height: 380px; } .p3-eclater { bottom: auto; top: 338px; left: 50%; translate: -50% 0; } }
 @media (prefers-reduced-motion: reduce) { .p3-entre { animation: none; } }
 .p3-traits { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .p3-traits path { fill: none; stroke: rgba(111, 157, 255, .4); stroke-width: 1; transition: stroke .2s; }
@@ -1708,7 +1708,7 @@ input[type="range"]:disabled { opacity: .45; cursor: default; }
 /* ---------- Décor futuriste : grille au sol qui défile, cartes qui arrivent en 3D, traits de lumière ---------- */
 main { isolation: isolate; }
 .fond-hud { position: fixed; inset: auto 0 0 0; height: 46vh; z-index: -1; pointer-events: none; overflow: hidden; perspective: 420px; perspective-origin: 50% 0;
-  -webkit-mask: linear-gradient(transparent, #000 90%); mask: linear-gradient(transparent, #000 90%); opacity: .5; }
+  -webkit-mask: linear-gradient(transparent, #000 90%); mask: linear-gradient(transparent, #000 90%); opacity: .8; }
 .fond-hud i { position: absolute; left: -60%; right: -60%; top: 0; height: 200%; transform-origin: 50% 0; transform: rotateX(64deg);
   background: repeating-linear-gradient(90deg, rgba(80, 130, 255, .16) 0 1px, transparent 1px 64px), repeating-linear-gradient(0deg, rgba(80, 130, 255, .16) 0 1px, transparent 1px 64px); animation: grille-avance 7s linear infinite; }
 @keyframes grille-avance { from { transform: rotateX(64deg) translateY(-64px); } to { transform: rotateX(64deg) translateY(0); } }
@@ -1718,3 +1718,10 @@ main { isolation: isolate; }
 .carte::before { content: ""; position: absolute; top: -1px; left: 20px; width: 42px; height: 2px; border-radius: 0 0 2px 2px; background: var(--accent-clair); box-shadow: 0 0 10px rgba(111, 157, 255, .75); opacity: .75; pointer-events: none; }
 .endormi :is(.fond-hud i, .hud-graduations, .hud-arcs, .page > header *) { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .fond-hud i, .page.actif > :not(header) { animation: none; } }
+
+/* Overclocking : la carte graphique en gros plan */
+.oc-scene { position: relative; padding: 0; overflow: hidden; background: radial-gradient(ellipse 50% 80% at 50% 55%, rgba(47, 111, 237, .2), transparent 72%), var(--carte); }
+.oc-scene[hidden] { display: none; }
+.oc-scene .p3-scene { height: clamp(240px, 34vh, 340px); }
+.oc-hud { position: absolute; left: 26px; bottom: 20px; pointer-events: none; } .oc-hud.droite { left: auto; right: 26px; text-align: right; }
+.oc-hud small { display: block; color: var(--discret); font-size: 12.5px; } .oc-hud strong { font-size: 34px; line-height: 1.1; font-variant-numeric: tabular-nums; }

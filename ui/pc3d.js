@@ -169,7 +169,7 @@ export function materiel3d(a) {
   };
 }
 
-export function creerPc3d(zone, { materiel, surChoix, arrivee = false, simple = false }) {
+export function creerPc3d(zone, { materiel, surChoix, arrivee = false, simple = false, seul = null }) {
   zone.innerHTML = '<canvas class="p3-canvas" aria-hidden="true"></canvas><svg class="p3-traits" aria-hidden="true"></svg><div class="p3-etiquettes"></div>';
   const toile = zone.querySelector('canvas'), etiquettes = zone.querySelector('.p3-etiquettes'), traits = zone.querySelector('.p3-traits');
   const gl = toile.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: false, powerPreference: 'low-power' });
@@ -199,7 +199,8 @@ export function creerPc3d(zone, { materiel, surChoix, arrivee = false, simple = 
     return { v, n: (d.length * 4) / pas };
   };
   const champs = [[pObj.a('p'), 3], [pObj.a('n'), 3], [pObj.a('c'), 3], [pObj.a('e'), 1]];
-  const groupes = Object.values(pieces(materiel));
+  // `seul` : une seule pièce en gros plan, face à nous (la carte graphique sur la page Overclocking)
+  const groupes = Object.values(pieces(materiel)).filter((g) => !seul || g.id === seul);
   for (const g of groupes) {
     g.forme = g.mesh.length ? tampon(g.mesh, champs) : null;
     const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
@@ -211,7 +212,7 @@ export function creerPc3d(zone, { materiel, surChoix, arrivee = false, simple = 
   const sol = tampon(new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]), [[pVerre.a('p'), 3]]);
 
   const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const e = { tour: -1.12, pente: 0.24, balance: 0, ecart: arrivee ? 1.25 : 0, voulu: 0, lent: arrivee, scan: null, eclat: 0, choisi: null, survol: null, visible: true, main: false, temps: 1.5, demande: 0, dernier: 0, detruit: false, allure: { cpu: 0.4, gpu: 0.4, autres: 0.4 } };
+  const e = { tour: seul ? -1.32 : -1.12, pente: seul ? 0.16 : 0.24, balance: 0, ecart: seul ? 0.2 : arrivee ? 1.25 : 0, voulu: seul ? 1 : 0, lent: arrivee, scan: null, eclat: 0, choisi: null, survol: null, visible: true, main: false, temps: 1.5, demande: 0, dernier: 0, detruit: false, allure: { cpu: 0.4, gpu: 0.4, autres: 0.4 } };
   const anime = () => !calme && e.visible && !document.hidden && document.hasFocus();
 
   /* ---------- Souris ---------- */
@@ -230,7 +231,7 @@ export function creerPc3d(zone, { materiel, surChoix, arrivee = false, simple = 
   toile.addEventListener('pointerup', (x) => { if (prise && !prise.bouge) choisir(viser(x)); prise = null; });
   toile.addEventListener('pointercancel', () => (prise = null));
   toile.addEventListener('pointerleave', () => { e.survol = null; dessiner(); });
-  toile.addEventListener('dblclick', () => { e.main = false; e.tour = -1.12; e.pente = 0.24; dessiner(); });
+  toile.addEventListener('dblclick', () => { e.main = false; e.tour = seul ? -1.32 : -1.12; e.pente = seul ? 0.16 : 0.24; dessiner(); });
 
   let camera = null;
   /** Pièce sous la souris : rayon contre les boîtes englobantes */
@@ -292,8 +293,8 @@ export function creerPc3d(zone, { materiel, surChoix, arrivee = false, simple = 
     gl.viewport(0, 0, toile.width, toile.height);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    const fov = 0.6, f = Math.tan(fov / 2), aspect = L / H, cible = [1 * e.ecart, -3 * e.ecart, 23.5 - e.ecart];
-    const dist = (34 / f / Math.min(1, aspect / 1.15)) * (1 + e.ecart * 0.2), tour = e.tour + Math.sin(e.balance) * 0.22, cp = Math.cos(e.pente);
+    const fov = 0.6, f = Math.tan(fov / 2), aspect = L / H, cible = seul ? groupes[0].pivot.map((x, i) => x + groupes[0].ecart[i] * e.ecart) : [1 * e.ecart, -3 * e.ecart, 23.5 - e.ecart];
+    const dist = seul ? 13 / f / Math.min(1, aspect / 1.6) : (34 / f / Math.min(1, aspect / 1.15)) * (1 + e.ecart * 0.2), tour = e.tour + Math.sin(e.balance) * 0.22, cp = Math.cos(e.pente);
     const oeil = [cible[0] + Math.cos(tour) * cp * dist, cible[1] + Math.sin(tour) * cp * dist, cible[2] + Math.sin(e.pente) * dist];
     const vue = regarder(oeil, cible), vp = mul(perspective(fov, aspect, 5, 600), vue);
     camera = { oeil, f, aspect, base: [0, 1, 2].map((i) => [vue[i], vue[4 + i], vue[8 + i]]) };
@@ -305,7 +306,7 @@ export function creerPc3d(zone, { materiel, surChoix, arrivee = false, simple = 
     gl.useProgram(pVerre.p);
     gl.uniformMatrix4fv(pVerre.u.vp, false, vp);
     gl.uniform1f(pVerre.u.sol, 1);
-    gl.uniform4f(pVerre.u.zone, 92, 92, -0.2, 0);
+    gl.uniform4f(pVerre.u.zone, 92, 92, seul ? cible[2] - 10 : -0.2, 0);
     gl.uniform1f(pVerre.u.temps, e.temps);
     gl.uniform3fv(pVerre.u.lum, BLEU);
     gl.bindVertexArray(sol.v);
@@ -356,7 +357,7 @@ export function creerPc3d(zone, { materiel, surChoix, arrivee = false, simple = 
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(true);
     // Vitre du boîtier, qui s'efface dans la vue éclatée
-    if (e.ecart < 0.98) {
+    if (!seul && e.ecart < 0.98) {
       gl.depthMask(false);
       gl.useProgram(pVerre.p);
       gl.uniform1f(pVerre.u.sol, 0);

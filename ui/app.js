@@ -432,16 +432,19 @@ function actualiserPc3d() {
   pc3d.vue.etiqueter(fiches);
   pc3d.vue.mesures({ tempGpu: d?.temp_gpu ?? derniereAnalyse.tempGpu, chargeGpu: d?.charge_gpu, chargeCpu: d?.charge_cpu ?? derniereAnalyse.cpu?.charge, memoire: fiches.ram.jauge != null ? fiches.ram.jauge / 100 : null });
   if (surAnalyse) afficherFichePc(fiches);
+  $('#oc-hud-temp').textContent = d?.temp_gpu != null ? `${d.temp_gpu} °C` : '–';
+  $('#oc-hud-charge').textContent = d?.charge_gpu != null ? `${d.charge_gpu} %` : '–';
 }
 
 /** Scène de la page affichée (accueil ou analyse), une seule à la fois ; faux si la 3D n'est pas possible */
 function afficherPc3d(a) {
-  const page = $('.page.actif')?.id, accueil = page === 'page-accueil', carte = $('#carte-pc3d');
+  const page = $('.page.actif')?.id, accueil = page === 'page-accueil', oc3d = page === 'page-oc', carte = $('#carte-pc3d');
   const materiel = a ? materiel3d(a) : { barrettes: 2, nvme: 1, sata: 0, gpu: { ventilos: 3 }, portable: false };
   const possible = !materiel.portable && !pc3d.panne;
   carte.hidden = !possible || !a;
   $('#carte-hero').classList.toggle('sans-3d', !possible);
-  if (!possible || (!accueil && (page !== 'page-analyse' || !a))) {
+  $('#oc-scene').hidden = !(oc3d && !pc3d.panne && a && materiel.gpu);
+  if (oc3d ? $('#oc-scene').hidden : !possible || (!accueil && (page !== 'page-analyse' || !a))) {
     fermerPc3d();
     return possible;
   }
@@ -449,24 +452,26 @@ function afficherPc3d(a) {
   if (pc3d.cle !== cle) {
     fermerPc3d();
     try {
-      pc3d.vue = creerPc3d($(accueil ? '#pc3d-accueil' : '#pc3d'), {
+      pc3d.vue = creerPc3d($(accueil ? '#pc3d-accueil' : oc3d ? '#pc3d-oc' : '#pc3d'), {
         materiel,
-        simple: accueil,
-        arrivee: !pc3d.assemble,
+        simple: accueil || oc3d,
+        seul: oc3d ? 'gpu' : null,
+        arrivee: !oc3d && !pc3d.assemble,
         surChoix: (id) => {
           pc3d.piece = id;
+          if (oc3d) return;
           if (accueil) document.querySelector('button[data-page="analyse"]').click();
           else if (derniereAnalyse) afficherFichePc(fichesPc(derniereAnalyse, pc3d.direct));
         },
       });
       pc3d.cle = cle;
-      pc3d.assemble = true;
+      if (!oc3d) pc3d.assemble = true;
     } catch {
       pc3d.panne = true;
       return afficherPc3d(a);
     }
     if (!materiel.gpu && pc3d.piece === 'gpu') pc3d.piece = 'cpu';
-    if (!accueil) pc3d.vue.choisir(pc3d.piece);
+    if (!accueil && !oc3d) pc3d.vue.choisir(pc3d.piece);
     if (analyseEnCours) pc3d.vue.scanner(true);
     $('#pc3d-eclater').setAttribute('aria-pressed', 'false');
     $('#pc3d-eclater').textContent = 'Vue éclatée';
