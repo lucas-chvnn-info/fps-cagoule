@@ -1,0 +1,431 @@
+// Le PC en 3D (page Analyse) : les composants trouvés par l'analyse, avec leurs mesures en direct. WebGL sans bibliothèque.
+// 30 images par seconde au plus, et seulement quand la scène est visible et l'app au premier plan.
+import { mul, perspective, regarder, norme } from './vue3d.js';
+
+/* ---------- Matrices ---------- */
+const ident = () => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+const deplacer = (x, y, z) => { const m = ident(); m[12] = x; m[13] = y; m[14] = z; return m; };
+const agrandir = (k) => { const m = ident(); m[0] = m[5] = m[10] = k; return m; };
+const tournerX = (a) => { const m = ident(), c = Math.cos(a), s = Math.sin(a); m[5] = c; m[6] = s; m[9] = -s; m[10] = c; return m; };
+const tournerY = (a) => { const m = ident(), c = Math.cos(a), s = Math.sin(a); m[0] = c; m[2] = -s; m[8] = s; m[10] = c; return m; };
+const tournerZ = (a) => { const m = ident(), c = Math.cos(a), s = Math.sin(a); m[0] = c; m[1] = s; m[4] = -s; m[5] = c; return m; };
+const appliquer = (m, [x, y, z]) => [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]];
+
+/* ---------- Formes : x y z, normale, couleur, lumière (0 éteint, 1 allumé, 2 + hauteur = jauge) ---------- */
+const NOIR = [0.075, 0.08, 0.092], GRIS = [0.17, 0.178, 0.198], METAL = [0.42, 0.44, 0.48], CLAIR = [0.62, 0.64, 0.68], PCB = [0.085, 0.1, 0.13], LUM = [0.2, 0.24, 0.32];
+function boite(o, [x0, x1, y0, y1, z0, z1], c, e = 0) {
+  const face = (a, b, d, f, n) => { for (const p of [a, b, d, a, d, f]) o.push(...p, ...n, ...c, e === 'jauge' ? 2 + (p[2] - z0) / (z1 - z0) : e); };
+  face([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [0, -1, 0]);
+  face([x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1], [0, 1, 0]);
+  face([x0, y0, z0], [x0, y1, z0], [x0, y1, z1], [x0, y0, z1], [-1, 0, 0]);
+  face([x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1], [1, 0, 0]);
+  face([x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [0, 0, -1]);
+  face([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, 1]);
+}
+/** Anneau d'axe z, entre deux rayons et deux hauteurs */
+function anneau(o, r0, r1, z0, z1, c, e = 0, N = 40) {
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * 2 * Math.PI, b = ((i + 1) / N) * 2 * Math.PI, P = (t, r, z) => [Math.cos(t) * r, Math.sin(t) * r, z];
+    const quad = (p, q, r, s, n) => { for (const [v, m] of [[p, n[0]], [q, n[1]], [r, n[1]], [p, n[0]], [r, n[1]], [s, n[0]]]) o.push(...v, ...m, ...c, e); };
+    const na = [Math.cos(a), Math.sin(a), 0], nb = [Math.cos(b), Math.sin(b), 0], inv = (n) => n.map((x) => -x);
+    quad(P(a, r1, z0), P(b, r1, z0), P(b, r1, z1), P(a, r1, z1), [na, nb]);
+    if (r0 > 0) quad(P(a, r0, z0), P(b, r0, z0), P(b, r0, z1), P(a, r0, z1), [inv(na), inv(nb)]);
+    quad(P(a, r0, z1), P(b, r0, z1), P(b, r1, z1), P(a, r1, z1), [[0, 0, 1], [0, 0, 1]]);
+    quad(P(a, r0, z0), P(b, r0, z0), P(b, r1, z0), P(a, r1, z0), [[0, 0, -1], [0, 0, -1]]);
+  }
+}
+/** Pales d'un ventilateur de rayon 1, d'axe z */
+function pales(n = 9) {
+  const o = [], pas = 7;
+  for (let k = 0; k < n; k++) for (let i = 0; i < pas; i++) {
+    const r = (j) => 0.26 + (0.92 - 0.26) * (j / pas), a = (j) => (k / n) * 2 * Math.PI + 0.55 * (j / pas), l = (j) => 0.42 + 0.1 * (j / pas);
+    const P = (j, s) => { const t = a(j) + s * l(j); return [Math.cos(t) * r(j), Math.sin(t) * r(j), 0.1 - s * 0.2]; };
+    const v = [P(i, 0), P(i + 1, 0), P(i + 1, 1), P(i, 1)], m = (a(i) + l(i) / 2), n3 = norme([-Math.sin(m) * 0.42, Math.cos(m) * 0.42, 0.9]);
+    for (const q of [0, 1, 2, 0, 2, 3]) o.push(...v[q], ...n3, 0.2, 0.21, 0.235, 0);
+  }
+  anneau(o, 0, 0.27, -0.12, 0.14, GRIS, 0, 24);
+  return new Float32Array(o);
+}
+/** Cadre carré d'un ventilateur de rayon 1, avec son anneau lumineux */
+function cadre() {
+  const o = [];
+  anneau(o, 0.95, 1.02, -0.18, 0.18, NOIR);
+  anneau(o, 0.93, 0.965, 0.1, 0.2, LUM, 1);
+  for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) boite(o, [x * 1.03 - 0.13, x * 1.03 + 0.13, y * 1.03 - 0.13, y * 1.03 + 0.13, -0.18, 0.18].map((v) => v), NOIR);
+  for (const s of [-1, 1]) { boite(o, [-1, 1, s * 1.09 - 0.07, s * 1.09 + 0.07, -0.18, 0.18], NOIR); boite(o, [s * 1.09 - 0.07, s * 1.09 + 0.07, -1, 1, -0.18, 0.18], NOIR); }
+  return new Float32Array(o);
+}
+
+/* ---------- Composants (cm : x arrière → façade, y vitre → fond, z bas → haut) ---------- */
+function pieces({ barrettes, nvme, sata, gpu }) {
+  const g = {};
+  const groupe = (id, ecart, ancre, faire, options = {}) => { const o = []; faire(o); g[id] = { id, ecart, ancre, mesh: new Float32Array(o), ventilos: [], ...options }; return g[id]; };
+
+  groupe('boitier', [0, 0, 0], null, (o) => {
+    for (const x of [-23, 22.4]) for (const y of [-11, 10.4]) boite(o, [x, x + 0.6, y, y + 0.6, 0.6, 47], NOIR);
+    for (const z of [0.6, 46.6]) { for (const y of [-11, 10.4]) boite(o, [-23, 23, y, y + 0.6, z, z + 0.6], NOIR); for (const x of [-23, 22.4]) boite(o, [x, x + 0.6, -11, 11, z, z + 0.6], NOIR); }
+    boite(o, [-22.6, 22.6, 10.5, 10.9, 1, 46.8], NOIR);
+    boite(o, [-22.6, 22.6, -10.6, 10.6, 0.8, 1.1], NOIR);
+    boite(o, [-22.9, -22.6, -10.6, 10.6, 26, 46.8], NOIR);
+    for (const x of [-19, 16]) for (const y of [-9, 6]) boite(o, [x, x + 3, y, y + 3, 0, 0.6], GRIS);
+    for (let i = 0; i < 7; i++) boite(o, [-22.9, -22.6, -9, 5, 12 + i * 2, 13.2 + i * 2], GRIS);
+  });
+  groupe('ventilateurs', [9, 0, 0], null, () => {}).ventilos.push(
+    ...[13.5, 26.5, 39.5].map((z) => ({ m: mul(deplacer(20.4, 0, z), mul(tournerY(Math.PI / 2), agrandir(5.8))), v: 1 })),
+    { m: mul(deplacer(-20.9, -1, 38), mul(tournerY(Math.PI / 2), agrandir(5.4))), v: 0.8, arriere: true }
+  );
+  groupe('alim', [-3, -6, -9], null, (o) => {
+    boite(o, [-21.5, -5.5, -8, 7, 1.6, 10], NOIR);
+    boite(o, [-21.6, -21.4, -5, 4, 3, 8.6], GRIS);
+    for (let i = 0; i < 9; i++) boite(o, [-5.5, -5.1, -6 + i * 1.3, -5.2 + i * 1.3, 3, 8], GRIS);
+  });
+  groupe('capot', [0, 0, -9], null, (o) => { boite(o, [-22.4, 22.4, -10.4, -10.1, 1.1, 11], [0.1, 0.106, 0.12]); boite(o, [-22.4, 22.4, -10.4, 10.4, 11, 11.3], [0.1, 0.106, 0.12]); boite(o, [-12, 12, -10.46, -10.4, 5.8, 6.1], LUM, 1); });
+  groupe('carte-mere', [0, 9, 0], [-19, 5, 44.5], (o) => {
+    boite(o, [-21, 4.6, 6, 6.35, 13, 44.4], PCB);
+    boite(o, [-21, -17, 1.6, 6, 29, 43.6], GRIS); boite(o, [-20.4, -17.6, 1.5, 1.6, 30, 43], LUM, 1);
+    boite(o, [-16.4, -14.2, 3.4, 6, 29.5, 42], GRIS); boite(o, [-14, -4, 3.6, 6, 41.6, 43.6], GRIS);
+    for (let i = 0; i < 6; i++) boite(o, [-14 + i * 1.7, -13 + i * 1.7, 3.3, 3.6, 41.8, 43.4], METAL);
+    boite(o, [-4.6, 3, 4.9, 6, 13.8, 18], GRIS); boite(o, [-4, 2.4, 4.8, 4.9, 14.4, 14.7], LUM, 1);
+    for (const z of [22, 18.6]) boite(o, [-16, -6.4, 5.1, 6, z, z + 0.7], CLAIR);
+    boite(o, [-13.4, -5.4, 5.6, 6, 31, 39], METAL);
+    for (let i = 0; i < 4; i++) boite(o, [-1.2 + i * 1.15, -0.7 + i * 1.15, 5.2, 6, 27, 41], NOIR);
+    boite(o, [3.4, 4.4, 4.9, 6, 28, 33.6], NOIR);
+    for (let i = 0; i < 5; i++) boite(o, [-15 + i * 3, -13.2 + i * 3, 5.7, 6, 24.4, 25.2], NOIR);
+  });
+  const cpu = groupe('cpu', [-3, -9, 5], [-9.4, -8, 41.6], (o) => {
+    for (let i = 0; i < 19; i++) boite(o, [-12.4, -7.2, -8 + i * 0.62, -7.72 + i * 0.62, 28.8, 41.2], CLAIR);
+    boite(o, [-12.6, -7, -8.5, -8, 28.6, 41.4], NOIR); boite(o, [-11, -8.6, -8.56, -8.5, 34.7, 35.2], LUM, 1);
+    for (const x of [-11.4, -9.8, -8.2]) for (const z of [31.4, 38.6]) boite(o, [x - 0.28, x + 0.28, -8.2, 5, z - 0.28, z + 0.28], METAL);
+    boite(o, [-12.2, -6.6, 4.4, 5.6, 32, 38], METAL);
+  });
+  cpu.ventilos.push({ m: mul(deplacer(-5.7, -2.4, 35), mul(tournerY(Math.PI / 2), agrandir(5.6))), v: 1 });
+  const ouverts = barrettes >= 4 ? [0, 1, 2, 3] : barrettes === 3 ? [1, 2, 3] : barrettes === 2 ? [1, 3] : [1];
+  groupe('ram', [6, -8, 7], [0.9, 0, 42.6], (o) => ouverts.forEach((i) => {
+    const x = -1.22 + i * 1.15;
+    boite(o, [x, x + 0.54, 1.2, 5.6, 27.3, 40.7], NOIR); boite(o, [x - 0.04, x + 0.58, 1.5, 4.6, 28.2, 39.8], GRIS); boite(o, [x + 0.02, x + 0.52, 0.8, 1.2, 27.3, 40.7], LUM, 'jauge');
+  }));
+  if (gpu) {
+    const l = gpu.ventilos >= 3 ? 31 : 24, x1 = -20.6 + l;
+    const c = groupe('gpu', [3, -13, -3], [x1 - 5, -8.2, 25], (o) => {
+      boite(o, [-20.6, x1, -6.8, 5.2, 23.2, 23.6], NOIR); boite(o, [-20.6, x1 + 0.4, -7.2, 5, 19.6, 23.2], GRIS);
+      boite(o, [-18, x1 - 2, -7.32, -7.2, 21.9, 22.2], LUM, 1);
+      boite(o, [-21.6, -21.3, -7.4, 6, 18.8, 24], METAL); boite(o, [x1 - 9, x1 - 6.6, -7.7, -6.8, 21.4, 23.2], NOIR);
+      for (let i = 0; i < 10; i++) boite(o, [x1 - 11 + i, x1 - 10.6 + i, -5, 3, 23.6, 23.7], METAL);
+    }, { bascule: true, pivot: [(-20.6 + x1) / 2, -1, 21.4] });
+    const n = gpu.ventilos, p = (l - 1) / n, r = Math.min(4.6, p / 2.32);
+    for (let i = 0; i < n; i++) c.ventilos.push({ m: mul(deplacer(-20.1 + p * (i + 0.5), -1.1, 19.4), mul(tournerX(Math.PI), agrandir(r))), v: i % 2 ? -1 : 1, nu: true });
+  }
+  if (nvme + sata) groupe('disques', [10, -10, -4], sata ? [15.5, -7, 14 + 2.6 * Math.min(4, sata)] : [-3, 5, 26.4], (o) => {
+    for (let i = 0; i < Math.min(3, nvme); i++) { const [x, z] = [[-12, 26], [-12, 15.4], [-3, 23.2]][i]; boite(o, [x, x + 8, 5, 5.6, z, z + 2.2], NOIR); boite(o, [x + 0.4, x + 7.6, 4.75, 5, z + 0.3, z + 1.9], METAL); boite(o, [x + 0.4, x + 2, 4.7, 4.75, z + 0.9, z + 1.2], LUM, 1); }
+    for (let i = 0; i < Math.min(4, sata); i++) { const z = 11.8 + i * 2.6; boite(o, [10.5, 18, -6, 4, z, z + 1.8], GRIS); boite(o, [11, 17.5, -6.08, -6, z + 0.7, z + 1], LUM, 1); }
+  });
+  return g;
+}
+
+const VS = `#version 300 es
+in vec3 p; in vec3 n; in vec3 c; in float e; uniform mat4 vp; uniform mat4 m; out vec3 nn; out vec3 w; out vec3 k; out float l;
+void main(){ vec4 q = m * vec4(p, 1.); w = q.xyz; nn = mat3(m) * n; k = c; l = e; gl_Position = vp * q; }`;
+const FS = `#version 300 es
+precision highp float; in vec3 nn; in vec3 w; in vec3 k; in float l; uniform vec3 oeil; uniform vec3 lum; uniform float niveau; uniform float choix; uniform float fond; out vec4 o;
+void main(){ vec3 n = normalize(nn), v = normalize(oeil - w); if (dot(n, v) < 0.) n = -n;
+ vec3 a = normalize(vec3(.35, -.75, .7)), b = normalize(vec3(-.8, -.3, .25));
+ float d = max(dot(n, a), 0.), d2 = max(dot(n, b), 0.), s = pow(max(dot(n, normalize(a + v)), 0.), 40.), r = pow(1. - max(dot(n, v), 0.), 3.);
+ vec3 c = k * (.62 + 1.35 * d) + k * vec3(.45, .65, 1.2) * d2 * .9 + vec3(.55, .65, .85) * s * .34 + vec3(.3, .42, .7) * r * (.16 + choix * .55);
+ c += choix * vec3(.05, .09, .2);
+ if (l > 1.5) c = l - 2. < niveau ? lum * (1.05 + .25 * r) : k * .55; else if (l > .5) c = lum * (1. + .3 * r);
+ o = vec4(mix(c, vec3(.1, .105, .12), fond), 1.); }`;
+const VS_V = `#version 300 es
+in vec3 p; uniform mat4 vp; uniform vec4 zone; uniform vec3 dx; uniform vec3 dy; uniform vec3 centre; uniform float sol; out vec3 q; void main(){ q = p; if (sol > 1.5) { gl_Position = vp * vec4(centre + (dx * p.x + dy * p.y) * zone.x, 1.); return; } vec3 w = sol > .5 ? vec3(p.xy * zone.xy, zone.z) : vec3(mix(-22.6, 22.6, p.x), zone.x, mix(11.4, 46.6, p.y)); gl_Position = vp * vec4(w, 1.); }`;
+const FS_V = `#version 300 es
+precision highp float; in vec3 q; uniform float sol; uniform float a; uniform float temps; uniform vec3 lum; out vec4 o;
+void main(){ if (sol > 1.5) { float d = 1. - min(length(q.xy), 1.); o = vec4(lum, d * d * d * a); return; }
+ if (sol > .5) { float d = length(q.xy); vec2 g = q.xy * 14., f = fwidth(g), l = 1. - smoothstep(vec2(0.), f * 1.4, abs(fract(g - .5) - .5));
+  float onde = fract(temps * .16), cercle = smoothstep(.05, 0., abs(d - onde * 1.1)) * (1. - onde), bord = 1. - smoothstep(.45, 1., d);
+  float ombre = (1. - smoothstep(.12, .5, d)) * .55, trait = max(l.x, l.y) * (.2 + cercle * .8) * bord + cercle * .12;
+  o = vec4(lum * trait / max(trait + ombre, .001), clamp(trait + ombre, 0., 1.)); }
+ else { float r = smoothstep(.0, .05, abs(fract((q.x + q.y * .8) * .8) - .5) - .4); o = vec4(.6, .75, 1., (.025 + .04 * r) * a); } }`;
+
+const BLEU = [0.32, 0.55, 1], ORANGE = [1, 0.62, 0.2], ROUGE = [1, 0.27, 0.32];
+const melange = (a, b, k) => a.map((x, i) => x + (b[i] - x) * Math.min(1, Math.max(0, k)));
+/** Bleu jusqu'à 62 °C, orange vers 78, rouge à partir de 88 */
+export const couleurChaleur = (t) => (t == null ? BLEU : t < 78 ? melange(BLEU, ORANGE, (t - 62) / 16) : melange(ORANGE, ROUGE, (t - 78) / 10));
+
+// Côté de chaque étiquette (-1 gauche, 1 droite), du haut vers le bas
+const COTES = { cpu: -1, 'carte-mere': -1, gpu: -1, ram: 1, disques: 1 }, RANGS = ['cpu', 'carte-mere', 'gpu', 'ram', 'disques'];
+
+/** Ce que l'analyse dit du matériel → la scène à construire */
+export function materiel3d(a) {
+  const disques = [].concat(a?.disques || []), gpus = [].concat(a?.gpus || []);
+  const integre = (n) => /\b(uhd|iris|hd graphics)\b|radeon(\(tm\))?\s+(\d{3}m?\s+)?graphics|vega \d+ graphics|basic display|virtual|parsec|meta /i.test(n || '');
+  const dediee = gpus.find((g) => g.nom && !integre(g.nom));
+  const nvme = disques.filter((d) => /nvme/i.test(d.bus || '')).length, usb = disques.filter((d) => /usb|sd\b/i.test(d.bus || '')).length;
+  return {
+    barrettes: Math.min(4, Math.max(1, [].concat(a?.ram || []).length)),
+    nvme, sata: disques.length - nvme - usb,
+    gpu: dediee ? { nom: dediee.nom, ventilos: /\b(rtx|gtx|rx)\s*(\d{2,3}[7-9]0|\d{2,3}[89]\d0|[79]\d00)/i.test(dediee.nom) ? 3 : 2 } : null,
+    portable: !!a?.portable || /laptop|mobile|max-q/i.test(gpus.map((g) => g.nom).join(' ')),
+  };
+}
+
+export function creerPc3d(zone, { materiel, surChoix }) {
+  zone.innerHTML = '<canvas class="p3-canvas" aria-hidden="true"></canvas><svg class="p3-traits" aria-hidden="true"></svg><div class="p3-etiquettes"></div>';
+  const toile = zone.querySelector('canvas'), etiquettes = zone.querySelector('.p3-etiquettes'), traits = zone.querySelector('.p3-traits');
+  const gl = toile.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: false, powerPreference: 'low-power' });
+  if (!gl) throw new Error('3D indisponible');
+  const programme = (v, f) => {
+    const p = gl.createProgram();
+    for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) {
+      const x = gl.createShader(t);
+      gl.shaderSource(x, s);
+      gl.compileShader(x);
+      if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x));
+      gl.attachShader(p, x);
+    }
+    gl.linkProgram(p);
+    const u = {};
+    for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name; u[n] = gl.getUniformLocation(p, n); }
+    return { p, u, a: (n) => gl.getAttribLocation(p, n) };
+  };
+  const pObj = programme(VS, FS), pVerre = programme(VS_V, FS_V);
+  const tampon = (d, champs) => {
+    const v = gl.createVertexArray(), b = gl.createBuffer(), pas = champs.reduce((s, c) => s + c[1], 0) * 4;
+    gl.bindVertexArray(v);
+    gl.bindBuffer(gl.ARRAY_BUFFER, b);
+    gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW);
+    let o = 0;
+    for (const [l, n] of champs) { if (l >= 0) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, pas, o); } o += n * 4; }
+    return { v, n: (d.length * 4) / pas };
+  };
+  const champs = [[pObj.a('p'), 3], [pObj.a('n'), 3], [pObj.a('c'), 3], [pObj.a('e'), 1]];
+  const groupes = Object.values(pieces(materiel));
+  for (const g of groupes) {
+    g.forme = g.mesh.length ? tampon(g.mesh, champs) : null;
+    const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+    for (let i = 0; i < g.mesh.length; i += 10) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], g.mesh[i + k]); hi[k] = Math.max(hi[k], g.mesh[i + k]); }
+    g.lo = lo; g.hi = hi; g.mesh = null; g.lum = BLEU; g.niveau = 1; g.tour = 0; g.choix = 0;
+  }
+  const fPales = tampon(pales(), champs), fCadre = tampon(cadre(), champs);
+  const carre = tampon(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0]), [[pVerre.a('p'), 3]]);
+  const sol = tampon(new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]), [[pVerre.a('p'), 3]]);
+
+  const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const e = { tour: -1.12, pente: 0.24, balance: 0, ecart: 0, voulu: 0, choisi: null, survol: null, visible: true, main: false, temps: 1.5, demande: 0, dernier: 0, detruit: false, allure: { cpu: 0.4, gpu: 0.4, autres: 0.4 } };
+  const anime = () => !calme && e.visible && !document.hidden && document.hasFocus();
+
+  /* ---------- Souris ---------- */
+  let prise = null;
+  toile.addEventListener('pointerdown', (x) => { prise = { x: x.clientX, y: x.clientY, bouge: false }; toile.setPointerCapture(x.pointerId); });
+  toile.addEventListener('pointermove', (x) => {
+    if (prise) {
+      const dx = x.clientX - prise.x, dy = x.clientY - prise.y;
+      if (prise.bouge || Math.hypot(dx, dy) > 4) { prise = { x: x.clientX, y: x.clientY, bouge: true }; e.main = true; e.tour -= dx * 0.007; e.pente = Math.min(1.4, Math.max(-0.25, e.pente + dy * 0.006)); }
+    } else {
+      const s = viser(x);
+      if (s !== e.survol) { e.survol = s; toile.style.cursor = s ? 'pointer' : 'grab'; }
+    }
+    dessiner();
+  });
+  toile.addEventListener('pointerup', (x) => { if (prise && !prise.bouge) choisir(viser(x)); prise = null; });
+  toile.addEventListener('pointercancel', () => (prise = null));
+  toile.addEventListener('pointerleave', () => { e.survol = null; dessiner(); });
+  toile.addEventListener('dblclick', () => { e.main = false; e.tour = -1.12; e.pente = 0.24; dessiner(); });
+
+  let camera = null;
+  /** Pièce sous la souris : rayon contre les boîtes englobantes */
+  function viser(x) {
+    if (!camera) return null;
+    const r = toile.getBoundingClientRect(), { oeil, base, f, aspect } = camera;
+    const a = (((x.clientX - r.left) / r.width) * 2 - 1) * f * aspect, b = (1 - ((x.clientY - r.top) / r.height) * 2) * f;
+    const d = norme([0, 1, 2].map((i) => base[0][i] * a + base[1][i] * b - base[2][i]));
+    let mieux = null, proche = Infinity;
+    for (const g of groupes) {
+      if (!g.ancre) continue;
+      const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+      for (let i = 0; i < 8; i++) { const p = appliquer(g.m, [i & 1 ? g.hi[0] : g.lo[0], i & 2 ? g.hi[1] : g.lo[1], i & 4 ? g.hi[2] : g.lo[2]]); for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); } }
+      let t0 = 0, t1 = Infinity;
+      for (let k = 0; k < 3; k++) { const u = (lo[k] - oeil[k]) / d[k], v = (hi[k] - oeil[k]) / d[k]; t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v)); }
+      if (t0 <= t1 && t0 < proche) { proche = t0; mieux = g.id; }
+    }
+    return mieux;
+  }
+  function choisir(id) { if (!id) return; e.choisi = id; for (const b of etiquettes.children) b.classList.toggle('actif', b.dataset.piece === id);
+    for (const g of groupes) g.fil?.classList.toggle('actif', g.id === id); surChoix?.(id); dessiner(); }
+
+  const boutons = new Map();
+  for (const g of groupes) if (g.ancre) {
+    const b = document.createElement('button');
+    b.className = 'p3-etiquette';
+    b.dataset.piece = g.id;
+    b.hidden = true;
+    b.addEventListener('click', () => choisir(g.id));
+    etiquettes.append(b);
+    boutons.set(g.id, b);
+    g.trait = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    g.bout = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    g.bout.setAttribute('r', 3);
+    g.fil = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.fil.style.display = 'none';
+    g.fil.append(g.trait, g.bout);
+    traits.append(g.fil);
+  }
+
+  function dessiner() { if (!e.demande && !e.detruit) e.demande = requestAnimationFrame(image); }
+  function image(t) {
+    e.demande = 0;
+    if (e.detruit || !toile.clientWidth) return;
+    // 30 images par seconde suffisent ici
+    if (t - e.dernier < 30) return dessiner();
+    const dt = Math.min(0.1, (t - (e.dernier || t)) / 1000), bouge = anime();
+    e.dernier = t;
+    let encore = bouge;
+    if (Math.abs(e.voulu - e.ecart) > 0.002) { e.ecart += (e.voulu - e.ecart) * (calme ? 1 : 1 - Math.exp(-dt * 5)); encore = true; } else e.ecart = e.voulu;
+    if (bouge && !e.main) e.balance += dt * 0.3;
+    if (bouge) e.temps += dt;
+
+    const px = Math.min(2, devicePixelRatio || 1), L = toile.clientWidth, H = toile.clientHeight;
+    if (toile.width !== Math.round(L * px) || toile.height !== Math.round(H * px)) { toile.width = Math.round(L * px); toile.height = Math.round(H * px); }
+    gl.viewport(0, 0, toile.width, toile.height);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const fov = 0.6, f = Math.tan(fov / 2), aspect = L / H, cible = [1 * e.ecart, -3 * e.ecart, 23.5 - e.ecart];
+    const dist = (34 / f / Math.min(1, aspect / 1.15)) * (1 + e.ecart * 0.2), tour = e.tour + Math.sin(e.balance) * 0.22, cp = Math.cos(e.pente);
+    const oeil = [cible[0] + Math.cos(tour) * cp * dist, cible[1] + Math.sin(tour) * cp * dist, cible[2] + Math.sin(e.pente) * dist];
+    const vue = regarder(oeil, cible), vp = mul(perspective(fov, aspect, 5, 600), vue);
+    camera = { oeil, f, aspect, base: [0, 1, 2].map((i) => [vue[i], vue[4 + i], vue[8 + i]]) };
+
+    gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.BLEND);
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    gl.useProgram(pVerre.p);
+    gl.uniformMatrix4fv(pVerre.u.vp, false, vp);
+    gl.uniform1f(pVerre.u.sol, 1);
+    gl.uniform4f(pVerre.u.zone, 92, 92, -0.2, 0);
+    gl.uniform1f(pVerre.u.temps, e.temps);
+    gl.uniform3fv(pVerre.u.lum, BLEU);
+    gl.bindVertexArray(sol.v);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.depthMask(true);
+
+    gl.useProgram(pObj.p);
+    gl.uniformMatrix4fv(pObj.u.vp, false, vp);
+    gl.uniform3fv(pObj.u.oeil, oeil);
+    const tracer = (forme, m) => { gl.uniformMatrix4fv(pObj.u.m, false, m); gl.bindVertexArray(forme.v); gl.drawArrays(gl.TRIANGLES, 0, forme.n); };
+    const halos = [];
+    for (const g of groupes) {
+      const vise = e.choisi === g.id ? 1 : e.survol === g.id ? 0.6 : 0;
+      if (Math.abs(vise - g.choix) > 0.01) { g.choix += (vise - g.choix) * (1 - Math.exp(-dt * 10)); encore = true; } else g.choix = vise;
+      g.m = deplacer(...g.ecart.map((x) => x * e.ecart));
+      // Vue éclatée : la carte graphique se tourne pour montrer ses ventilateurs
+      if (g.bascule) { const [x, y, z] = g.pivot; g.m = mul(g.m, mul(deplacer(x, y, z), mul(tournerX(-e.ecart * 1.45), deplacer(-x, -y, -z)))); }
+      gl.uniform3fv(pObj.u.lum, g.lum);
+      gl.uniform1f(pObj.u.niveau, g.niveau);
+      gl.uniform1f(pObj.u.choix, g.choix);
+      gl.uniform1f(pObj.u.fond, 0);
+      if (g.forme) tracer(g.forme, g.m);
+      if (bouge) g.tour += dt * (3 + 15 * (e.allure[g.id] ?? e.allure.autres));
+      for (const v of g.ventilos) {
+        const base = mul(v.arriere ? deplacer(-9 * e.ecart, 0, 0) : g.m, v.m);
+        tracer(fPales, mul(base, tournerZ(g.tour * v.v)));
+        tracer(fCadre, base);
+        halos.push([appliquer(base, [0, 0, 0]), Math.hypot(base[0], base[1], base[2]) * 1.9, g.lum]);
+      }
+    }
+    // Halo de lumière autour des ventilateurs
+    gl.depthMask(false);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+    gl.useProgram(pVerre.p);
+    gl.uniform1f(pVerre.u.sol, 2);
+    gl.uniform1f(pVerre.u.a, 0.3);
+    gl.uniform3fv(pVerre.u.dx, camera.base[0]);
+    gl.uniform3fv(pVerre.u.dy, camera.base[1]);
+    gl.bindVertexArray(sol.v);
+    for (const [c, r, lum] of halos) {
+      gl.uniform3fv(pVerre.u.centre, c);
+      gl.uniform4f(pVerre.u.zone, r, 0, 0, 0);
+      gl.uniform3fv(pVerre.u.lum, lum);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(true);
+    // Vitre du boîtier, qui s'efface dans la vue éclatée
+    if (e.ecart < 0.98) {
+      gl.depthMask(false);
+      gl.useProgram(pVerre.p);
+      gl.uniform1f(pVerre.u.sol, 0);
+      gl.uniform1f(pVerre.u.a, 1 - e.ecart);
+      gl.uniform4f(pVerre.u.zone, -10.9, 0, 0, 0);
+      gl.bindVertexArray(carre.v);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.depthMask(true);
+    }
+
+    // Étiquettes rangées de chaque côté, reliées à leur pièce par un trait
+    const places = [];
+    for (const g of groupes) {
+      const b = boutons.get(g.id);
+      if (!b || b.hidden) continue;
+      const [x, y, z] = appliquer(g.m, g.ancre), w = vp[3] * x + vp[7] * y + vp[11] * z + vp[15];
+      places.push({ g, b, x: ((vp[0] * x + vp[4] * y + vp[8] * z + vp[12]) / w + 1) * 0.5 * L, y: (1 - (vp[1] * x + vp[5] * y + vp[9] * z + vp[13]) / w) * 0.5 * H });
+    }
+    const etroit = L < 620, bord = Math.max(14, L / 2 - 430);
+    for (const cote of [-1, 1]) {
+      const l = places.filter((p) => COTES[p.g.id] === cote).sort((a, b) => RANGS.indexOf(a.g.id) - RANGS.indexOf(b.g.id));
+      l.forEach((p, i) => {
+        const h = p.b.offsetHeight, X = cote < 0 ? bord : L - bord - p.b.offsetWidth, Y = H * (l.length > 1 ? 0.16 + (0.6 * i) / (l.length - 1) : 0.4);
+        p.b.style.transform = `translate(${X.toFixed(1)}px, ${(Y - h / 2).toFixed(1)}px)`;
+        const x0 = cote < 0 ? X + p.b.offsetWidth : X, xm = x0 - cote * 26;
+        p.g.trait.setAttribute('d', etroit ? '' : `M${x0.toFixed(1)},${Y.toFixed(1)}H${xm.toFixed(1)}L${p.x.toFixed(1)},${p.y.toFixed(1)}`);
+        p.g.bout.setAttribute('cx', p.x.toFixed(1));
+        p.g.bout.setAttribute('cy', p.y.toFixed(1));
+      });
+    }
+    if (encore) dessiner();
+  }
+
+  const taille = new ResizeObserver(dessiner), vu = new IntersectionObserver(([x]) => { e.visible = x.isIntersecting; dessiner(); });
+  taille.observe(zone);
+  vu.observe(zone);
+  const reprise = () => dessiner();
+  addEventListener('focus', reprise);
+  document.addEventListener('visibilitychange', reprise);
+  dessiner();
+
+  return {
+    choisir,
+    eclater(oui) { e.voulu = oui ? 1 : 0; dessiner(); },
+    get visible() { return e.visible && !document.hidden && toile.clientWidth > 0; },
+    /** { id: { titre, valeur, alerte } } */
+    etiqueter(liste) {
+      for (const [id, b] of boutons) {
+        const p = liste[id], g = groupes.find((x) => x.id === id);
+        b.hidden = !p;
+        g.fil.style.display = p ? '' : 'none';
+        if (!p) continue;
+        b.classList.toggle('alerte', !!p.alerte);
+        b.replaceChildren(Object.assign(document.createElement('span'), { textContent: p.titre }), Object.assign(document.createElement('strong'), { textContent: p.valeur || '' }));
+        if (p.alerte && id !== 'gpu') g.lum = ORANGE;
+      }
+      dessiner();
+    },
+    /** Mesures en direct : la carte graphique se colore avec la chaleur, la mémoire se remplit, les ventilateurs suivent la charge */
+    mesures({ tempGpu, chargeGpu, chargeCpu, memoire }) {
+      const g = (id) => groupes.find((x) => x.id === id);
+      if (g('gpu')) g('gpu').lum = couleurChaleur(tempGpu);
+      if (g('ram') && memoire != null) g('ram').niveau = memoire;
+      if (chargeCpu != null) e.allure.cpu = chargeCpu / 100;
+      e.allure.gpu = chargeGpu != null ? chargeGpu / 100 : tempGpu != null ? Math.max(0, (tempGpu - 40) / 45) : 0.4;
+      e.allure.autres = Math.max(e.allure.cpu, e.allure.gpu) * 0.7;
+      dessiner();
+    },
+    detruire() {
+      e.detruit = true;
+      taille.disconnect();
+      vu.disconnect();
+      removeEventListener('focus', reprise);
+      document.removeEventListener('visibilitychange', reprise);
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      zone.innerHTML = '';
+    },
+  };
+}

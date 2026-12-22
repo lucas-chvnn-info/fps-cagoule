@@ -233,6 +233,24 @@ pub fn cpu_app() -> f64 {
     pct
 }
 
+static DERNIERE_CHARGE: Mutex<Option<(u64, u64)>> = Mutex::new(None);
+
+/// Charge du processeur depuis le dernier appel (tous les programmes), en %. None au premier appel.
+pub fn charge_cpu() -> Option<f64> {
+    use windows_sys::Win32::System::Threading::GetSystemTimes;
+    let (libre, total) = unsafe {
+        let (mut i, mut k, mut u): (FILETIME, FILETIME, FILETIME) = std::mem::zeroed();
+        if GetSystemTimes(&mut i, &mut k, &mut u) == 0 {
+            return None;
+        }
+        // Le temps noyau comprend déjà le temps libre
+        (filetime(&i), filetime(&k) + filetime(&u))
+    };
+    let avant = DERNIERE_CHARGE.lock().unwrap().replace((libre, total))?;
+    let ecoule = total.checked_sub(avant.1).filter(|t| *t > 0)?;
+    Some((100.0 - libre.saturating_sub(avant.0) as f64 * 100.0 / ecoule as f64).clamp(0.0, 100.0))
+}
+
 /// Lance un programme sans ouvrir de console.
 pub fn executer(programme: &str, args: &[&str]) -> std::io::Result<Output> {
     Command::new(programme).args(args).creation_flags(CREATE_NO_WINDOW).output()

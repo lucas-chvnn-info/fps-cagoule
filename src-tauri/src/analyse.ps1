@@ -70,6 +70,9 @@ if ($smi) {
     accelerationSouris = Lire 'HKCU:\Control Panel\Mouse' 'MouseSpeed'
   }
   vbs = $vbs
+  carteMere = Essai { $c = Get-CimInstance Win32_BaseBoard; "$($c.Manufacturer) $($c.Product)".Trim() }
+  bios = Essai { (Get-CimInstance Win32_BIOS).SMBIOSBIOSVersion }
+  portable = [bool](Essai { Get-CimInstance Win32_Battery })
   limitesDemarrage = $limites
   tempGpu = $tempGpu; chargeGpu = $chargeGpu
   date = (Get-Date).ToString('s')

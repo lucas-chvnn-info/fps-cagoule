@@ -275,6 +275,24 @@ struct ApiOc {
     lire_puissance: unsafe extern "C" fn(Poignee, *mut EtatPuissance) -> i32,
     ecrire_puissance: unsafe extern "C" fn(Poignee, *const EtatPuissance) -> i32,
     temperature: Option<unsafe extern "C" fn(Poignee, u32, *mut Thermique) -> i32>,
+    utilisation: Option<unsafe extern "C" fn(Poignee, *mut Utilisation) -> i32>,
+}
+
+/// NV_GPU_DYNAMIC_PSTATES_INFO_EX : [présent, pourcentage] par domaine, le premier est le processeur graphique
+#[repr(C)]
+struct Utilisation {
+    version: u32,
+    options: u32,
+    domaines: [[u32; 2]; 8],
+}
+
+/// Charge de la première carte NVIDIA, en %
+pub fn utilisation() -> Option<u32> {
+    let a = api_oc()?;
+    let lire = a.utilisation?;
+    let gpu = premier_gpu(a).ok()?;
+    let mut u = Utilisation { version: std::mem::size_of::<Utilisation>() as u32 | 1 << 16, options: 0, domaines: [[0; 2]; 8] };
+    (unsafe { lire(gpu, &mut u) } == NVAPI_OK && u.domaines[0][0] & 1 == 1).then(|| u.domaines[0][1].min(100))
 }
 
 /// NV_GPU_THERMAL_SETTINGS_V2 : jusqu'à 3 capteurs, en °C
@@ -308,6 +326,7 @@ fn api_oc() -> Option<&'static ApiOc> {
             lire_puissance: std::mem::transmute(f(0x7091_6171)?),
             ecrire_puissance: std::mem::transmute(f(0xAD95_F5ED)?),
             temperature: f(0xE364_0A56).map(|p| std::mem::transmute(p)),
+            utilisation: f(0x60DE_D2ED).map(|p| std::mem::transmute(p)),
         })
     })
     .as_ref()

@@ -1012,6 +1012,27 @@ fn sante_pc(app: AppHandle) -> SantePc {
 }
 
 #[derive(Serialize)]
+struct PcDirect {
+    temp_gpu: Option<i32>,
+    charge_gpu: Option<u32>,
+    charge_cpu: Option<f64>,
+    memoire_totale: u64,
+    memoire_libre: u64,
+}
+
+/// Mesures en direct du PC en 3D (page Analyse), demandées seulement quand il est affiché
+#[tauri::command(async)]
+fn pc_direct() -> PcDirect {
+    PcDirect {
+        temp_gpu: temperature_gpu(),
+        charge_gpu: nvidia::utilisation(),
+        charge_cpu: systeme::charge_cpu(),
+        memoire_totale: systeme::memoire_totale(),
+        memoire_libre: systeme::memoire_libre(),
+    }
+}
+
+#[derive(Serialize)]
 struct Conso {
     app_mo: f64,
     interface_mo: f64,
@@ -1286,6 +1307,7 @@ fn main() {
             oc_enregistrer,
             oc_defaut,
             temperature_gpu,
+            pc_direct,
             carte_graphique,
             jeux_installes,
             jeux_cartes,
