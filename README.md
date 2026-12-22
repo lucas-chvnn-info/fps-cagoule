@@ -17,6 +17,8 @@ Analyse, optimisation et boost par jeu pour Windows 11. Gratuit, pour moi et mes
 - **Overclocking NVIDIA** : décalage de fréquence du GPU et de la mémoire, limite de puissance ; mode automatique qui monte par paliers en vérifiant pixel par pixel que la carte calcule juste, garde une marge, et coupe l'OC après un arrêt brutal pendant une partie. Pas d'OC processeur (BIOS).
 - **Compteur FPS** : FPS moyen, 1 % low et 0,1 % low de chaque partie (avec [PresentMon](https://github.com/GameTechDev/PresentMon), Intel, licence MIT), comparaison avec et sans boost.
 
+Les clips et le suivi Rainbow Six ont leur propre app depuis la 0.38 : [R6 Cagoule](https://github.com/lucas-chvnn-info/r6-cagoule).
+
 ## Léger en arrière-plan
 
 L'app est écrite avec [Tauri](https://tauri.app) (Rust) : en arrière-plan, il ne reste qu'un petit programme natif qui regarde la liste des processus toutes les 4 secondes. L'interface (WebView2) n'existe que quand la fenêtre est ouverte. PresentMon ne tourne que pendant les parties. L'app affiche sa propre consommation en bas du menu.

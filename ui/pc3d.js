@@ -1,6 +1,6 @@
 // Le PC en 3D (page Analyse) : les composants trouvés par l'analyse, avec leurs mesures en direct. WebGL sans bibliothèque.
 // 30 images par seconde au plus, et seulement quand la scène est visible et l'app au premier plan.
-import { mul, perspective, regarder, norme } from './vue3d.js';
+import { mul, perspective, regarder, norme } from './math3d.js';
 
 /* ---------- Matrices ---------- */
 const ident = () => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);

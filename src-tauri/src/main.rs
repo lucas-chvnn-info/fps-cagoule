@@ -734,7 +734,8 @@ fn pilote_nvidia_installer() -> Res<()> {
 /// Pages officielles des fabricants (liste fermée : l'interface ne peut pas ouvrir n'importe quoi).
 #[tauri::command]
 fn ouvrir_lien(lien: String) -> Res<()> {
-    const AUTORISES: [&str; 5] = [
+    const AUTORISES: [&str; 6] = [
+        "https://github.com/lucas-chvnn-info/r6-cagoule/releases/latest",
         "https://www.amd.com/fr/products/software/ryzen-master.html",
         "https://www.intel.com/content/www/us/en/download/17881/intel-extreme-tuning-utility-intel-xtu.html",
         "https://www.amd.com/fr/support/download/drivers.html",
@@ -745,6 +746,16 @@ fn ouvrir_lien(lien: String) -> Res<()> {
         return Err("Lien non autorisé".into());
     }
     systeme::executer("explorer", &[&lien]).map(|_| ()).map_err(|e| e.to_string())
+}
+
+/// Vrai pour ceux qui se servaient des clips ou de Rainbow Six ici, tant que R6 Cagoule n'est pas installée
+#[tauri::command(async)]
+fn r6_cagoule_a_installer(app: AppHandle) -> bool {
+    use winreg::{enums::HKEY_CURRENT_USER, RegKey};
+    let dossier = etat(&app).stock.dossier().to_path_buf();
+    let servait = ["avant-separation.json", "rencontres.json", "clips-infos"].iter().any(|f| dossier.join(f).exists());
+    let cle = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\R6 Cagoule";
+    servait && RegKey::predef(HKEY_CURRENT_USER).open_subkey(cle).is_err()
 }
 
 fn main() {
@@ -766,16 +777,9 @@ fn main() {
             jeux::restaurer_resolution(&etat);
             jeux::synchroniser_priorites(&etat.stock);
             jeux::oc_au_demarrage(&etat);
-            // Outils restés ouverts par une version d'avant (enregistrement, conversion…) : ils prenaient de la mémoire
-            {
-                // FFmpeg : enregistrement des clips des versions d'avant la 0.38
-                let ffmpeg = etat.stock.dossier().join("outils").join("ffmpeg.exe");
-                let presentmon = etat.presentmon.clone();
-                std::thread::spawn(move || {
-                    systeme::arreter_orphelins(&ffmpeg);
-                    systeme::arreter_orphelins(&presentmon);
-                });
-            }
+            // Compteur de FPS resté ouvert par une version d'avant : il prenait de la mémoire
+            let presentmon = etat.presentmon.clone();
+            std::thread::spawn(move || systeme::arreter_orphelins(&presentmon));
             app.manage(etat);
 
             fenetres::creer_icone(app.handle())?;
@@ -877,6 +881,7 @@ fn main() {
             pilote_nvidia_progression,
             pilote_nvidia_installer,
             ouvrir_lien,
+            r6_cagoule_a_installer,
         ])
         .build(tauri::generate_context!())
         .expect("démarrage de FPS Cagoule")

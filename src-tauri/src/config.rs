@@ -19,7 +19,7 @@ pub struct Reglages {
     /// Température et charge à côté du compteur FPS
     pub overlay_details: bool,
     /// Serveur de la sauvegarde des réglages
-    #[serde(alias = "tracker_serveur")]
+    #[serde(rename = "tracker_serveur")]
     pub serveur: String,
     pub maj_auto: bool,
     /// Appliquer les couleurs choisies dans « Écrans » pendant les parties

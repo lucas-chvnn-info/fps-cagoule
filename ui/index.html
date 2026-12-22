@@ -31,10 +31,8 @@
     <button id="btn-recherche" class="btn-recherche" title="Rechercher un réglage, une page, un jeu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><span>Rechercher</span><kbd>Ctrl K</kbd></button>
     <nav>
       <button data-page="accueil" class="actif"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="10" rx="1.5"/><rect x="13" y="3" width="8" height="6" rx="1.5"/><rect x="13" y="11" width="8" height="10" rx="1.5"/><rect x="3" y="15" width="8" height="6" rx="1.5"/></svg><span>Tableau de bord</span></button>
-      <button data-page="clips"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10.5l5-3v9l-5-3z"/></svg><span>Clips</span></button>
       <div class="nav-titre"><span>Jeux</span></div>
       <button data-page="jeux"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9h10a4 4 0 0 1 4 4v1a3 3 0 0 1-5.4 1.8L14 14h-4l-1.6 1.8A3 3 0 0 1 3 14v-1a4 4 0 0 1 4-4z"/><path d="M8 11v3M6.5 12.5h3"/><circle cx="16" cy="12" r=".8"/></svg><span>Mes jeux</span></button>
-      <button data-page="r6"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg><span>Rainbow Six</span></button>
       <button data-page="fps"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Statistiques FPS</span></button>
       <button data-page="trophees"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 5.5H3.8c0 3 1.2 4.7 3.7 5M17 5.5h3.2c0 3-1.2 4.7-3.7 5M12 14v3.5M8.5 20h7"/></svg><span>Trophées</span></button>
       <div class="nav-titre"><span>Optimiser</span></div>
@@ -113,9 +111,10 @@
             <ul id="jeu-actions" class="liste-actions"></ul>
           </div>
         </div>
-        <div class="carte tb-clips" id="carte-clips">
-          <div class="tb-titre"><h2>Derniers clips</h2><span id="tb-clips-resume" class="discret"></span><button id="tb-clips-tout" class="petit discret-btn">Tout voir</button></div>
-          <div class="tb-clips-grille" id="tb-clips"></div>
+        <div class="carte tb-r6c" id="carte-r6-cagoule" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+          <div><h2>Tes clips et Rainbow Six ont leur app</h2><p class="discret">R6 Cagoule reprend tes clips, tes comptes et ton historique. Rien n'a été effacé.</p></div>
+          <div class="boutons"><button id="btn-r6-cagoule-fermer" class="petit discret-btn">Plus tard</button><button id="btn-r6-cagoule" class="principal">Télécharger R6 Cagoule</button></div>
         </div>
         <div class="carte tb-jouer" id="carte-jouer">
           <div class="tb-titre"><h2>Jouer</h2><button id="tb-jeux-tout" class="petit discret-btn">Mes jeux</button></div>
@@ -357,65 +356,7 @@
       </details>
     </section>
 
-    <!-- Rainbow Six : tracker et réglages propres à R6 -->
-    <section id="page-r6" class="page">
-      <header>
-        <h1>Rainbow Six</h1>
-      </header>
-      <div id="r6-tracker">
-        <div class="carte r6-barre">
-          <div id="r6-comptes" class="r6-comptes"></div>
-          <form id="r6-recherche" class="r6-recherche">
-            <input id="r6-pseudo" type="search" spellcheck="false" placeholder="Chercher un joueur…" aria-label="Pseudo Ubisoft à chercher">
-            <button class="petit">Chercher</button>
-          </form>
-        </div>
-        <div id="r6-resultats" class="carte r6-resultats" hidden></div>
-        <div id="r6-message" class="carte r6-message" hidden></div>
-        <div id="r6-profil" class="carte r6-profil" hidden></div>
-        <div id="r6-coach" class="r6-coach" hidden></div>
-        <div id="r6-impact" class="carte im-carte" hidden></div>
-        <div id="r6-bilan" class="r6-bilan" hidden></div>
-        <div id="r6-chaleur" class="carte ch-carte" hidden>
-          <div class="ch-tete">
-            <h2>Où ça se joue</h2>
-            <div class="choix-duree" data-ch="genre"><button data-v="">Tout</button><button data-v="mort"><i class="mort"></i>Morts</button><button data-v="kill"><i class="kill"></i>Kills</button></div>
-            <div class="choix-duree" data-ch="camp"><button data-v="">Les deux camps</button><button data-v="attaque">Attaque</button><button data-v="defense">Défense</button></div>
-          </div>
-          <div class="ch-corps">
-            <div id="ch-maps" class="ch-maps" role="tablist" aria-label="Map"></div>
-            <div class="v3-scene ch-scene" id="ch-scene"></div>
-            <div class="ch-etages" id="ch-etages"></div>
-            <div class="ch-fiche" id="ch-fiche" aria-live="polite"></div>
-          </div>
-        </div>
-        <div id="r6-saisons" class="carte r6-saisons" hidden></div>
-        <div id="r6-duos" class="carte r6-duos" hidden></div>
-        <div id="r6-historique" class="carte r6-historique" hidden></div>
-      </div>
-    </section>
 
-    <!-- Clips -->
-    <section id="page-clips" class="page">
-      <header>
-        <h1>Clips</h1>
-        <div class="actions-entete"><button id="btn-bestof" class="principal" hidden title="L'app choisit tes plus belles actions et monte la vidéo toute seule">Créer un best of</button><button id="btn-clips-dossier">Ouvrir le dossier</button>
-          <button id="btn-clips-journal" class="discret-btn" title="Ce que l'app a fait pour tes clips auto (replays lus, clips faits ou ratés)">Journal</button></div>
-      </header>
-      <div id="clips-outils" class="clips-outils" hidden>
-        <div id="clips-fil" class="clips-fil"></div>
-        <label class="recherche"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input type="search" id="clips-recherche" placeholder="Rechercher un clip…" aria-label="Rechercher un clip"></label>
-        <div class="clips-filtres-ligne">
-        <button id="clips-favoris" class="filtre-favoris" aria-pressed="false" title="Seulement tes clips favoris"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.2-9.4C1.6 7.6 3.9 4.5 7.2 4.5c2 0 3.7 1.1 4.8 2.8 1.1-1.7 2.8-2.8 4.8-2.8 3.3 0 5.6 3.1 4.4 6.6-1.7 4.8-9.2 9.4-9.2 9.4z"/></svg>Favoris</button>
-        <div class="choix-duree" id="clips-filtres" aria-label="Filtrer par multi-kill">
-          <button data-filtre="2K">2K</button><button data-filtre="3K">3K</button><button data-filtre="4K">4K</button><button data-filtre="ACE">ACE</button>
-        </div>
-        <select id="clips-carte" class="clips-menu" aria-label="Filtrer par carte" hidden><option value="">Toutes les cartes</option></select>
-        <select id="clips-operateur" class="clips-menu" aria-label="Filtrer par opérateur" hidden><option value="">Tous les opérateurs</option></select>
-        </div>
-      </div>
-      <div id="clips-grille" class="clips-grille"></div>
-    </section>
 
     <!-- Écrans -->
     <section id="page-ecrans" class="page">
@@ -500,8 +441,6 @@
       <div class="onglets-r6 onglets-reglages" role="tablist">
         <button class="actif" data-onglet-reglages="general" role="tab">Général</button>
         <button data-onglet-reglages="parties" role="tab">En jeu</button>
-        <button data-onglet-reglages="clips" role="tab">Clips</button>
-        <button data-onglet-reglages="r6" role="tab">Rainbow Six</button>
         <button data-onglet-reglages="sauvegarde" role="tab">Sauvegarde</button>
       </div>
       <div class="reglages-panneau" data-panneau="general">
@@ -554,107 +493,6 @@
           </div>
         </div>
       </div>
-      <div class="reglages-panneau" data-panneau="clips" hidden>
-        <div class="carte clips-reglages">
-          <div class="clips-tete">
-            <label class="bascule clips-interrupteur"><input type="checkbox" id="clips-actif"><span></span><div><strong>Enregistrer mes parties</strong><small id="clips-etat-texte"></small></div></label>
-          </div>
-          <div id="clips-installation" class="clips-installation" hidden>
-            <div class="barre"><div id="clips-barre"></div></div>
-            <small id="clips-installation-texte">Téléchargement de l'enregistreur…</small>
-          </div>
-          <div id="clips-corps" class="clips-corps">
-            <section class="clips-bloc clips-grise">
-              <h3><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" class="plein"/></svg>Enregistrement</h3>
-              <div class="clips-ligne"><span class="etiquette-option">Durée gardée</span><div class="choix-duree" id="clips-duree">
-                <button data-duree="30">30 s</button><button data-duree="60">1 min</button><button data-duree="180">3 min</button>
-              </div></div>
-              <div class="clips-ligne"><span class="etiquette-option">Touche</span><button id="clips-touche" class="touche-clavier" title="Clique puis appuie sur la touche voulue">F8</button></div>
-              <div class="clips-ligne"><span class="etiquette-option">Qualité</span><div class="choix-duree" id="clips-qualite">
-                <button data-qualite="standard" title="12 Mbit/s : fichiers légers">Standard</button><button data-qualite="haute" title="20 Mbit/s : conseillé">Haute</button><button data-qualite="ultra" title="40 Mbit/s : presque sans perte, fichiers lourds">Ultra</button>
-              </div></div>
-              <small id="clips-poids" class="clips-aide"></small>
-              <div class="clips-ligne"><span class="etiquette-option">Sons</span><div class="choix-duree" id="clips-sons" aria-label="Sons enregistrés">
-                <button data-son="pc" title="Le jeu, Discord, la musique : tout ce que tu entends">Jeu et PC</button><button data-son="micro" title="Ta voix, sur une piste à part">Micro</button>
-              </div></div>
-              <small id="clips-sons-aide" class="clips-aide"></small>
-            </section>
-            <section class="clips-bloc clips-bloc-large">
-              <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a4 4 0 0 1-.6-7.96A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/></svg>Rangement et partage</h3>
-              <div class="clips-dossier">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-            <span id="clips-dossier-chemin" class="chemin-dossier"></span>
-            <button id="btn-clips-changer" class="petit">Changer</button>
-            <button id="btn-clips-defaut" class="petit discret-btn" hidden>Remettre Vidéos</button>
-          </div>
-          <div id="clips-locaux" class="clips-dossier clips-locaux" hidden>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
-            <span id="clips-locaux-texte" class="chemin-dossier"></span>
-            <button id="btn-clips-envoyer" class="petit principal" title="Les clips enregistrés pendant que le serveur ne répondait pas">Envoyer sur le serveur</button>
-          </div>
-          <div id="clips-dossier-edition" class="clips-dossier-edition" hidden>
-            <input id="clips-dossier-saisie" type="text" spellcheck="false" placeholder="\\192.168.1.204\fichiers\Clips" aria-label="Dossier des clips">
-            <button id="btn-clips-parcourir" class="petit">Parcourir…</button>
-            <button id="btn-clips-valider" class="petit principal">Valider</button>
-            <button id="btn-clips-annuler-dossier" class="petit discret-btn">Annuler</button>
-          </div>
-          <div id="clips-connexion" class="clips-connexion" hidden>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
-            <span>Ton serveur demande ses identifiants</span>
-            <input id="clips-identifiant" type="text" spellcheck="false" autocomplete="username" placeholder="Identifiant" aria-label="Identifiant du serveur">
-            <input id="clips-mdp" type="password" autocomplete="current-password" placeholder="Mot de passe" aria-label="Mot de passe du serveur">
-            <button id="btn-clips-connexion" class="petit principal">Se connecter</button>
-          </div>
-          <div class="clips-dossier clips-partage">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>
-            <span class="etiquette-option">Partage</span>
-            <span id="partage-resume" class="chemin-dossier"></span>
-            <button id="btn-partage-regler" class="petit">Régler</button>
-          </div>
-          <div id="partage-edition" class="clips-dossier-edition" hidden>
-            <input id="partage-dossier" type="text" spellcheck="false" placeholder="\\192.168.1.204\fichiers\Partages" aria-label="Dossier publié sur le web" title="Dossier que ton site web publie">
-            <input id="partage-url" type="text" spellcheck="false" placeholder="https://clips.lucas-chvnn.ch" aria-label="Adresse du site" title="Adresse publique de ce dossier">
-            <input id="partage-discord" type="password" spellcheck="false" placeholder="Webhook Discord (facultatif)" aria-label="Webhook du salon Discord" title="Salon Discord → Modifier le salon → Intégrations → Webhooks → Copier l'URL du webhook">
-            <button id="btn-partage-valider" class="petit principal">Valider</button>
-            <button id="btn-partage-annuler" class="petit discret-btn">Annuler</button>
-          </div>
-            </section>
-          </div>
-        </div>
-          <div class="carte r6-clips-carte">
-            <section class="clips-bloc clips-grise r6-clips">
-              <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg>Clips auto</h3>
-              <label class="bascule clips-auto" title="À chaque fin de manche, FPS Cagoule lit le replay de R6 et garde tes multi-kills."><input type="checkbox" id="clips-auto"><span></span> Dans Rainbow Six Siege</label>
-              <div class="clips-ligne"><span class="etiquette-option">Garder</span><div class="choix-duree" id="clips-kills" aria-label="Multi-kills à garder">
-              <button data-kills="2">2K</button><button data-kills="3">3K</button><button data-kills="4">4K</button><button data-kills="5">ACE</button>
-            </div></div>
-              <div class="clips-ligne" id="discord-auto"><span class="etiquette-option" title="Le clip est partagé et posté dans ton salon Discord sans rien toucher">Sur Discord</span><div class="choix-duree" id="discord-kills" aria-label="Multi-kills postés tout seuls sur Discord">
-              <button data-kills="2">2K</button><button data-kills="3">3K</button><button data-kills="4">4K</button><button data-kills="5">ACE</button>
-            </div></div>
-              <small class="clips-aide">Le « Match Replay » doit être activé dans R6.</small>
-            </section>
-          </div>
-      </div>
-      <div class="reglages-panneau" data-panneau="r6" hidden>
-          <div class="carte interrupteurs">
-            <h2>Suivi des parties</h2>
-          <label class="bascule"><input type="checkbox" id="degats-fin-manche"><span></span> Dégâts à la fin de chaque manche</label>
-          <label class="bascule"><input type="checkbox" id="tableau-r6"><span></span> Tableau de la partie avec Ctrl+X</label>
-            <label class="bascule"><input type="checkbox" id="tracker-r6"><span></span> Tracker : rangs et stats Ubisoft des joueurs</label>
-          </div>
-        <div class="carte ligne-carte" id="carte-ubisoft">
-          <div>
-            <h2>Compte Ubisoft (facultatif)</h2>
-            <p class="discret" id="ubisoft-etat">Les rangs viennent du serveur FPS Cagoule : rien à faire.</p>
-          </div>
-          <div class="boutons" id="ubisoft-connecte" hidden><button id="btn-ubisoft-deconnecter" class="petit">Se déconnecter</button></div>
-          <div class="clips-connexion" id="ubisoft-formulaire">
-            <input id="ubisoft-email" type="email" spellcheck="false" autocomplete="username" placeholder="E-mail Ubisoft" aria-label="E-mail du compte Ubisoft">
-            <input id="ubisoft-mdp" type="password" autocomplete="current-password" placeholder="Mot de passe" aria-label="Mot de passe du compte Ubisoft">
-            <button id="btn-ubisoft-connecter" class="petit principal">Se connecter</button>
-          </div>
-        </div>
-      </div>
       <div class="reglages-panneau" data-panneau="sauvegarde" hidden>
         <div class="carte ligne-carte" id="carte-sauvegarde">
           <div><h2>Sauvegarde de mes réglages</h2><p id="sauvegarde-etat" class="discret"></p></div>
@@ -689,7 +527,7 @@
   <div id="recherche" class="fenetre palette" hidden>
     <div class="recherche-boite" role="dialog" aria-modal="true" aria-label="Rechercher">
       <div class="recherche-champ"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>
-        <input id="recherche-texte" type="text" placeholder="Clips, DNS, résolution, Valorant…" autocomplete="off" spellcheck="false" aria-label="Rechercher">
+        <input id="recherche-texte" type="text" placeholder="DNS, résolution, nettoyage, Valorant…" autocomplete="off" spellcheck="false" aria-label="Rechercher">
         <kbd>Échap</kbd></div>
       <ul id="recherche-resultats" role="listbox"></ul>
     </div>
@@ -702,77 +540,6 @@
     <div class="boite ps-boite" role="dialog" aria-modal="true" aria-label="Ta semaine en image">
       <canvas id="ps-toile" role="img" aria-label="Aperçu de l'image"></canvas>
       <div class="boutons"><button id="ps-fermer">Fermer</button><button id="ps-enregistrer">Enregistrer</button><button id="ps-copier" class="principal">Copier l'image</button></div>
-    </div>
-  </div>
-  <div id="bestof" class="fenetre" hidden>
-    <div class="boite bo-boite" role="dialog" aria-modal="true" aria-labelledby="bo-titre">
-      <h2 id="bo-titre">Best of automatique</h2>
-      <div class="bo-choix">
-        <div><small>Période</small><div class="choix-duree" data-choix="jours"><button data-v="7">7 jours</button><button data-v="30">30 jours</button><button data-v="0">Tout</button><button data-v="favoris">Favoris</button></div></div>
-        <div><small>Durée</small><div class="choix-duree" data-choix="duree"><button data-v="30">30 s</button><button data-v="60">1 min</button><button data-v="120">2 min</button></div></div>
-        <div><small>Format</small><div class="choix-duree" data-choix="format"><button data-v="paysage">Paysage</button><button data-v="vertical" title="Pour TikTok, Reels et Shorts">Vertical</button></div></div>
-      </div>
-      <p id="bo-resume" class="discret" aria-live="polite"></p>
-      <ol id="bo-liste" class="bo-liste"></ol>
-      <div class="bo-progression" id="bo-progression" hidden><i></i><span>0 %</span></div>
-      <div class="boutons"><button id="bo-annuler">Annuler</button><button id="bo-creer" class="principal">Créer la vidéo</button></div>
-    </div>
-  </div>
-  <div id="editeur" class="fenetre editeur" hidden>
-    <div class="editeur-boite" role="dialog" aria-modal="true" aria-labelledby="editeur-titre">
-      <div class="editeur-entete">
-        <h2 id="editeur-titre"></h2>
-        <div class="boutons">
-          <button id="ed-3d-bouton" class="petit" hidden aria-pressed="false" title="Revoir l'action en 3D, calée sur la vidéo">3D</button>
-          <button id="ed-partager" class="petit" title="Copier un lien vers ce clip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg> Partager</button>
-          <button id="ed-discord" class="petit" hidden title="Poster ce clip dans ton salon Discord">Discord</button>
-          <button id="ed-plus-partager" class="petit discret-btn" hidden title="Le lien ne marchera plus">Ne plus partager</button>
-          <button id="ed-plein" class="petit" title="Plein écran (F)" aria-label="Plein écran"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-          <button id="ed-externe" class="petit">Ouvrir dans Windows</button>
-          <button id="ed-fermer" class="petit discret-btn" aria-label="Fermer">✕</button>
-        </div>
-      </div>
-      <div class="ed-haut" id="ed-haut">
-        <video id="ed-video" preload="metadata"></video>
-        <aside id="ed-fiche" class="ed-fiche" hidden></aside>
-        <div id="ed-3d" class="v3-scene ed-3d" hidden></div>
-      </div>
-      <div class="ed-timeline" id="ed-timeline" title="Clique pour te déplacer">
-        <div class="ed-reperes" id="ed-reperes"></div>
-        <div class="ed-touches" id="ed-touches"></div>
-        <div class="ed-passages" id="ed-passages"></div>
-        <div class="ed-selection" id="ed-selection" hidden><span class="ed-poignee" data-bord="a"></span><span class="ed-poignee" data-bord="b"></span></div>
-        <div class="ed-tete" id="ed-tete"></div>
-      </div>
-      <div class="ed-commandes">
-        <button id="ed-lecture" class="ed-rond" aria-label="Lecture"></button>
-        <span id="ed-temps" class="ed-temps">0:00 / 0:00</span>
-        <div class="ed-volume">
-          <button id="ed-muet" class="petit discret-btn" title="Couper le son (M)" aria-label="Couper le son"></button>
-          <input id="ed-volume" type="range" min="0" max="100" step="1" value="60" aria-label="Volume du clip" title="Volume (↑ ↓)">
-        </div>
-        <button id="ed-couper" title="Couper au curseur (S)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1 20 20M8.1 15.9 20 4"/></svg>Couper</button>
-        <button id="ed-supprimer" title="Retirer ou remettre le morceau choisi entre deux coupes (Suppr)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Retirer le morceau</button>
-        <button id="ed-annuler" class="discret-btn" title="Annuler (Ctrl+Z)">Annuler</button>
-        <span class="ed-espace"></span>
-        <span id="ed-final" class="ed-temps"></span>
-        <label class="ed-remplacer" title="Le montage prend la place du clip d'origine (sinon il est créé à côté)"><input type="checkbox" id="ed-remplacer"> Remplacer l'original</label>
-        <button id="ed-vertical" title="Vidéo 1080 × 1920 sur fond flou pour TikTok, Reels et Shorts, rangée dans le dossier « Best of » (le clip n'est pas touché)">Vertical</button>
-        <button id="ed-exporter" class="principal">Exporter</button>
-      </div>
-      <div class="ed-zone">
-        <span class="ed-zone-titre">Passage</span>
-        <button id="ed-debut" class="petit" title="Début du passage au curseur (I)">[ Début</button>
-        <input id="ed-a" class="ed-heure" type="text" inputmode="numeric" placeholder="0:20" aria-label="Début du passage">
-        <span class="ed-fleche">→</span>
-        <input id="ed-b" class="ed-heure" type="text" inputmode="numeric" placeholder="0:30" aria-label="Fin du passage">
-        <button id="ed-fin" class="petit" title="Fin du passage au curseur (O)">Fin ]</button>
-        <span class="ed-espace"></span>
-        <button id="ed-retirer-zone" class="petit" disabled>Retirer</button>
-        <button id="ed-garder-zone" class="petit" disabled>Garder seulement</button>
-      </div>
-      <div id="ed-sons" class="ed-zone ed-sons" hidden></div>
-      <div id="ed-progression" class="ed-progression" hidden><div class="barre"><div id="ed-barre"></div></div><small>Export du montage…</small></div>
     </div>
   </div>
   <div id="fenetre-comptes" class="fenetre" hidden>
@@ -799,8 +566,6 @@
       <div class="boutons"><button id="fenetre-non">Annuler</button><button class="principal" id="fenetre-oui">Confirmer</button></div>
     </div>
   </div>
-  <script src="operateurs.js"></script>
-  <script src="rangs.js"></script>
   <script type="module" src="app.js"></script>
 </body>
 </html>

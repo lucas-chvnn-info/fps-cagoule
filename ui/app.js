@@ -1,17 +1,11 @@
 import { resumerSemaine, dessinerSemaineCarte } from './carte-semaine.js';
-import { conseils } from './coach.js';
 import { creerEcran3d } from './ecran3d.js';
 import { evaluer } from './evaluer.js';
-import { creerVue3d, chargerPlan } from './vue3d.js';
-import { ouvrirRevoir, fermerRevoir } from './revoir3d.js';
 import { creerPc3d, materiel3d } from './pc3d.js';
-import { choisirMoments } from './bestof.js';
 import { fichesPc } from './composants.js';
 import { CHOIX, COULEURS, configurer, phraseDetection } from './monpc.js';
-import { creerChaleur, pointsDe, resumer } from './chaleur3d.js';
-import { NIVEAUX, calculer, comparer, resumerR6 } from './trophees.js';
+import { NIVEAUX, calculer, comparer } from './trophees.js';
 import { creerTrophees3d } from './trophees3d.js';
-import { impact, conseilImpact } from './impact.js';
 import { testerGpu, preparerStabilite, references, testerStabilite } from './benchmark-gpu.js';
 
 const { invoke } = window.__TAURI__.core;
@@ -61,7 +55,6 @@ document.querySelectorAll('button[data-page]').forEach((b) =>
     b.classList.add('actif');
     $(`#page-${b.dataset.page}`).classList.add('actif');
     afficherPc3d(derniereAnalyse);
-    if (b.dataset.page !== 'r6') fermerChaleur();
     if (b.dataset.page === 'accueil') chargerTableau();
     if (b.dataset.page === 'optimisations') {
       chargerTweaks();
@@ -88,8 +81,6 @@ document.querySelectorAll('button[data-page]').forEach((b) =>
     if (b.dataset.page === 'pilotes') chargerPilotes();
     if (b.dataset.page === 'fps') chargerSessions();
     if (b.dataset.page === 'trophees') chargerTrophees(); else fermerTrophees();
-    if (b.dataset.page === 'clips') chargerClips();
-    if (b.dataset.page === 'r6') chargerR6();
     if (b.dataset.page === 'reglages') chargerOngletReglages();
     if (b.dataset.page === 'jeux') {
       chargerChoixFermer();
@@ -559,7 +550,6 @@ $('#pc3d-fiche').addEventListener('click', async (e) => {
 
 /* ---------- Optimisations ---------- */
 
-const gainBadge = { fort: '<span class="badge accent">Gain fort</span>', moyen: '<span class="badge bleu">Gain moyen</span>', faible: '<span class="badge">Gain faible</span>' };
 
 function ligneTweak(t) {
   if (!t.disponible) return '';
@@ -818,7 +808,7 @@ $('#btn-tout-annuler').addEventListener('click', async (e) => {
 let nettoyage = null;
 const formatOctets = (o) => (o >= 1073741824 ? `${(o / 1073741824).toFixed(1).replace('.', ',')} Go` : o >= 1048576 ? `${Math.round(o / 1048576)} Mo` : `${Math.max(0, Math.round(o / 1024))} Ko`);
 
-/** Chaque disque en 3D : ce que prennent les jeux, les clips et le reste */
+/** Chaque disque en 3D : ce que prennent les jeux et le reste */
 let espaceLu = false;
 async function afficherEspace() {
   espaceLu = true;
@@ -826,8 +816,8 @@ async function afficherEspace() {
   const liste = await invoke('espace_disques').catch(() => []);
   zone.hidden = !liste.length;
   zone.innerHTML = liste.map((d, k) => {
-    const jeux = d.jeux.reduce((t, j) => t + j.octets, 0), pris = d.total - d.libre, reste = Math.max(0, pris - jeux - d.clips);
-    const parts = [['jeux', 'Jeux', jeux], ['clips', 'Clips', d.clips], ['autre', 'Windows et le reste', reste], ['libre', 'Libre', d.libre]].filter((p) => p[2] > 0);
+    const jeux = d.jeux.reduce((t, j) => t + j.octets, 0), pris = d.total - d.libre, reste = Math.max(0, pris - jeux);
+    const parts = [['jeux', 'Jeux', jeux], ['autre', 'Windows et le reste', reste], ['libre', 'Libre', d.libre]].filter((p) => p[2] > 0);
     // Anneau : 1,2 degré d'espace entre deux parts
     let a = -90;
     const somme = parts.reduce((t, p) => t + p[2], 0), pt = (g, R) => `${(Math.cos((g * Math.PI) / 180) * R).toFixed(2)},${(Math.sin((g * Math.PI) / 180) * R).toFixed(2)}`;
@@ -1652,16 +1642,11 @@ function afficherReglages() {
   $('#overlay').checked = reglages.overlay;
   $('#overlay-details').checked = reglages.overlay_details;
   $('#ligne-overlay-details').hidden = !reglages.overlay;
-  $('#degats-fin-manche').checked = reglages.degats_fin_manche;
-  $('#tableau-r6').checked = reglages.tableau_r6;
-  $('#tracker-r6').checked = reglages.tracker_r6;
-  afficherUbisoft();
   afficherSauvegarde();
   $('#maj-auto').checked = reglages.maj_auto;
   $('#couleurs-en-jeu').checked = reglages.couleurs_en_jeu;
   $('#priorite-basse').checked = reglages.priorite_basse;
   $('#discord').checked = reglages.discord;
-  $('#clips-auto').checked = reglages.clips_auto;
   $('#ligne-discord').hidden = !etat.discord;
   $('#fond-liste').innerHTML = reglages.priorite_basse_applis.length
     ? reglages.priorite_basse_applis.map((a, i) => `<span class="puce">${esc(a)}<button data-retirer="${i}" title="Retirer">✕</button></span>`).join('')
@@ -1671,7 +1656,7 @@ function afficherReglages() {
     : '<span class="discret">Aucun programme.</span>';
 }
 
-for (const [id, champ] of [['#boost-auto', 'boost_auto'], ['#boost-max', 'boost_max'], ['#mesure-fps', 'mesure_fps'], ['#overlay', 'overlay'], ['#overlay-details', 'overlay_details'], ['#degats-fin-manche', 'degats_fin_manche'], ['#tableau-r6', 'tableau_r6'], ['#tracker-r6', 'tracker_r6'], ['#maj-auto', 'maj_auto'], ['#couleurs-en-jeu', 'couleurs_en_jeu'], ['#priorite-basse', 'priorite_basse'], ['#discord', 'discord'], ['#clips-auto', 'clips_auto']]) {
+for (const [id, champ] of [['#boost-auto', 'boost_auto'], ['#boost-max', 'boost_max'], ['#mesure-fps', 'mesure_fps'], ['#overlay', 'overlay'], ['#overlay-details', 'overlay_details'], ['#maj-auto', 'maj_auto'], ['#couleurs-en-jeu', 'couleurs_en_jeu'], ['#priorite-basse', 'priorite_basse'], ['#discord', 'discord']]) {
   $(id).addEventListener('change', (e) => {
     reglages[champ] = e.target.checked;
     sauverReglages();
@@ -1756,7 +1741,7 @@ listen('fps', (e) => ($('#jeu-fps').textContent = Math.round(e.payload)));
 
 /* ---------- Tableau de bord ---------- */
 
-const tableau = { derniere: null, charge: false, materiel: null, clipsLe: 0 };
+const tableau = { derniere: null, charge: false, materiel: null };
 const ICONE_OK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const ICONE_ATTENTION = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v7M12 17.5v.5"/></svg>';
 const ICONE_JOUER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>';
@@ -1783,12 +1768,7 @@ async function chargerTableau() {
   afficherDerniere(sessions.filter((s) => s.duree_s >= 60).at(-1));
   afficherJeuxRapides(sessions);
   majSante();
-  // Liste des clips : lue au plus une fois par minute (elle peut être sur le serveur)
-  if (Date.now() - tableau.clipsLe > 60000) {
-    tableau.clipsLe = Date.now();
-    tableau.clips = clipsListe.length ? clipsListe : await invoke('clips_liste').then(avecImages).catch(() => []);
-  }
-  afficherClipsTableau(clipsListe.length ? clipsListe : tableau.clips || []);
+  afficherR6Cagoule();
   annoncerTrophees(sessions);
 }
 
@@ -1796,16 +1776,8 @@ async function chargerTableau() {
 const trophees = { scene: null, etat: [], choisi: null };
 
 async function lireTrophees(sessions) {
-  const clips = clipsListe.length ? clipsListe : tableau.clips?.length ? tableau.clips : await invoke('clips_liste').catch(() => []);
   if (!tweaks.length) tweaks = await invoke('tweaks_liste').catch(() => []);
-  let r6 = null;
-  if (reglages?.tracker_r6) {
-    const comptes = await invoke('r6_comptes').catch(() => []);
-    const lire = (cmd, rien) => Promise.all(comptes.map((c) => invoke(cmd, { profil: c.profil }).catch(() => rien)));
-    const [bilans, manches] = await Promise.all([lire('r6_bilan', null), lire('r6_lieux', [])]);
-    r6 = resumerR6(bilans, manches.flat()) || { gagnees: 0, kills: 0, maps: 0, operateurs: 0 };
-  }
-  const etat = calculer({ sessions, clips, optimisations: tweaks.filter((t) => t.disponible && t.actif).length, score: scoreAffiche, r6 });
+  const etat = calculer({ sessions, optimisations: tweaks.filter((t) => t.disponible && t.actif).length, score: scoreAffiche });
   let vus = null;
   try { vus = JSON.parse(localStorage.getItem('trophees')); } catch {}
   const r = comparer(etat, vus);
@@ -1833,9 +1805,9 @@ function choisirTrophee(id) {
   trophees.scene?.montrer(t);
   document.querySelectorAll('#tr-grille .tr-tuile').forEach((b) => b.setAttribute('aria-pressed', b.dataset.id === t.id));
   $('#tr-fiche').innerHTML = `<div class="p3-entre"><small class="tr-niveau n${t.niveau}">${t.niveau ? NIVEAUX[t.niveau - 1] : 'Pas encore gagné'}</small><h2>${esc(t.titre)}</h2><p class="discret">${esc(t.texte)}</p>
-    ${t.ferme ? '<p>Active le suivi Rainbow Six dans les réglages pour le débloquer.</p>' : `<p class="tr-valeur"><strong>${nombreTr(t.valeur)}</strong> ${esc(t.valeur < 2 ? t.unite.replace(/s$/, '') : t.unite)}</p>
+    <p class="tr-valeur"><strong>${nombreTr(t.valeur)}</strong> ${esc(t.valeur < 2 ? t.unite.replace(/s$/, '') : t.unite)}</p>
     <div class="tr-paliers">${t.paliers.map((p, i) => `<div class="n${i + 1}${t.niveau > i ? ' gagne' : ''}" title="${NIVEAUX[i]} : ${nombreTr(p)} ${esc(t.unite)}"><i style="--p:${t.niveau > i ? 100 : t.niveau === i ? Math.round(t.progres * 100) : 0}%"></i><span>${nombreTr(p)}</span></div>`).join('')}</div>
-    <p class="discret">${t.prochain == null ? 'Niveau maximum atteint.' : `Encore ${nombreTr(Math.max(0, t.prochain - t.valeur))} pour le niveau ${NIVEAUX[t.niveau]}.`}</p>`}</div>`;
+    <p class="discret">${t.prochain == null ? 'Niveau maximum atteint.' : `Encore ${nombreTr(Math.max(0, t.prochain - t.valeur))} pour le niveau ${NIVEAUX[t.niveau]}.`}</p></div>`;
 }
 async function chargerTrophees() {
   trophees.ouvert = true;
@@ -1843,9 +1815,9 @@ async function chargerTrophees() {
   const { etat } = await lireTrophees(tableau.sessions || (await invoke('sessions').catch(() => [])));
   if (!trophees.ouvert) return;
   // Les plus beaux d'abord, puis ceux qui sont les plus proches
-  trophees.etat = etat.sort((a, b) => b.niveau - a.niveau || a.ferme - b.ferme || b.progres - a.progres);
+  trophees.etat = etat.sort((a, b) => b.niveau - a.niveau || b.progres - a.progres);
   $('#tr-total').textContent = `${etat.reduce((n, t) => n + t.niveau, 0)} sur ${etat.length * NIVEAUX.length}`;
-  $('#tr-grille').innerHTML = etat.map((t) => `<button class="tr-tuile n${t.niveau}" data-id="${t.id}" aria-pressed="false"><img alt="" width="92" height="92" hidden><strong>${esc(t.titre)}</strong><small>${t.ferme ? 'Suivi R6 coupé' : t.prochain == null ? 'Niveau maximum' : `${nombreTr(t.valeur)} / ${nombreTr(t.prochain)}`}</small><i style="--p:${Math.round(t.progres * 100)}%"></i></button>`).join('');
+  $('#tr-grille').innerHTML = etat.map((t) => `<button class="tr-tuile n${t.niveau}" data-id="${t.id}" aria-pressed="false"><img alt="" width="92" height="92" hidden><strong>${esc(t.titre)}</strong><small>${t.prochain == null ? 'Niveau maximum' : `${nombreTr(t.valeur)} / ${nombreTr(t.prochain)}`}</small><i style="--p:${Math.round(t.progres * 100)}%"></i></button>`).join('');
   if (!trophees.scene) {
     try {
       const scene = await creerTrophees3d($('#tr-scene'), etat);
@@ -1970,13 +1942,10 @@ $('#tb-jours').addEventListener('focusin', (e) => {
 $('#tb-jours').addEventListener('focusout', cacherInfobulle);
 // La semaine affichée, en image à partager
 $('#tb-semaine-partager').addEventListener('click', async (e) => {
-  const debut = tableau.jours[0].debut, fin = tableau.finSemaine, dedans = (s) => s >= debut && s < fin;
-  const parties = (await invoke('r6_session', { depuisMs: debut * 1000 }).catch(() => [])).filter((p) => dedans(p.date_ms / 1000));
-  const genres = (clipsListe.length ? clipsListe : tableau.clips || []).filter((c) => dedans(c.date)).map(genreClip);
-  const d = resumerSemaine({ sessions: tableau.semaine, jours: tableau.jours, parties, genres });
+  const debut = tableau.jours[0].debut, fin = tableau.finSemaine;
+  const d = resumerSemaine({ sessions: tableau.semaine, jours: tableau.jours });
   const jour = (t, o) => new Date(t * 1000).toLocaleDateString('fr-CH', o);
-  const image = d.r6?.operateur && icone(d.r6.operateur).match(/src="([^"]+)"/)?.[1];
-  await dessinerSemaineCarte($('#ps-toile'), d, { titre: `Du ${jour(debut, { day: 'numeric' })} au ${jour(fin - 7200, { day: 'numeric', month: 'long' })}`, pseudo: parties.at(-1)?.moi_pseudo, iconeOperateur: image });
+  await dessinerSemaineCarte($('#ps-toile'), d, { titre: `Du ${jour(debut, { day: 'numeric' })} au ${jour(fin - 7200, { day: 'numeric', month: 'long' })}` });
   $('#partage-semaine').hidden = false;
   $('#ps-copier').focus();
 });
@@ -2025,31 +1994,10 @@ function afficherDerniere(s) {
       <span class="tb-etiquette">${quand(s.debut)} · ${duree(s.duree_s)}${s.temp_gpu ? ` · carte graphique ${s.temp_gpu} °C au plus` : ''}</span>
       ${s.moyenne > 0 ? `<div class="tb-derniere-chiffres"><div><strong>${Math.round(s.moyenne)}</strong><small>FPS moyen</small></div><div><strong>${Math.round(s.low1)}</strong><small>1 % low</small></div></div>` : ''}
       ${miniCourbe(s.courbe)}`;
-    if (/rainbow six/i.test(s.jeu)) afficherSessionR6(s);
   }
   afficherJeu(jeuActuel);
 }
 
-/** Dernière session de R6 : victoires, KD et parties, avec la 3D si leurs replays sont encore là */
-async function afficherSessionR6(s) {
-  // Un peu avant le lancement mesuré : la date d'une partie est celle de sa première manche
-  const [parties, replays] = await Promise.all([invoke('r6_session', { depuisMs: Math.round((s.debut - 120) * 1000) }).catch(() => []), invoke('r6_replays').catch(() => [])]);
-  if (!parties?.length || tableau.derniere !== s) return;
-  const gagnees = parties.filter((p) => p.resultat.nous > p.resultat.eux).length, perdues = parties.filter((p) => p.resultat.nous < p.resultat.eux).length;
-  const k = parties.reduce((t, p) => t + p.resultat.kills, 0), m = parties.reduce((t, p) => t + p.resultat.morts, 0);
-  const ligne = (p) => {
-    const r = p.resultat, issue = r.nous > r.eux ? 'gagnee' : r.nous < r.eux ? 'perdue' : '';
-    const contenu = `<b>${r.nous} – ${r.eux}</b><span>${esc(p.map || 'Map inconnue')}</span><small>${r.partiel ? '' : `${r.kills} / ${r.morts} / ${r.assists}`}</small>`;
-    return replays?.includes(p.partie)
-      ? `<button class="tb-r6-partie ${issue}" data-revoir="${esc(p.partie)}" data-titre="${esc(`${p.map || 'Rainbow Six'} · ${datePartieR6(p.date_ms)}`)}" title="Revoir en 3D">${contenu}<em>3D</em></button>`
-      : `<div class="tb-r6-partie ${issue}">${contenu}</div>`;
-  };
-  $('#jeu-derniere').insertAdjacentHTML('beforeend', `<div class="tb-r6"><p><b class="gagnee">${gagnees}</b> gagnée${gagnees > 1 ? 's' : ''} <b class="perdue">${perdues}</b> perdue${perdues > 1 ? 's' : ''}${m ? ` <b>${(k / m).toFixed(2)}</b> KD` : ''}</p>${parties.slice(0, 3).map(ligne).join('')}</div>`);
-}
-$('#jeu-derniere').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-revoir]');
-  if (b) revoirPartie(b.dataset.revoir, b.dataset.titre, b);
-});
 
 async function majSante() {
   if (!tableau.materiel) {
@@ -2132,30 +2080,16 @@ $('#tb-controles').addEventListener('click', (e) => {
   if (page) document.querySelector(`button[data-page="${page}"]`)?.click();
 });
 
-function afficherClipsTableau(liste) {
-  const recents = [...liste].sort((a, b) => b.date - a.date);
-  const semaine = recents.filter((c) => c.date >= Date.now() / 1000 - 7 * 86400);
-  const multi = ['ACE', '4K', '3K'].map((g) => [g, semaine.filter((c) => genreClip(c) === g).length]).filter(([, n]) => n);
-  $('#tb-clips-resume').textContent = semaine.length ? `${semaine.length} cette semaine${multi.length ? ' · ' + multi.map(([g, n]) => `${n} ${g}`).join(' · ') : ''}` : '';
-  $('#tb-clips').innerHTML = recents.length
-    ? recents
-        .slice(0, 8)
-        .map(
-          (c, i) =>
-            `<button class="tb-clip" data-i="${i}" title="${esc(c.nom)}"${c.miniature ? ` style="background-image:url('${c.miniature}')"` : ''}>${genreClip(c) ? `<b>${genreClip(c)}</b>` : ''}<span>${esc(c.nom)}</span></button>`
-        )
-        .join('')
-    : `<p class="tb-vide">${reglages?.clips ? 'Pas encore de clip : en jeu, appuie sur ' + esc(reglages.clips_touche?.nom || 'F8') + '.' : 'Active l\'enregistrement dans Clips pour garder tes meilleurs moments.'}</p>`;
-  tableau.clipsRecents = recents.slice(0, 8);
+/** Les clips et Rainbow Six ont leur app depuis la 0.38 : carte affichée à ceux qui s'en servaient, tant qu'elle n'est pas installée */
+async function afficherR6Cagoule() {
+  const montrer = await invoke('r6_cagoule_a_installer').catch(() => false);
+  $('#carte-r6-cagoule').hidden = !montrer || localStorage.getItem('r6CagouleVu') === '1';
 }
-
-$('#tb-clips').addEventListener('click', (e) => {
-  const c = tableau.clipsRecents?.[e.target.closest('.tb-clip')?.dataset.i];
-  if (!c) return;
-  document.querySelector('button[data-page="clips"]').click();
-  ouvrirEditeur(c);
+$('#btn-r6-cagoule').addEventListener('click', (e) => appel('ouvrir_lien', { lien: 'https://github.com/lucas-chvnn-info/r6-cagoule/releases/latest' }, e.currentTarget).catch(() => {}));
+$('#btn-r6-cagoule-fermer').addEventListener('click', () => {
+  memoriserLocal('r6CagouleVu', '1');
+  $('#carte-r6-cagoule').hidden = true;
 });
-$('#tb-clips-tout').addEventListener('click', () => document.querySelector('button[data-page="clips"]').click());
 $('#tb-jeux-tout').addEventListener('click', () => document.querySelector('button[data-page="jeux"]').click());
 
 function afficherJeuxRapides(sessions) {
@@ -3439,1316 +3373,6 @@ $('#sessions').addEventListener('click', (e) => {
   }
 });
 
-/* ---------- Clips ---------- */
-
-let clipsEtat = null;
-let clipsListe = [];
-let clipsInstallation = false;
-
-/** Miniatures : chemins de fichiers, lus comme des images (bien plus léger que de les envoyer en texte) */
-const avecImages = (liste) =>
-  liste.map((c) => (c.miniature && !c.miniature.startsWith('data:') ? { ...c, miniature: window.__TAURI__.core.convertFileSrc(c.miniature) } : c));
-
-async function chargerClips() {
-  // Galerie déjà connue : affichée tout de suite, puis relue (le dossier peut être sur le serveur)
-  if (clipsListe.length) afficherClips();
-  [clipsEtat, clipsListe] = await Promise.all([invoke('clips_etat').catch(() => null), invoke('clips_liste').then(avecImages).catch(() => [])]);
-  // Images des jeux pour les dossiers de la galerie
-  if (!vignettes.size) vignettes = new Map((await invoke('jeux_cartes').catch(() => [])).map((c) => [c.nom, c]));
-  afficherClips();
-}
-
-// Clips restés sur le PC (serveur injoignable au moment du clip) : bouton pour les envoyer
-async function afficherClipsLocaux() {
-  const [n, octets] = await invoke('clips_locaux').catch(() => [0, 0]);
-  $('#clips-locaux').hidden = !n;
-  if (n) $('#clips-locaux-texte').textContent = `${n} clip${n > 1 ? 's' : ''} resté${n > 1 ? 's' : ''} sur ce PC (${taillePetite(octets)})`;
-}
-
-$('#btn-clips-envoyer').addEventListener('click', async (e) => {
-  e.target.classList.add('chargement');
-  e.target.disabled = true;
-  try {
-    const n = await invoke('clips_envoyer_locaux');
-    toast(n ? `${n} clip${n > 1 ? 's' : ''} envoyé${n > 1 ? 's' : ''} sur le serveur` : 'Aucun clip envoyé');
-  } catch (err) {
-    toast(String(err), 7000);
-  } finally {
-    e.target.classList.remove('chargement');
-    e.target.disabled = false;
-    chargerClips();
-  }
-});
-
-const taillePetite = (o) => (o >= Go ? `${(o / Go).toFixed(1).replace('.', ',')} Go` : `${Math.max(1, Math.round(o / 1024 ** 2))} Mo`);
-
-function afficherClips() {
-  $('#btn-bestof').hidden = !clipsEtat?.installe || !clipsListe.some((c) => c.jeu !== 'Best of' && c.marqueurs?.some((m) => m.genre === 'kill'));
-  if (!reglages) return;
-  afficherClipsLocaux();
-  const touche = reglages.clips_touche?.nom || 'F8';
-  $('#clips-actif').checked = reglages.clips;
-  $('#clips-touche').textContent = touche;
-  document.querySelectorAll('#clips-duree button').forEach((b) => b.classList.toggle('actif', Number(b.dataset.duree) === reglages.clips_duree_s));
-  const texte = $('#clips-etat-texte');
-  texte.classList.toggle('enregistre', !!(reglages.clips && clipsEtat?.enregistrement));
-  texte.textContent = !reglages.clips
-    ? 'Coupé'
-    : clipsInstallation
-      ? 'Installation…'
-      : clipsEtat?.enregistrement
-        ? `Enregistrement en cours${clipsEtat.encodeur ? ` (${clipsEtat.encodeur})` : ''} · ${touche} pour garder le moment${clipsEtat.alerte_replays ? ` · ⚠ Clips auto : ${clipsEtat.alerte_replays}` : ''}`
-        : clipsEtat?.probleme
-          ? `Enregistrement impossible : ${clipsEtat.probleme}`
-          : `Prêt : appuie sur ${touche} en jeu`;
-  document.querySelectorAll('.clips-grise').forEach((o) => o.classList.toggle('inactif', !reglages.clips));
-  document.querySelectorAll('#clips-qualite button').forEach((b) => b.classList.toggle('actif', b.dataset.qualite === (reglages.clips_qualite || 'haute')));
-  // Poids d'une minute de clip : débit (Mbit/s) × 60 s ÷ 8, plus le son
-  const debit = { standard: 12, haute: 20, ultra: 40 }[reglages.clips_qualite] || 20;
-  $('#clips-poids').textContent = `≈ ${Math.round((debit * 60) / 8 + 1)} Mo par minute`;
-  document.querySelectorAll('#clips-kills button').forEach((b) => b.classList.toggle('actif', (reglages.clips_auto_kills || []).includes(Number(b.dataset.kills))));
-  const sons = (reglages.clips_sons || ['pc']).filter((s) => s !== 'discord');
-  document.querySelectorAll('#clips-sons button').forEach((b) => b.classList.toggle('actif', sons.includes(b.dataset.son)));
-  $('#clips-sons-aide').textContent = sons.length > 1 ? 'Jeu et micro sur deux pistes : volumes réglables dans l\'éditeur' : sons.length ? 'Discord est compris dans le son du jeu' : 'Clips sans son';
-  const webhook = discordRegle();
-  document.querySelectorAll('#discord-kills button').forEach((b) => b.classList.toggle('actif', webhook && (reglages.discord_auto_kills || []).includes(Number(b.dataset.kills))));
-  $('#discord-auto').classList.toggle('sans-webhook', !webhook);
-  $('#discord-auto').title = webhook ? '' : 'Règle d\'abord le partage avec un webhook Discord';
-  afficherPartage();
-  if (clipsEtat) {
-    $('#clips-dossier-chemin').textContent = clipsEtat.dossier;
-    $('#clips-dossier-chemin').title = clipsEtat.dossier;
-    $('#clips-dossier-chemin').classList.toggle('injoignable', !clipsEtat.accessible);
-    $('#btn-clips-defaut').hidden = !clipsEtat.personnalise;
-    if (!clipsEtat.accessible) $('#clips-dossier-chemin').title = 'Injoignable pour l\'instant : les clips iront dans Vidéos\\FPS Cagoule';
-  }
-  const grille = $('#clips-grille');
-  grille.innerHTML = '';
-  if (!clipsListe.length) {
-    $('#clips-outils').hidden = true;
-    grille.innerHTML = `<div class="clips-vide"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10.5l5-3v9l-5-3z"/></svg><span>${reglages.clips ? `En jeu, appuie sur <kbd>${esc(touche)}</kbd> pour garder les ${dureeTexte(reglages.clips_duree_s)} d'avant.` : 'Active l\'enregistrement pour garder tes meilleurs moments.'}</span>${reglages.clips ? '' : '<button class="principal" data-vers-reglages="clips">Activer les clips</button>'}</div>`;
-    return;
-  }
-  $('#clips-outils').hidden = false;
-  const recherche = vueClips.recherche.trim().toLowerCase();
-  const filtres = (c) => {
-    const d = detailsClip(c);
-    return (
-      (!vueClips.favoris || c.favori) &&
-      (!vueClips.filtre || genreClip(c) === vueClips.filtre) &&
-      (!vueClips.carte || d.carte === vueClips.carte) &&
-      (!vueClips.operateur || d.operateur === vueClips.operateur) &&
-      (!recherche || `${c.nom} ${c.jeu}`.toLowerCase().includes(recherche))
-    );
-  };
-  document.querySelectorAll('#clips-filtres button').forEach((b) => b.classList.toggle('actif', b.dataset.filtre === vueClips.filtre));
-  $('#clips-favoris').classList.toggle('actif', vueClips.favoris);
-  $('#clips-favoris').setAttribute('aria-pressed', String(vueClips.favoris));
-  remplirMenus(clipsListe.filter((c) => !vueClips.jeu || c.jeu === vueClips.jeu));
-  // Accueil de la galerie : un dossier par jeu (sauf pendant une recherche ou un filtre)
-  if (!vueClips.jeu && !recherche && !vueClips.filtre && !vueClips.carte && !vueClips.operateur && !vueClips.favoris) {
-    $('#clips-fil').innerHTML = `<strong>Tous les jeux</strong><span class="discret">${clipsListe.length} clip${clipsListe.length > 1 ? 's' : ''}</span>`;
-    const jeux = [...new Set(clipsListe.map((c) => c.jeu))];
-    jeux.forEach((jeu, i) => grille.append(dossierJeu(jeu, clipsListe.filter((c) => c.jeu === jeu), i)));
-    return;
-  }
-  const visibles = clipsListe.filter((c) => (!vueClips.jeu || c.jeu === vueClips.jeu) && filtres(c));
-  $('#clips-fil').innerHTML = `<button class="petit discret-btn" data-retour>← Tous les jeux</button><strong>${esc(vueClips.jeu || (vueClips.favoris ? 'Favoris' : 'Résultats'))}</strong><span class="discret">${visibles.length} clip${visibles.length > 1 ? 's' : ''}</span>`;
-  if (!visibles.length) {
-    grille.innerHTML = `<div class="clips-vide"><span>${vueClips.favoris && !clipsListe.some((c) => c.favori) ? 'Pas encore de favori : clique sur le cœur d\'un clip.' : 'Aucun clip ne correspond.'}</span></div>`;
-    return;
-  }
-  visibles.forEach((c, i) => grille.append(tuileClip(c, i)));
-}
-
-/** Type de multi-kill d'après le nom du clip (« 3K · Ace · … ») */
-const genreClip = (c) => c.nom.match(/^(2K|3K|4K|ACE)\b/)?.[1] || '';
-
-/** Dossier d'un jeu : image du jeu (ou de son dernier clip) et nombre de clips */
-function dossierJeu(jeu, clips, i) {
-  const tuile = document.createElement('button');
-  tuile.className = 'dossier-jeu';
-  tuile.style.animationDelay = `${Math.min(i, 12) * 50}ms`;
-  const v = vignettes.get(jeu);
-  const image = v?.image && v.genre !== 'icone' ? v.image : clips.find((c) => c.miniature)?.miniature;
-  const fond = document.createElement('span');
-  fond.className = 'dossier-image';
-  if (image) fond.style.backgroundImage = `url("${image}")`;
-  const multi = ['ACE', '4K', '3K', '2K'].map((g) => [g, clips.filter((c) => genreClip(c) === g).length]).filter(([, n]) => n);
-  const aimes = clips.filter((c) => c.favori).length;
-  if (aimes) multi.unshift(['♥', aimes]);
-  const pied = document.createElement('span');
-  pied.className = 'dossier-pied';
-  pied.innerHTML = `<strong></strong><small>${clips.length} clip${clips.length > 1 ? 's' : ''}${multi.length ? ' · ' + multi.map(([g, n]) => `${n} ${g}`).join(' · ') : ''}</small>`;
-  pied.querySelector('strong').textContent = jeu;
-  tuile.append(fond, pied);
-  tuile.addEventListener('click', () => {
-    vueClips.jeu = jeu;
-    afficherClips();
-  });
-  return tuile;
-}
-
-const COEUR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.2-9.4C1.6 7.6 3.9 4.5 7.2 4.5c2 0 3.7 1.1 4.8 2.8 1.1-1.7 2.8-2.8 4.8-2.8 3.3 0 5.6 3.1 4.4 6.6-1.7 4.8-9.2 9.4-9.2 9.4z"/></svg>';
-
-function tuileClip(c, i) {
-  const tuile = document.createElement('div');
-  tuile.className = 'clip';
-  tuile.style.animationDelay = `${Math.min(i, 12) * 40}ms`;
-  const visuel = document.createElement('button');
-  visuel.className = 'clip-visuel';
-  visuel.title = 'Regarder et monter';
-  if (c.miniature) visuel.style.backgroundImage = `url("${c.miniature}")`;
-  const compte = (g) => c.marqueurs.filter((m) => m.genre === g).length;
-  const resume = [['kill', compte('kill')], ['ko', compte('ko')], ['mort', compte('mort')]].filter(([, n]) => n);
-  visuel.innerHTML = `<span class="clip-lecture">${JOUER}</span>${
-    resume.length
-      ? `<span class="clip-reperes">${resume.map(([g, n]) => `<span class="pastille-repere ${g}" title="${n} ${NOMS_REPERES[g]}${n > 1 && g !== 'ko' ? 's' : ''}">${n}</span>`).join('')}</span>`
-      : ''
-  }`;
-  visuel.addEventListener('click', () => ouvrirEditeur(c));
-  const coeur = document.createElement('button');
-  const majCoeur = () => {
-    coeur.className = `clip-coeur${c.favori ? ' actif' : ''}`;
-    coeur.title = c.favori ? 'Retirer des favoris' : 'Ajouter aux favoris';
-    coeur.setAttribute('aria-pressed', String(c.favori));
-  };
-  coeur.innerHTML = COEUR;
-  coeur.setAttribute('aria-label', `Favori : ${c.nom}`);
-  majCoeur();
-  coeur.addEventListener('click', async () => {
-    c.favori = !c.favori;
-    majCoeur();
-    if (c.favori) coeur.classList.add('bat');
-    try {
-      await invoke('clips_favori', { chemin: c.chemin, favori: c.favori });
-    } catch (err) {
-      c.favori = !c.favori;
-      majCoeur();
-      toast(String(err), 6000);
-    }
-    if (vueClips.favoris && !c.favori) afficherClips();
-  });
-  tuile.append(coeur);
-  const pied = document.createElement('div');
-  pied.className = 'clip-pied';
-  const textes = document.createElement('div');
-  const nom = document.createElement('strong');
-  nom.textContent = c.nom;
-  nom.title = c.nom;
-  const infos = document.createElement('small');
-  const d = new Date(c.date * 1000);
-  // Dans le dossier d'un jeu, son nom est déjà en haut : pas besoin de le répéter sur chaque clip
-  infos.textContent = `${vueClips.jeu ? '' : `${c.jeu} · `}${d.toLocaleDateString('fr-CH', { day: '2-digit', month: '2-digit' })} ${d.toLocaleTimeString('fr-CH', { hour: '2-digit', minute: '2-digit' })} · ${taillePetite(c.octets)}`;
-  textes.append(nom, infos);
-  const suppr = document.createElement('button');
-  suppr.className = 'petit discret-btn clip-suppr';
-  suppr.title = 'Supprimer';
-  suppr.setAttribute('aria-label', `Supprimer ${c.nom}`);
-  suppr.textContent = '✕';
-  suppr.addEventListener('click', async () => {
-    if (!(await confirmer('Supprimer ce clip', `<p>${esc(c.nom)}</p>`, 'Supprimer'))) return;
-    await appel('clips_supprimer', { chemin: c.chemin }).catch(() => {});
-    chargerClips();
-  });
-  const partager = document.createElement('button');
-  partager.className = `petit discret-btn clip-partager${c.lien ? ' actif' : ''}`;
-  partager.title = c.lien ? 'Partagé : copier le lien' : 'Partager (copie un lien)';
-  partager.setAttribute('aria-label', partager.title);
-  partager.innerHTML = ICONE_LIEN;
-  partager.addEventListener('click', async () => {
-    await partagerClip(c, partager);
-    partager.classList.toggle('actif', !!c.lien);
-  });
-  pied.append(textes, partager, suppr);
-  tuile.append(visuel, pied);
-  return tuile;
-}
-
-/* ---------- Partage des clips par un lien (dossier publié par ton site, ex. clips.lucas-chvnn.ch) ---------- */
-const ICONE_LIEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>';
-const partageRegle = () => !!(reglages?.partage_dossier && reglages?.partage_url);
-
-async function copierLien(lien) {
-  try {
-    await navigator.clipboard.writeText(lien);
-    toast(`Lien copié : ${lien}`, 5000);
-  } catch {
-    toast(lien, 9000);
-  }
-}
-
-async function partagerClip(c, bouton) {
-  if (!partageRegle()) {
-    editerPartage(true);
-    $('#partage-dossier').scrollIntoView({ behavior: 'smooth', block: 'center' });
-    return toast('Règle d\'abord où partager tes clips.');
-  }
-  if (c.lien) return copierLien(c.lien);
-  dernierPourcent = -1;
-  toast('Préparation du clip…', 20000);
-  try {
-    const r = await appel('clips_partager', { chemin: c.chemin, titre: c.nom }, bouton);
-    c.lien = r.lien;
-    try { await navigator.clipboard.writeText(r.lien); } catch {}
-    if (!r.discord) toast(`Lien copié : ${r.lien}`, 5000);
-    else if ('Ok' in r.discord) toast('Posté sur Discord, lien copié.', 5000);
-    else toast(`Lien copié, mais Discord a refusé : ${r.discord.Err}`, 8000);
-  } catch {}
-}
-
-// Avancement de la préparation du clip (conversion pour le web puis copie sur le serveur)
-let dernierPourcent = -1;
-listen('partage_progression', (e) => {
-  const p = Math.round(e.payload.fraction * 100);
-  if (p === dernierPourcent) return;
-  dernierPourcent = p;
-  toast(p === 50 ? 'Copie du clip sur le serveur…' : p < 92 ? `Préparation du clip… ${p} %` : 'Envoi sur le serveur…', 20000);
-});
-
-function afficherPartage() {
-  $('#partage-resume').textContent = partageRegle() ? `${reglages.partage_url}${reglages.partage_discord ? ' · posté sur Discord' : ''}` : 'Pas encore réglé';
-}
-function editerPartage(ouvrir) {
-  $('#partage-edition').hidden = !ouvrir;
-  $('.clips-partage').hidden = ouvrir;
-  if (ouvrir) {
-    $('#partage-dossier').value = reglages.partage_dossier || '';
-    $('#partage-url').value = reglages.partage_url || '';
-    $('#partage-discord').value = reglages.partage_discord || '';
-    $('#partage-dossier').focus();
-  }
-}
-$('#btn-partage-regler').addEventListener('click', () => editerPartage(true));
-$('#btn-partage-annuler').addEventListener('click', () => editerPartage(false));
-$('#btn-partage-valider').addEventListener('click', async (e) => {
-  const dossier = $('#partage-dossier').value.trim().replace(/^"|"$/g, '') || null;
-  const url = $('#partage-url').value.trim().replace(/\/+$/, '') || null;
-  const discord = $('#partage-discord').value.trim() || null;
-  try {
-    const r = await appel('partage_regler', { dossier, url, discord }, e.currentTarget);
-    reglages.partage_dossier = r[0];
-    reglages.partage_url = r[1];
-    reglages.partage_discord = r[2];
-    editerPartage(false);
-    afficherPartage();
-    toast(partageRegle() ? 'Partage prêt : clique sur 🔗 sur un clip.' : 'Partage coupé.');
-    chargerClips();
-  } catch {}
-});
-
-const vueClips = { jeu: null, filtre: '', recherche: '', carte: '', operateur: '', favoris: false };
-
-/** Cartes de R6 (le reste d'un nom de clip auto est l'opérateur) */
-const CARTES_R6 = new Set(['Bank', 'Bartlett', 'Border', 'Calypso Casino', 'Chalet', 'Clubhouse', 'Coastline', 'Consulate', 'Emerald Plains', 'Favela', 'Fortress', 'Hereford', 'House', 'Kafe', 'Kanal', 'Lair', 'Nighthaven Labs', 'Oregon', 'Outback', 'Presidential Plane', 'Skyscraper', 'Stadium', 'Stadium Bravo', 'Theme Park', 'Tower', 'Villa', 'Yacht', 'Litoral']);
-
-/** Carte et opérateur d'après le nom d'un clip auto (« 3K · Rauora · Outback · Pseudo », opérateur ou carte parfois absents) */
-function detailsClip(c) {
-  const t = c.nom.split(' · ').map((x) => x.trim());
-  if (t.length < 3 || !/^(2K|3K|4K|ACE)$/.test(t[0])) return { carte: '', operateur: '' };
-  const milieu = t.slice(1, -1);
-  const carte = milieu.find((x) => CARTES_R6.has(x)) || (milieu.length === 2 ? milieu[1] : '');
-  const operateur = milieu.find((x) => x !== carte) || '';
-  return { carte, operateur };
-}
-
-/** Menus Carte / Opérateur : remplis avec ce qu'il y a dans les clips (du jeu ouvert), les plus fréquents d'abord */
-function remplirMenus(clips) {
-  for (const [cle, id, tous] of [['carte', '#clips-carte', 'Toutes les cartes'], ['operateur', '#clips-operateur', 'Tous les opérateurs']]) {
-    const comptes = new Map();
-    for (const c of clips) {
-      const v = detailsClip(c)[cle];
-      if (v) comptes.set(v, (comptes.get(v) || 0) + 1);
-    }
-    if (vueClips[cle] && !comptes.has(vueClips[cle])) comptes.set(vueClips[cle], 0);
-    const menu = $(id);
-    menu.innerHTML = `<option value="">${tous}</option>` + [...comptes].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([v, n]) => `<option value="${esc(v)}">${esc(v)} (${n})</option>`).join('');
-    menu.value = vueClips[cle];
-    menu.hidden = comptes.size === 0;
-    menu.classList.toggle('actif', !!vueClips[cle]);
-  }
-}
-for (const [cle, id] of [['carte', '#clips-carte'], ['operateur', '#clips-operateur']]) {
-  $(id).addEventListener('change', (e) => {
-    vueClips[cle] = e.target.value;
-    afficherClips();
-  });
-}
-
-$('#clips-recherche').addEventListener('input', (e) => {
-  vueClips.recherche = e.target.value;
-  afficherClips();
-});
-$('#clips-favoris').addEventListener('click', () => {
-  vueClips.favoris = !vueClips.favoris;
-  afficherClips();
-});
-$('#clips-filtres').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-filtre]');
-  if (!b) return;
-  vueClips.filtre = vueClips.filtre === b.dataset.filtre ? '' : b.dataset.filtre;
-  afficherClips();
-});
-$('#clips-fil').addEventListener('click', (e) => {
-  if (!e.target.closest('[data-retour]')) return;
-  Object.assign(vueClips, { jeu: null, filtre: '', recherche: '', carte: '', operateur: '', favoris: false });
-  $('#clips-recherche').value = '';
-  afficherClips();
-});
-
-const dureeTexte = (s) => (s >= 60 ? `${s / 60} min` : `${s} s`);
-
-async function reglerClips(changements) {
-  const voulu = { actif: reglages.clips, dureeS: reglages.clips_duree_s, touche: reglages.clips_touche, ...changements };
-  try {
-    await appel('clips_regler', voulu);
-    Object.assign(reglages, { clips: voulu.actif, clips_duree_s: voulu.dureeS, clips_touche: voulu.touche });
-    return true;
-  } catch {
-    return false;
-  } finally {
-    afficherClips();
-  }
-}
-
-$('#clips-actif').addEventListener('change', async (e) => {
-  const actif = e.target.checked;
-  if (actif && !clipsEtat?.installe) {
-    clipsInstallation = true;
-    $('#clips-installation').hidden = false;
-    afficherClips();
-    try {
-      await invoke('clips_installer');
-      clipsEtat = await invoke('clips_etat');
-    } catch (err) {
-      toast(String(err), 8000);
-      e.target.checked = false;
-      return;
-    } finally {
-      clipsInstallation = false;
-      $('#clips-installation').hidden = true;
-    }
-  }
-  if (await reglerClips({ actif })) toast(actif ? `Clips activés : en jeu, ${reglages.clips_touche.nom} garde les ${dureeTexte(reglages.clips_duree_s)} d'avant.` : 'Clips coupés.', 5000);
-});
-
-listen('clips_installation', (e) => {
-  const { recu, total } = e.payload;
-  $('#clips-barre').style.width = `${Math.round((recu / total) * 100)}%`;
-  $('#clips-installation-texte').textContent = `Téléchargement de l'enregistreur… ${Math.round(recu / 1024 ** 2)} / ${Math.round(total / 1024 ** 2)} Mo`;
-});
-
-$('#clips-duree').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-duree]');
-  if (b) reglerClips({ dureeS: Number(b.dataset.duree) });
-});
-
-/** Touches utilisables seules (comme côté moteur) : F1–F24, Pause, Arrêt défil, Inser, Début, Fin, Page, pavé numérique */
-const toucheSeulePermise = (vk) => (vk >= 0x70 && vk <= 0x87) || [0x13, 0x91, 0x2d, 0x24, 0x23, 0x21, 0x22].includes(vk) || (vk >= 0x60 && vk <= 0x6f);
-
-$('#clips-touche').addEventListener('click', (e) => {
-  const bouton = e.currentTarget;
-  bouton.classList.add('ecoute');
-  bouton.textContent = 'Appuie sur une touche…';
-  const ecouter = async (ev) => {
-    if (['Shift', 'Control', 'Alt', 'Meta', 'AltGraph'].includes(ev.key)) return;
-    ev.preventDefault();
-    ev.stopPropagation();
-    window.removeEventListener('keydown', ecouter, true);
-    bouton.classList.remove('ecoute');
-    if (ev.key === 'Escape') return afficherClips();
-    const modificateurs = (ev.altKey ? 1 : 0) | (ev.ctrlKey ? 2 : 0) | (ev.shiftKey ? 4 : 0);
-    const vk = ev.keyCode;
-    if (!modificateurs && !toucheSeulePermise(vk)) {
-      toast('Choisis une touche F1 à F12, ou une touche avec Ctrl, Alt ou Maj : une lettre seule bloquerait ta frappe.', 7000);
-      return afficherClips();
-    }
-    const nomTouche = ev.code.startsWith('Numpad') ? `Pavé ${ev.code.slice(6)}` : ev.key.length === 1 ? ev.key.toUpperCase() : ev.key;
-    const nom = [ev.ctrlKey && 'Ctrl', ev.altKey && 'Alt', ev.shiftKey && 'Maj', nomTouche].filter(Boolean).join(' + ');
-    if (await reglerClips({ touche: { modificateurs, vk, nom } })) toast(`Touche des clips : ${nom}`);
-  };
-  window.addEventListener('keydown', ecouter, true);
-});
-
-$('#clips-qualite').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-qualite]');
-  if (!b) return;
-  reglages.clips_qualite = b.dataset.qualite;
-  sauverReglages();
-  afficherClips();
-  if (clipsEtat?.enregistrement) toast('Nouvelle qualité dès ta prochaine partie.');
-});
-
-function discordRegle() {
-  return !!(partageRegle() && reglages.partage_discord);
-}
-
-
-$('#clips-sons').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-son]');
-  if (!b) return;
-  const liste = new Set(reglages.clips_sons || ['pc']);
-  liste.has(b.dataset.son) ? liste.delete(b.dataset.son) : liste.add(b.dataset.son);
-  reglages.clips_sons = ['pc', 'micro'].filter((s) => liste.has(s));
-  sauverReglages();
-  afficherClips();
-  if (clipsEtat?.enregistrement) toast('Nouveaux sons dès ta prochaine partie.');
-});
-
-$('#discord-kills').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-kills]');
-  if (!b) return;
-  if (!discordRegle()) return toast('Règle d\'abord le partage avec un webhook Discord (Partage → Régler).');
-  const n = Number(b.dataset.kills);
-  const liste = new Set(reglages.discord_auto_kills || []);
-  liste.has(n) ? liste.delete(n) : liste.add(n);
-  reglages.discord_auto_kills = [...liste].sort();
-  sauverReglages();
-  afficherClips();
-});
-
-listen('clip_poste', (e) => {
-  const { titre, erreur } = e.payload;
-  toast(erreur ? `Discord : ${erreur}` : `« ${titre} » posté sur Discord.`, 6000);
-  chargerClips();
-});
-
-$('#clips-kills').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-kills]');
-  if (!b) return;
-  const n = Number(b.dataset.kills);
-  const liste = new Set(reglages.clips_auto_kills || []);
-  liste.has(n) ? liste.delete(n) : liste.add(n);
-  reglages.clips_auto_kills = [...liste].sort();
-  sauverReglages();
-  afficherClips();
-});
-
-// Dossier des clips : chemin tapé ou collé (\\serveur\partage), ou choisi avec Parcourir
-function editerDossier(ouvrir) {
-  $('#clips-dossier-edition').hidden = !ouvrir;
-  $('#clips-connexion').hidden = true;
-  $('.clips-dossier').hidden = ouvrir;
-  if (ouvrir) {
-    const saisie = $('#clips-dossier-saisie');
-    saisie.value = clipsEtat?.dossier || '';
-    saisie.focus();
-    saisie.select();
-  }
-}
-async function validerDossier(bouton, connexion = false) {
-  const dossier = $('#clips-dossier-saisie').value.trim().replace(/^"|"$/g, '');
-  if (!dossier) return;
-  const args = { dossier, identifiant: null, motDePasse: null };
-  if (connexion) {
-    args.identifiant = $('#clips-identifiant').value.trim();
-    args.motDePasse = $('#clips-mdp').value;
-    if (!args.identifiant) return $('#clips-identifiant').focus();
-  }
-  bouton?.classList.add('chargement');
-  try {
-    const garde = await invoke('clips_dossier_regler', args);
-    reglages.clips_dossier = garde;
-    $('#clips-mdp').value = '';
-    $('#clips-connexion').hidden = true;
-    toast(`Les clips iront dans ${garde}`, 5000);
-    editerDossier(false);
-    chargerClips();
-  } catch (e) {
-    const msg = String(e);
-    if (msg.startsWith('connexion:')) {
-      // Le serveur veut un identifiant : on le demande une fois, Windows le retient ensuite
-      $('#clips-dossier-saisie').value = msg.slice('connexion:'.length);
-      ouvrirReglages('clips');
-      $('#clips-connexion').hidden = false;
-      $('#clips-identifiant').focus();
-    } else toast(`Erreur : ${msg}`, 7000);
-  } finally {
-    bouton?.classList.remove('chargement');
-  }
-}
-$('#btn-clips-changer').addEventListener('click', () => editerDossier(true));
-$('#btn-clips-annuler-dossier').addEventListener('click', () => editerDossier(false));
-$('#btn-clips-connexion').addEventListener('click', (e) => validerDossier(e.currentTarget, true));
-['#clips-identifiant', '#clips-mdp'].forEach((id) =>
-  $(id).addEventListener('keydown', (e) => e.key === 'Enter' && validerDossier($('#btn-clips-connexion'), true))
-);
-$('#btn-clips-valider').addEventListener('click', (e) => validerDossier(e.currentTarget));
-$('#clips-dossier-saisie').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') validerDossier($('#btn-clips-valider'));
-  if (e.key === 'Escape') editerDossier(false);
-});
-$('#btn-clips-parcourir').addEventListener('click', async (e) => {
-  const choix = await appel('clips_parcourir', {}, e.currentTarget).catch(() => null);
-  if (choix) $('#clips-dossier-saisie').value = choix;
-});
-$('#btn-clips-defaut').addEventListener('click', async (e) => {
-  await appel('clips_dossier_regler', { dossier: null }, e.currentTarget).catch(() => {});
-  reglages.clips_dossier = null;
-  chargerClips();
-});
-
-$('#btn-clips-dossier').addEventListener('click', (e) => appel('clips_ouvrir', { chemin: null }, e.currentTarget).catch(() => {}));
-$('#btn-clips-journal').addEventListener('click', (e) => appel('clips_journal', {}, e.currentTarget).catch(() => {}));
-
-listen('clip', () => {
-  toast('Clip enregistré', 3000);
-  if ($('#page-clips').classList.contains('actif')) chargerClips();
-});
-listen('clip_erreur', (e) => toast(`Pas de clip : ${e.payload}`, 9000));
-// Miniatures faites pour des vidéos ajoutées à la main : on rafraîchit la galerie
-listen('clips_miniatures', () => {
-  if ($('#page-clips').classList.contains('actif')) chargerClips();
-});
-listen('clip_secours', () => toast('Dossier des clips injoignable (serveur éteint ?) : clip gardé dans Vidéos\\FPS Cagoule.', 7000));
-
-/* ---------- Éditeur de clips ---------- */
-
-const ICONES_REPERES = {
-  kill: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>',
-  ko: '<svg viewBox="0 0 24 24"><path d="M12 4v13M6 12l6 6 6-6"/></svg>',
-  mort: '<svg viewBox="0 0 24 24"><path d="M12 3a7 7 0 0 0-7 7c0 2.4 1.2 4 2.5 5v3h9v-3c1.3-1 2.5-2.6 2.5-5a7 7 0 0 0-7-7z"/><circle cx="9.5" cy="10.5" r="1.3"/><circle cx="14.5" cy="10.5" r="1.3"/></svg>',
-};
-const NOMS_REPERES = { kill: 'Kill', ko: 'KO', mort: 'Mort' };
-const ed = { clip: null, duree: 0, passages: [], choisi: -1, historique: [], zone: null };
-const video = $('#ed-video');
-
-const horloge = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-
-function majPartageEditeur() {
-  $('#ed-partager').title = ed.clip?.lien ? 'Copier le lien du clip' : 'Copier un lien vers ce clip';
-  $('#ed-partager').lastChild.textContent = ed.clip?.lien ? ' Copier le lien' : ' Partager';
-  $('#ed-plus-partager').hidden = !ed.clip?.lien;
-  $('#ed-discord').hidden = !(ed.clip?.lien && reglages?.partage_discord);
-}
-$('#ed-discord').addEventListener('click', async (e) => {
-  try {
-    await appel('clips_poster_discord', { chemin: ed.clip.chemin, titre: ed.clip.nom }, e.currentTarget);
-    toast('Posté sur Discord.');
-  } catch {}
-});
-$('#ed-partager').addEventListener('click', async (e) => {
-  await partagerClip(ed.clip, e.currentTarget);
-  majPartageEditeur();
-});
-$('#ed-plus-partager').addEventListener('click', async (e) => {
-  try {
-    await appel('clips_ne_plus_partager', { chemin: ed.clip.chemin }, e.currentTarget);
-    ed.clip.lien = null;
-    majPartageEditeur();
-    toast('Le lien ne marche plus.');
-    chargerClips();
-  } catch {}
-});
-
-function ouvrirEditeur(c) {
-  arreterSons();
-  Object.assign(ed, { clip: c, duree: 0, passages: [], choisi: -1, historique: [], zone: null });
-  $('#editeur-titre').textContent = c.nom;
-  majPartageEditeur();
-  $('#ed-progression').hidden = true;
-  video.src = window.__TAURI__.core.convertFileSrc(c.chemin);
-  $('#editeur').hidden = false;
-  dessinerEditeur();
-  chargerSons(c);
-  chargerFicheR6(c);
-}
-
-/* ---------- Fiche R6 du clip : la manche, le kill feed et les dégâts, à côté de la vidéo ---------- */
-async function chargerFicheR6(c) {
-  const zone = $('#ed-fiche');
-  zone.hidden = true;
-  ed.fiche = null;
-  fermer3dClip();
-  $('#ed-haut').classList.remove('avec-fiche');
-  const f = await invoke('clips_fiche_r6', { chemin: c.chemin }).catch(() => null);
-  if (ed.clip !== c || !f) return;
-  ed.fiche = f;
-  dessinerEditeur();
-  zone.innerHTML = ficheR6(f);
-  zone.hidden = false;
-  $('#ed-haut').classList.add('avec-fiche');
-  // La manche en 3D : rangée avec le clip, ou relue si son replay est encore là
-  const vue = await invoke('clips_vue_r6', { chemin: c.chemin }).catch(() => null);
-  if (ed.clip !== c || !vue) return;
-  // Seconde de jeu au début du clip ; pour les fiches d'avant la 3D, retrouvée avec un kill du clip
-  const k = (f.kills || []).find((x) => x.t != null && vue.morts.some((m) => m.victime === x.victime));
-  const debut = f.debut ?? (k ? vue.morts.find((m) => m.victime === k.victime).t - k.t : null);
-  if (debut == null) return;
-  ed.vue = { vue, debut };
-  $('#ed-3d-bouton').hidden = false;
-  if (localStorage.getItem('clip3d') === '1') ouvrir3dClip();
-}
-
-/* La manche en 3D à côté de la vidéo, au même moment */
-async function ouvrir3dClip() {
-  const { vue, debut } = ed.vue, c = ed.clip;
-  const plan = await chargerPlan(vue.map, vue);
-  if (ed.clip !== c || ed.v3) return;
-  const zone = $('#ed-3d');
-  zone.hidden = false;
-  $('#ed-fiche').hidden = true;
-  $('#ed-haut').classList.replace('avec-fiche', 'avec-3d');
-  try {
-    ed.v3 = creerVue3d(zone, { vue, plan, icone, debutA: debut + video.currentTime });
-  } catch (e) {
-    toast(String(e.message || e));
-    return fermer3dClip(true);
-  }
-  zone.insertAdjacentHTML('beforeend', '<div class="ed-3d-outils"><button class="petit" title="Voir toute la manche en grand">Agrandir</button></div>');
-  zone.querySelector('.ed-3d-outils button').addEventListener('click', () => {
-    video.pause();
-    ouvrirRevoir({ titre: `${vue.map || 'Rainbow Six'} · manche ${vue.manche}`, manches: [vue.manche], charger: async () => vue, debut: debut + video.currentTime, premiere: vue.manche, icone });
-  });
-  if (vue.moi) ed.v3.suivre(vue.moi);
-  $('#ed-3d-bouton').classList.add('actif');
-  $('#ed-3d-bouton').setAttribute('aria-pressed', 'true');
-  const suivre = () => {
-    if (!ed.v3) return;
-    if (ed.v3t !== video.currentTime) ed.v3.caler(debut + (ed.v3t = video.currentTime));
-    ed.v3boucle = requestAnimationFrame(suivre);
-  };
-  suivre();
-}
-function fermer3dClip(garderVue = false) {
-  cancelAnimationFrame(ed.v3boucle);
-  ed.v3?.detruire();
-  ed.v3 = ed.v3t = null;
-  $('#ed-3d').hidden = true;
-  $('#ed-3d').innerHTML = '';
-  $('#ed-3d-bouton').classList.remove('actif');
-  $('#ed-3d-bouton').setAttribute('aria-pressed', 'false');
-  $('#ed-haut').classList.remove('avec-3d');
-  if (garderVue) {
-    $('#ed-fiche').hidden = !ed.fiche;
-    $('#ed-haut').classList.toggle('avec-fiche', !!ed.fiche);
-  } else {
-    ed.vue = null;
-    $('#ed-3d-bouton').hidden = true;
-  }
-}
-$('#ed-3d-bouton').addEventListener('click', () => {
-  const ouvert = !!ed.v3;
-  try { localStorage.setItem('clip3d', ouvert ? '0' : '1'); } catch {}
-  if (ouvert) fermer3dClip(true);
-  else ouvrir3dClip();
-});
-
-const tempsCourt = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
-
-function ficheR6(f) {
-  const joueur = (pseudo) => (f.joueurs || []).find((j) => j.pseudo === pseudo) || {};
-  const camp = (pseudo) => joueur(pseudo).camp || 'ennemi';
-  const op = (pseudo) => icone(joueur(pseudo).operateur || '');
-  const nom = (pseudo) => `<span class="fr-nom ${camp(pseudo)}" title="${esc(pseudo)}">${pseudo === f.moi ? 'Toi' : esc(pseudo)}</span>`;
-  const moi = f.moi || '';
-  // En-tête : map, manche, camp, score
-  const resultat = f.gagnee === true ? '<span class="fr-badge gagnee">Gagnée</span>' : f.gagnee === false ? '<span class="fr-badge perdue">Perdue</span>' : '';
-  const score = f.nous != null && f.eux != null ? `<b class="fr-score">${f.nous} – ${f.eux}</b>` : '';
-  const tete = `<div class="fr-tete">
-    <div class="fr-moi">${op(moi)}</div>
-    <div><strong>${esc(f.map || 'Rainbow Six')}</strong>
-      <small class="discret">Manche ${f.manche || '?'}${f.attaque === true ? ' · Attaque' : f.attaque === false ? ' · Défense' : ''}${joueur(moi).operateur ? ` · ${esc(joueur(moi).operateur)}` : ''}</small></div>
-    <div class="fr-resultat">${score}${resultat}</div></div>`;
-  // Kill feed : les kills du clip en premier plan, ceux hors du clip estompés ; clic = aller au moment
-  const kills = (f.kills || [])
-    .map((k) => {
-      const t = k.t ?? k.t_ko;
-      const mien = k.tueur === moi || k.victime === moi;
-      return `<button class="fr-kill${mien ? ' mien' : ''}${t == null ? ' hors' : ''}" ${t != null ? `data-t="${t}"` : 'disabled'} title="${t != null ? 'Voir ce moment' : 'Avant ou après le clip'}">
-        <span class="fr-temps">${t != null ? tempsCourt(t) : '—'}</span>
-        ${op(k.tueur)}${nom(k.tueur)}
-        <span class="fr-arme">${k.headshot ? '<svg viewBox="0 0 24 24" aria-label="Headshot"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M14 7l5 5-5 5"/></svg>'}${k.ko ? '<small>KO</small>' : ''}</span>
-        ${op(k.victime)}${nom(k.victime)}</button>`;
-    })
-    .join('');
-  // Dégâts : ce que tu as fait à chaque ennemi (zones), et ce qu'il t'a fait
-  let degats = '';
-  const b = f.bilan;
-  if (b && b.joueurs?.length) {
-    const mesCoups = (b.coups || []).filter((c) => c.tireur === moi);
-    const recus = (b.coups || []).filter((c) => c.victime === moi && c.tireur);
-    const somme = (l, cle) => l.reduce((t, c) => t + (c[cle] || 0), 0);
-    const ennemis = b.joueurs.filter((j) => j.lien === 1 || camp(j.pseudo) === 'ennemi');
-    const lignes = ennemis
-      .map((j) => {
-        const faits = mesCoups.filter((c) => c.victime === j.pseudo);
-        const subis = recus.filter((c) => c.tireur === j.pseudo);
-        const total = somme(faits, 'degats');
-        const recu = somme(subis, 'degats');
-        if (!total && !recu) return '';
-        const zones = [['tete', 'Tête'], ['corps', 'Corps'], ['membres', 'Bras et jambes']]
-          .map(([z, n]) => [z, n, somme(faits, z)])
-          .filter(([, , v]) => v);
-        const tue = (f.kills || []).some((k) => k.tueur === moi && k.victime === j.pseudo);
-        return `<div class="fr-degat${tue ? ' tue' : ''}">
-          <div class="fr-cible">${icone(j.operateur || joueur(j.pseudo).operateur || '')}<span class="fr-nom ennemi">${esc(j.pseudo)}</span>${tue ? '<span class="fr-mort" title="Tué par toi">✕</span>' : ''}
-            <span class="fr-valeurs"><b title="Dégâts que tu lui as faits">${total}</b>${recu ? `<small title="Dégâts qu'il t'a faits">−${recu}</small>` : ''}</span></div>
-          ${total ? `<div class="fr-zones" title="${zones.map(([, n, v]) => `${n} : ${v}`).join(' · ')}">${zones.map(([z, , v]) => `<i class="${z}" style="flex:${v}"></i>`).join('')}</div>` : ''}
-        </div>`;
-      })
-      .join('');
-    const m = b.joueurs.find((j) => j.pseudo === moi);
-    degats = `<h3>Dégâts${m ? `<small class="discret">${m.inflige} faits · ${m.recu} reçus</small>` : ''}</h3>
-      ${lignes || '<p class="discret">Aucun dégât échangé avec un ennemi.</p>'}
-      <div class="fr-legende"><span><i class="tete"></i>Tête</span><span><i class="corps"></i>Corps</span><span><i class="membres"></i>Bras et jambes</span></div>`;
-  }
-  const legende = (f.touches || []).length ? '<div class="fr-legende fr-legende-barre"><span><i class="fait"></i>Tes coups</span><span><i class="recu"></i>Coups reçus</span><small class="discret">sur la barre de temps</small></div>' : '';
-  const dansLeClip = (f.gadgets || []).filter((g) => g.t != null);
-  const horsClip = (f.gadgets || []).length - dansLeClip.length;
-  const gadgets = (f.gadgets || []).length
-    ? `<h3>Gadgets<small class="discret">${dansLeClip.length} dans le clip${horsClip ? ` · ${horsClip} avant ou après` : ''}</small></h3>
-      <div class="fr-kills">${dansLeClip
-        .map(
-          (g) => `<button class="fr-kill${g.joueur === moi ? ' mien' : ''}" data-t="${g.t}" title="Voir ce moment">
-          <span class="fr-temps">${tempsCourt(g.t)}</span>${icone(g.operateur)}${g.joueur ? nom(g.joueur) : `<span class="fr-nom">${esc(g.operateur)}</span>`}
-          <span class="fr-gadget">${esc(g.nom)}</span></button>`
-        )
-        .join('') || '<p class="discret">Aucun gadget posé pendant le clip.</p>'}</div>`
-    : '';
-  return `${tete}${legende}<h3>Kill feed</h3><div class="fr-kills">${kills || '<p class="discret">Aucun kill dans cette manche.</p>'}</div>${gadgets}${degats}`;
-}
-
-$('#ed-fiche').addEventListener('click', (e) => {
-  const k = e.target.closest('[data-t]');
-  if (!k) return;
-  video.currentTime = Math.max(0, Number(k.dataset.t) - 2);
-  video.play().catch(() => {});
-});
-
-/* Sons séparés (jeu, Discord, micro) : chacun joué à part, calé sur la vidéo, avec son volume */
-async function chargerSons(c) {
-  let r;
-  try {
-    r = await invoke('clips_pistes', { chemin: c.chemin });
-  } catch {
-    return;
-  }
-  if (ed.clip !== c || !r.titres.length) return;
-  const audios = r.fichiers.map((f) => {
-    const a = new Audio(window.__TAURI__.core.convertFileSrc(f));
-    a.preload = 'auto';
-    return a;
-  });
-  const volumes = r.volumes.map((v) => Math.round(v * 100));
-  ed.sons = { audios, volumes, initiaux: [...volumes] };
-  $('#ed-sons').innerHTML =
-    '<span class="ed-zone-titre">Sons</span>' +
-    r.titres
-      .map((t, i) => `<label class="ed-son">${esc(t || `Son ${i + 1}`)}<input type="range" min="0" max="150" step="5" value="${volumes[i]}" data-i="${i}" aria-label="Volume : ${esc(t)}"><output>${volumes[i]} %</output></label>`)
-      .join('');
-  $('#ed-sons').hidden = false;
-  appliquerVolume();
-  synchroniserSons(true);
-  dessinerEditeur();
-}
-
-function arreterSons() {
-  for (const a of ed.sons?.audios || []) {
-    a.pause();
-    a.removeAttribute('src');
-    a.load();
-  }
-  ed.sons = null;
-  $('#ed-sons').hidden = true;
-  $('#ed-sons').innerHTML = '';
-  appliquerVolume(); // le son revient à la vidéo
-}
-
-function sonsModifies() {
-  return !!ed.sons && ed.sons.volumes.some((v, i) => v !== ed.sons.initiaux[i]);
-}
-
-function synchroniserSons(forcer) {
-  if (!ed.sons) return;
-  for (const a of ed.sons.audios) {
-    if (forcer || Math.abs(a.currentTime - video.currentTime) > 0.15) {
-      try { a.currentTime = video.currentTime; } catch {}
-    }
-    a.playbackRate = video.playbackRate;
-    if (video.paused || video.seeking) a.pause();
-    else if (a.paused) a.play().catch(() => {});
-  }
-}
-for (const ev of ['play', 'playing', 'pause', 'seeked']) video.addEventListener(ev, () => synchroniserSons(true));
-video.addEventListener('timeupdate', () => synchroniserSons(false));
-video.addEventListener('ratechange', () => synchroniserSons(false));
-video.addEventListener('waiting', () => ed.sons?.audios.forEach((a) => a.pause()));
-
-$('#ed-sons').addEventListener('input', (e) => {
-  const i = Number(e.target.dataset.i);
-  if (!ed.sons || Number.isNaN(i)) return;
-  ed.sons.volumes[i] = Number(e.target.value);
-  e.target.nextElementSibling.textContent = `${e.target.value} %`;
-  appliquerVolume();
-  dessinerEditeur();
-});
-
-function fermerEditeur() {
-  if (pleinEcran) basculerPleinEcran();
-  arreterSons();
-  fermer3dClip();
-  video.pause();
-  video.removeAttribute('src');
-  video.load();
-  $('#editeur').hidden = true;
-}
-
-video.addEventListener('loadedmetadata', () => {
-  ed.duree = video.duration || 0;
-  ed.passages = [{ a: 0, b: ed.duree, garde: true }];
-  dessinerEditeur();
-});
-
-/** Durée gardée et morceaux à exporter (passages gardés voisins fusionnés) */
-function morceauxGardes() {
-  const m = [];
-  for (const p of ed.passages) {
-    if (!p.garde) continue;
-    const dernier = m[m.length - 1];
-    if (dernier && Math.abs(dernier[1] - p.a) < 0.01) dernier[1] = p.b;
-    else m.push([p.a, p.b]);
-  }
-  return m;
-}
-
-function dessinerEditeur() {
-  const d = ed.duree || 1;
-  $('#ed-passages').innerHTML = ed.passages
-    .map((p, i) => `<div class="ed-passage${p.garde ? '' : ' retire'}${i === ed.choisi ? ' choisi' : ''}" data-i="${i}" style="left:${(p.a / d) * 100}%;width:${((p.b - p.a) / d) * 100}%"></div>`)
-    .join('');
-  $('#ed-reperes').innerHTML = (ed.clip?.marqueurs || [])
-    .filter((m) => m.t <= d + 0.5)
-    .map(
-      (m) =>
-        `<button class="ed-repere ${m.genre}" style="left:${(m.t / d) * 100}%" data-t="${m.t}" title="${NOMS_REPERES[m.genre] || m.genre} · ${esc(m.detail)}${m.headshot ? ' · headshot' : ''} (${horloge(m.t)})">${ICONES_REPERES[m.genre] || ''}</button>`
-    )
-    .join('');
-  // Gadgets posés ou lancés pendant le clip : portrait rond de l'opérateur, sous les repères des kills
-  $('#ed-reperes').insertAdjacentHTML(
-    'beforeend',
-    (ed.fiche?.gadgets || [])
-      .filter((g) => g.t != null && g.t <= d + 0.5)
-      .map(
-        (g) =>
-          `<button class="ed-gadget${g.joueur === ed.fiche.moi ? ' mien' : ''}" style="left:${(g.t / d) * 100}%" data-t="${g.t}" title="${esc(g.nom)} · ${esc(g.operateur)}${g.joueur ? ` (${esc(g.joueur === ed.fiche.moi ? 'toi' : g.joueur)})` : ''} (${horloge(g.t)})">${icone(g.operateur)}</button>`
-      )
-      .join('')
-  );
-  // Coups de la manche (fiche R6) : tes coups en bleu, ceux reçus en rouge, plus hauts quand ils font mal
-  const moi = ed.fiche?.moi;
-  $('#ed-touches').innerHTML = (ed.fiche?.touches || [])
-    .filter((c) => c.t <= d + 0.5)
-    .map((c) => {
-      const fait = c.tireur === moi;
-      const titre = fait
-        ? `Tu touches ${esc(c.victime)} : ${c.degats}${c.tete ? ' à la tête' : ''}${c.final ? ' · fatal' : ''}`
-        : `${esc(c.tireur || '?')} te touche : ${c.degats}${c.final ? ' · fatal' : ''}`;
-      const h = Math.round(6 + Math.min(1, c.degats / 100) * 10);
-      return `<span class="ed-touche ${fait ? 'fait' : 'recu'}${c.final ? ' fatal' : ''}" style="left:${(c.t / d) * 100}%;height:${h}px" data-t="${c.t}" title="${titre} (${horloge(c.t)})"></span>`;
-    })
-    .join('');
-  const garde = morceauxGardes().reduce((t, [a, b]) => t + b - a, 0);
-  $('#ed-final').textContent = ed.duree ? `Montage : ${horloge(garde)}` : '';
-  const sansCoupe = ed.passages.every((p) => p.garde);
-  $('#ed-exporter').disabled = !ed.duree || garde < 0.2 || (sansCoupe && !sonsModifies());
-  $('#ed-exporter').textContent = sansCoupe && sonsModifies() ? 'Enregistrer les sons' : 'Exporter';
-  $('#ed-vertical').disabled = !ed.duree || garde < 1 || bo.enCours;
-  $('#ed-supprimer').disabled = !ed.duree;
-  $('#ed-annuler').disabled = !ed.historique.length;
-  dessinerZone();
-  majTete();
-}
-
-/* Passage choisi (début → fin) : à retirer, ou à garder seul */
-const lireHeure = (texte) => {
-  const m = String(texte).trim().replace(',', '.').match(/^(?:(\d+):)?(\d+(?:\.\d+)?)$/);
-  return m ? Number(m[1] || 0) * 60 + Number(m[2]) : null;
-};
-const ecrireHeure = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
-
-function dessinerZone() {
-  const z = ed.zone, d = ed.duree || 1;
-  const valide = z && z.b - z.a >= 0.2;
-  $('#ed-selection').hidden = !valide;
-  if (valide) Object.assign($('#ed-selection').style, { left: `${(z.a / d) * 100}%`, width: `${((z.b - z.a) / d) * 100}%` });
-  for (const bord of ['a', 'b']) {
-    const champ = $(`#ed-${bord}`);
-    if (document.activeElement !== champ) champ.value = z?.[bord] != null ? ecrireHeure(z[bord]) : '';
-    champ.classList.remove('faux');
-  }
-  $('#ed-retirer-zone').disabled = $('#ed-garder-zone').disabled = !valide;
-}
-
-function borneZone(bord, t) {
-  t = Math.min(Math.max(t, 0), ed.duree);
-  const z = ed.zone || { a: bord === 'a' ? t : 0, b: bord === 'b' ? t : ed.duree };
-  z[bord] = t;
-  if (z.a > z.b) [z.a, z.b] = [z.b, z.a];
-  ed.zone = z;
-  dessinerZone();
-}
-
-/** Coupe les passages aux deux bords puis marque ceux du milieu (retirer) ou ceux d'autour (garder seul) */
-function appliquerZone(garderSeul) {
-  const z = ed.zone;
-  if (!z || z.b - z.a < 0.2) return;
-  memoriser();
-  for (const t of [z.a, z.b]) {
-    const i = passageA(t);
-    if (i < 0) continue;
-    const p = ed.passages[i];
-    if (t - p.a > 0.05 && p.b - t > 0.05) ed.passages.splice(i, 1, { a: p.a, b: t, garde: p.garde }, { a: t, b: p.b, garde: p.garde });
-  }
-  for (const p of ed.passages) {
-    const dedans = p.a >= z.a - 0.01 && p.b <= z.b + 0.01;
-    if (garderSeul ? !dedans : dedans) p.garde = false;
-  }
-  toast(garderSeul ? `Seul le passage ${horloge(z.a)} → ${horloge(z.b)} est gardé.` : `Passage ${horloge(z.a)} → ${horloge(z.b)} retiré.`);
-  ed.zone = null;
-  ed.choisi = -1;
-  video.currentTime = garderSeul ? z.a : Math.min(z.b, ed.duree);
-  dessinerEditeur();
-}
-
-$('#ed-debut').addEventListener('click', () => borneZone('a', video.currentTime));
-$('#ed-fin').addEventListener('click', () => borneZone('b', video.currentTime));
-$('#ed-retirer-zone').addEventListener('click', () => appliquerZone(false));
-$('#ed-garder-zone').addEventListener('click', () => appliquerZone(true));
-for (const bord of ['a', 'b']) {
-  const champ = $(`#ed-${bord}`);
-  const valider = () => {
-    if (!champ.value.trim()) return;
-    const t = lireHeure(champ.value);
-    if (t == null || t > ed.duree + 0.05) return champ.classList.add('faux');
-    borneZone(bord, t);
-    video.currentTime = Math.min(t, ed.duree);
-  };
-  champ.addEventListener('change', valider);
-  champ.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') { valider(); champ.blur(); }
-    e.stopPropagation();
-  });
-}
-// Poignées du passage : glisser pour ajuster le début ou la fin
-$('#ed-selection').addEventListener('pointerdown', (e) => {
-  const poignee = e.target.closest('.ed-poignee');
-  if (!poignee) return;
-  e.stopPropagation();
-  e.preventDefault();
-  const bord = poignee.dataset.bord;
-  const glisser = (ev) => {
-    const t = positionTimeline(ev);
-    ed.zone[bord] = t;
-    if (ed.zone.a > ed.zone.b) [ed.zone.a, ed.zone.b] = [ed.zone.b, ed.zone.a];
-    video.currentTime = t;
-    dessinerZone();
-    majTete();
-  };
-  window.addEventListener('pointermove', glisser);
-  window.addEventListener('pointerup', () => window.removeEventListener('pointermove', glisser), { once: true });
-});
-
-/* Volume du clip : retenu d'un clip à l'autre (60 % au départ, les clips sont souvent forts) */
-const ICONE_SON = (n) =>
-  `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/>${
-    n === 0 ? '<path d="M17 9l5 6M22 9l-5 6"/>' : `<path d="M16.5 9.5a3.5 3.5 0 0 1 0 5"/>${n > 50 ? '<path d="M19 7a7 7 0 0 1 0 10"/>' : ''}`
-  }</svg>`;
-const son = { niveau: 60, muet: false };
-/** Volume général : sur la vidéo, ou sur chaque son séparé (× son propre volume) */
-function appliquerVolume() {
-  const coupe = son.muet || son.niveau === 0;
-  if (ed.sons) {
-    video.muted = true;
-    ed.sons.audios.forEach((a, i) => (a.volume = coupe ? 0 : Math.min(1, (son.niveau / 100) * (ed.sons.volumes[i] / 100))));
-  } else {
-    video.volume = son.niveau / 100;
-    video.muted = coupe;
-  }
-}
-function regleVolume(niveau, muet = son.muet) {
-  niveau = Math.min(Math.max(Math.round(niveau), 0), 100);
-  son.niveau = niveau;
-  son.muet = muet || niveau === 0;
-  appliquerVolume();
-  $('#ed-volume').value = niveau;
-  $('#ed-volume').style.setProperty('--niveau', `${niveau}%`);
-  $('#ed-muet').innerHTML = ICONE_SON(son.muet ? 0 : niveau);
-  $('#ed-muet').title = son.muet ? 'Remettre le son (M)' : 'Couper le son (M)';
-  try { localStorage.setItem('volumeClips', JSON.stringify({ niveau, muet: son.muet && niveau > 0 })); } catch {}
-}
-try {
-  const v = JSON.parse(localStorage.getItem('volumeClips') || 'null');
-  regleVolume(v?.niveau ?? 60, !!v?.muet);
-} catch {
-  regleVolume(60, false);
-}
-$('#ed-volume').addEventListener('input', (e) => regleVolume(Number(e.target.value), false));
-$('#ed-muet').addEventListener('click', () => regleVolume(Number($('#ed-volume').value) || 60, !son.muet));
-video.addEventListener('wheel', (e) => {
-  e.preventDefault();
-  regleVolume(Number($('#ed-volume').value) + (e.deltaY < 0 ? 5 : -5), false);
-}, { passive: false });
-
-/* Plein écran : la fenêtre de l'app passe en plein écran et l'éditeur la remplit */
-let pleinEcran = false;
-async function basculerPleinEcran() {
-  pleinEcran = !pleinEcran;
-  $('#editeur').classList.toggle('plein', pleinEcran);
-  $('#ed-plein').title = pleinEcran ? 'Quitter le plein écran (F ou Échap)' : 'Plein écran (F)';
-  try {
-    await window.__TAURI__.window.getCurrentWindow().setFullscreen(pleinEcran);
-  } catch {}
-}
-$('#ed-plein').addEventListener('click', basculerPleinEcran);
-video.addEventListener('dblclick', basculerPleinEcran);
-
-function majTete() {
-  const d = ed.duree || 1;
-  $('#ed-tete').style.left = `${(video.currentTime / d) * 100}%`;
-  $('#ed-temps').textContent = `${horloge(video.currentTime)} / ${horloge(ed.duree)}`;
-  $('#ed-lecture').innerHTML = video.paused ? JOUER : '<svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
-}
-
-function memoriser() {
-  ed.historique.push(ed.passages.map((p) => ({ ...p })));
-  if (ed.historique.length > 50) ed.historique.shift();
-}
-
-const passageA = (t) => ed.passages.findIndex((p) => t >= p.a && t < p.b);
-
-function couper() {
-  const t = video.currentTime;
-  const i = passageA(t);
-  if (i < 0) return;
-  const p = ed.passages[i];
-  if (t - p.a < 0.2 || p.b - t < 0.2) return toast('Trop près d\'une coupe existante.');
-  memoriser();
-  ed.passages.splice(i, 1, { a: p.a, b: t, garde: p.garde }, { a: t, b: p.b, garde: p.garde });
-  ed.choisi = i + 1;
-  dessinerEditeur();
-}
-
-function basculerPassage() {
-  const i = ed.choisi >= 0 ? ed.choisi : passageA(video.currentTime);
-  if (i < 0) return;
-  memoriser();
-  ed.passages[i].garde = !ed.passages[i].garde;
-  dessinerEditeur();
-}
-
-function annuler() {
-  const precedent = ed.historique.pop();
-  if (!precedent) return;
-  ed.passages = precedent;
-  ed.choisi = -1;
-  dessinerEditeur();
-}
-
-// Lecture : les passages retirés sont sautés
-function sauterRetires() {
-  const i = passageA(video.currentTime);
-  if (i >= 0 && !ed.passages[i].garde) {
-    const suivant = ed.passages.slice(i).find((p) => p.garde);
-    if (suivant) video.currentTime = suivant.a;
-    else video.pause();
-  }
-  majTete();
-}
-video.addEventListener('timeupdate', sauterRetires);
-video.addEventListener('play', function boucle() {
-  if (video.paused || $('#editeur').hidden) return majTete();
-  sauterRetires();
-  requestAnimationFrame(boucle);
-});
-video.addEventListener('pause', majTete);
-
-function positionTimeline(e) {
-  const r = $('#ed-timeline').getBoundingClientRect();
-  return Math.min(Math.max((e.clientX - r.left) / r.width, 0), 1) * ed.duree;
-}
-$('#ed-timeline').addEventListener('pointerdown', (e) => {
-  const repere = e.target.closest('.ed-repere, .ed-touche, .ed-gadget');
-  if (repere) {
-    video.currentTime = Math.max(0, Number(repere.dataset.t) - (repere.classList.contains('ed-touche') ? 1 : 2));
-    return majTete();
-  }
-  const passage = e.target.closest('.ed-passage');
-  ed.choisi = passage ? Number(passage.dataset.i) : -1;
-  video.currentTime = positionTimeline(e);
-  const glisser = (ev) => {
-    video.currentTime = positionTimeline(ev);
-    majTete();
-  };
-  window.addEventListener('pointermove', glisser);
-  window.addEventListener('pointerup', () => window.removeEventListener('pointermove', glisser), { once: true });
-  dessinerEditeur();
-});
-
-$('#ed-lecture').addEventListener('click', () => (video.paused ? video.play() : video.pause()));
-video.addEventListener('click', () => (video.paused ? video.play() : video.pause()));
-$('#ed-couper').addEventListener('click', couper);
-$('#ed-supprimer').addEventListener('click', basculerPassage);
-$('#ed-annuler').addEventListener('click', annuler);
-$('#ed-fermer').addEventListener('click', fermerEditeur);
-$('#ed-externe').addEventListener('click', () => appel('clips_ouvrir', { chemin: ed.clip.chemin }).catch(() => {}));
-$('#editeur').addEventListener('click', (e) => e.target === e.currentTarget && fermerEditeur());
-
-document.addEventListener('keydown', (e) => {
-  if ($('#editeur').hidden || e.target.matches('input, select, textarea')) return;
-  const touches = {
-    ' ': () => (video.paused ? video.play() : video.pause()),
-    s: couper,
-    S: couper,
-    Delete: basculerPassage,
-    Backspace: basculerPassage,
-    ArrowLeft: () => (video.currentTime = Math.max(0, video.currentTime - (e.shiftKey ? 0.04 : 1))),
-    ArrowRight: () => (video.currentTime = Math.min(ed.duree, video.currentTime + (e.shiftKey ? 0.04 : 1))),
-    i: () => borneZone('a', video.currentTime),
-    I: () => borneZone('a', video.currentTime),
-    o: () => borneZone('b', video.currentTime),
-    O: () => borneZone('b', video.currentTime),
-    ArrowUp: () => regleVolume(Number($('#ed-volume').value) + 5, false),
-    ArrowDown: () => regleVolume(Number($('#ed-volume').value) - 5, false),
-    m: () => regleVolume(Number($('#ed-volume').value) || 60, !son.muet),
-    M: () => regleVolume(Number($('#ed-volume').value) || 60, !son.muet),
-    f: basculerPleinEcran,
-    F: basculerPleinEcran,
-    Escape: () => (pleinEcran ? basculerPleinEcran() : fermerEditeur()),
-  };
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
-    e.preventDefault();
-    return annuler();
-  }
-  const f = touches[e.key];
-  if (f) {
-    e.preventDefault();
-    f();
-    majTete();
-  }
-});
-
-try { $('#ed-remplacer').checked = localStorage.getItem('montageRemplace') === '1'; } catch {}
-$('#ed-remplacer').addEventListener('change', (e) => {
-  try { localStorage.setItem('montageRemplace', e.target.checked ? '1' : '0'); } catch {}
-});
-
-$('#ed-exporter').addEventListener('click', async (e) => {
-  const bouton = e.currentTarget;
-  // Seuls les sons changent : le clip est mis à jour sur place
-  const seulementSons = ed.passages.every((p) => p.garde);
-  const remplacer = seulementSons || $('#ed-remplacer').checked;
-  const volumes = ed.sons ? ed.sons.volumes.map((v) => v / 100) : null;
-  video.pause();
-  // Le lecteur lâche le fichier : Windows refuse de remplacer un clip encore ouvert
-  if (remplacer) {
-    video.removeAttribute('src');
-    video.load();
-  }
-  $('#ed-progression').hidden = false;
-  $('#ed-barre').style.width = '0%';
-  bouton.classList.add('chargement');
-  try {
-    const sortie = await invoke('clips_exporter', { chemin: ed.clip.chemin, morceaux: morceauxGardes(), remplacer, volumes });
-    const aCote = /\(montage( \d+)?\)\.mp4$/i.test(sortie);
-    toast(!aCote ? (seulementSons ? 'Sons du clip enregistrés.' : 'Clip raccourci.') : remplacer ? 'Clip encore ouvert : le montage est à côté de l\'original.' : 'Montage exporté à côté du clip d\'origine.', 5000);
-    fermerEditeur();
-    chargerClips();
-  } catch (err) {
-    toast(String(err), 8000);
-    if (remplacer) video.src = window.__TAURI__.core.convertFileSrc(ed.clip.chemin);
-  } finally {
-    bouton.classList.remove('chargement');
-    $('#ed-progression').hidden = true;
-  }
-});
-// Même montage en vertical, avec le moteur du best of ; le clip d'origine n'est pas touché
-$('#ed-vertical').addEventListener('click', async (e) => {
-  if (bo.enCours) return toast('Un best of est déjà en cours : attends qu\'il soit fini.');
-  const bouton = e.currentTarget, clip = ed.clip;
-  video.pause();
-  bo.enCours = true;
-  $('#ed-barre').style.width = '0%';
-  $('#ed-progression').hidden = false;
-  bouton.classList.add('chargement');
-  bouton.disabled = true;
-  try {
-    await invoke('clips_bestof', { moments: morceauxGardes().map(([debut, fin]) => ({ chemin: clip.chemin, debut, fin, titre: '' })), vertical: true, nom: `${clip.nom} · vertical` });
-    toast('Vidéo verticale prête, dans le dossier « Best of » de tes clips.', 6000);
-    chargerClips();
-  } catch (err) {
-    toast(String(err), 8000);
-  } finally {
-    bo.enCours = false;
-    bouton.classList.remove('chargement');
-    bouton.disabled = false;
-    $('#ed-progression').hidden = true;
-  }
-});
-listen('clips_export', (e) => ($('#ed-barre').style.width = `${Math.round(e.payload.fraction * 100)}%`));
-
-/* ---------- Best of automatique ---------- */
-const bo = { jours: '7', duree: '60', format: 'paysage', moments: [], enCours: false, retires: new Set() };
-function afficherBestof() {
-  document.querySelectorAll('#bestof [data-choix]').forEach((g) => g.querySelectorAll('button').forEach((b) => { const oui = b.dataset.v === bo[g.dataset.choix]; b.classList.toggle('actif', oui); b.setAttribute('aria-pressed', oui); b.disabled = bo.enCours; }));
-  const jours = Number(bo.jours) || 0;
-  const tous = choisirMoments(clipsListe, { depuis: jours ? Date.now() / 1000 - jours * 86400 : 0, favoris: bo.jours === 'favoris', jeu: vueClips.jeu || '', dureeMax: Number(bo.duree) });
-  bo.moments = tous.filter((m) => !bo.retires.has(m.chemin + m.debut));
-  const s = Math.round(bo.moments.reduce((t, m) => t + m.fin - m.debut, 0)), kills = bo.moments.reduce((t, m) => t + m.kills, 0);
-  $('#bo-resume').textContent = bo.moments.length ? `${bo.moments.length} action${bo.moments.length > 1 ? 's' : ''} · ${kills} kill${kills > 1 ? 's' : ''} · ${s} s, la meilleure à la fin` : 'Aucun clip avec des kills repérés sur cette période.';
-  $('#bo-liste').innerHTML = bo.moments
-    .map((m, i) => `<li><span class="bo-image"${m.clip.miniature ? ` style="background-image:url('${m.clip.miniature}')"` : ''}></span><span><strong>${esc(m.titre)}</strong><small>${m.kills} kill${m.kills > 1 ? 's' : ''} · ${(m.fin - m.debut).toFixed(0)} s</small></span><button class="petit discret-btn" data-retirer="${i}" title="Retirer cette action" aria-label="Retirer ${esc(m.titre)}"${bo.enCours ? ' disabled' : ''}>✕</button></li>`)
-    .join('');
-  $('#bo-creer').disabled = bo.enCours || !bo.moments.length;
-  $('#bo-progression').hidden = !bo.enCours;
-}
-$('#btn-bestof').addEventListener('click', () => {
-  if (!bo.enCours) bo.retires = new Set();
-  $('#bestof').hidden = false;
-  afficherBestof();
-  $('#bo-creer').focus();
-});
-$('#bestof').addEventListener('click', (e) => {
-  const choix = e.target.closest('[data-choix] button'), retirer = e.target.closest('[data-retirer]');
-  if (choix) bo[choix.parentElement.dataset.choix] = choix.dataset.v;
-  else if (retirer) { const m = bo.moments[Number(retirer.dataset.retirer)]; bo.retires.add(m.chemin + m.debut); }
-  else return;
-  afficherBestof();
-});
-$('#bo-annuler').addEventListener('click', () => {
-  if (bo.enCours) invoke('clips_bestof_arreter').catch(() => {});
-  else $('#bestof').hidden = true;
-});
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#bestof').hidden && !bo.enCours) $('#bestof').hidden = true; });
-$('#bo-creer').addEventListener('click', async () => {
-  const moments = bo.moments.map(({ chemin, debut, fin, titre }) => ({ chemin, debut, fin, titre }));
-  bo.enCours = true;
-  avancerBestof(0);
-  afficherBestof();
-  try {
-    const periode = { 7: 'semaine', 30: 'mois', favoris: 'favoris' }[bo.jours] || 'tout';
-    await invoke('clips_bestof', { moments, vertical: bo.format === 'vertical', nom: `Best of ${periode} · ${new Date().toLocaleDateString('fr-CH').replace(/\//g, '.')}${bo.format === 'vertical' ? ' · vertical' : ''}` });
-    $('#bestof').hidden = true;
-    await chargerClips();
-    const fait = clipsListe.filter((c) => c.jeu === 'Best of').sort((a, b) => b.date - a.date)[0];
-    toast('Ton best of est prêt, dans le dossier « Best of » de tes clips.', 6000);
-    if (fait && $('#page-clips').classList.contains('actif')) ouvrirEditeur(fait);
-  } catch (err) {
-    toast(String(err) === 'annulé' ? 'Best of annulé.' : String(err), 7000);
-  } finally {
-    bo.enCours = false;
-    afficherBestof();
-  }
-});
-function avancerBestof(f) {
-  $('#bo-progression i').style.width = `${(f * 100).toFixed(1)}%`;
-  $('#bo-progression span').textContent = `${Math.round(f * 100)} %`;
-}
-listen('clips_bestof', (e) => {
-  avancerBestof(e.payload.fraction);
-  $('#ed-barre').style.width = `${Math.round(e.payload.fraction * 100)}%`;
-});
-
 /* ---------- Réglages et mises à jour ---------- */
 
 $('#demarrage-auto').addEventListener('change', async (e) => {
@@ -4789,7 +3413,7 @@ async function majConso() {
     const c = await invoke('conso');
     const total = c.app_mo + c.interface_mo + c.presentmon_mo;
     $('#conso').textContent = `${total.toFixed(0)} Mo · ${c.cpu.toFixed(1)} % CPU`;
-    $('#conso').title = `Moteur : ${c.app_mo.toFixed(1)} Mo · Interface : ${c.interface_mo.toFixed(0)} Mo${c.presentmon_mo ? ` · Compteur FPS : ${c.presentmon_mo.toFixed(1)} Mo` : ''}${c.clips_mo ? ` · Enregistrement des clips (pas compté) : ${c.clips_mo.toFixed(0)} Mo` : ''}`;
+    $('#conso').title = `Moteur : ${c.app_mo.toFixed(1)} Mo · Interface : ${c.interface_mo.toFixed(0)} Mo${c.presentmon_mo ? ` · Compteur FPS : ${c.presentmon_mo.toFixed(1)} Mo` : ''}`;
   } catch {}
 }
 
@@ -5172,41 +3796,6 @@ function ouvrirAssistant() {
 }
 $('#btn-assistant').addEventListener('click', ouvrirAssistant);
 
-// Compte Ubisoft des rangs : les identifiants partent dans le Gestionnaire d'identification de Windows, jamais ici
-function afficherUbisoft() {
-  const pseudo = reglages.ubisoft_pseudo;
-  $('#ubisoft-connecte').hidden = !pseudo;
-  $('#ubisoft-formulaire').hidden = !!pseudo;
-  $('#ubisoft-etat').textContent = pseudo
-    ? `Ton compte ${pseudo} sert aux stats à la place du serveur FPS Cagoule.`
-    : 'Les rangs viennent du serveur FPS Cagoule : rien à faire. Facultatif : ton propre compte Ubisoft (sans double authentification).';
-}
-
-$('#btn-ubisoft-connecter').addEventListener('click', async (e) => {
-  const email = $('#ubisoft-email').value.trim(), motDePasse = $('#ubisoft-mdp').value;
-  if (!email || !motDePasse) return toast('E-mail et mot de passe du compte Ubisoft.');
-  e.target.disabled = true;
-  try {
-    const pseudo = await invoke('ubisoft_connecter', { email, motDePasse });
-    reglages.ubisoft_pseudo = pseudo || 'Compte Ubisoft';
-    $('#ubisoft-mdp').value = '';
-    toast(`Connecté à Ubisoft${pseudo ? ' : ' + pseudo : ''}`);
-  } catch (err) {
-    toast(String(err), 7000);
-  } finally {
-    e.target.disabled = false;
-    afficherUbisoft();
-  }
-});
-$('#ubisoft-mdp').addEventListener('keydown', (e) => e.key === 'Enter' && $('#btn-ubisoft-connecter').click());
-
-$('#btn-ubisoft-deconnecter').addEventListener('click', async () => {
-  await invoke('ubisoft_deconnecter');
-  reglages.ubisoft_pseudo = null;
-  afficherUbisoft();
-  toast('Compte Ubisoft déconnecté');
-});
-
 $('#assistant-etape').addEventListener('click', (e) => {
   const b = e.target.closest('.choix-carte');
   if (!b) return;
@@ -5400,146 +3989,10 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
-  '0.37.0': [
-    { icone: 'recherche', titre: 'Les vraies maps en 3D', texte: 'Tes manches Rainbow Six et la carte de tes kills se jouent dans le vrai décor : sols, meubles, extérieur, murs cassables et trappes, étage par étage.' },
-    { icone: 'reglages', titre: 'Ton PC, vraiment le tien', texte: 'Page Analyse, bouton « Personnaliser » : boîtier, ventilateurs, ventirad ou watercooling, couleur des lumières. L\'app reconnaît toute seule beaucoup de watercoolings.' },
-    { icone: 'chaud', titre: 'Compteur plus complet', texte: 'En jeu, les températures et la charge s\'affichent à côté des FPS.' },
-    { icone: 'montage', titre: 'Ta semaine en image', texte: 'Tes parties, tes heures et ton meilleur jeu sur une image à copier ou enregistrer.' },
-  ],
-  '0.36.0': [
-    { icone: 'recherche', titre: 'Coach Rainbow Six', texte: 'La map à bannir, celle à garder, l\'endroit où tu meurs trop souvent et l\'opérateur qui te réussit, d\'après tes propres parties.' },
-    { icone: 'courbe', titre: 'Ce qui limite tes FPS', texte: 'Après chaque partie, page Statistiques FPS : processeur, carte graphique, chaleur ou limite de FPS, avec quoi faire.' },
-    { icone: 'reglages', titre: 'Écrans en 3D', texte: 'Vois l\'effet des couleurs, du 4:3 étiré et des Hz sur une scène de jeu avant d\'appliquer.' },
-    { icone: 'dossier', titre: 'Où part ta place', texte: 'Page Nettoyage : tes disques en 3D et tes jeux les plus lourds.' },
-    { icone: 'montage', titre: 'Clip vertical en un clic', texte: 'Dans le lecteur d\'un clip, « Vertical » prépare la vidéo pour TikTok. Le benchmark et les optimisations passent aussi en 3D.' },
-  ],
-  '0.35.0': [
-    { icone: 'chaud', titre: 'Tes composants en détail', texte: 'PC en 3D : fréquence réelle, charge de chaque cœur, watts, mémoire vidéo, ventilateurs, température et usure des disques. Pour la température du processeur, ouvre HWiNFO ou Core Temp : aucun pilote risqué n\'est installé.' },
-    { icone: 'recherche', titre: 'Où ça se joue', texte: 'Page Rainbow Six : tes kills et tes morts en 3D sur chaque map. Clique sur une colonne pour voir d\'où venaient les tirs.' },
-    { icone: 'montage', titre: 'Best of automatique', texte: 'Page Clips : l\'app choisit tes plus belles actions et monte la vidéo, en paysage ou en vertical pour TikTok.' },
-  ],
-  '0.34.0': [
-    { icone: 'courbe', titre: 'Ton PC en 3D', texte: 'Sur l\'accueil et la page Analyse : tes vrais composants, leur température et leur charge en direct. Tourne-le, clique sur une pièce, ouvre la vue éclatée.' },
-    { icone: 'chaud', titre: 'Ta carte graphique en gros plan', texte: 'Page Overclocking : ses ventilateurs suivent sa charge et elle change de couleur quand elle chauffe.' },
-    { icone: 'jouer', titre: 'Carrousel de jeux', texte: 'Mes jeux passe en 3D, façon console : flèches du clavier, temps de jeu, FPS moyen et lancement direct.' },
-    { icone: 'reglages', titre: 'Design futuriste', texte: 'Grille néon, arrivées en 3D, score en HUD. Tout se met en pause quand l\'app n\'est pas au premier plan.' },
-  ],
-  '0.33.0': [
-    { icone: 'jouer', titre: 'Revois tes manches en 3D', texte: 'Bouton 3D dans l\'historique R6 : les 10 joueurs, les kills et les gadgets sur la map, étage par étage. Aussi à côté de tes nouveaux clips.' },
-    { icone: 'courbe', titre: 'Tes maps et tes opérateurs', texte: 'Victoires et KD par map, par opérateur, en attaque et en défense, sur la page Rainbow Six.' },
-    { icone: 'dossier', titre: 'Ajoute n\'importe quel jeu', texte: 'Mes jeux → Ajouter un jeu : choisis son .exe. S\'il n\'est pas signé, Windows Defender l\'analyse avant.' },
-    { icone: 'reglages', titre: 'Design plus net', texte: 'Tout en gris et bleu, courbe des FPS plus lisible, curseurs refaits, résumé de tes dernières parties à l\'accueil.' },
-  ],
-  '0.32.4': [
-    { icone: 'clips', titre: 'Les bons gadgets', texte: 'Frag, fumigène, incapacitante, IEM, impact, bouclier, brèche lourde… chaque gadget a maintenant son vrai nom. Les « C4 » de Bandit et Mute étaient des batteries et des brouilleurs.' },
-    { icone: 'courbe', titre: 'Le bon opérateur', texte: 'Un changement d\'opérateur pendant la préparation est maintenant toujours pris en compte dans le nom de tes clips.' },
-  ],
-  '0.32.3': [
-    { icone: 'clips', titre: 'Encore plus de gadgets', texte: 'Barbelés, caméras pare-balles, alarmes, C4, claymores, charges de brèche et grenades apparaissent aussi dans tes clips R6.' },
-  ],
-  '0.32.2': [
-    { icone: 'reglages', titre: 'En grand, tout de suite', texte: 'L\'app s\'ouvre agrandie sur tout l\'écran, et le menu de gauche a un survol plus discret.' },
-  ],
-  '0.32.1': [
-    { icone: 'clips', titre: 'Les gadgets dans tes clips R6', texte: 'Caméras Valkyrie, brouilleurs Mute, EDD, Razorbloom, charges Thermite… 21 opérateurs : sur la barre de temps et dans la fiche du clip.' },
-  ],
-  '0.32.0': [
-    { icone: 'reglages', titre: 'Nouveau look', texte: 'Plus gris, icônes bleues, et un menu réduit aux icônes : le bouton ☰ affiche le texte. Clips a sa propre entrée.' },
-    { icone: 'clips', titre: 'Tes clips R6 en détail', texte: 'Dans le lecteur : la manche, le kill feed avec les opérateurs, tes dégâts par ennemi, et tes coups sur la barre de temps.' },
-    { icone: 'courbe', titre: 'Plus rapide', texte: 'Les pages Optimisations et Clips s\'ouvrent bien plus vite.' },
-  ],
-  '0.31.3': [
-    { icone: 'clips', titre: 'Tes clips favoris', texte: 'Un cœur sur chaque clip, et le filtre « Favoris » pour retrouver tes meilleurs moments.' },
-  ],
-  '0.31.2': [
-    { icone: 'dossier', titre: 'Plus de clips perdus sur le PC', texte: 'Serveur en panne ? Tes clips attendent sur le PC et partent sur le serveur dès qu\'il revient. Les anciens : Réglages → Clips → Envoyer sur le serveur.' },
-  ],
-  '0.31.1': [
-    { icone: 'clips', titre: 'Le bon opérateur', texte: 'Tu changes d\'opérateur pendant la préparation ? Tes clips portent enfin le bon nom.' },
-  ],
-  '0.31.0': [
-    { icone: 'reglages', titre: 'Tous les réglages au même endroit', texte: 'La roue dentée en haut à droite : Général, En jeu, Clips, Rainbow Six et Sauvegarde.' },
-    { icone: 'recherche', titre: 'Ctrl+K', texte: 'Tape « dns », « clips auto » ou le nom d\'un jeu : l\'app t\'y emmène.' },
-    { icone: 'sauvegarde', titre: 'Réglages sauvegardés', texte: 'Réglages → Sauvegarde : tout est gardé, chiffré avec ton code, et revient sur n\'importe quel PC.' },
-    { icone: 'duo', titre: 'Tes duos', texte: 'Page Rainbow Six : avec quel pote tu gagnes le plus.' },
-  ],
-  '0.30.4': [
-    { icone: 'clips', titre: 'Clips fiables', texte: 'Plus jamais l\'image d\'une autre partie : la capture se relance seule si elle bloque.' },
-  ],
-  '0.30.3': [
-    { icone: 'reglages', titre: 'Suivi Rainbow Six au choix', texte: 'Dégâts, tableau Ctrl+X et rangs se lancent depuis Rainbow Six → Tracker → Activer.' },
-  ],
-  '0.30.2': [
-    { icone: 'reglages', titre: 'Réglages protégés', texte: 'FPS Cagoule garde une copie de secours de tes réglages : ils ne repartent plus jamais à zéro.' },
-  ],
-  '0.30.1': [
-    { icone: 'jouer', titre: 'Ctrl+X dès le début', texte: 'Le tableau de Rainbow Six peut montrer les 10 joueurs et leurs rangs dès le début de la partie.' },
-    { icone: 'courbe', titre: 'Tracker plus fiable', texte: 'Toutes tes saisons, des rangs qui arrivent tout seuls, des logos plus discrets et la mémoire de l\'app mesurée comme le Gestionnaire des tâches.' },
-  ],
-  '0.30.0': [
-    { icone: 'courbe', titre: 'Dégâts de la manche', texte: 'À la fin de chaque manche de Rainbow Six : tes dégâts, tes duels (balles à la tête, au corps, aux bras et jambes), les dégâts donnés et reçus de chacun, et les manches d\'avant.' },
-    { icone: 'jouer', titre: 'Tableau de la partie', texte: 'Ctrl+X en pleine partie de Rainbow Six : rangs, score, K/D/A, HS %, dégâts, opérateurs, joueurs déjà croisés et groupes.' },
-    { icone: 'courbe', titre: 'Page Rainbow Six', texte: 'Tes comptes, la recherche d\'un joueur, les rangs (actuel, pic de la saison, pic général) et tes dernières parties. Les réglages R6 sont regroupés ici.' },
-  ],
-  '0.29.1': [
-    { icone: 'courbe', titre: 'Tes semaines de jeu', texte: 'Parcours tes semaines du lundi au dimanche avec les flèches, et survole un jour pour voir ton temps de jeu.' },
-  ],
-  '0.29.3': [
-    { icone: 'clips', titre: 'Calypso Casino', texte: 'Tes clips sur Calypso Casino portent enfin le bon nom de carte.' },
-  ],
-  '0.29.0': [
-    { icone: 'courbe', titre: 'Tableau de bord', texte: 'Ta dernière partie, ta semaine de jeu, tes derniers clips et la santé de ton PC, d\'un coup d\'œil.' },
-  ],
-  '0.28.2': [
-    { icone: 'clips', titre: 'Clips à la bonne taille', texte: 'Fini les clips d\'1 Go qui durent des heures : le son s\'arrête avec l\'image. Discord revient dans le son du jeu.' },
-  ],
-  '0.28.1': [
-    { icone: 'clips', titre: 'Aperçu Discord', texte: 'Les longs clips s\'affichent maintenant aussi dans Discord, avec leur vignette.' },
-  ],
-  '0.28.0': [
-    { icone: 'clips', titre: 'Réglages plus clairs', texte: 'Les réglages des clips tiennent en une ligne, et s\'ouvrent en trois blocs quand tu en as besoin.' },
-    { icone: 'clips', titre: 'Filtre carte et opérateur', texte: 'Retrouve tous tes clips sur Outback ou avec Rauora en deux clics.' },
-  ],
-  '0.27.9': [
-    { icone: 'clips', titre: 'Choisis tes sons', texte: 'Jeu, voix Discord et micro, chacun sur sa piste : règle leurs volumes dans l\'éditeur.' },
-    { icone: 'clips', titre: 'Discord tout seul', texte: 'Tes 3K, 4K ou ACE partent sur ton salon Discord sans rien toucher.' },
-  ],
-  '0.27.8': [
-    { icone: 'clips', titre: 'Un son propre', texte: 'Fini les petites coupures dans le son de tes clips, même quand le jeu fait travailler le PC à fond.' },
-  ],
-  '0.27.7': [
-    { icone: 'clips', titre: 'Des clips vraiment fluides', texte: 'Tes clips gardent enfin leurs 60 images par seconde, en plein écran comme en fenêtré. Le son reste calé.' },
-  ],
-  '0.27.6': [
-    { icone: 'clips', titre: 'Des clips vraiment fluides', texte: 'Tes clips gardent enfin leurs 60 images par seconde : avant, la moitié étaient des copies. Le son reste calé.' },
-  ],
-  '0.27.0': [
-    { icone: 'clips', titre: 'Des clips bien plus nets', texte: 'Nouvel encodage pensé pour la qualité : moins de blocs et de flou quand ça bouge, à taille égale. Pour tes prochains clips.' },
-    { icone: 'reglages', titre: '4 optimisations de plus', texte: 'Tâches de télémétrie coupées, logiciels installés tout seuls bloqués, stockage réservé récupéré et recherche du menu Démarrer allégée.' },
-  ],
-  '0.26.6': [
-    { icone: 'discord', titre: 'Partage tes clips', texte: 'Le bouton 🔗 met ton clip en ligne sur ton site et copie le lien. Avec un webhook, il est posté direct dans ton salon Discord.' },
-    { icone: 'clips', titre: 'Le son, à ton goût', texte: 'Règle le volume dans le lecteur (molette ou ↑ ↓, M pour couper). Il est retenu pour les prochains clips.' },
-  ],
-  '0.26.5': [
-    { icone: 'clips', titre: 'Clips auto réparés', texte: 'Les replays de R6 sont maintenant trouvés dans le dossier du jeu : tes 2K à ACE se gardent tout seuls, avec Solid Snake, Noor et les nouvelles maps.' },
-    { icone: 'montage', titre: 'Un vrai montage', texte: 'Plein écran (F), passage de 0:20 à 0:30 à retirer ou à garder seul, et « Remplacer l\'original » pour raccourcir un clip.' },
-    { icone: 'dossier', titre: 'Galerie plus propre', texte: 'Pleine largeur, noms en entier, et les clips copiés de Medal apparaissent avec leurs miniatures.' },
-  ],
-  '0.26.0': [
-    { icone: 'clips', titre: 'Clips automatiques dans R6', texte: 'Tes 2K, 3K, 4K ou ACE (au choix) sont gardés tout seuls : « 3K · Ace · Clubhouse · TonPseudo ». Laisse le Match Replay activé dans R6.' },
-    { icone: 'montage', titre: 'Monte tes clips', texte: 'Tes clips sont rangés par jeu, avec une recherche et des filtres 2K à ACE. Clique sur un clip pour le couper : tes kills, KO et morts sont marqués sur la timeline.' },
-    { icone: 'dossier', titre: 'Clips sur ton serveur', texte: 'Choisis le dossier des clips, même un dossier réseau, et leur qualité (jusqu\'à Ultra en 120 images/s).' },
-  ],
-  '0.25.0': [
-    { icone: 'clips', titre: 'Tes clips, comme Medal', texte: 'Jeux → Clips : active l\'enregistrement, choisis ta touche et la durée. En jeu, elle garde les 30 s, 1 min ou 3 min d\'avant.' },
-  ],
-  '0.24.0': [
-    { icone: 'jouer', titre: 'Lance tes jeux depuis l\'app', texte: 'Bouton « Jouer » sur chaque jeu. Plusieurs comptes Steam ? Choisis lequel avant de lancer.' },
-    { icone: 'courbe', titre: 'La courbe de tes FPS', texte: 'Dans Statistiques, vois chaque partie seconde par seconde et repère les chutes.' },
-    { icone: 'chaud', titre: 'Alerte température', texte: 'Si ta carte graphique dépasse 85 °C en jeu, l\'app te prévient avec des conseils.' },
-    { icone: 'discord', titre: 'Statut Discord', texte: 'Tes potes voient à quoi tu joues et tes FPS, boostés par FPS Cagoule.' },
-    { icone: 'reglages', titre: '3 jeux de plus optimisés', texte: 'Overwatch 2, GTA V et Minecraft ont maintenant leurs réglages en jeu, en un clic sur l\'éclair.' },
+  '0.38.0': [
+    { icone: 'jouer', titre: 'Deux apps, chacune son métier', texte: 'FPS Cagoule se concentre sur ton PC et tes FPS. Les clips et Rainbow Six ont maintenant leur app : R6 Cagoule. Elle reprend tes clips, tes comptes et ton historique toute seule.' },
+    { icone: 'courbe', titre: 'Trophées en 3D', texte: 'Heures de jeu, FPS, score du PC, optimisations : 8 médailles à faire monter de Bronze à Diamant.' },
+    { icone: 'reglages', titre: 'Pilotes, plus clair', texte: 'Ta carte graphique en 3D, le pilote installé et le nouveau côte à côte.' },
   ],
 };
 
@@ -5591,391 +4044,6 @@ document.querySelectorAll('button[data-page]').forEach((b) => {
 });
 
 init();
-
-
-// --- Page Rainbow Six : tracker (tes comptes, recherche d'un joueur) et réglages propres à R6 ---
-const r6 = { comptes: [], choisi: null, demande: 0 };
-
-async function chargerR6() {
-  r6.comptes = await invoke('r6_comptes');
-  if (!r6.choisi && r6.comptes.length) r6.choisi = { profil: r6.comptes[0].profil, pseudo: r6.comptes[0].pseudo, moi: true };
-  afficherComptesR6();
-  afficherProfilR6();
-}
-
-function afficherComptesR6() {
-  $('#r6-comptes').innerHTML = r6.comptes.length
-    ? r6.comptes.map((c) => `<button class="r6-compte${r6.choisi?.profil === c.profil ? ' actif' : ''}" data-profil="${esc(c.profil)}">${esc(c.pseudo)}<small>${c.parties} partie${c.parties > 1 ? 's' : ''}</small></button>`).join('')
-    : '<span class="discret">Tes comptes apparaîtront après une partie de R6 (Match Replay activé).</span>';
-}
-
-$('#r6-comptes').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-profil]');
-  if (!b) return;
-  const c = r6.comptes.find((x) => x.profil === b.dataset.profil);
-  r6.choisi = { profil: c.profil, pseudo: c.pseudo, moi: true };
-  $('#r6-resultats').hidden = true;
-  afficherComptesR6();
-  afficherProfilR6();
-});
-
-$('#r6-recherche').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const pseudo = $('#r6-pseudo').value.trim();
-  if (!pseudo) return;
-  const zone = $('#r6-resultats');
-  zone.hidden = false;
-  zone.innerHTML = '<span class="discret">Recherche…</span>';
-  try {
-    const liste = await invoke('r6_chercher', { pseudo });
-    if (!liste.length) {
-      zone.innerHTML = `<span class="discret">Aucun compte « ${esc(pseudo)} » sur PC.</span>`;
-      return;
-    }
-    if (liste.length === 1) {
-      zone.hidden = true;
-      return choisirJoueurR6(liste[0][0], liste[0][1]);
-    }
-    zone.innerHTML = liste.map(([p, n]) => `<button class="r6-compte" data-trouve="${esc(p)}" data-nom="${esc(n)}">${esc(n)}</button>`).join('');
-  } catch (err) {
-    zone.innerHTML = `<span class="discret">${esc(String(err))}</span>`;
-  }
-});
-
-$('#r6-resultats').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-trouve]');
-  if (b) {
-    $('#r6-resultats').hidden = true;
-    choisirJoueurR6(b.dataset.trouve, b.dataset.nom);
-  }
-});
-
-function choisirJoueurR6(profil, pseudo) {
-  const mien = r6.comptes.find((c) => c.profil === profil);
-  r6.choisi = { profil, pseudo, moi: !!mien };
-  afficherComptesR6();
-  afficherProfilR6();
-}
-
-const datePartieR6 = (ms) => new Date(ms).toLocaleString('fr-CH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-
-async function afficherProfilR6() {
-  const c = r6.choisi;
-  const message = $('#r6-message'), profil = $('#r6-profil'), histo = $('#r6-historique');
-  // Suivi R6 désactivé (par défaut) : un bouton pour tout activer
-  if (!reglages.tracker_r6 && !reglages.tableau_r6 && !reglages.degats_fin_manche) {
-    profil.hidden = histo.hidden = $('#r6-saisons').hidden = $('#r6-duos').hidden = $('#r6-bilan').hidden = $('#r6-chaleur').hidden = true;
-    message.hidden = false;
-    message.innerHTML = `<div class="r6-active"><div><strong>Suivi Rainbow Six désactivé</strong>
-      <small class="discret">Dégâts de fin de manche, tableau Ctrl+X, rangs et historique des joueurs.</small></div>
-      <button id="btn-r6-activer" class="principal">Activer</button></div>`;
-    $('#btn-r6-activer').addEventListener('click', () => {
-      Object.assign(reglages, { tracker_r6: true, tableau_r6: true, degats_fin_manche: true });
-      sauverReglages();
-      afficherReglages();
-      afficherProfilR6();
-      toast('Suivi Rainbow Six activé');
-    });
-    return;
-  }
-  if (!c) {
-    profil.hidden = histo.hidden = $('#r6-saisons').hidden = $('#r6-duos').hidden = $('#r6-bilan').hidden = $('#r6-chaleur').hidden = true;
-    message.hidden = false;
-    message.innerHTML = '<span class="discret">Joue une partie de Rainbow Six avec le Match Replay activé, ou cherche un joueur.</span>';
-    return;
-  }
-  message.hidden = true;
-  const demande = ++r6.demande;
-  const parties = await invoke('r6_parties', { profil: c.profil });
-  // Stats Ubisoft
-  let stats, note = '';
-  if (!reglages.tracker_r6) note = 'Le tracker est désactivé (Réglages → Rainbow Six).';
-  else {
-    profil.hidden = false;
-    profil.innerHTML = `<div class="r6-tete"><div><h2>${esc(c.pseudo)}</h2><small class="discret">Chargement des stats…</small></div></div>`;
-    try {
-      stats = (await invoke('r6_stats', { joueurs: [[c.profil, c.pseudo]] }))[c.profil.toLowerCase()];
-      if (stats === null) note = 'Aucune stat pour ce joueur (nom caché ?).';
-      else if (stats === undefined) note = 'Stats momentanément indisponibles (le service est chargé) : réessaie dans une minute.';
-    } catch (err) {
-      note = String(err);
-    }
-  }
-  if (demande !== r6.demande) return;
-  const s = stats || null;
-  const tuile = (titre, contenu, detail = '') => `<div class="r6-tuile"><small>${titre}</small><div>${contenu}</div>${detail ? `<small class="discret">${detail}</small>` : ''}</div>`;
-  const rang = (id) => `<span class="r6-rang">${logoRang(id, s?.saison ?? 0, 26)}<b>${id ? nomRang(id) : 'Non classé'}</b></span>`;
-  const parts = s ? s.victoires + s.defaites + s.abandons : 0;
-  const sousTitre = c.moi ? 'Ton compte' : `${parties.length ? `Croisé ${parties.length} fois` : 'Jamais croisé'}`;
-  profil.hidden = false;
-  profil.innerHTML = `
-    <div class="r6-tete">${s ? logoRang(s.rang, s.saison, 52) : logoRang(0, 0, 52)}
-      <div><h2>${esc(c.pseudo)}</h2><small class="discret">${sousTitre}${s?.niveau ? ` · Niveau ${s.niveau}` : ''}</small></div></div>
-    ${s ? `<div class="r6-tuiles">
-      ${tuile('Rang', rang(s.rang), s.rang ? `${s.points} points` : '')}
-      ${tuile('Pic de la saison', rang(s.pic_saison))}
-      ${tuile('Pic', rang(Math.max(s.pic_general, s.pic_saison)), 'Meilleur rang vu par FPS Cagoule')}
-      ${tuile('KD', s.morts ? (s.kills / s.morts).toFixed(2) : '–', `${s.kills} kills · ${s.morts} morts`)}
-      ${tuile('Victoires', parts ? Math.round((100 * s.victoires) / parts) + ' %' : '–', `${parts} partie${parts > 1 ? 's' : ''} ${s.classe ? 'classées' : 'rapides'}`)}
-    </div>` : ''}
-    ${note ? `<p class="discret r6-note">${esc(note)}</p>` : ''}`;
-  // Saisons gardées par l'app (Ubisoft ne donne que la saison en cours)
-  const saisons = s ? await invoke('r6_saisons', { profil: c.profil }).catch(() => []) : [];
-  if (demande !== r6.demande) return;
-  const zoneSaisons = $('#r6-saisons');
-  zoneSaisons.hidden = !saisons.length;
-  if (saisons.length) {
-    const code = (id) => `Y${Math.floor((id - 1) / 4) + 1}S${((id - 1) % 4) + 1}`;
-    zoneSaisons.innerHTML = `<h2>Saisons</h2>
-      <div class="r6-saison entete"><span>Saison</span><span>Rang</span><span>Pic</span><span>KD</span><span>Victoires</span><span>Parties</span></div>
-      ${saisons.map((x) => {
-        const p = x.victoires + x.defaites + x.abandons;
-        return `<div class="r6-saison"><b>${code(x.saison)}</b><span class="r6-rang">${logoRang(x.rang, x.saison, 22)}${nomRang(x.rang, x.saison)}</span>
-          <span class="r6-rang">${logoRang(x.pic_saison, x.saison, 22)}${nomRang(x.pic_saison, x.saison)}</span>
-          <span>${x.morts ? (x.kills / x.morts).toFixed(2) : '–'}</span><span>${p ? Math.round((100 * x.victoires) / p) + ' %' : '–'}</span><span>${p}</span></div>`;
-      }).join('')}
-      ${saisons.length < 2 ? '<p class="discret r6-note">L\'historique se remplit au fil des saisons : Ubisoft ne donne que la saison en cours, FPS Cagoule garde chaque saison vue.</p>' : ''}`;
-  }
-  afficherBilanR6(c, demande);
-  afficherChaleurR6(c, demande);
-  afficherDuosR6(c.moi, demande);
-  // Historique local ; les parties dont le replay est encore sur le PC se revoient en 3D
-  histo.hidden = !parties.length;
-  if (!parties.length) return;
-  const replays = new Set(await invoke('r6_replays').catch(() => []));
-  if (demande !== r6.demande) return;
-  const bouton3d = (p) => (replays.has(p.partie) ? `<button class="petit r6-3d" data-revoir="${esc(p.partie)}" data-titre="${esc(`${p.map || 'Rainbow Six'} · ${datePartieR6(p.date_ms)}`)}" title="Revoir cette partie en 3D"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>3D</button>` : '<span></span>');
-  const ligne = (p) => {
-    const r = p.resultat;
-    const date = `<span class="discret">${datePartieR6(p.date_ms)}</span>`;
-    const carte = `<span>${esc(p.map || '—')}</span>`;
-    if (c.moi) {
-      const issue = !r ? '' : r.nous > r.eux ? 'gagnee' : r.nous < r.eux ? 'perdue' : '';
-      const ops = r ? [...new Set(r.operateurs.filter(Boolean))].slice(0, 3).map((o) => icone(o)).join('') : '';
-      // Partie relue après coup : score seulement ; sans résultat : rien
-      const complet = r && !r.partiel;
-      return `<div class="r6-partie ${issue}">${date}${carte}
-        <b>${r ? `${r.nous} – ${r.eux}` : ''}</b><span>${complet ? `${r.kills} / ${r.morts} / ${r.assists}` : ''}</span>
-        <span>${complet ? r.degats + ' dégâts' : ''}</span><span class="r6-ops">${ops}</span>${bouton3d(p)}</div>`;
-    }
-    const lui = p.joueurs.find((j) => j.profil === c.profil.toLowerCase());
-    const issue = !p.resultat ? '' : p.resultat.nous > p.resultat.eux ? 'gagnee' : p.resultat.nous < p.resultat.eux ? 'perdue' : '';
-    return `<div class="r6-partie ${issue}">${date}${carte}<b>${lui?.avec ? 'Avec toi' : 'Contre toi'}</b>
-      <span>${p.resultat ? `${p.resultat.nous} – ${p.resultat.eux}` : ''}</span><span class="discret">sur ${esc(p.moi_pseudo)}</span><span></span>${bouton3d(p)}</div>`;
-  };
-  histo.innerHTML = `<h2>${c.moi ? 'Tes dernières parties' : 'Vos parties'}</h2>${parties.map(ligne).join('')}`;
-}
-
-$('#r6-historique').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-revoir]');
-  if (b) revoirPartie(b.dataset.revoir, b.dataset.titre, b);
-});
-
-/** Une partie entière en 3D, manche par manche */
-async function revoirPartie(partie, titre, bouton) {
-  const manches = await appel('r6_manches', { partie }, bouton);
-  if (!manches.length) return toast("Ce replay n'est plus sur ton PC.");
-  ouvrirRevoir({ titre, manches, premiere: manches[0], charger: (manche) => invoke('r6_vue', { partie, manche }), icone });
-}
-
-// Conseils du coach : un clic mène à la map concernée dans la carte de chaleur
-let coachListe = [];
-function afficherCoach(bilan, manches) {
-  coachListe = conseils(bilan, manches);
-  const zone = $('#r6-coach');
-  zone.hidden = !coachListe.length;
-  zone.innerHTML = coachListe.map((c, i) => {
-    const lien = c.map && manches.some((m) => m.map === c.map);
-    const image = c.operateur ? icone(c.operateur) : `<svg class="coach-icone" viewBox="0 0 24 24" aria-hidden="true">${COACH_ICONES[c.genre]}</svg>`;
-    return `<${lien ? 'button' : 'div'} class="coach-conseil ${c.genre}" data-i="${i}" style="--i:${i}"${lien ? ' title="Voir sur la map en 3D"' : ''}>${image}<span><strong>${esc(c.titre)}</strong><small>${esc(c.detail)}</small></span></${lien ? 'button' : 'div'}>`;
-  }).join('');
-}
-const COACH_ICONES = {
-  ban: '<circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/>',
-  map: '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>',
-  mort: '<path d="M12 21s-7-6.3-7-11.5a7 7 0 0 1 14 0C19 14.700 12 21 12 21z"/><path d="M9.800 7.500l4.400 4.400M14.200 7.500l-4.400 4.400"/>',
-  camp: '<path d="M4 19V11M10 19V5M16 19v-6M21 19H3"/>',
-};
-$('#r6-coach').addEventListener('click', async (e) => {
-  const c = coachListe[e.target.closest('button[data-i]')?.dataset.i];
-  if (!c) return;
-  Object.assign(chaleur, { map: c.map, camp: '', genre: c.genre === 'mort' ? 'mort' : '' });
-  $('#r6-chaleur').scrollIntoView({ behavior: 'smooth', block: 'center' });
-  await dessinerChaleur();
-  if (!c.centre || !chaleur.scene) return;
-  const loin = (g) => Math.hypot(...g.centre.map((v, k) => v - c.centre[k]));
-  const g = chaleur.scene.groupes.filter((x) => !x.kill).sort((a, b) => loin(a) - loin(b))[0];
-  if (!g) return;
-  chaleur.scene.choisir(g);
-  chaleur.scene.viser(g);
-});
-
-// Tes maps, tes opérateurs, attaque et défense : d'après les parties suivies par l'app
-async function afficherBilanR6(c, demande) {
-  const zone = $('#r6-bilan');
-  const b = c.moi ? await invoke('r6_bilan', { profil: c.profil }).catch(() => null) : null;
-  if (demande !== r6.demande) return;
-  r6.bilan = b;
-  afficherCoach(b, c.moi ? chaleur.manches : []);
-  zone.hidden = !b || !b.maps.length;
-  if (zone.hidden) return;
-  const pc = (l) => (l.connues ? Math.round((100 * l.gagnees) / l.connues) : null);
-  const kd = (l) => (l.manches ? (l.morts ? l.kills / l.morts : l.kills).toFixed(2) : '–');
-  const s = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
-  const maps = b.maps.slice(0, 8).map((l) => {
-    const v = pc(l);
-    return `<li title="${esc(`${l.nom} : ${s(l.gagnees, 'victoire')} sur ${s(l.connues, 'partie')}`)}"><span class="nom">${esc(l.nom)}<small>${s(l.jouees, 'partie')}</small></span>
-      <span class="barre"><i class="${v != null && v >= 50 ? '' : 'moins'}" style="width:${v ?? 0}%"></i></span><b>${v == null ? '–' : v + ' %'}</b><span class="kd">${kd(l)}</span></li>`;
-  }).join('');
-  const ops = b.operateurs.slice(0, 10).map((l) => {
-    const v = pc(l);
-    const detail = [s(l.jouees, 'manche'), v != null ? `${v} % gagnées` : '', l.manches ? `KD ${kd(l)}` : ''].filter(Boolean).join(' · ');
-    return `<div class="r6-op" title="${esc(`${l.nom} : ${detail}`)}">${icone(l.nom)}<span><b>${esc(l.nom)}</b><small>${s(l.jouees, 'manche')}${l.manches >= 3 ? ` · KD ${kd(l)}` : ''}</small></span></div>`;
-  }).join('');
-  const camp = (nom, l) => (l.jouees ? `<div class="r6-camp"><small>${nom}</small><b>${pc(l) ?? '–'} %</b><small>${s(l.jouees, 'manche')} · KD ${kd(l)}</small></div>` : '');
-  const forme = b.forme.length > 2 ? `<div class="r6-forme" title="Tes ${b.forme.length} dernières parties, la plus récente à droite">${b.forme.map((g) => `<i class="${g ? 'gagnee' : 'perdue'}"></i>`).join('')}</div>` : '';
-  zone.innerHTML = `<div class="carte"><h2>Tes maps${forme}</h2><ul class="r6-maps"><li class="entete"><span>Map</span><span></span><span>Victoires</span><span>KD</span></li>${maps}</ul></div>
-    <div class="carte"><h2>Tes opérateurs</h2><div class="r6-ops-grille">${ops}</div>${b.attaque.jouees + b.defense.jouees ? `<div class="r6-camps">${camp('Attaque', b.attaque)}${camp('Défense', b.defense)}</div>` : ''}</div>`;
-}
-
-// Ton impact dans les manches : ce que regardent les équipes pro
-let campImpact = '';
-function afficherImpact(manches) {
-  const zone = $('#r6-impact'), i = impact(manches, campImpact);
-  zone.hidden = !impact(manches);
-  if (zone.hidden) return;
-  const p = (x) => Math.round(x * 100), choix = [['', 'Les deux camps'], ['attaque', 'Attaque'], ['defense', 'Défense']];
-  const anneau = (x) => `<svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="33"/><circle class="v" cx="40" cy="40" r="33" pathLength="100" stroke-dasharray="${p(x)} 100"/></svg>`;
-  const tuile = (titre, aide, corps, sous) => `<div class="im-tuile" title="${esc(aide)}"><small>${titre}</small>${corps}<span>${sous}</span></div>`;
-  const conseil = conseilImpact(i);
-  zone.innerHTML = `<div class="ch-tete"><h2>Ton impact</h2><div class="choix-duree">${choix.map(([v, t]) => `<button data-camp="${v}" class="${v === campImpact ? 'actif' : ''}" aria-pressed="${v === campImpact}">${t}</button>`).join('')}</div></div>
-    ${!i ? '<p class="discret">Pas encore assez de manches dans ce camp.</p>' : `<div class="im-grille">
-      ${tuile('Manches utiles', 'Manches avec un kill, une survie ou une mort vengée. C\'est le KOST des joueurs pros, sans les objectifs.', `<div class="im-anneau">${anneau(i.utiles)}<b>${p(i.utiles)} %</b></div>`, `sur ${i.manches} manches`)}
-      ${tuile('Premier sang', 'Qui fait le premier kill de la manche : toi, ou celui qui te tue', `<div class="im-duel"><b>${i.premier.faits}</b><i style="--p:${p(i.premier.faits / Math.max(1, i.premier.faits + i.premier.subis))}%"></i><b>${i.premier.subis}</b></div>`, 'faits · subis')}
-      ${tuile('Morts vengées', 'Ton tueur est tombé dans les 10 secondes', `<b class="im-gros">${i.vengees.morts ? p(i.vengees.n / i.vengees.morts) : 0} %</b>`, `tu en as vengé ${i.venges}`)}
-      ${tuile('Clutchs', 'Dernier de ton équipe en vie', `<b class="im-gros">${i.clutchs.gagnes}<em> / ${i.clutchs.total}</em></b>`, i.clutchs.record ? `record : 1 contre ${i.clutchs.record}` : 'aucun gagné')}
-      ${tuile('Survie', 'Manches finies en vie', `<b class="im-gros">${p(i.survie)} %</b>`, 'des manches')}
-      ${tuile('Kills', 'Moyenne par manche', `<b class="im-gros">${i.kills.toFixed(2)}</b>`, 'par manche')}
-    </div>${conseil ? `<p class="im-conseil">${esc(conseil)}</p>` : ''}`}`;
-}
-$('#r6-impact').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-camp]');
-  if (!b) return;
-  campImpact = b.dataset.camp;
-  afficherImpact(chaleur.manches);
-  $(`#r6-impact [data-camp="${campImpact}"]`).focus();
-});
-
-// Carte de chaleur en 3D : où tu tues et où tu meurs, map par map
-const chaleur = { manches: [], map: '', genre: '', camp: '', scene: null, demande: 0, profil: '', relu: false };
-function fermerChaleur() {
-  chaleur.demande++;
-  chaleur.scene?.detruire();
-  chaleur.scene = null;
-}
-async function afficherChaleurR6(c, demande) {
-  const manches = c.moi ? await invoke('r6_lieux', { profil: c.profil }).catch(() => []) : [];
-  if (demande !== r6.demande) return;
-  const pareil = chaleur.scene && chaleur.profil === c.profil && chaleur.manches.length === manches.length;
-  chaleur.manches = manches;
-  const places = manches.some((m) => m.lieux.length);
-  $('#r6-chaleur').hidden = !places;
-  afficherCoach(c.moi ? r6.bilan : null, manches);
-  afficherImpact(manches);
-  if (!places) fermerChaleur();
-  else if (!pareil) {
-    if (chaleur.profil !== c.profil) chaleur.map = '';
-    chaleur.profil = c.profil;
-    dessinerChaleur();
-  }
-  // Replays encore sur le PC : lus une fois par lancement, en fond, puis la carte se complète
-  if (c.moi && !chaleur.relu) {
-    chaleur.relu = true;
-    const n = await invoke('r6_lieux_relire').catch(() => 0);
-    if (n && r6.choisi?.profil === c.profil && $('#page-r6').classList.contains('actif')) afficherChaleurR6(c, r6.demande);
-  }
-}
-async function dessinerChaleur() {
-  const maps = Object.entries(chaleur.manches.reduce((o, m) => ({ ...o, [m.map]: (o[m.map] || 0) + m.lieux.length }), {})).filter((m) => m[1]).sort((a, b) => b[1] - a[1]);
-  if (!maps.some((m) => m[0] === chaleur.map)) chaleur.map = maps[0][0];
-  $('#ch-maps').innerHTML = maps.map(([nom, n]) => `<button role="tab" aria-selected="${nom === chaleur.map}" class="${nom === chaleur.map ? 'actif' : ''}" data-map="${esc(nom)}">${esc(nom)}<small>${n}</small></button>`).join('');
-  document.querySelectorAll('#r6-chaleur [data-ch]').forEach((g) => g.querySelectorAll('button').forEach((b) => { const oui = b.dataset.v === chaleur[g.dataset.ch]; b.classList.toggle('actif', oui); b.setAttribute('aria-pressed', oui); }));
-  const points = pointsDe(chaleur.manches, chaleur);
-  fermerChaleur();
-  const demande = chaleur.demande;
-  $('#ch-etages').innerHTML = '';
-  ficheChaleur(null, points);
-  if (!points.length || !$('#page-r6').classList.contains('actif')) return ($('#ch-scene').innerHTML = '');
-  try {
-    const scene = await creerChaleur($('#ch-scene'), { map: chaleur.map, points, surChoix: (g) => ficheChaleur(g, points) });
-    if (demande !== chaleur.demande) return scene.detruire();
-    chaleur.scene = scene;
-    if (scene.etages.length > 1) $('#ch-etages').innerHTML = scene.etages.map((_, i) => `<button data-etage="${i}" title="Étage ${i + 1} seul">${i + 1}</button>`).reverse().join('') + '<button data-ecart title="Écarter les étages" aria-pressed="false" aria-label="Écarter les étages">⇅</button>';
-  } catch {
-    $('#r6-chaleur').hidden = true;
-  }
-}
-function ficheChaleur(g, points) {
-  const zone = $('#ch-fiche');
-  if (g) {
-    const r = resumer(g);
-    zone.innerHTML = `<strong class="${g.kill ? 'kill' : 'mort'}">${r.titre}</strong>${r.details.map((d) => `<span>${esc(d)}</span>`).join('')}<small>Les traits montrent ${g.kill ? 'où étaient tes cibles' : "d'où venaient les tirs"}.</small>`;
-    return;
-  }
-  const k = points.filter((p) => p.kill).length, m = points.length - k;
-  zone.innerHTML = points.length
-    ? `${k ? `<span><i class="kill"></i>${k} kill${k > 1 ? 's' : ''}</span>` : ''}${m ? `<span><i class="mort"></i>${m} mort${m > 1 ? 's' : ''}</span>` : ''}<small>Clique sur une colonne.</small>`
-    : '<span>Rien ici avec ces filtres.</span>';
-}
-$('#r6-chaleur').addEventListener('click', (e) => {
-  const map = e.target.closest('[data-map]'), choix = e.target.closest('[data-ch] button'), etage = e.target.closest('[data-etage]'), ecart = e.target.closest('[data-ecart]');
-  if (map) chaleur.map = map.dataset.map;
-  else if (choix) chaleur[choix.parentElement.dataset.ch] = choix.dataset.v;
-  if (map || choix) return dessinerChaleur();
-  if (etage) {
-    const actif = etage.classList.toggle('actif');
-    $('#ch-etages').querySelectorAll('[data-etage]').forEach((x) => x !== etage && x.classList.remove('actif'));
-    chaleur.scene?.etage(actif ? Number(etage.dataset.etage) : -1);
-  } else if (ecart) {
-    const oui = ecart.classList.toggle('actif');
-    ecart.setAttribute('aria-pressed', oui);
-    chaleur.scene?.ecarter(oui);
-  }
-});
-
-// Tes coéquipiers réguliers : avec qui tu gagnes le plus (tous tes comptes)
-async function afficherDuosR6(moi, demande) {
-  const zone = $('#r6-duos');
-  if (!moi) return (zone.hidden = true);
-  const d = await invoke('r6_duos').catch(() => null);
-  if (demande !== r6.demande) return;
-  zone.hidden = !d?.duos.length;
-  if (zone.hidden) return;
-  const moyenne = d.jouees ? d.victoires / d.jouees : 0;
-  const ligne = (x, i) => {
-    const taux = x.victoires / x.jouees;
-    const ecart = Math.round(100 * (taux - moyenne));
-    const kd = x.morts ? (x.kills / x.morts).toFixed(2) : '';
-    return `<button class="r6-duo${i === 0 ? ' premier' : ''}" data-duo="${esc(x.profil)}" data-nom="${esc(x.pseudo)}"
-      title="${x.victoires} victoire${x.victoires > 1 ? 's' : ''} sur ${x.jouees} partie${x.jouees > 1 ? 's' : ''}${kd ? ` · ton KD avec lui : ${kd}` : ''}">
-      <span class="place">${i === 0 ? '♛' : i + 1}</span>
-      <span class="nom">${esc(x.pseudo)}<small>${x.parties} partie${x.parties > 1 ? 's' : ''} ensemble</small></span>
-      <span class="barre"><i style="width:${Math.round(100 * taux)}%"></i></span>
-      <span class="taux">${Math.round(100 * taux)} %</span>
-      <span class="ecart ${ecart > 0 ? 'plus' : ecart < 0 ? 'moins' : ''}">${ecart > 0 ? '+' : ''}${ecart} %</span>
-    </button>`;
-  };
-  zone.innerHTML = `<h2>Tes duos<small class="discret">${Math.round(100 * moyenne)} % de victoires en moyenne</small></h2>${d.duos.slice(0, 8).map(ligne).join('')}`;
-}
-
-$('#r6-duos').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-duo]');
-  if (b) choisirJoueurR6(b.dataset.duo, b.dataset.nom);
-});
-
-window.__TAURI__.event.listen('degats', () => {
-  if ($('#page-r6').classList.contains('actif')) chargerR6();
-});
 
 
 /* ---------- Sauvegarde des réglages sur le serveur FPS Cagoule ----------
@@ -6243,8 +4311,6 @@ const sansAccents = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, 
 const MOTS_PAGES = {
   accueil: 'score analyse tableau bord',
   jeux: 'boost profil priorite resolution etire lancer',
-  r6: 'rainbow six siege tracker rang ranked kd duo stats.cc ctrl+x degats',
-  clips: 'video enregistrer medal replay montage partage discord touche f8',
   fps: 'statistiques fps 1% low courbe sessions',
   trophees: 'succes medailles recompenses objectifs',
   optimisations: 'tweaks reglages windows boost',
@@ -6261,7 +4327,6 @@ const indexFixe = [];
 document.querySelectorAll('.page').forEach((page) => {
   const id = page.id.replace('page-', '');
   page.querySelectorAll('h2, h3, label.bascule, label.option-partie').forEach((el) => {
-    if (el.closest('#r6-profil, #r6-saisons, #r6-historique, #r6-duos, #r6-resultats')) return;
     const titre = (el.matches('label') ? el.textContent : el.childNodes[0]?.textContent || el.textContent).replace(/\s+/g, ' ').trim();
     if (titre.length < 3 || titre.length > 70) return;
     indexFixe.push({ titre, page: id, el });
@@ -6401,7 +4466,7 @@ document.addEventListener('keydown', (e) => {
 
 
 /* ---------- Page Réglages : tout au même endroit, en onglets ---------- */
-const NOMS_ONGLETS_REGLAGES = { general: 'Général', parties: 'En jeu', clips: 'Clips', r6: 'Rainbow Six', sauvegarde: 'Sauvegarde' };
+const NOMS_ONGLETS_REGLAGES = { general: 'Général', parties: 'En jeu', sauvegarde: 'Sauvegarde' };
 let ongletReglages = 'general';
 try {
   if (NOMS_ONGLETS_REGLAGES[localStorage.getItem('ongletReglages')]) ongletReglages = localStorage.getItem('ongletReglages');
@@ -6420,8 +4485,7 @@ montrerOngletReglages();
 /** Ce que chaque onglet doit charger quand il s'affiche */
 function chargerOngletReglages() {
   if (ongletReglages === 'parties') chargerChoixFermer().catch(() => {});
-  if (ongletReglages === 'clips') chargerClips();
-  if (ongletReglages === 'sauvegarde' || ongletReglages === 'r6') afficherReglages();
+  if (ongletReglages === 'sauvegarde') afficherReglages();
 }
 
 function choisirOngletReglages(onglet) {
@@ -6431,7 +4495,7 @@ function choisirOngletReglages(onglet) {
   chargerOngletReglages();
 }
 
-/** Ouvre la page Réglages sur un onglet (boutons « Réglages » des pages Jeux, Clips, Rainbow Six) */
+/** Ouvre la page Réglages sur un onglet (boutons « Réglages » des pages) */
 function ouvrirReglages(onglet) {
   ongletReglages = onglet;
   memoriserLocal('ongletReglages', onglet);
@@ -6441,8 +4505,8 @@ function ouvrirReglages(onglet) {
 }
 
 document.querySelectorAll('[data-onglet-reglages]').forEach((b) => b.addEventListener('click', () => choisirOngletReglages(b.dataset.ongletReglages)));
-// La roue dentée ouvre l'onglet de la page où l'on est (Clips, Rainbow Six, Mes jeux)
-const ONGLET_DE_PAGE = { clips: 'clips', r6: 'r6', jeux: 'parties', ecrans: 'parties' };
+// La roue dentée ouvre l'onglet de la page où l'on est (Mes jeux, Écrans)
+const ONGLET_DE_PAGE = { jeux: 'parties', ecrans: 'parties' };
 document.addEventListener(
   'click',
   (e) => {
