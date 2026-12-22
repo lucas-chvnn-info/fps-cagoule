@@ -273,14 +273,15 @@
     <!-- Nettoyage -->
     <section id="page-nettoyage" class="page">
       <header><h1>Nettoyage</h1><button id="btn-analyser-nettoyage">Analyser</button></header>
-      <div class="carte nettoyage-resume">
-        <div>
+      <div class="carte nettoyage-hero" id="nettoyage-hero">
+        <div class="nh-scene"><div class="nh-3d" id="nettoyage-3d"></div><small class="discret" id="nettoyage-echelle"></small></div>
+        <div class="nh-cote">
           <div class="gros-chiffre" id="nettoyage-total">–</div>
           <p class="discret" id="nettoyage-detail">Analyse de ton PC…</p>
+          <ul id="nettoyage-categories" class="liste-nettoyage"></ul>
+          <button class="principal" id="btn-nettoyer" disabled>Nettoyer la sélection</button>
         </div>
-        <button class="principal" id="btn-nettoyer" disabled>Nettoyer la sélection</button>
       </div>
-      <ul id="nettoyage-categories" class="liste-nettoyage"></ul>
       <div id="espace" class="espace" hidden></div>
       <div class="grille-2">
         <div class="carte">

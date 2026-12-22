@@ -9,6 +9,7 @@ import { fichesPc } from './composants.js';
 import { CHOIX, COULEURS, configurer, phraseDetection } from './monpc.js';
 import { comparables, ecart as ecartFps, effets } from './effet.js';
 import { NIVEAUX, calculer, comparer } from './trophees.js';
+import { creerCubes3d } from './cubes3d.js';
 import { creerTrophees3d } from './trophees3d.js';
 import { testerGpu, preparerStabilite, references, testerStabilite } from './benchmark-gpu.js';
 
@@ -866,6 +867,17 @@ $('#btn-tout-annuler').addEventListener('click', async (e) => {
 /* ---------- Nettoyage ---------- */
 
 let nettoyage = null;
+const cubes = { vue: null, panne: false };
+
+/** Plaque de cubes de la page Nettoyage, créée à la première analyse */
+function afficherCubes() {
+  if (!cubes.vue && !cubes.panne) {
+    const panne = () => { Object.assign(cubes, { vue: null, panne: true }); $('#nettoyage-hero').classList.add('sans-3d'); };
+    try { cubes.vue = creerCubes3d($('#nettoyage-3d'), { surEchec: panne }); } catch { panne(); }
+  }
+  const unite = cubes.vue?.montrer(nettoyage);
+  $('#nettoyage-echelle').textContent = unite ? `1 cube = ${formatOctets(unite).replace(',0', '')}` : '';
+}
 const formatOctets = (o) => (o >= 1073741824 ? `${(o / 1073741824).toFixed(1).replace('.', ',')} Go` : o >= 1048576 ? `${Math.round(o / 1048576)} Mo` : `${Math.max(0, Math.round(o / 1024))} Ko`);
 
 /** Chaque disque en 3D : ce que prennent les jeux et le reste */
@@ -909,13 +921,14 @@ async function analyserNettoyage() {
     $('#nettoyage-categories').innerHTML = nettoyage
       .map((c) => {
         const coche = coches.size ? coches.has(c.id) : c.defaut;
-        return `<li><label>
+        return `<li data-id="${esc(c.id)}"><label title="${esc(c.description)}">
           <input type="checkbox" value="${c.id}" ${coche ? 'checked' : ''}>
-          <span><strong>${esc(c.titre)}</strong><small>${esc(c.description)}</small></span>
+          <span><strong>${esc(c.titre)}</strong></span>
           <span class="taille ${c.octets ? '' : 'discret'}">${c.octets ? formatOctets(c.octets) : 'Rien à nettoyer'}</span>
         </label></li>`;
       })
       .join('');
+    afficherCubes();
     afficherTotalNettoyage();
   } finally {
     b.disabled = false;
@@ -931,9 +944,12 @@ function afficherTotalNettoyage() {
   $('#nettoyage-total').textContent = formatOctets(octets);
   $('#nettoyage-detail').textContent = `à libérer · ${fichiers.toLocaleString('fr-CH')} fichier${fichiers > 1 ? 's' : ''} dans ${choisies.length} catégorie${choisies.length > 1 ? 's' : ''} sélectionnée${choisies.length > 1 ? 's' : ''}`;
   $('#btn-nettoyer').disabled = !octets;
+  cubes.vue?.cocher(ids);
 }
 
 $('#nettoyage-categories').addEventListener('change', afficherTotalNettoyage);
+$('#nettoyage-categories').addEventListener('pointerover', (e) => cubes.vue?.eclairer(e.target.closest('li')?.dataset.id ?? null));
+$('#nettoyage-categories').addEventListener('pointerleave', () => cubes.vue?.eclairer(null));
 $('#btn-analyser-nettoyage').addEventListener('click', analyserNettoyage);
 $('#btn-nettoyer').addEventListener('click', async (e) => {
   const ids = [...document.querySelectorAll('#nettoyage-categories input:checked')].map((c) => c.value);
@@ -942,6 +958,8 @@ $('#btn-nettoyer').addEventListener('click', async (e) => {
     const bilan = await appel('nettoyage_nettoyer', { ids }, e.target);
     const octets = bilan.reduce((t, b) => t + b.octets, 0);
     const fichiers = bilan.reduce((t, b) => t + b.fichiers, 0);
+    // Seule la part vraiment supprimée s'envole
+    await cubes.vue?.envoler(new Map(bilan.map((b) => [b.id, b.octets / (nettoyage?.find((c) => c.id === b.id)?.octets || 1)])));
     toast(`${formatOctets(octets)} libérés (${fichiers.toLocaleString('fr-CH')} fichiers). Les fichiers en cours d'utilisation ont été laissés.`, 7000);
   } finally {
     e.target.textContent = 'Nettoyer la sélection';
@@ -4177,6 +4195,7 @@ const ICONES_NOUVEAUTES = {
 const NOUVEAUTES = {
   '0.39.0': [
     { icone: 'reglages', titre: 'Plus rien ne saute en silence', texte: 'Quand une mise à jour de Windows ou d\'un pilote annule des optimisations, l\'accueil te le dit et les remet en un clic.' },
+    { icone: 'dossier', titre: 'Le nettoyage en 3D', texte: 'Chaque cube est un bout de l\'espace à libérer. Au nettoyage, ils s\'envolent.' },
     { icone: 'chaud', titre: 'Un Windows qui démarre plus vite', texte: 'Optimisations, Démarrage : la mémoire que prend chaque programme lancé avec Windows, ceux qui le ralentissent, et la durée de tes derniers démarrages.' },
   ],
   '0.38.0': [
