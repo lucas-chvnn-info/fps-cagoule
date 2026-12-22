@@ -32,6 +32,15 @@ test('trophées : nouveaux niveaux annoncés une fois, jamais perdus', () => {
   assert.equal(r.nouveaux.length, 0);
   assert.equal(baisse.find((t) => t.id === 'optimise').niveau, 3);
 });
+test('trophées : pas d\'annonce pour un trophée ajouté ou des clips enfin lus', () => {
+  const clips = [{ nom: 'ACE · Ash', favori: true }], vus = comparer(calculer({ optimisations: 30 }), null).vus;
+  assert.ok(!('ace' in vus) && vus.optimise > 0);
+  const r = comparer(calculer({ optimisations: 30, clips }), vus);
+  assert.deepEqual(r.nouveaux, []);
+  assert.equal(r.vus.ace, 1);
+  delete r.vus.optimise;
+  assert.deepEqual(comparer(calculer({ optimisations: 30, clips }), r.vus).nouveaux, []);
+});
 test('trophées : bilans Rainbow Six additionnés', () => {
   assert.equal(resumerR6([null]), null);
   const b = { parties: 9, maps: [{ nom: 'Villa', gagnees: 3, connues: 4, kills: 20 }], operateurs: [{ nom: 'Ash' }, { nom: 'Jäger' }] };
