@@ -793,7 +793,7 @@ async function boosterEnScene(liste, titre) {
     return { nom: noms.get(c) || c, total: ids.length, faire: async () => (await invoke('tweaks_appliquer', { ids, restauration: false }))[1] };
   });
   // Le point de restauration d'abord : c'est lui qui prend du temps
-  if (restauration) etapes.unshift({ nom: 'Sauvegarde de Windows', total: 0, faire: async () => { [point] = await invoke('tweaks_appliquer', { ids: [], restauration: true }); return []; } });
+  if (restauration) etapes.unshift({ nom: 'Sauvegarde de Windows', total: 0, faire: async () => { [point] = await invoke('tweaks_appliquer', { ids: [], restauration: true }); return /impossible/i.test(point) ? 'pas créée' : []; } });
   const materiel = materielPc(derniereAnalyse);
   const scene = ouvrirSceneBoost({ zone: $('#scene-boost'), titre, etapes, materiel: materiel.portable || pc3d.panne ? null : materiel, calme: calme() });
   const resultats = await scene.derouler(), echecs = resultats.filter((r) => !r.ok), n = resultats.length - echecs.length;

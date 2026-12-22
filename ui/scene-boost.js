@@ -7,7 +7,7 @@ const attendre = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const COCHE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.500 4.500L19 7.500"/></svg>';
 
 /**
- * `etapes` : [{ nom, total, faire() → [{ ok, erreur }] }] ; `materiel` : null si la 3D n'est pas possible.
+ * `etapes` : [{ nom, total, faire() → [{ ok, erreur }] }], ou une phrase courte si l'étape n'a pas pu se faire ; `materiel` : null si la 3D n'est pas possible.
  * Renvoie tous les résultats ; la scène reste ouverte jusqu'à `finir`.
  */
 export function ouvrirSceneBoost({ zone, titre, etapes, materiel, calme }) {
@@ -50,11 +50,13 @@ export function ouvrirSceneBoost({ zone, titre, etapes, materiel, calme }) {
         try { r = await e.faire(); } catch (err) { r = [{ ok: false, erreur: String(err) }]; }
         // Le temps de voir passer les étapes instantanées
         if (!calme) await attendre(Math.max(0, 320 - (performance.now() - debut)));
+        const souci = typeof r === 'string' ? r : '';
+        if (souci) r = [];
         tous.push(...r);
         const rates = r.filter((x) => !x.ok).length;
         lignes[i].classList.remove('en-cours');
-        lignes[i].classList.add(rates ? 'ratee' : 'faite');
-        lignes[i].querySelector('b').textContent = rates ? `${rates} échec${rates > 1 ? 's' : ''}` : e.total ? e.total : '';
+        lignes[i].classList.add(rates || souci ? 'ratee' : 'faite');
+        lignes[i].querySelector('b').textContent = souci || (rates ? `${rates} échec${rates > 1 ? 's' : ''}` : e.total || '');
         voulu += r.filter((x) => x.ok).length;
         if (!image) compter();
         const part = (i + 1) / etapes.length;
