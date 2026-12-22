@@ -88,6 +88,7 @@
           <div class="tb-titre tb-semaine-tete">
             <h2 id="tb-semaine-titre">Cette semaine</h2>
             <div class="tb-fleches">
+              <button id="tb-semaine-partager" class="petit discret-btn" aria-label="Partager cette semaine en image" title="Partager cette semaine en image"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M5 13v6h14v-6"/></svg></button>
               <button id="tb-semaine-avant" class="petit discret-btn" aria-label="Semaine précédente" title="Semaine précédente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
               <button id="tb-semaine-apres" class="petit discret-btn" aria-label="Semaine suivante" title="Semaine suivante"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
             </div>
@@ -682,6 +683,12 @@
   <div id="toast" role="status" hidden></div>
   <div id="fenetre-jeu" class="fenetre" hidden>
     <div class="boite boite-jeu" role="dialog" aria-modal="true" aria-labelledby="fj-titre"></div>
+  </div>
+  <div id="partage-semaine" class="fenetre" hidden>
+    <div class="boite ps-boite" role="dialog" aria-modal="true" aria-label="Ta semaine en image">
+      <canvas id="ps-toile" role="img" aria-label="Aperçu de l'image"></canvas>
+      <div class="boutons"><button id="ps-fermer">Fermer</button><button id="ps-enregistrer">Enregistrer</button><button id="ps-copier" class="principal">Copier l'image</button></div>
+    </div>
   </div>
   <div id="bestof" class="fenetre" hidden>
     <div class="boite bo-boite" role="dialog" aria-modal="true" aria-labelledby="bo-titre">

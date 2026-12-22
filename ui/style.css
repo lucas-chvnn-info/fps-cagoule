@@ -1866,3 +1866,6 @@ button.coach-conseil:hover:not(:disabled) { border-color: var(--c); box-shadow: 
 @media (prefers-reduced-motion: reduce) { .es-plateau { animation: none; } }
 
 .bascule.sous-option { margin-left: 50px; } .bascule.sous-option[hidden] { display: none; }
+
+/* ---------- Semaine en image ---------- */
+.ps-boite { width: auto; max-width: 92vw; } #ps-toile { display: block; height: min(70vh, 720px); width: auto; border-radius: 12px; margin: 0 auto 14px; }

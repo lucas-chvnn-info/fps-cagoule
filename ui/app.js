@@ -1,3 +1,4 @@
+import { resumerSemaine, dessinerSemaineCarte } from './carte-semaine.js';
 import { conseils } from './coach.js';
 import { creerEcran3d } from './ecran3d.js';
 import { evaluer } from './evaluer.js';
@@ -1793,6 +1794,9 @@ function dessinerSemaine() {
   const maintenant = Date.now() / 1000;
   const maxi = Math.max(...jours.map((j) => j.secondes), 1);
   tableau.jours = jours;
+  tableau.semaine = semaine;
+  tableau.finSemaine = fin;
+  $('#tb-semaine-partager').disabled = !semaine.length;
   $('#tb-jours').innerHTML = jours
     .map((j, i) => {
       const futur = j.debut > maintenant;
@@ -1846,6 +1850,37 @@ $('#tb-jours').addEventListener('focusin', (e) => {
   if (j) montrerInfobulle(j);
 });
 $('#tb-jours').addEventListener('focusout', cacherInfobulle);
+// La semaine affichée, en image à partager
+$('#tb-semaine-partager').addEventListener('click', async (e) => {
+  const debut = tableau.jours[0].debut, fin = tableau.finSemaine, dedans = (s) => s >= debut && s < fin;
+  const parties = (await invoke('r6_session', { depuisMs: debut * 1000 }).catch(() => [])).filter((p) => dedans(p.date_ms / 1000));
+  const genres = (clipsListe.length ? clipsListe : tableau.clips || []).filter((c) => dedans(c.date)).map(genreClip);
+  const d = resumerSemaine({ sessions: tableau.semaine, jours: tableau.jours, parties, genres });
+  const jour = (t, o) => new Date(t * 1000).toLocaleDateString('fr-CH', o);
+  const image = d.r6?.operateur && icone(d.r6.operateur).match(/src="([^"]+)"/)?.[1];
+  await dessinerSemaineCarte($('#ps-toile'), d, { titre: `Du ${jour(debut, { day: 'numeric' })} au ${jour(fin - 7200, { day: 'numeric', month: 'long' })}`, pseudo: parties.at(-1)?.moi_pseudo, iconeOperateur: image });
+  $('#partage-semaine').hidden = false;
+  $('#ps-copier').focus();
+});
+const imageSemaine = () => new Promise((ok, non) => $('#ps-toile').toBlob((b) => (b ? ok(b) : non(new Error('image vide'))), 'image/png'));
+const fermerSemaine = () => { $('#partage-semaine').hidden = true; $('#tb-semaine-partager').focus(); };
+$('#ps-fermer').addEventListener('click', fermerSemaine);
+$('#partage-semaine').addEventListener('click', (e) => e.target.id === 'partage-semaine' && fermerSemaine());
+document.addEventListener('keydown', (e) => e.key === 'Escape' && !$('#partage-semaine').hidden && fermerSemaine());
+$('#ps-copier').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': imageSemaine() })]);
+    toast('Image copiée : colle-la dans Discord avec Ctrl+V.');
+  } catch {
+    toast("Impossible de copier l'image : utilise « Enregistrer ».");
+  }
+});
+$('#ps-enregistrer').addEventListener('click', async (e) => {
+  const lu = new FileReader();
+  lu.onload = () => appel('image_enregistrer', { nom: `Ma semaine ${new Date(tableau.jours[0].debut * 1000).toLocaleDateString('fr-CH').replaceAll('.', '-')}`, donnees: lu.result.split(',')[1] }, e.target).then(() => toast('Image enregistrée dans Images\\FPS Cagoule.')).catch(() => {});
+  lu.readAsDataURL(await imageSemaine());
+});
+
 $('#tb-semaine-avant').addEventListener('click', () => {
   tableau.recul++;
   dessinerSemaine();

@@ -268,6 +268,19 @@ fn reparer_msconfig() -> Res<Vec<String>> {
     tweaks::reparer_limites_demarrage()
 }
 
+/// Image PNG faite par l'interface, rangée dans Images\\FPS Cagoule et montrée dans l'Explorateur
+#[tauri::command(async)]
+fn image_enregistrer(nom: String, donnees: String) -> Result<(), String> {
+    let octets = images::decoder_base64_pub(&donnees).filter(|o| o.starts_with(b"\x89PNG")).ok_or("image illisible")?;
+    let nom: String = nom.chars().filter(|c| c.is_alphanumeric() || matches!(c, ' ' | '-' | '_')).take(80).collect();
+    let dossier = jeux_config::dossier_connu(&windows_sys::Win32::UI::Shell::FOLDERID_Pictures).ok_or("dossier Images introuvable")?.join("FPS Cagoule");
+    std::fs::create_dir_all(&dossier).map_err(|e| e.to_string())?;
+    let fichier = dossier.join(format!("{}.png", nom.trim()));
+    std::fs::write(&fichier, octets).map_err(|e| e.to_string())?;
+    let _ = systeme::executer("explorer", &["/select,", &fichier.to_string_lossy()]);
+    Ok(())
+}
+
 /// Place prise par les jeux et les clips sur chaque disque du PC
 #[tauri::command(async)]
 fn espace_disques(app: AppHandle) -> Vec<espace::Disque> {
@@ -1348,6 +1361,7 @@ fn main() {
             tweaks_liste,
             tweaks_appliquer,
             tweaks_annuler,
+            image_enregistrer,
             espace_disques,
             nettoyage_analyser,
             reparer_msconfig,
