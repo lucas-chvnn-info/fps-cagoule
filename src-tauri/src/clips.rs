@@ -1830,6 +1830,124 @@ pub fn exporter(stock: &Stockage, chemin: &str, morceaux: &[(f64, f64)], remplac
     Err(format!("Export impossible : {derniere_erreur}"))
 }
 
+/// Arrêt demandé du best of en cours
+pub static ARRET_BESTOF: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// FFmpeg jusqu'au bout, en suivant sa progression (secondes écrites) ; l'erreur est sa dernière ligne
+fn ffmpeg_suivi(stock: &Stockage, args: &[String], suivi: impl Fn(f64)) -> Result<(), String> {
+    use std::io::BufRead;
+    let mut enfant = Command::new(ffmpeg(stock))
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .creation_flags(CREATE_NO_WINDOW)
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    crate::systeme::attacher_a_l_app(&enfant);
+    if let Some(out) = enfant.stdout.take() {
+        for ligne in std::io::BufReader::new(out).lines().map_while(Result::ok) {
+            if ARRET_BESTOF.load(std::sync::atomic::Ordering::Relaxed) {
+                let _ = enfant.kill();
+                break;
+            }
+            if let Some(us) = ligne.strip_prefix("out_time_us=").and_then(|v| v.trim().parse::<f64>().ok()) {
+                suivi(us / 1e6);
+            }
+        }
+    }
+    let mut erreur = String::new();
+    if let Some(mut e) = enfant.stderr.take() {
+        let _ = e.read_to_string(&mut erreur);
+    }
+    if enfant.wait().is_ok_and(|s| s.success()) {
+        Ok(())
+    } else {
+        Err(erreur.lines().last().unwrap_or("arrêté").to_string())
+    }
+}
+
+/// Monte un best of dans « <dossier des clips>/Best of » : chaque action encodée à part, puis réunies sans recoder.
+pub fn bestof(stock: &Stockage, moments: &[crate::bestof::Moment], vertical: bool, nom: &str, progression: impl Fn(f64)) -> Result<PathBuf, String> {
+    use std::sync::atomic::Ordering::Relaxed;
+    ARRET_BESTOF.store(false, Relaxed);
+    let temp = stock.dossier().join("tampon-bestof");
+    let _ = fs::remove_dir_all(&temp);
+    fs::create_dir_all(&temp).map_err(|e| e.to_string())?;
+    let resultat = bestof_dans(stock, moments, vertical, nom, &temp, progression);
+    let _ = fs::remove_dir_all(&temp);
+    if ARRET_BESTOF.load(Relaxed) {
+        return Err("annulé".into());
+    }
+    resultat
+}
+
+fn bestof_dans(stock: &Stockage, moments: &[crate::bestof::Moment], vertical: bool, nom: &str, temp: &Path, progression: impl Fn(f64)) -> Result<PathBuf, String> {
+    use std::sync::atomic::Ordering::Relaxed;
+    let polices = PathBuf::from(std::env::var("WINDIR").unwrap_or_else(|_| r"C:\Windows".into())).join("Fonts");
+    let police = ["segoeuib.ttf", "arialbd.ttf"].iter().map(|f| polices.join(f)).find(|p| p.is_file()).map(|p| p.to_string_lossy().into_owned());
+    let total: f64 = moments.iter().map(|m| m.fin - m.debut).sum::<f64>().max(0.1);
+    let mut encodeur = encodeur_conseille();
+    let (mut faits, mut avance, mut erreur) = (Vec::new(), 0.0, String::new());
+    for (i, m) in moments.iter().enumerate() {
+        if ARRET_BESTOF.load(Relaxed) {
+            return Err("annulé".into());
+        }
+        let Ok(source) = clip_valide(stock, &m.chemin) else { continue };
+        let duree = infos_video(stock, &source).1;
+        let fin = if duree > 0.0 { m.fin.min(duree) } else { m.fin };
+        let debut = m.debut.max(0.0);
+        if fin - debut < 1.0 {
+            continue;
+        }
+        let son = !pistes_son(stock, &source).0.is_empty();
+        let moment = crate::bestof::Moment { chemin: source.to_string_lossy().into_owned(), debut, fin, titre: m.titre.clone() };
+        let sortie = temp.join(format!("{i}.mp4"));
+        loop {
+            let video: Vec<&str> = match encodeur {
+                Encodeur::Nvidia => vec!["-c:v", "h264_nvenc", "-preset", "p5", "-rc", "vbr", "-cq", "21", "-b:v", "14M", "-maxrate", "22M", "-bufsize", "30M"],
+                Encodeur::Amd => vec!["-c:v", "h264_amf", "-quality", "quality", "-rc", "vbr_peak", "-b:v", "14M", "-maxrate", "22M"],
+                Encodeur::Intel => vec!["-c:v", "h264_qsv", "-preset", "medium", "-b:v", "14M", "-maxrate", "22M", "-pix_fmt", "nv12"],
+                Encodeur::Logiciel => vec!["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-maxrate", "22M", "-bufsize", "30M", "-pix_fmt", "yuv420p"],
+            };
+            let args = crate::bestof::arguments_moment(&moment, vertical, son, police.as_deref(), &video, &sortie.to_string_lossy());
+            match ffmpeg_suivi(stock, &args, |s| progression(((avance + s.min(fin - debut)) / total * 0.97).clamp(0.0, 0.97))) {
+                Ok(()) => faits.push(sortie.to_string_lossy().into_owned()),
+                // Encodeur de la carte graphique refusé dès la première action : tout se fait avec le processeur.
+                // (Un seul encodeur pour toute la vidéo, sinon les morceaux ne peuvent pas être réunis sans recoder.)
+                Err(_) if faits.is_empty() && encodeur != Encodeur::Logiciel && !ARRET_BESTOF.load(Relaxed) => {
+                    encodeur = Encodeur::Logiciel;
+                    continue;
+                }
+                Err(e) => erreur = e,
+            }
+            break;
+        }
+        avance += m.fin - m.debut;
+    }
+    if faits.is_empty() {
+        return Err(if erreur.is_empty() { "Aucune action utilisable dans ces clips".into() } else { format!("Montage impossible : {erreur}") });
+    }
+    let dossier = dossier_clips(stock).join("Best of");
+    fs::create_dir_all(&dossier).map_err(|e| format!("Dossier des clips inaccessible : {e}"))?;
+    let nom: String = nom.chars().filter(|c| !r#"<>:"/\|?*"#.contains(*c) && !c.is_control()).take(80).collect();
+    let mut sortie = dossier.join(format!("{}.mp4", nom.trim()));
+    let mut n = 2;
+    while sortie.exists() {
+        sortie = dossier.join(format!("{} ({n}).mp4", nom.trim()));
+        n += 1;
+    }
+    let liste = temp.join("liste.txt");
+    fs::write(&liste, crate::bestof::liste_concat(&faits)).map_err(|e| e.to_string())?;
+    if let Err(e) = ffmpeg_suivi(stock, &crate::bestof::arguments_concat(&liste.to_string_lossy(), &sortie.to_string_lossy()), |_| ()) {
+        let _ = fs::remove_file(&sortie);
+        return Err(format!("Montage impossible : {e}"));
+    }
+    miniature(stock, &sortie);
+    progression(1.0);
+    Ok(sortie)
+}
+
 /// Met le montage à la place du clip d'origine (même nom, même date dans la galerie).
 /// Si Windows refuse (clip encore ouvert…), le montage reste à côté et l'original n'est pas touché.
 fn remplacer_original(stock: &Stockage, original: &Path, montage: &Path) -> PathBuf {
@@ -1913,6 +2031,14 @@ mod tests {
         let (titres, volumes) = pistes_son(stock, &clip);
         assert_eq!((titres.len(), volumes), (4, vec![1.0, 0.0, 0.5]));
         // Montage : les sons séparés restent
+        // Best of : paysage et vertical, deux actions du même clip, avec la vraie police de Windows
+        for vertical in [false, true] {
+            let moment = |debut: f64, fin: f64| crate::bestof::Moment { chemin: clip.to_string_lossy().into(), debut, fin, titre: "4K · Ash's : Bank".into() };
+            let b = bestof(stock, &[moment(0.0, 1.5), moment(1.5, 3.0)], vertical, "Best of : essai", |_| {}).expect("best of");
+            assert!(b.ends_with(if vertical { "Best of  essai (2).mp4" } else { "Best of  essai.mp4" }) && b.parent().unwrap().ends_with("Best of"), "{b:?}");
+            let d = infos_video(stock, &b).1;
+            assert!((d - 3.0).abs() < 0.3, "durée du best of : {d}");
+        }
         let m = exporter(stock, &clip.to_string_lossy(), &[(0.0, 1.0), (2.0, 3.0)], false, None, |_| {}).expect("montage à plusieurs sons");
         assert_eq!(pistes_son(stock, &m), (vec!["Tout".to_string(), "Jeu et PC".into(), "Discord".into(), "Micro".into()], vec![1.0, 0.0, 0.5]));
         let leger = dossier.join("leger.mp4");

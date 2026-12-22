@@ -2,6 +2,7 @@ import { evaluer } from './evaluer.js';
 import { creerVue3d, chargerPlan } from './vue3d.js';
 import { ouvrirRevoir, fermerRevoir } from './revoir3d.js';
 import { creerPc3d, materiel3d } from './pc3d.js';
+import { choisirMoments } from './bestof.js';
 import { testerGpu, preparerStabilite, references, testerStabilite } from './benchmark-gpu.js';
 
 const { invoke } = window.__TAURI__.core;
@@ -3206,6 +3207,7 @@ $('#btn-clips-envoyer').addEventListener('click', async (e) => {
 const taillePetite = (o) => (o >= Go ? `${(o / Go).toFixed(1).replace('.', ',')} Go` : `${Math.max(1, Math.round(o / 1024 ** 2))} Mo`);
 
 function afficherClips() {
+  $('#btn-bestof').hidden = !clipsEtat?.installe || !clipsListe.some((c) => c.jeu !== 'Best of' && c.marqueurs?.some((m) => m.genre === 'kill'));
   if (!reglages) return;
   afficherClipsLocaux();
   const touche = reglages.clips_touche?.nom || 'F8';
@@ -4384,6 +4386,65 @@ $('#ed-exporter').addEventListener('click', async (e) => {
   }
 });
 listen('clips_export', (e) => ($('#ed-barre').style.width = `${Math.round(e.payload.fraction * 100)}%`));
+
+/* ---------- Best of automatique ---------- */
+const bo = { jours: '7', duree: '60', format: 'paysage', moments: [], enCours: false, retires: new Set() };
+function afficherBestof() {
+  document.querySelectorAll('#bestof [data-choix]').forEach((g) => g.querySelectorAll('button').forEach((b) => { const oui = b.dataset.v === bo[g.dataset.choix]; b.classList.toggle('actif', oui); b.setAttribute('aria-pressed', oui); b.disabled = bo.enCours; }));
+  const jours = Number(bo.jours) || 0;
+  const tous = choisirMoments(clipsListe, { depuis: jours ? Date.now() / 1000 - jours * 86400 : 0, favoris: bo.jours === 'favoris', jeu: vueClips.jeu || '', dureeMax: Number(bo.duree) });
+  bo.moments = tous.filter((m) => !bo.retires.has(m.chemin + m.debut));
+  const s = Math.round(bo.moments.reduce((t, m) => t + m.fin - m.debut, 0)), kills = bo.moments.reduce((t, m) => t + m.kills, 0);
+  $('#bo-resume').textContent = bo.moments.length ? `${bo.moments.length} action${bo.moments.length > 1 ? 's' : ''} · ${kills} kill${kills > 1 ? 's' : ''} · ${s} s, la meilleure à la fin` : 'Aucun clip avec des kills repérés sur cette période.';
+  $('#bo-liste').innerHTML = bo.moments
+    .map((m, i) => `<li><span class="bo-image"${m.clip.miniature ? ` style="background-image:url('${m.clip.miniature}')"` : ''}></span><span><strong>${esc(m.titre)}</strong><small>${m.kills} kill${m.kills > 1 ? 's' : ''} · ${(m.fin - m.debut).toFixed(0)} s</small></span><button class="petit discret-btn" data-retirer="${i}" title="Retirer cette action" aria-label="Retirer ${esc(m.titre)}"${bo.enCours ? ' disabled' : ''}>✕</button></li>`)
+    .join('');
+  $('#bo-creer').disabled = bo.enCours || !bo.moments.length;
+  $('#bo-progression').hidden = !bo.enCours;
+}
+$('#btn-bestof').addEventListener('click', () => {
+  if (!bo.enCours) bo.retires = new Set();
+  $('#bestof').hidden = false;
+  afficherBestof();
+  $('#bo-creer').focus();
+});
+$('#bestof').addEventListener('click', (e) => {
+  const choix = e.target.closest('[data-choix] button'), retirer = e.target.closest('[data-retirer]');
+  if (choix) bo[choix.parentElement.dataset.choix] = choix.dataset.v;
+  else if (retirer) { const m = bo.moments[Number(retirer.dataset.retirer)]; bo.retires.add(m.chemin + m.debut); }
+  else return;
+  afficherBestof();
+});
+$('#bo-annuler').addEventListener('click', () => {
+  if (bo.enCours) invoke('clips_bestof_arreter').catch(() => {});
+  else $('#bestof').hidden = true;
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#bestof').hidden && !bo.enCours) $('#bestof').hidden = true; });
+$('#bo-creer').addEventListener('click', async () => {
+  const moments = bo.moments.map(({ chemin, debut, fin, titre }) => ({ chemin, debut, fin, titre }));
+  bo.enCours = true;
+  avancerBestof(0);
+  afficherBestof();
+  try {
+    const periode = { 7: 'semaine', 30: 'mois', favoris: 'favoris' }[bo.jours] || 'tout';
+    await invoke('clips_bestof', { moments, vertical: bo.format === 'vertical', nom: `Best of ${periode} · ${new Date().toLocaleDateString('fr-CH').replace(/\//g, '.')}${bo.format === 'vertical' ? ' · vertical' : ''}` });
+    $('#bestof').hidden = true;
+    await chargerClips();
+    const fait = clipsListe.filter((c) => c.jeu === 'Best of').sort((a, b) => b.date - a.date)[0];
+    toast('Ton best of est prêt, dans le dossier « Best of » de tes clips.', 6000);
+    if (fait && $('#page-clips').classList.contains('actif')) ouvrirEditeur(fait);
+  } catch (err) {
+    toast(String(err) === 'annulé' ? 'Best of annulé.' : String(err), 7000);
+  } finally {
+    bo.enCours = false;
+    afficherBestof();
+  }
+});
+function avancerBestof(f) {
+  $('#bo-progression i').style.width = `${(f * 100).toFixed(1)}%`;
+  $('#bo-progression span').textContent = `${Math.round(f * 100)} %`;
+}
+listen('clips_bestof', (e) => avancerBestof(e.payload.fraction));
 
 /* ---------- Réglages et mises à jour ---------- */
 

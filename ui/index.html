@@ -366,7 +366,7 @@
     <section id="page-clips" class="page">
       <header>
         <h1>Clips</h1>
-        <div class="actions-entete"><button id="btn-clips-dossier">Ouvrir le dossier</button>
+        <div class="actions-entete"><button id="btn-bestof" class="principal" hidden title="L'app choisit tes plus belles actions et monte la vidéo toute seule">Créer un best of</button><button id="btn-clips-dossier">Ouvrir le dossier</button>
           <button id="btn-clips-journal" class="discret-btn" title="Ce que l'app a fait pour tes clips auto (replays lus, clips faits ou ratés)">Journal</button></div>
       </header>
       <div id="clips-outils" class="clips-outils" hidden>
@@ -663,6 +663,20 @@
   <div id="toast" role="status" hidden></div>
   <div id="fenetre-jeu" class="fenetre" hidden>
     <div class="boite boite-jeu" role="dialog" aria-modal="true" aria-labelledby="fj-titre"></div>
+  </div>
+  <div id="bestof" class="fenetre" hidden>
+    <div class="boite bo-boite" role="dialog" aria-modal="true" aria-labelledby="bo-titre">
+      <h2 id="bo-titre">Best of automatique</h2>
+      <div class="bo-choix">
+        <div><small>Période</small><div class="choix-duree" data-choix="jours"><button data-v="7">7 jours</button><button data-v="30">30 jours</button><button data-v="0">Tout</button><button data-v="favoris">Favoris</button></div></div>
+        <div><small>Durée</small><div class="choix-duree" data-choix="duree"><button data-v="30">30 s</button><button data-v="60">1 min</button><button data-v="120">2 min</button></div></div>
+        <div><small>Format</small><div class="choix-duree" data-choix="format"><button data-v="paysage">Paysage</button><button data-v="vertical" title="Pour TikTok, Reels et Shorts">Vertical</button></div></div>
+      </div>
+      <p id="bo-resume" class="discret" aria-live="polite"></p>
+      <ol id="bo-liste" class="bo-liste"></ol>
+      <div class="bo-progression" id="bo-progression" hidden><i></i><span>0 %</span></div>
+      <div class="boutons"><button id="bo-annuler">Annuler</button><button id="bo-creer" class="principal">Créer la vidéo</button></div>
+    </div>
   </div>
   <div id="editeur" class="fenetre editeur" hidden>
     <div class="editeur-boite" role="dialog" aria-modal="true" aria-labelledby="editeur-titre">

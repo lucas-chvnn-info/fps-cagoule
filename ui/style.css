@@ -1745,3 +1745,15 @@ main { isolation: isolate; }
 .cr-fleche svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .cr-fleche:disabled { opacity: .25; }
 @media (prefers-reduced-motion: reduce) { .carrousel .cr-jeu { transition: none; } }
+
+/* ---------- Best of automatique ---------- */
+.fenetre .bo-boite { width: min(640px, 94vw); max-width: none; }
+.bo-choix { display: flex; flex-wrap: wrap; gap: 14px 26px; margin: 14px 0; } .bo-choix small { display: block; margin-bottom: 6px; color: var(--discret); }
+.fenetre .bo-liste { list-style: none; margin: 10px 0 0; padding: 0; max-height: 38vh; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.bo-liste li { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 6px; border-radius: 10px; background: var(--fond); }
+.bo-liste li:last-child { box-shadow: inset 0 0 0 1px rgba(111, 157, 255, .5); }
+.bo-image { height: 52px; border-radius: 7px; background: #2a2c31 center / cover; }
+.bo-liste strong, .bo-liste small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .bo-liste small { color: var(--discret); }
+.bo-progression { position: relative; height: 26px; margin: 14px 0; border-radius: 8px; overflow: hidden; background: var(--fond); } .bo-progression[hidden] { display: none; }
+.bo-progression i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--degrade); transition: width .3s; }
+.bo-progression span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; }

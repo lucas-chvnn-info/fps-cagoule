@@ -4,6 +4,7 @@
 mod amd;
 mod audio;
 mod benchmark;
+mod bestof;
 mod bibliotheques;
 mod bios;
 mod clips;
@@ -842,6 +843,22 @@ fn clips_exporter(app: AppHandle, chemin: String, morceaux: Vec<(f64, f64)>, rem
     Ok(sortie.to_string_lossy().into())
 }
 
+/// Best of des plus belles actions, choisies par l'interface d'après les repères des clips
+#[tauri::command(async)]
+fn clips_bestof(app: AppHandle, moments: Vec<bestof::Moment>, vertical: bool, nom: String) -> Res<String> {
+    let e = etat(&app);
+    let app2 = app.clone();
+    let sortie = clips::bestof(&e.stock, &moments, vertical, &nom, move |fraction| {
+        let _ = app2.emit("clips_bestof", ProgressionExport { fraction });
+    })?;
+    Ok(sortie.to_string_lossy().into())
+}
+
+#[tauri::command]
+fn clips_bestof_arreter() {
+    clips::ARRET_BESTOF.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
 #[derive(Serialize)]
 struct PistesClip {
     titres: Vec<String>,
@@ -1347,6 +1364,8 @@ fn main() {
             ubisoft_deconnecter,
             clips_dossier_regler,
             clips_exporter,
+            clips_bestof,
+            clips_bestof_arreter,
             clips_pistes,
             sante_pc,
             clips_partager,
