@@ -1,4 +1,6 @@
 import { evaluer } from './evaluer.js';
+import { creerVue3d, chargerPlan } from './vue3d.js';
+import { ouvrirRevoir, fermerRevoir } from './revoir3d.js';
 import { testerGpu, preparerStabilite, references, testerStabilite } from './benchmark-gpu.js';
 
 const { invoke } = window.__TAURI__.core;
@@ -3517,6 +3519,7 @@ async function chargerFicheR6(c) {
   const zone = $('#ed-fiche');
   zone.hidden = true;
   ed.fiche = null;
+  fermer3dClip();
   $('#ed-haut').classList.remove('avec-fiche');
   const f = await invoke('clips_fiche_r6', { chemin: c.chemin }).catch(() => null);
   if (ed.clip !== c || !f) return;
@@ -3525,7 +3528,71 @@ async function chargerFicheR6(c) {
   zone.innerHTML = ficheR6(f);
   zone.hidden = false;
   $('#ed-haut').classList.add('avec-fiche');
+  // La manche en 3D : rangée avec le clip, ou relue si son replay est encore là
+  const vue = await invoke('clips_vue_r6', { chemin: c.chemin }).catch(() => null);
+  if (ed.clip !== c || !vue) return;
+  // Seconde de jeu au début du clip ; pour les fiches d'avant la 3D, retrouvée avec un kill du clip
+  const k = (f.kills || []).find((x) => x.t != null && vue.morts.some((m) => m.victime === x.victime));
+  const debut = f.debut ?? (k ? vue.morts.find((m) => m.victime === k.victime).t - k.t : null);
+  if (debut == null) return;
+  ed.vue = { vue, debut };
+  $('#ed-3d-bouton').hidden = false;
+  if (localStorage.getItem('clip3d') === '1') ouvrir3dClip();
 }
+
+/* La manche en 3D à côté de la vidéo, au même moment */
+async function ouvrir3dClip() {
+  const { vue, debut } = ed.vue, c = ed.clip;
+  const plan = await chargerPlan(vue.map, vue);
+  if (ed.clip !== c || ed.v3) return;
+  const zone = $('#ed-3d');
+  zone.hidden = false;
+  $('#ed-fiche').hidden = true;
+  $('#ed-haut').classList.replace('avec-fiche', 'avec-3d');
+  try {
+    ed.v3 = creerVue3d(zone, { vue, plan, icone, debutA: debut + video.currentTime });
+  } catch (e) {
+    toast(String(e.message || e));
+    return fermer3dClip(true);
+  }
+  zone.insertAdjacentHTML('beforeend', '<div class="ed-3d-outils"><button class="petit" title="Voir toute la manche en grand">Agrandir</button></div>');
+  zone.querySelector('.ed-3d-outils button').addEventListener('click', () => {
+    video.pause();
+    ouvrirRevoir({ titre: `${vue.map || 'Rainbow Six'} · manche ${vue.manche}`, manches: [vue.manche], charger: async () => vue, debut: debut + video.currentTime, premiere: vue.manche, icone });
+  });
+  if (vue.moi) ed.v3.suivre(vue.moi);
+  $('#ed-3d-bouton').classList.add('actif');
+  $('#ed-3d-bouton').setAttribute('aria-pressed', 'true');
+  const suivre = () => {
+    if (!ed.v3) return;
+    if (ed.v3t !== video.currentTime) ed.v3.caler(debut + (ed.v3t = video.currentTime));
+    ed.v3boucle = requestAnimationFrame(suivre);
+  };
+  suivre();
+}
+function fermer3dClip(garderVue = false) {
+  cancelAnimationFrame(ed.v3boucle);
+  ed.v3?.detruire();
+  ed.v3 = ed.v3t = null;
+  $('#ed-3d').hidden = true;
+  $('#ed-3d').innerHTML = '';
+  $('#ed-3d-bouton').classList.remove('actif');
+  $('#ed-3d-bouton').setAttribute('aria-pressed', 'false');
+  $('#ed-haut').classList.remove('avec-3d');
+  if (garderVue) {
+    $('#ed-fiche').hidden = !ed.fiche;
+    $('#ed-haut').classList.toggle('avec-fiche', !!ed.fiche);
+  } else {
+    ed.vue = null;
+    $('#ed-3d-bouton').hidden = true;
+  }
+}
+$('#ed-3d-bouton').addEventListener('click', () => {
+  const ouvert = !!ed.v3;
+  try { localStorage.setItem('clip3d', ouvert ? '0' : '1'); } catch {}
+  if (ouvert) fermer3dClip(true);
+  else ouvrir3dClip();
+});
 
 const tempsCourt = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
@@ -3680,6 +3747,7 @@ $('#ed-sons').addEventListener('input', (e) => {
 function fermerEditeur() {
   if (pleinEcran) basculerPleinEcran();
   arreterSons();
+  fermer3dClip();
   video.pause();
   video.removeAttribute('src');
   video.load();
@@ -5013,9 +5081,12 @@ async function afficherProfilR6() {
       ${saisons.length < 2 ? '<p class="discret r6-note">L\'historique se remplit au fil des saisons : Ubisoft ne donne que la saison en cours, FPS Cagoule garde chaque saison vue.</p>' : ''}`;
   }
   afficherDuosR6(c.moi, demande);
-  // Historique local
+  // Historique local ; les parties dont le replay est encore sur le PC se revoient en 3D
   histo.hidden = !parties.length;
   if (!parties.length) return;
+  const replays = new Set(await invoke('r6_replays').catch(() => []));
+  if (demande !== r6.demande) return;
+  const bouton3d = (p) => (replays.has(p.partie) ? `<button class="petit r6-3d" data-revoir="${esc(p.partie)}" data-titre="${esc(`${p.map || 'Rainbow Six'} · ${datePartieR6(p.date_ms)}`)}" title="Revoir cette partie en 3D"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>3D</button>` : '<span></span>');
   const ligne = (p) => {
     const r = p.resultat;
     const date = `<span class="discret">${datePartieR6(p.date_ms)}</span>`;
@@ -5027,14 +5098,26 @@ async function afficherProfilR6() {
       const complet = r && !r.partiel;
       return `<div class="r6-partie ${issue}">${date}${carte}
         <b>${r ? `${r.nous} – ${r.eux}` : ''}</b><span>${complet ? `${r.kills} / ${r.morts} / ${r.assists}` : ''}</span>
-        <span>${complet ? r.degats + ' dégâts' : ''}</span><span class="r6-ops">${ops}</span></div>`;
+        <span>${complet ? r.degats + ' dégâts' : ''}</span><span class="r6-ops">${ops}</span>${bouton3d(p)}</div>`;
     }
     const lui = p.joueurs.find((j) => j.profil === c.profil.toLowerCase());
     const issue = !p.resultat ? '' : p.resultat.nous > p.resultat.eux ? 'gagnee' : p.resultat.nous < p.resultat.eux ? 'perdue' : '';
     return `<div class="r6-partie ${issue}">${date}${carte}<b>${lui?.avec ? 'Avec toi' : 'Contre toi'}</b>
-      <span>${p.resultat ? `${p.resultat.nous} – ${p.resultat.eux}` : ''}</span><span class="discret">sur ${esc(p.moi_pseudo)}</span><span></span></div>`;
+      <span>${p.resultat ? `${p.resultat.nous} – ${p.resultat.eux}` : ''}</span><span class="discret">sur ${esc(p.moi_pseudo)}</span><span></span>${bouton3d(p)}</div>`;
   };
   histo.innerHTML = `<h2>${c.moi ? 'Tes dernières parties' : 'Vos parties'}</h2>${parties.map(ligne).join('')}`;
+}
+
+$('#r6-historique').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-revoir]');
+  if (b) revoirPartie(b.dataset.revoir, b.dataset.titre, b);
+});
+
+/** Une partie entière en 3D, manche par manche */
+async function revoirPartie(partie, titre, bouton) {
+  const manches = await appel('r6_manches', { partie }, bouton);
+  if (!manches.length) return toast("Ce replay n'est plus sur ton PC.");
+  ouvrirRevoir({ titre, manches, premiere: manches[0], charger: (manche) => invoke('r6_vue', { partie, manche }), icone });
 }
 
 // Tes coéquipiers réguliers : avec qui tu gagnes le plus (tous tes comptes)

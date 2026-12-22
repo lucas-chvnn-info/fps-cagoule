@@ -579,6 +579,25 @@ fn r6_parties(app: AppHandle, profil: String) -> Vec<rencontres::PartieVue> {
     etat(&app).rencontres.lock().unwrap().parties_de(&profil, 30)
 }
 
+/// Parties dont les replays sont encore sur le PC (noms de leurs dossiers)
+#[tauri::command(async)]
+fn r6_replays(app: AppHandle) -> Vec<String> {
+    let dossiers = jeux::dossiers_replays_r6(&etat(&app));
+    let noms = dossiers.iter().filter_map(|d| std::fs::read_dir(d).ok()).flat_map(|l| l.flatten()).filter(|e| e.path().is_dir());
+    noms.map(|e| e.file_name().to_string_lossy().to_string()).filter(|n| n.starts_with("Match-")).collect()
+}
+
+/// Manches d'une partie dont le replay est encore sur le PC (à revoir en 3D)
+#[tauri::command(async)]
+fn r6_manches(app: AppHandle, partie: String) -> Vec<u32> {
+    replays_r6::manches_de(&jeux::dossiers_replays_r6(&etat(&app)), &partie).into_iter().map(|x| x.0).collect()
+}
+
+#[tauri::command(async)]
+fn r6_vue(app: AppHandle, partie: String, manche: u32) -> Res<degats_r6::Vue> {
+    jeux::vue_manche(&etat(&app), &partie, manche)
+}
+
 /// Sauvegarde des réglages : `id` = empreinte du code (64 hex), `donnees` = réglages chiffrés dans l'interface (base64)
 #[tauri::command(async)]
 fn sauvegarde_envoyer(app: AppHandle, id: String, donnees: String) -> Res<serde_json::Value> {
@@ -898,6 +917,20 @@ fn clips_ouvrir(app: AppHandle, chemin: Option<String>) -> Res<()> {
 #[tauri::command(async)]
 fn clips_fiche_r6(app: AppHandle, chemin: String) -> Option<serde_json::Value> {
     clips::fiche_r6(&etat(&app).stock, std::path::Path::new(&chemin))
+}
+
+/// La manche d'un clip en 3D : rangée avec lui, sinon relue dans son replay s'il est encore là
+#[tauri::command(async)]
+fn clips_vue_r6(app: AppHandle, chemin: String) -> Option<serde_json::Value> {
+    let e = etat(&app);
+    let clip = std::path::Path::new(&chemin);
+    if let Some(v) = clips::vue_r6(&e.stock, clip) {
+        return Some(v);
+    }
+    let f = clips::fiche_r6(&e.stock, clip)?;
+    let v = jeux::vue_manche(&e, f["bilan"]["partie"].as_str()?, f["manche"].as_u64()? as u32).ok()?;
+    clips::ecrire_vue_r6(&e.stock, clip, &v);
+    serde_json::to_value(v).ok()
 }
 
 /// Met ou enlève le cœur d'un clip
@@ -1240,6 +1273,10 @@ fn main() {
             clips_liste,
             clips_favori,
             clips_fiche_r6,
+            clips_vue_r6,
+            r6_manches,
+            r6_replays,
+            r6_vue,
             clips_locaux,
             clips_envoyer_locaux,
             clips_ouvrir,

@@ -139,6 +139,8 @@ pub const MAPS: &[(u64, &str)] = &[
     (419965653950, "Calypso Casino"),
     (441825219764, "Outback"),
     (423767322185, "Skyscraper"),
+    // Salles lues dans les replays (Commander's Office, 2F Dormitory, Games Room) et apparition Main Gate
+    (398899676157, "Fortress"),
 ];
 
 /// Versions du jeu (« code » de l'en-tête) à partir desquelles le format change
@@ -719,6 +721,27 @@ pub fn dossiers_replays(documents: &std::path::Path, exe_jeu: Option<&std::path:
 }
 
 /// Replays des manches (.rec) modifiés après `depuis`, avec leur date de modification
+/// Replays d'une partie encore sur le PC : (numéro de manche, fichier), dans l'ordre. `partie` = nom de son dossier.
+pub fn manches_de(dossiers: &[std::path::PathBuf], partie: &str) -> Vec<(u32, std::path::PathBuf)> {
+    // Un nom de dossier, jamais un chemin
+    if !partie.starts_with("Match-") || !partie.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_') {
+        return vec![];
+    }
+    let mut out: Vec<(u32, std::path::PathBuf)> = Vec::new();
+    for d in dossiers {
+        for f in std::fs::read_dir(d.join(partie)).into_iter().flatten().flatten() {
+            let chemin = f.path();
+            let nom = chemin.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+            let numero = nom.strip_suffix(".rec").and_then(|n| n.rsplit_once("-R")).and_then(|(_, n)| n.parse::<u32>().ok());
+            if let Some(n) = numero.filter(|n| !out.iter().any(|x| x.0 == *n)) {
+                out.push((n, chemin));
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
 pub fn manches_recentes(dossiers: &[std::path::PathBuf], depuis: std::time::SystemTime) -> Vec<(std::path::PathBuf, std::time::SystemTime)> {
     let mut liste = Vec::new();
     for d in dossiers {
@@ -879,5 +902,20 @@ $a = [IO.Compression.ZipFile]::OpenRead({z}); try {{ $e = $a.Entries[0]; $f = $e
         assert!(m.joueurs.iter().all(|j| j.operateur.is_some()), "{:?}", m.joueurs);
         assert!(m.kills.len() >= 8 && m.kills.iter().any(|k| k.headshot), "{:?}", m.kills);
         assert!(m.kills.iter().any(|k| k.tueur == "Nxtgen.WW" && k.victime == "IIIIIlIlI_IllIl" && k.headshot));
+    }
+
+    #[test]
+    fn manches_d_une_partie() {
+        let d = std::env::temp_dir().join(format!("fps-cagoule-manches-{}", std::process::id()));
+        let p = d.join("Match-2026-12-16_00-37-20-14364");
+        std::fs::create_dir_all(&p).unwrap();
+        for n in ["Match-2026-12-16_00-37-20-14364-R02.rec", "Match-2026-12-16_00-37-20-14364-R01.rec", "notes.txt"] {
+            std::fs::write(p.join(n), b"x").unwrap();
+        }
+        let l = manches_de(&[d.clone()], "Match-2026-12-16_00-37-20-14364");
+        assert_eq!(l.iter().map(|x| x.0).collect::<Vec<_>>(), vec![1, 2]);
+        assert!(manches_de(&[d.clone()], "../Match-2026-12-16_00-37-20-14364").is_empty());
+        assert!(manches_de(&[d.clone()], "Match-..\\autre").is_empty());
+        std::fs::remove_dir_all(&d).unwrap();
     }
 }

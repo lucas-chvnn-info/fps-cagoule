@@ -604,6 +604,30 @@ fn surveiller_clips(app: &AppHandle, etat: &Etat, pid: u32) {
     });
 }
 
+/// Dossiers « MatchReplay » de R6 sur ce PC, jeu lancé ou non
+pub fn dossiers_replays_r6(etat: &Etat) -> Vec<PathBuf> {
+    use windows_sys::Win32::UI::Shell::FOLDERID_Documents;
+    let connus = etat.session.lock().unwrap().as_ref().map(|s| s.dossiers_replays.clone()).unwrap_or_default();
+    if !connus.is_empty() {
+        return connus;
+    }
+    let Some(documents) = crate::jeux_config::dossier_connu(&FOLDERID_Documents) else { return vec![] };
+    let mut installs = crate::bibliotheques::dossiers_ubisoft();
+    installs.extend(crate::bibliotheques::dossiers_steam());
+    crate::replays_r6::dossiers_replays(&documents, None, &installs)
+}
+
+/// Une manche en 3D, relue dans son replay (environ une seconde)
+pub fn vue_manche(etat: &Etat, partie: &str, manche: u32) -> Result<crate::degats_r6::Vue, String> {
+    let l = crate::replays_r6::manches_de(&dossiers_replays_r6(etat), partie);
+    let (_, fichier) = l.into_iter().find(|x| x.0 == manche).ok_or("Ce replay n'est plus sur ton PC : R6 ne garde que tes dernières parties.")?;
+    let octets = std::fs::read(&fichier).map_err(|e| format!("Replay illisible ({e})"))?;
+    let (m, flux) = crate::replays_r6::lire_avec_flux(&octets)?;
+    drop(octets);
+    let bilan = crate::degats_r6::bilan(&flux, &m, &mut Default::default());
+    crate::degats_r6::vue(&flux, &m, bilan.as_ref()).ok_or_else(|| "Trajets illisibles dans ce replay.".into())
+}
+
 /// Fins de manche dans R6 : le replay (.rec) de chaque manche est lu pour la fenêtre des dégâts et les clips
 /// automatiques (2 kills ou plus du joueur donnent un clip « 3K · Ace · Clubhouse » qui part 15 s avant le premier kill)
 fn surveiller_replays(app: &AppHandle, etat: &Etat, pid: u32) {
@@ -750,12 +774,19 @@ fn surveiller_replays(app: &AppHandle, etat: &Etat, pid: u32) {
                     })
                     .clone()
             };
+            // La manche en 3D, rangée avec chaque clip (R6 efface ses replays au bout de quelques parties)
+            let ranger_vue = |clip: &std::path::Path| {
+                if let Some(v) = crate::degats_r6::vue(&flux, &manche, bilan().as_ref()) {
+                    crate::clips::ecrire_vue_r6(&etat.stock, clip, &v);
+                }
+            };
             // Repères des kills, KO et morts sur les clips faits à la touche pendant cette manche
             for (clip, fin, secondes) in manuels {
                 let reperes = reperes_manche(&manche, modifie, fin, secondes);
                 if !reperes.is_empty() {
                     crate::clips::ajouter_marqueurs(&etat.stock, &clip, &reperes);
                     crate::clips::ecrire_fiche_r6(&etat.stock, &clip, &fiche_r6(&manche, bilan().as_ref(), modifie, fin, secondes));
+                    ranger_vue(&clip);
                 }
             }
             let Some(titre) = crate::replays_r6::titre_clip(&manche) else { return };
@@ -772,6 +803,7 @@ fn surveiller_replays(app: &AppHandle, etat: &Etat, pid: u32) {
                     crate::clips::ajouter_marqueurs(&etat.stock, &chemin, &reperes_manche(&manche, modifie, fin, duree));
                     crate::clips::ecrire_fiche_r6(&etat.stock, &chemin, &fiche_r6(&manche, bilan().as_ref(), modifie, fin, duree));
                     signaler_clip(&app, &etat.stock, &chemin);
+                    ranger_vue(&chemin);
                     poster_auto(&app, &etat.stock, &chemin, &titre, kills);
                 }
                 Err(e) => {
@@ -944,6 +976,7 @@ fn fiche_r6(manche: &crate::replays_r6::Manche, bilan: Option<&crate::degats_r6:
     };
     serde_json::json!({
         "v": 1,
+        "debut": moment(0).map(|t| -t),
         "map": manche.map,
         "manche": manche.manche,
         "moi": manche.moi,

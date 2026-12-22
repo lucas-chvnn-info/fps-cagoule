@@ -1490,3 +1490,104 @@ nav button[data-page].actif:not(.principal):not(.discret-btn):hover:not(:disable
 nav button[data-page]:hover svg { animation: none; transform: none; filter: none; color: var(--accent-clair); opacity: 1; }
 nav button[data-page].actif:hover svg { filter: drop-shadow(0 0 6px rgba(111, 157, 255, .75)); }
 .btn-recherche:not(.principal):not(.discret-btn):hover:not(:disabled) { background: var(--fond); border-color: var(--bordure); color: var(--texte); box-shadow: none; }
+
+/* ---------- La manche en 3D ---------- */
+.v3-scene { position: relative; isolation: isolate; overflow: hidden; background: radial-gradient(ellipse at 50% 40%, #1d2230 0%, #131418 70%); }
+.v3-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+.v3-canvas:active { cursor: grabbing; }
+.v3-etiquettes { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.v3-etiquettes > * { position: absolute; left: 0; top: 0; will-change: transform; }
+.v3-etiquettes .v3-joueur { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0; border: 0; background: none; box-shadow: none; font: 600 11px/1.2 inherit; font-size: 11px; color: #fff; pointer-events: auto; cursor: pointer; transition: opacity .2s; }
+.v3-etiquettes .v3-joueur:hover:not(:disabled) { background: none; box-shadow: none; border: 0; }
+.v3-joueur .op { width: 26px; height: 26px; border-radius: 50%; background: #1b1c1f; border: 2px solid var(--accent-clair); object-fit: cover; }
+.v3-joueur.moi .op { border-color: #fff; }
+.v3-joueur.ennemi .op { border-color: var(--rouge); }
+.v3-joueur span:not(.op) { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px 6px; border-radius: 6px; background: rgba(15, 16, 19, .72); }
+.v3-joueur.loin span:not(.op) { display: none; }
+.v3-joueur.suivi .op { box-shadow: 0 0 0 3px rgba(255, 255, 255, .35); }
+.v3-joueur.suivi span:not(.op) { display: block; }
+.v3-joueur.mort .op { width: 20px; height: 20px; filter: grayscale(1); opacity: .55; }
+.v3-joueur.mort span:not(.op) { display: none; }
+.v3-joueur.perdu { opacity: .5; }
+.v3-gadget { padding: 2px 8px; border-radius: 7px; background: rgba(15, 16, 19, .85); border-left: 3px solid var(--accent-clair); font-size: 11px; font-weight: 600; white-space: nowrap; }
+.v3-gadget.moi { border-color: #fff; }
+.v3-gadget.ennemi { border-color: var(--rouge); }
+
+/* Revoir une manche : plein écran façon spectateur */
+.revoir { position: fixed; inset: 0; z-index: 90; background: #131418; opacity: 0; transition: opacity .2s; }
+.revoir.visible { opacity: 1; }
+.revoir .rv-scene { position: absolute; inset: 0; }
+.revoir button { font: inherit; color: inherit; cursor: pointer; }
+.rv-haut { position: absolute; inset: 0 0 auto; display: flex; align-items: flex-start; justify-content: space-between; padding: 16px 18px; pointer-events: none; }
+.rv-haut > * { pointer-events: auto; }
+.rv-titre { min-width: 220px; }
+.rv-titre strong { display: block; font-size: 17px; font-weight: 650; }
+.rv-manches { display: flex; gap: 4px; margin-top: 8px; }
+.revoir .rv-manches button { width: 28px; height: 28px; padding: 0; border-radius: 8px; border: 0; background: rgba(34, 35, 38, .85); color: var(--discret); font-size: 12px; font-weight: 600; box-shadow: none; }
+.revoir .rv-manches button:hover { background: #33353a; color: var(--texte); }
+.revoir .rv-manches button.actif { background: var(--accent); color: #fff; }
+.rv-chrono { position: absolute; left: 50%; transform: translateX(-50%); text-align: center; padding: 6px 20px 8px; border-radius: 12px; background: rgba(27, 28, 31, .82); }
+.rv-chrono b { display: block; font-size: 24px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.rv-chrono small { color: var(--discret); font-size: 11px; }
+.rv-chrono.pose b, .rv-chrono.pose small { color: var(--orange); }
+.revoir .rv-bouton { display: grid; place-items: center; width: 40px; height: 40px; flex: none; padding: 0; border: 0; border-radius: 11px; background: rgba(34, 35, 38, .88); box-shadow: none; font-weight: 600; font-size: 13px; }
+.revoir .rv-bouton:hover { background: #3a3c42; box-shadow: none; }
+.revoir svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.revoir .rv-lire { background: var(--accent); }
+.revoir .rv-lire:hover { background: var(--accent-survol); }
+.rv-equipe { position: absolute; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 5px; }
+.rv-nous { left: 18px; } .rv-eux { right: 18px; }
+.revoir .rv-joueur { display: flex; align-items: center; gap: 9px; width: 178px; padding: 6px 10px 6px 7px; border: 0; border-left: 3px solid var(--accent-clair); border-radius: 10px; background: rgba(27, 28, 31, .82); text-align: left; box-shadow: none; transition: opacity .25s, background .15s, translate .2s; }
+.revoir .rv-joueur.moi { border-color: #fff; }
+.revoir .rv-eux .rv-joueur { flex-direction: row-reverse; text-align: right; border-left: 0; border-right: 3px solid var(--rouge); padding: 6px 7px 6px 10px; }
+.revoir .rv-joueur:hover { background: #2c2e33; box-shadow: none; }
+.revoir .rv-joueur.suivi { background: #34363c; translate: 6px 0; }
+.revoir .rv-eux .rv-joueur.suivi { translate: -6px 0; }
+.rv-joueur .op { width: 30px; height: 30px; flex: none; border-radius: 8px; }
+.rv-joueur > span:not(.op) { flex: 1; min-width: 0; }
+.rv-joueur b, .rv-joueur small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.25; }
+.rv-joueur b { font-size: 12.5px; font-weight: 600; } .rv-joueur small { font-size: 11px; color: var(--discret); }
+.rv-joueur.mort { opacity: .4; } .rv-joueur.mort .op { filter: grayscale(1); }
+.rv-kills { display: flex; flex-wrap: wrap; gap: 3px; max-width: 21px; }
+.rv-kills i { width: 5px; height: 5px; border-radius: 50%; background: var(--texte); }
+.rv-feed { position: absolute; right: 72px; top: 18px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-size: 12px; font-weight: 600; }
+.rv-feed div { display: flex; align-items: center; gap: 7px; padding: 4px 10px; border-radius: 8px; background: rgba(15, 16, 19, .78); animation: rv-arrive .25s ease-out; }
+.rv-feed svg { width: 14px; height: 14px; }
+.rv-feed .moi { color: #fff; } .rv-feed .allie { color: var(--accent-clair); } .rv-feed .ennemi { color: var(--rouge); }
+@keyframes rv-arrive { from { opacity: 0; translate: 14px 0; } }
+.rv-etages { position: absolute; right: 18px; bottom: 84px; display: flex; flex-direction: column; gap: 4px; }
+.revoir .rv-etages button { display: grid; place-items: center; width: 40px; height: 34px; padding: 0; border: 0; border-radius: 9px; background: rgba(34, 35, 38, .88); color: var(--discret); font-weight: 600; box-shadow: none; }
+.revoir .rv-etages button:hover { background: #3a3c42; color: var(--texte); }
+.revoir .rv-etages button.actif { background: var(--accent); color: #fff; }
+.rv-bas { position: absolute; inset: auto 18px 18px; display: flex; align-items: center; gap: 8px; padding: 9px 16px 9px 9px; border-radius: 15px; background: rgba(27, 28, 31, .88); }
+.rv-temps { position: relative; flex: 1; height: 36px; margin-left: 10px; }
+.rv-temps::before, .rv-prepa, .rv-passe { content: ''; position: absolute; left: 0; top: 22px; height: 5px; border-radius: 3px; }
+.rv-temps::before { right: 0; background: #3a3c42; }
+.rv-prepa { background: #54575f; }
+.rv-passe { background: var(--accent-clair); }
+.rv-temps input { position: absolute; inset: 14px -7px auto; width: calc(100% + 14px); height: 21px; margin: 0; background: none; appearance: none; cursor: pointer; }
+.rv-temps input::-webkit-slider-runnable-track { background: none; }
+.rv-temps input::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 5px rgba(0, 0, 0, .5); }
+.rv-reperes button { position: absolute; top: 1px; width: 11px; height: 11px; padding: 0; translate: -50% 0; border: 0; border-radius: 50% 50% 50% 0; rotate: -45deg; background: var(--rouge); box-shadow: none; }
+.rv-reperes button::after { content: ''; position: absolute; inset: -5px; }
+.rv-reperes button.allie { background: var(--accent-clair); } .rv-reperes button.moi { background: #fff; }
+.rv-reperes button:hover { scale: 1.35; }
+.rv-reperes .pose { position: absolute; top: 17px; width: 3px; height: 15px; translate: -50% 0; border-radius: 2px; background: var(--orange); }
+.rv-attente { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #131418; }
+.rv-attente p { margin: 0; color: var(--discret); max-width: 380px; text-align: center; }
+.rv-roue { width: 34px; height: 34px; border-radius: 50%; border: 3px solid #33353a; border-top-color: var(--accent-clair); animation: rv-tourne .8s linear infinite; }
+.rv-attente.erreur .rv-roue { display: none; }
+@keyframes rv-tourne { to { rotate: 1turn; } }
+.revoir .rv-haut { z-index: 2; } .revoir .rv-attente { z-index: 1; }
+@media (max-width: 900px) { .revoir .rv-joueur { width: 46px; padding: 5px !important; } .rv-joueur > span:not(.op), .rv-kills { display: none; } }
+
+/* La 3D à côté de la vidéo du clip */
+.ed-haut.avec-3d { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+.editeur-boite:has(.ed-haut.avec-3d) { width: min(1640px, 97vw); }
+.ed-3d { min-height: 320px; border-radius: 10px; }
+.ed-3d-outils { position: absolute; right: 10px; top: 10px; z-index: 1; display: flex; gap: 6px; }
+#ed-3d-bouton.actif { background: var(--accent); border-color: transparent; color: #fff; }
+.r6-partie { grid-template-columns: 130px 1fr 90px 110px 110px 96px 62px; }
+.r6-3d { display: inline-flex; align-items: center; gap: 5px; }
+.r6-3d svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+@media (max-width: 1000px) { .ed-haut.avec-3d { grid-template-columns: minmax(0, 1fr); } .ed-3d { height: 34vh; } }

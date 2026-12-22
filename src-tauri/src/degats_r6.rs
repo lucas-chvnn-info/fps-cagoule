@@ -187,6 +187,9 @@ pub struct GadgetVu {
     pub nom: &'static str,
     /// Joueur qui joue cet opérateur dans la manche
     pub joueur: Option<String>,
+    /// Où il finit : posé, ou là où il s'est arrêté (décimètres)
+    #[serde(skip)]
+    pub fin: [i32; 3],
 }
 
 const CREATION: &[u8] = &[0x61, 0x73, 0x85, 0xFE];
@@ -246,6 +249,7 @@ fn gadgets(f: &Flux, tr: &HashMap<u32, Trace>, m: &crate::replays_r6::Manche, co
     let b = f.b;
     let Some(&(_, fin0)) = f.sections.first() else { return vec![] };
     let premiere = |o: u32| tr.get(&o)?.points.iter().find(|p| p.x.abs() + p.y.abs() + p.z.abs() > 0.05);
+    let derniere = |o: u32| tr.get(&o).and_then(|t| t.points.iter().rev().find(|p| p.x.abs() + p.y.abs() + p.z.abs() > 0.05)).map_or([0; 3], |p| [dm(p.x), dm(p.y), dm(p.z)]);
     let mut vus = HashSet::new();
     let mut out: Vec<GadgetVu> = Vec::new();
     let mut inconnus: Vec<(Creation, &Point)> = Vec::new();
@@ -258,7 +262,7 @@ fn gadgets(f: &Flux, tr: &HashMap<u32, Trace>, m: &crate::replays_r6::Manche, co
             Some((_, DRONE)) => {}
             Some((op, nom)) => {
                 if let Some(j) = m.joueurs.iter().find(|j| j.operateur.as_deref() == Some(op)) {
-                    out.push(GadgetVu { tick: p.tick, operateur: op.to_string(), nom, joueur: Some(j.pseudo.clone()) });
+                    out.push(GadgetVu { tick: p.tick, operateur: op.to_string(), nom, joueur: Some(j.pseudo.clone()), fin: derniere(c.objet) });
                 }
             }
             None if c.entiere => inconnus.push((c, p)),
@@ -290,7 +294,7 @@ fn gadgets(f: &Flux, tr: &HashMap<u32, Trace>, m: &crate::replays_r6::Manche, co
             if dist > 2.0 || (nom == GRENADE && defenseur) {
                 continue;
             }
-            out.push(GadgetVu { tick: a.tick, operateur, nom, joueur: Some(joueur.clone()) });
+            out.push(GadgetVu { tick: a.tick, operateur, nom, joueur: Some(joueur.clone()), fin: derniere(c.objet) });
         }
     }
     // Une salve (les 6 billes de Hibana) ne compte qu'une fois
@@ -597,15 +601,10 @@ fn etat(points: &[Point], t: u32) -> Option<Point> {
     Some(e)
 }
 
-/// Bilan des dégâts d'une manche, d'après le flux décompressé du replay et la manche déjà lue
-/// `historique` : coups non finaux des manches précédentes par « pseudo|opérateur » (complété ici), pour trouver
-/// le dégât de base de chaque tireur
-pub fn bilan(donnees: &[u8], m: &crate::replays_r6::Manche, historique: &mut HashMap<String, Vec<u32>>) -> Option<Bilan> {
-    let f = Flux::ouvrir(donnees)?;
+/// Joueurs dans l'ordre de l'instantané, avec la position de leur nom et l'objet de leur corps
+fn lire_acteurs(f: &Flux, tr: &HashMap<u32, Trace>) -> (Vec<(usize, String)>, Vec<Acteur>) {
     let b = f.b;
-    let tr = traces(&f);
-    let s0 = *f.sections.first()?;
-
+    let s0 = f.sections.first().copied().unwrap_or_default();
     // Joueurs dans l'ordre de l'instantané (bloc « nom ») : identifiant 64 bits
     let mut noms: Vec<(usize, String)> = Vec::new();
     let mut p = trouver(b, NOM, 0, f.debut);
@@ -631,9 +630,6 @@ pub fn bilan(donnees: &[u8], m: &crate::replays_r6::Manche, historique: &mut Has
         let lien = trouver(b, LIEN, *i, fin).and_then(|q| b.get(q + 6)).copied().unwrap_or(0);
         acteurs.push(Acteur { pseudo: nom.clone(), equipe, pid, corps: None, pv_obj: None, pv_depart: None, lien });
     }
-    if acteurs.len() < 2 {
-        return None;
-    }
 
     // Corps : l'objet mobile dont un paquet porte l'identifiant du joueur et dépasse 800 octets
     let blocs0: Vec<Bloc> = f.blocs.iter().copied().filter(|k| k.section == 0).collect();
@@ -654,6 +650,20 @@ pub fn bilan(donnees: &[u8], m: &crate::replays_r6::Manche, historique: &mut Has
             }
             p = trouver(b, &cle, i + 1, s0.1);
         }
+    }
+    (noms, acteurs)
+}
+
+/// Bilan des dégâts d'une manche, d'après le flux décompressé du replay et la manche déjà lue
+/// `historique` : coups non finaux des manches précédentes par « pseudo|opérateur » (complété ici), pour trouver
+/// le dégât de base de chaque tireur
+pub fn bilan(donnees: &[u8], m: &crate::replays_r6::Manche, historique: &mut HashMap<String, Vec<u32>>) -> Option<Bilan> {
+    let f = Flux::ouvrir(donnees)?;
+    let b = f.b;
+    let tr = traces(&f);
+    let (noms, mut acteurs) = lire_acteurs(&f, &tr);
+    if acteurs.len() < 2 {
+        return None;
     }
 
     // PV : l'objet mis à jour juste avant le bloc du joueur dans l'instantané, puis ses changements datés
@@ -867,6 +877,141 @@ pub fn bilan(donnees: &[u8], m: &crate::replays_r6::Manche, historique: &mut Has
     let corps: HashMap<String, u32> = acteurs.iter().filter_map(|a| Some((a.pseudo.clone(), a.corps?))).collect();
     let gadgets = gadgets(&f, &tr, m, &corps);
     Some(Bilan { partie: String::new(), map: m.map.clone(), manche: m.manche, moi: m.moi.clone(), nous, eux, gagnee, attaque, joueurs, coups, feed, horloge, gadgets })
+}
+
+/// Mètres → décimètres
+fn dm(v: f32) -> i32 {
+    (v * 10.0).round() as i32
+}
+
+/// Trajet d'un joueur pour la vue du dessus : 5 nombres par point (dixièmes de seconde de jeu écoulés, x, y, z en
+/// décimètres, regard en degrés, -1 si inconnu)
+#[derive(Serialize, Clone, Debug)]
+pub struct Trajet {
+    pub pseudo: String,
+    pub operateur: Option<String>,
+    pub equipe: u8,
+    pub p: Vec<i32>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+pub struct GadgetPlace {
+    pub t: f64,
+    pub nom: &'static str,
+    pub operateur: String,
+    pub joueur: Option<String>,
+    pub fin: [i32; 3],
+}
+
+#[derive(Serialize, Clone, Debug)]
+pub struct MortPlace {
+    pub t: f64,
+    pub tueur: String,
+    pub victime: String,
+    pub headshot: bool,
+}
+
+/// Une perte de PV, placée sur le temps de jeu
+#[derive(Serialize, Clone, Debug)]
+pub struct CoupPlace {
+    pub t: f64,
+    pub tireur: String,
+    pub victime: String,
+    pub degats: u32,
+}
+
+/// La manche vue du dessus : trajets des joueurs, gadgets et morts, sur le temps de jeu écoulé (préparation comprise)
+#[derive(Serialize, Clone, Debug)]
+pub struct Vue {
+    pub v: u8,
+    pub map: Option<String>,
+    pub manche: u32,
+    pub moi: Option<String>,
+    pub duree: u32,
+    pub gagnee: Option<bool>,
+    /// Sauts du chrono (début, action, désamorceur posé) : (secondes écoulées, valeur du chrono)
+    pub chrono: Vec<(u32, u32)>,
+    pub joueurs: Vec<Trajet>,
+    pub gadgets: Vec<GadgetPlace>,
+    pub morts: Vec<MortPlace>,
+    pub coups: Vec<CoupPlace>,
+}
+
+/// Valeurs du chrono à chaque saut : au début, au passage à l'action, à la pose du désamorceur
+fn sauts_chrono(b: &[u8]) -> Vec<(u32, u32)> {
+    let (mut out, mut ecoule, mut precedent) = (Vec::new(), 0u32, None::<u32>);
+    let mut p = trouver(b, CHRONO, 0, b.len());
+    while let Some(i) = p {
+        p = trouver(b, CHRONO, i + CHRONO.len(), b.len());
+        let Some(t) = u32_a(b, i + CHRONO.len() + 1).filter(|t| *t < 1000) else { continue };
+        match precedent {
+            Some(prec) if t < prec && prec - t <= 2 => ecoule += prec - t,
+            Some(prec) if t == prec => {}
+            // La remise à 0 de fin de manche n'est pas un saut utile
+            _ if t > 0 => out.push((ecoule, t)),
+            _ => {}
+        }
+        precedent = Some(t);
+    }
+    out
+}
+
+/// Un point tous les quarts de seconde au plus, et un toutes les 1,5 s pour un joueur immobile : au-delà, le replay ne
+/// savait plus où il était (joueur loin, non transmis au client)
+const PAS_VUE: i32 = 25;
+const RAPPEL_VUE: i32 = 150;
+
+pub fn vue(donnees: &[u8], m: &crate::replays_r6::Manche, bilan: Option<&Bilan>) -> Option<Vue> {
+    let f = Flux::ouvrir(donnees)?;
+    let tr = traces(&f);
+    let (_, acteurs) = lire_acteurs(&f, &tr);
+    let h = horloge(&f);
+    if acteurs.len() < 2 || h.is_empty() {
+        return None;
+    }
+    let joueurs = acteurs
+        .iter()
+        .map(|a| {
+            let mut p: Vec<i32> = Vec::new();
+            // Dernier point gardé : (centièmes, x, y, z, regard)
+            let mut avant: Option<(i32, i32, i32, i32, i32)> = None;
+            let mort = m.kills.iter().find(|k| k.victime == a.pseudo).map(|k| k.ecoule as i32 * 100 + 100);
+            let points = a.corps.and_then(|o| tr.get(&o)).map(|t| t.points.as_slice()).unwrap_or(&[]);
+            for q in points {
+                let Some(t) = ecoule_a(&h, q.tick).map(|t| (t * 100.0) as i32) else { continue };
+                if mort.is_some_and(|m| t > m) {
+                    break;
+                }
+                let regard = if q.cap.is_nan() { avant.map_or(-1, |v| v.4) } else { (q.cap + 90.0).rem_euclid(360.0) as i32 };
+                let n = (t, dm(q.x), dm(q.y), dm(q.z), regard);
+                let garder = match avant {
+                    None => true,
+                    Some(v) if t - v.0 < PAS_VUE => false,
+                    Some(v) => {
+                        let bouge = (n.1 - v.1).abs() + (n.2 - v.2).abs() + (n.3 - v.3).abs() > 1;
+                        let tourne = ((n.4 - v.4 + 540).rem_euclid(360) - 180).abs() > 8;
+                        bouge || tourne || t - v.0 >= RAPPEL_VUE
+                    }
+                };
+                if garder {
+                    p.extend([n.0 / 10, n.1, n.2, n.3, n.4]);
+                    avant = Some(n);
+                }
+            }
+            Trajet { pseudo: a.pseudo.clone(), operateur: m.joueurs.iter().find(|j| j.pseudo == a.pseudo).and_then(|j| j.operateur.clone()), equipe: a.equipe, p }
+        })
+        .collect();
+    let corps: HashMap<String, u32> = acteurs.iter().filter_map(|a| Some((a.pseudo.clone(), a.corps?))).collect();
+    let arrondi = |t: f64| (t * 10.0).round() / 10.0;
+    let gadgets = gadgets(&f, &tr, m, &corps)
+        .into_iter()
+        .filter_map(|g| Some(GadgetPlace { t: arrondi(ecoule_a(&h, g.tick)?), nom: g.nom, operateur: g.operateur, joueur: g.joueur, fin: g.fin }))
+        .collect();
+    let morts = m.kills.iter().map(|k| MortPlace { t: k.ecoule as f64, tueur: k.tueur.clone(), victime: k.victime.clone(), headshot: k.headshot }).collect();
+    let coups = bilan
+        .map(|x| x.coups.iter().filter_map(|c| Some(CoupPlace { t: (ecoule_a(&h, c.tick)? * 100.0).round() / 100.0, tireur: c.tireur.clone()?, victime: c.victime.clone(), degats: c.degats })).collect())
+        .unwrap_or_default();
+    Some(Vue { v: 1, map: m.map.clone(), manche: m.manche, moi: m.moi.clone(), duree: m.ecoule_fin, gagnee: bilan.and_then(|x| x.gagnee), chrono: sauts_chrono(f.b), joueurs, gadgets, morts, coups })
 }
 
 #[cfg(test)]
