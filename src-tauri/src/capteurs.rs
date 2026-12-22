@@ -52,6 +52,33 @@ pub fn hwinfo(b: &[u8], maintenant: i64) -> Option<f64> {
     meilleur.map(|m| m.1)
 }
 
+/// Ventilateurs du boîtier et du processeur qui tournent d'après HWiNFO (sans la carte graphique), et présence d'une pompe
+pub fn hwinfo_ventilos(b: &[u8], maintenant: i64) -> Option<(usize, bool)> {
+    if !matches!(b.get(..4)?, b"HWiS" | b"SiWH") || (maintenant - i64::from_le_bytes(b.get(12..20)?.try_into().ok()?)).abs() > 60 {
+        return None;
+    }
+    let (debut, taille, nombre) = (u32_a(b, 32)? as usize, u32_a(b, 36)? as usize, u32_a(b, 40)? as usize);
+    if taille < 292 || nombre > 20_000 {
+        return None;
+    }
+    let (mut noms, mut pompe) = (std::collections::BTreeSet::new(), false);
+    for i in 0..nombre {
+        let Some(e) = debut.checked_add(i * taille).and_then(|d| b.get(d..d + 292)) else { break };
+        // Type 3 : tours par minute
+        let v = f64::from_le_bytes(e[284..292].try_into().unwrap());
+        if u32_a(e, 0) != Some(3) || !(150.0..=9000.0).contains(&v) {
+            continue;
+        }
+        let nom = texte(&e[12..140]).to_lowercase();
+        if nom.contains("pump") || nom.contains("aio") {
+            pompe = true;
+        } else if !nom.contains("gpu") {
+            noms.insert(nom);
+        }
+    }
+    (pompe || !noms.is_empty()).then_some((noms.len(), pompe))
+}
+
 /// Core Temp (« CoreTempMappingObjectEx ») : le cœur le plus chaud, et les watts du processeur s'ils sont donnés
 pub fn core_temp(b: &[u8]) -> Option<(f64, Option<f64>)> {
     let coeurs = (u32_a(b, 1536)? as usize) * (u32_a(b, 1540)?.clamp(1, 8) as usize);
@@ -103,6 +130,14 @@ mod tests {
         assert_eq!(hwinfo(&faux_hwinfo(&[(1, "CPU Package", "F", 158.0)], 1000), 1000).map(f64::round), Some(70.0));
     }
 
+    #[test]
+    fn ventilateurs_et_pompe() {
+        let b = faux_hwinfo(&[(3, "CPU Fan", "RPM", 900.0), (3, "System 1", "RPM", 700.0), (3, "System 2", "RPM", 0.0), (3, "AIO Pump", "RPM", 2800.0), (3, "GPU Fan1", "RPM", 1200.0), (1, "CPU", "°C", 50.0)], 1000);
+        assert_eq!(hwinfo_ventilos(&b, 1010), Some((2, true)));
+        assert_eq!(hwinfo_ventilos(&b, 2000), None);
+        assert_eq!(hwinfo_ventilos(&faux_hwinfo(&[(1, "CPU", "°C", 50.0)], 1000), 1000), None);
+        assert_eq!(hwinfo_ventilos(b"rien", 0), None);
+    }
     #[test]
     fn core_temp_coeur_le_plus_chaud() {
         let mut b = vec![0u8; 4740];

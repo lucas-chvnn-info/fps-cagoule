@@ -62,7 +62,11 @@ fn etat(app: &AppHandle) -> Arc<Etat> {
 
 #[tauri::command(async)]
 fn analyser() -> Res<serde_json::Value> {
-    ps::json(include_str!("analyse.ps1"))
+    let mut a = ps::json(include_str!("analyse.ps1"))?;
+    if let (Some(o), Some((nombre, pompe))) = (a.as_object_mut(), mesures::ventilos()) {
+        o.insert("ventilos".into(), serde_json::json!({ "nombre": nombre, "pompe": pompe }));
+    }
+    Ok(a)
 }
 
 #[derive(Serialize)]
@@ -1512,6 +1516,9 @@ mod tests_windows {
             assert!(info.get(cle).is_some(), "clé {cle} absente");
         }
         assert!(info["gpus"].is_array() && info["ram"].is_array());
+        // Une erreur dans la recherche des watercoolings donnerait [null]
+        let refroid = info["refroidissement"].as_array().expect("refroidissement");
+        assert!(refroid.iter().all(|u| u["id"].as_str().is_some_and(|i| i.len() == 9)), "refroidissement : {refroid:?}");
         // Relu par scripts/verifier-analyse.mjs avec l'évaluation de l'interface
         std::fs::write(concat!(env!("CARGO_MANIFEST_DIR"), "/target/analyse.json"), info.to_string()).unwrap();
     }

@@ -47,7 +47,7 @@ function pales(n = 9) {
   return new Float32Array(o);
 }
 /** Cadre carré d'un ventilateur de rayon 1, avec son anneau lumineux */
-function cadre() {
+function cadre(NOIR) {
   const o = [];
   anneau(o, 0.95, 1.02, -0.18, 0.18, NOIR);
   anneau(o, 0.93, 0.965, 0.1, 0.2, LUM, 1);
@@ -56,30 +56,54 @@ function cadre() {
   return new Float32Array(o);
 }
 
+/** Tuyau rond le long d'une courbe de Bézier */
+function tuyau(o, a, b, c, d, r, coul, N = 18, C = 8) {
+  const P = (t) => { const u = 1 - t; return [0, 1, 2].map((k) => u * u * u * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t * t * t * d[k]); };
+  const anneaux = [];
+  for (let i = 0; i <= N; i++) {
+    const p = P(i / N), q = P(Math.min(1, i / N + 0.01)), z = P(Math.max(0, i / N - 0.01)), t = norme([q[0] - z[0], q[1] - z[1], q[2] - z[2]]);
+    const g = Math.abs(t[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], x = norme([t[1] * g[2] - t[2] * g[1], t[2] * g[0] - t[0] * g[2], t[0] * g[1] - t[1] * g[0]]), y = [t[1] * x[2] - t[2] * x[1], t[2] * x[0] - t[0] * x[2], t[0] * x[1] - t[1] * x[0]];
+    anneaux.push(Array.from({ length: C + 1 }, (_, k) => { const w = (k / C) * 2 * Math.PI, n = [0, 1, 2].map((m) => x[m] * Math.cos(w) + y[m] * Math.sin(w)); return [p.map((v, m) => v + n[m] * r), n]; }));
+  }
+  for (let i = 0; i < N; i++) for (let k = 0; k < C; k++) for (const [u, v] of [[i, k], [i + 1, k], [i + 1, k + 1], [i, k], [i + 1, k + 1], [i, k + 1]]) o.push(...anneaux[u][v][0], ...anneaux[u][v][1], ...coul, 0);
+}
+/** Déplace des sommets déjà construits (position et normale) */
+function poser(o, m, src) {
+  for (let i = 0; i < src.length; i += 10) {
+    const p = appliquer(m, [src[i], src[i + 1], src[i + 2]]), z = appliquer(m, [0, 0, 0]), n = appliquer(m, [src[i + 3], src[i + 4], src[i + 5]]);
+    o.push(...p, n[0] - z[0], n[1] - z[1], n[2] - z[2], ...src.slice(i + 6, i + 10));
+  }
+}
+
 /* ---------- Composants (cm : x arrière → façade, y vitre → fond, z bas → haut) ---------- */
-function pieces({ barrettes, nvme, sata, gpu }) {
-  const g = {};
+function pieces({ barrettes, nvme, sata, gpu, config }) {
+  const g = {}, c3 = { froid: 'air', radiateur: 240, place: 'dessus', avant: 3, dessus: 0, arriere: 1, boitier: 'noir', ...config };
+  const COQUE = c3.boitier === 'blanc' ? [0.33, 0.337, 0.355] : NOIR, COQUE2 = c3.boitier === 'blanc' ? [0.28, 0.287, 0.305] : GRIS, CAPOT = c3.boitier === 'blanc' ? [0.3, 0.307, 0.325] : [0.1, 0.106, 0.12];
+  const aio = c3.froid === 'aio', devant = aio && c3.place === 'avant';
   const groupe = (id, ecart, ancre, faire, options = {}) => { const o = []; faire(o); g[id] = { id, ecart, ancre, mesh: new Float32Array(o), ventilos: [], ...options }; return g[id]; };
 
   groupe('boitier', [0, 0, 0], null, (o) => {
-    for (const x of [-23, 22.4]) for (const y of [-11, 10.4]) boite(o, [x, x + 0.6, y, y + 0.6, 0.6, 47], NOIR);
-    for (const z of [0.6, 46.6]) { for (const y of [-11, 10.4]) boite(o, [-23, 23, y, y + 0.6, z, z + 0.6], NOIR); for (const x of [-23, 22.4]) boite(o, [x, x + 0.6, -11, 11, z, z + 0.6], NOIR); }
-    boite(o, [-22.6, 22.6, 10.5, 10.9, 1, 46.8], NOIR);
-    boite(o, [-22.6, 22.6, -10.6, 10.6, 0.8, 1.1], NOIR);
-    boite(o, [-22.9, -22.6, -10.6, 10.6, 26, 46.8], NOIR);
-    for (const x of [-19, 16]) for (const y of [-9, 6]) boite(o, [x, x + 3, y, y + 3, 0, 0.6], GRIS);
-    for (let i = 0; i < 7; i++) boite(o, [-22.9, -22.6, -9, 5, 12 + i * 2, 13.2 + i * 2], GRIS);
+    for (const x of [-23, 22.4]) for (const y of [-11, 10.4]) boite(o, [x, x + 0.6, y, y + 0.6, 0.6, 47], COQUE);
+    for (const z of [0.6, 46.6]) { for (const y of [-11, 10.4]) boite(o, [-23, 23, y, y + 0.6, z, z + 0.6], COQUE); for (const x of [-23, 22.4]) boite(o, [x, x + 0.6, -11, 11, z, z + 0.6], COQUE); }
+    boite(o, [-22.6, 22.6, 10.5, 10.9, 1, 46.8], COQUE);
+    boite(o, [-22.6, 22.6, -10.6, 10.6, 0.8, 1.1], COQUE);
+    boite(o, [-22.9, -22.6, -10.6, 10.6, 26, 46.8], COQUE);
+    for (const x of [-19, 16]) for (const y of [-9, 6]) boite(o, [x, x + 3, y, y + 3, 0, 0.6], COQUE2);
+    for (let i = 0; i < 7; i++) boite(o, [-22.9, -22.6, -9, 5, 12 + i * 2, 13.2 + i * 2], COQUE2);
   });
+  // Ventilateurs : façade, dessus et arrière, autant que tu en as
+  const facade = { 0: [], 1: [26.5], 2: [20, 33], 3: [13.5, 26.5, 39.5] }, haut = { 0: [], 1: [-12], 2: [-12, 1], 3: [-13, -1, 11] };
   groupe('ventilateurs', [9, 0, 0], null, () => {}).ventilos.push(
-    ...[13.5, 26.5, 39.5].map((z) => ({ m: mul(deplacer(20.4, 0, z), mul(tournerY(Math.PI / 2), agrandir(5.8))), v: 1 })),
-    { m: mul(deplacer(-20.9, -1, 38), mul(tournerY(Math.PI / 2), agrandir(5.4))), v: 0.8, arriere: true }
+    ...facade[c3.avant].map((z) => ({ m: mul(deplacer(20.4, 0, z), mul(tournerY(Math.PI / 2), agrandir(5.8))), v: 1 })),
+    ...haut[c3.dessus].map((x) => ({ m: mul(deplacer(x, -4.2, 45), agrandir(5.5)), v: 1, ecart: [0, 0, 9] })),
+    ...(c3.arriere ? [{ m: mul(deplacer(-20.9, -1, 38), mul(tournerY(Math.PI / 2), agrandir(5.4))), v: 0.8, ecart: [-9, 0, 0] }] : [])
   );
   groupe('alim', [-3, -6, -9], null, (o) => {
     boite(o, [-21.5, -5.5, -8, 7, 1.6, 10], NOIR);
     boite(o, [-21.6, -21.4, -5, 4, 3, 8.6], GRIS);
     for (let i = 0; i < 9; i++) boite(o, [-5.5, -5.1, -6 + i * 1.3, -5.2 + i * 1.3, 3, 8], GRIS);
   });
-  groupe('capot', [0, 0, -9], null, (o) => { boite(o, [-22.4, 22.4, -10.4, -10.1, 1.1, 11], [0.1, 0.106, 0.12]); boite(o, [-22.4, 22.4, -10.4, 10.4, 11, 11.3], [0.1, 0.106, 0.12]); boite(o, [-12, 12, -10.46, -10.4, 5.8, 6.1], LUM, 1); });
+  groupe('capot', [0, 0, -9], null, (o) => { boite(o, [-22.4, 22.4, -10.4, -10.1, 1.1, 11], CAPOT); boite(o, [-22.4, 22.4, -10.4, 10.4, 11, 11.3], CAPOT); boite(o, [-12, 12, -10.46, -10.4, 5.8, 6.1], LUM, 1); });
   groupe('carte-mere', [0, 9, 0], [-19, 5, 44.5], (o) => {
     boite(o, [-21, 4.6, 6, 6.35, 13, 44.4], PCB);
     boite(o, [-21, -17, 1.6, 6, 29, 43.6], GRIS); boite(o, [-20.4, -17.6, 1.5, 1.6, 30, 43], LUM, 1);
@@ -92,13 +116,42 @@ function pieces({ barrettes, nvme, sata, gpu }) {
     boite(o, [3.4, 4.4, 4.9, 6, 28, 33.6], NOIR);
     for (let i = 0; i < 5; i++) boite(o, [-15 + i * 3, -13.2 + i * 3, 5.7, 6, 24.4, 25.2], NOIR);
   });
-  const cpu = groupe('cpu', [-3, -9, 5], [-9.4, -8, 41.6], (o) => {
-    for (let i = 0; i < 19; i++) boite(o, [-12.4, -7.2, -8 + i * 0.62, -7.72 + i * 0.62, 28.8, 41.2], CLAIR);
-    boite(o, [-12.6, -7, -8.5, -8, 28.6, 41.4], NOIR); boite(o, [-11, -8.6, -8.56, -8.5, 34.7, 35.2], LUM, 1);
-    for (const x of [-11.4, -9.8, -8.2]) for (const z of [31.4, 38.6]) boite(o, [x - 0.28, x + 0.28, -8.2, 5, z - 0.28, z + 0.28], METAL);
+  // Refroidissement du processeur
+  const tour = (o, x0, x1) => {
+    for (let i = 0; i < 19; i++) boite(o, [x0, x1, -8 + i * 0.62, -7.72 + i * 0.62, 28.8, 41.2], CLAIR);
+    boite(o, [x0 - 0.2, x1 + 0.2, -8.5, -8, 28.6, 41.4], NOIR); boite(o, [x0 + 1.4, x1 - 1.4, -8.56, -8.5, 34.7, 35.2], LUM, 1);
+  };
+  const cpu = groupe('cpu', [-3, -9, 5], aio ? [-9.4, -1.2, 38] : [-9.4, c3.froid === 'origine' ? 0 : -8, c3.froid === 'origine' ? 39.4 : 41.6], (o) => {
     boite(o, [-12.2, -6.6, 4.4, 5.6, 32, 38], METAL);
+    if (c3.froid === 'origine') { for (let i = 0; i < 16; i++) { const p = []; boite(p, [1.6, 4.3, -0.1, 0.1, 0, 2.6], CLAIR); poser(o, mul(deplacer(-9.4, 4.4, 35), mul(tournerX(Math.PI / 2), tournerZ((i / 16) * 2 * Math.PI))), p); } return; }
+    if (aio) {
+      // Pompe : cylindre tourné vers la vitre, anneau lumineux et écran
+      const p = [];
+      anneau(p, 0, 3.7, 0, 1.4, GRIS); anneau(p, 0, 3.4, 1.4, 4.6, NOIR); anneau(p, 2.75, 3.15, 4.6, 4.8, LUM, 1); anneau(p, 0, 2.7, 4.6, 4.7, [0.05, 0.055, 0.07]); anneau(p, 0.9, 1.15, 4.7, 4.78, LUM, 1);
+      return poser(o, mul(deplacer(-9.4, 4.4, 35), tournerX(Math.PI / 2)), p);
+    }
+    if (c3.froid === 'double') { tour(o, -16.2, -12.4); tour(o, -8.8, -5); } else tour(o, -12.4, -7.2);
+    for (const x of c3.froid === 'double' ? [-14.3, -6.9] : [-11.4, -9.8, -8.2]) for (const z of [31.4, 38.6]) boite(o, [x - 0.28, x + 0.28, -8.2, 5, z - 0.28, z + 0.28], METAL);
   });
-  cpu.ventilos.push({ m: mul(deplacer(-5.7, -2.4, 35), mul(tournerY(Math.PI / 2), agrandir(5.6))), v: 1 });
+  if (c3.froid === 'air') cpu.ventilos.push({ m: mul(deplacer(-5.7, -2.4, 35), mul(tournerY(Math.PI / 2), agrandir(5.6))), v: 1 });
+  else if (c3.froid === 'double') cpu.ventilos.push({ m: mul(deplacer(-10.6, -2.4, 35), mul(tournerY(Math.PI / 2), agrandir(5.6))), v: 1 });
+  else if (c3.froid === 'origine') cpu.ventilos.push({ m: mul(deplacer(-9.4, 1.1, 35), mul(tournerX(Math.PI / 2), agrandir(4.2))), v: 1 });
+  if (aio) {
+    // Radiateur, ses ventilateurs et les deux tuyaux ; il suit le processeur (couleur et vitesse)
+    const n = c3.radiateur / 120, l = n * 12 + 1.6;
+    const r = groupe('radiateur', c3.place === 'dessus' ? [0, 0, 9] : devant ? [9, 0, 0] : [-9, 0, 0], null, (o) => {
+      const ailettes = (p) => { boite(p, [-l / 2, l / 2, -6, 6, 0, 0.35], NOIR); boite(p, [-l / 2, l / 2, -6, 6, 2.2, 2.55], NOIR); boite(p, [-l / 2, -l / 2 + 1, -6, 6, 0, 2.55], NOIR); boite(p, [l / 2 - 1, l / 2, -6, 6, 0, 2.55], NOIR); for (let i = 0; i < 12; i++) boite(p, [-l / 2 + 1, l / 2 - 1, -5.8 + i, -5.45 + i, 0.3, 2.25], GRIS); };
+      const p = [], T = [0.06, 0.064, 0.074];
+      ailettes(p);
+      if (c3.place === 'dessus') { poser(o, deplacer(-0.6, -4.4, 43.9), p); const x = -0.6 - l / 2 + 0.6; tuyau(o, [-11, -0.4, 36.4], [-13.5, -5, 37], [Math.max(-20, x), -5, 38], [Math.max(-20, x + 0.4), -3.2, 44], 0.62, T); tuyau(o, [-11, -0.4, 33.8], [-15.5, -7, 33], [Math.max(-21, x - 1.4), -8, 37], [Math.max(-20, x + 0.4), -6.4, 44], 0.62, T); }
+      else if (devant) { const z = Math.max(11.6 + l / 2, 28); poser(o, mul(deplacer(16.2, 0, z), tournerY(Math.PI / 2)), p); tuyau(o, [-7.6, -0.4, 36.4], [0, -6, 40], [9, -6, 44], [16.4, -2, z + l / 2 - 0.8], 0.62, T); tuyau(o, [-7.6, -0.4, 33.8], [0, -8.5, 34], [8, -8.5, 41], [16.4, -4.6, z + l / 2 - 0.8], 0.62, T); }
+      else { poser(o, mul(deplacer(-20.2, -1, 37.4), tournerY(Math.PI / 2)), p); tuyau(o, [-11, -0.4, 36.4], [-13, -5, 37], [-15, -4, 33], [-18.6, -2, 31.6], 0.62, T); tuyau(o, [-11, -0.4, 33.8], [-12.5, -6.5, 33], [-15, -6, 30.6], [-18.6, -4.6, 31.4], 0.62, T); }
+    });
+    for (let i = 0; i < n; i++) {
+      const d = (i - (n - 1) / 2) * 12, z = Math.max(11.6 + l / 2, 28);
+      r.ventilos.push({ v: 1, m: c3.place === 'dessus' ? mul(deplacer(-0.6 + d, -4.4, 42.7), agrandir(5.4)) : devant ? mul(deplacer(20.4, 0, z + d), mul(tournerY(Math.PI / 2), agrandir(5.4))) : mul(deplacer(-16.4, -1, 37.4), mul(tournerY(Math.PI / 2), agrandir(5.4))) });
+    }
+  }
   const ouverts = barrettes >= 4 ? [0, 1, 2, 3] : barrettes === 3 ? [1, 2, 3] : barrettes === 2 ? [1, 3] : [1];
   groupe('ram', [6, -8, 7], [0.9, 0, 42.6], (o) => ouverts.forEach((i) => {
     const x = -1.22 + i * 1.15;
@@ -117,7 +170,7 @@ function pieces({ barrettes, nvme, sata, gpu }) {
   }
   if (nvme + sata) groupe('disques', [10, -10, -4], sata ? [15.5, -7, 14 + 2.6 * Math.min(4, sata)] : [-3, 5, 26.4], (o) => {
     for (let i = 0; i < Math.min(3, nvme); i++) { const [x, z] = [[-12, 26], [-12, 15.4], [-3, 23.2]][i]; boite(o, [x, x + 8, 5, 5.6, z, z + 2.2], NOIR); boite(o, [x + 0.4, x + 7.6, 4.75, 5, z + 0.3, z + 1.9], METAL); boite(o, [x + 0.4, x + 2, 4.7, 4.75, z + 0.9, z + 1.2], LUM, 1); }
-    for (let i = 0; i < Math.min(4, sata); i++) { const z = 11.8 + i * 2.6; boite(o, [10.5, 18, -6, 4, z, z + 1.8], GRIS); boite(o, [11, 17.5, -6.08, -6, z + 0.7, z + 1], LUM, 1); }
+    for (let i = 0; i < Math.min(4, sata); i++) { const z = 11.8 + i * 2.6; const x = devant ? 5.5 : 10.5; boite(o, [x, x + 7.5, -6, 4, z, z + 1.8], GRIS); boite(o, [x + 0.5, x + 7, -6.08, -6, z + 0.7, z + 1], LUM, 1); }
   });
   return g;
 }
@@ -150,7 +203,7 @@ void main(){ if (sol > 1.5) { float d = 1. - min(length(q.xy), 1.); o = vec4(lum
 const BLEU = [0.32, 0.55, 1], ORANGE = [1, 0.62, 0.2], ROUGE = [1, 0.27, 0.32];
 const melange = (a, b, k) => a.map((x, i) => x + (b[i] - x) * Math.min(1, Math.max(0, k)));
 /** Bleu jusqu'à 62 °C, orange vers 78, rouge à partir de 88 */
-export const couleurChaleur = (t) => (t == null ? BLEU : t < 78 ? melange(BLEU, ORANGE, (t - 62) / 16) : melange(ORANGE, ROUGE, (t - 78) / 10));
+export const couleurChaleur = (t, froid = BLEU) => (t == null ? froid : t < 78 ? melange(froid, ORANGE, (t - 62) / 16) : melange(ORANGE, ROUGE, (t - 78) / 10));
 
 // Côté de chaque étiquette (-1 gauche, 1 droite), du haut vers le bas
 const COTES = { cpu: -1, 'carte-mere': -1, gpu: -1, ram: 1, disques: 1 }, RANGS = ['cpu', 'carte-mere', 'gpu', 'ram', 'disques'];
@@ -200,14 +253,15 @@ export function creerPc3d(zone, { materiel, surChoix, arrivee = false, simple = 
   };
   const champs = [[pObj.a('p'), 3], [pObj.a('n'), 3], [pObj.a('c'), 3], [pObj.a('e'), 1]];
   // `seul` : une seule pièce en gros plan, face à nous (la carte graphique sur la page Overclocking)
+  const TEINTE_ = () => materiel.config?.couleur || BLEU;
   const groupes = Object.values(pieces(materiel)).filter((g) => !seul || g.id === seul);
   for (const g of groupes) {
     g.forme = g.mesh.length ? tampon(g.mesh, champs) : null;
     const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
     for (let i = 0; i < g.mesh.length; i += 10) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], g.mesh[i + k]); hi[k] = Math.max(hi[k], g.mesh[i + k]); }
-    g.lo = lo; g.hi = hi; g.mesh = null; g.lum = BLEU; g.niveau = 1; g.tour = 0; g.choix = 0;
+    g.lo = lo; g.hi = hi; g.mesh = null; g.lum = TEINTE_(g); g.niveau = 1; g.tour = 0; g.choix = 0;
   }
-  const fPales = tampon(pales(), champs), fCadre = tampon(cadre(), champs);
+  const fPales = tampon(pales(), champs), fCadre = tampon(cadre(materiel.config?.boitier === 'blanc' ? [0.3, 0.307, 0.325] : NOIR), champs);
   const carre = tampon(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0]), [[pVerre.a('p'), 3]]);
   const sol = tampon(new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]), [[pVerre.a('p'), 3]]);
 
@@ -333,7 +387,7 @@ export function creerPc3d(zone, { materiel, surChoix, arrivee = false, simple = 
       if (g.forme) tracer(g.forme, g.m);
       if (bouge) g.tour += dt * (3 + 15 * (e.allure[g.id] ?? e.allure.autres));
       for (const v of g.ventilos) {
-        const base = mul(v.arriere ? deplacer(-9 * e.ecart, 0, 0) : g.m, v.m);
+        const base = mul(v.ecart ? deplacer(...v.ecart.map((x) => x * e.ecart)) : g.m, v.m);
         tracer(fPales, mul(base, tournerZ(g.tour * v.v)));
         tracer(fCadre, base);
         halos.push([appliquer(base, [0, 0, 0]), Math.hypot(base[0], base[1], base[2]) * 1.9, g.lum]);
@@ -420,11 +474,12 @@ export function creerPc3d(zone, { materiel, surChoix, arrivee = false, simple = 
       dessiner();
     },
     /** Mesures en direct : la carte graphique se colore avec la chaleur, la mémoire se remplit, les ventilateurs suivent la charge */
-    mesures({ tempGpu, chargeGpu, chargeCpu, memoire }) {
+    mesures({ tempCpu, tempGpu, chargeGpu, chargeCpu, memoire }) {
       const g = (id) => groupes.find((x) => x.id === id);
-      if (g('gpu')) g('gpu').lum = couleurChaleur(tempGpu);
+      if (g('gpu')) g('gpu').lum = couleurChaleur(tempGpu, TEINTE_());
+      for (const id of ['cpu', 'radiateur']) if (g(id) && tempCpu != null) g(id).lum = couleurChaleur(tempCpu, TEINTE_());
       if (g('ram') && memoire != null) g('ram').niveau = memoire;
-      if (chargeCpu != null) e.allure.cpu = chargeCpu / 100;
+      if (chargeCpu != null) e.allure.cpu = e.allure.radiateur = chargeCpu / 100;
       e.allure.gpu = chargeGpu != null ? chargeGpu / 100 : tempGpu != null ? Math.max(0, (tempGpu - 40) / 45) : 0.4;
       e.allure.autres = Math.max(e.allure.cpu, e.allure.gpu) * 0.7;
       dessiner();

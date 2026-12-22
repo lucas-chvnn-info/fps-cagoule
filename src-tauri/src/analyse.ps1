@@ -47,6 +47,14 @@ $limites = @(Essai { bcdedit /enum '{current}' } | ForEach-Object {
 
 $vbs = Essai { (Get-CimInstance -Namespace root\Microsoft\Windows\DeviceGuard -ClassName Win32_DeviceGuard).VirtualizationBasedSecurityStatus }
 
+# Watercooling et contrôleurs de ventilateurs branchés en USB : marque et modèle seulement (jamais le numéro de série)
+$refroid = @(Essai { Get-CimInstance Win32_PnPEntity -Filter "PNPDeviceID LIKE 'USB\\VID_%'" | Where-Object {
+  $_.PNPDeviceID -match '^USB\\VID_(1E71|1B1C|0B05|2433|0DB0|0CF2|0416|3633|2516|1044|264A|0C70)&PID_([0-9A-F]{4})\\' } | ForEach-Object {
+  $i = $_.PNPDeviceID; $null = $i -match 'VID_([0-9A-F]{4})&PID_([0-9A-F]{4})'; $id = "$($Matches[1]):$($Matches[2])"
+  $n = Essai { (Get-PnpDeviceProperty -InstanceId $i -KeyName 'DEVPKEY_Device_BusReportedDeviceDesc' -ErrorAction Stop).Data }
+  [ordered]@{ id = $id; nom = "$n".Trim() }
+} })
+
 $tempGpu = $null; $chargeGpu = $null
 $smi = Get-Command nvidia-smi.exe -ErrorAction SilentlyContinue
 if ($smi) {
@@ -81,9 +89,10 @@ if ($smi) {
   bios = Essai { (Get-CimInstance Win32_BIOS).SMBIOSBIOSVersion }
   dateBios = Essai { Jour (Get-CimInstance Win32_BIOS).ReleaseDate }
   emplacementsRam = Essai { [int](Get-CimInstance Win32_PhysicalMemoryArray | Measure-Object MemoryDevices -Sum).Sum }
-  detail = 2
+  detail = 3
   portable = [bool](Essai { Get-CimInstance Win32_Battery })
   limitesDemarrage = $limites
+  refroidissement = $refroid
   tempGpu = $tempGpu; chargeGpu = $chargeGpu
   date = (Get-Date).ToString('s')
 } | ConvertTo-Json -Depth 6 -Compress

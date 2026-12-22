@@ -305,6 +305,12 @@ fn temp_hwinfo() -> Option<f64> {
     memoire_partagee(r"Global\HWiNFO_SENS_SM2", |b| crate::capteurs::hwinfo(b, secondes))
 }
 
+/// Ventilateurs vus par HWiNFO, s'il est ouvert : combien tournent, et si une pompe tourne (watercooling)
+pub fn ventilos() -> Option<(usize, bool)> {
+    let secondes = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+    memoire_partagee(r"Global\HWiNFO_SENS_SM2", |b| crate::capteurs::hwinfo_ventilos(b, secondes))
+}
+
 struct Session {
     compteurs: Option<Compteurs>,
     nvml: Option<Nvml>,

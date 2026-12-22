@@ -7,6 +7,7 @@ import { ouvrirRevoir, fermerRevoir } from './revoir3d.js';
 import { creerPc3d, materiel3d } from './pc3d.js';
 import { choisirMoments } from './bestof.js';
 import { fichesPc } from './composants.js';
+import { CHOIX, COULEURS, configurer, phraseDetection } from './monpc.js';
 import { creerChaleur, pointsDe, resumer } from './chaleur3d.js';
 import { testerGpu, preparerStabilite, references, testerStabilite } from './benchmark-gpu.js';
 
@@ -405,6 +406,7 @@ function courbeDirecte(piece) {
 }
 
 function afficherFichePc(fiches) {
+  if (pc3d.perso) return;
   const f = fiches[pc3d.piece] || fiches.cpu;
   const html = `<small>${esc(f.titre)}</small><h2>${esc(f.nom || '')}</h2>${f.jauge != null ? `<div class="p3-jauge"><i style="width:${Math.min(100, Math.max(0, f.jauge)).toFixed(0)}%"></i></div>` : ''}${courbeDirecte(pc3d.piece)}${f.coeurs ? `<div class="p3-coeurs" role="img" aria-label="Charge des ${f.coeurs.length} threads" title="Charge de chaque thread">${f.coeurs.map((c) => `<i style="--c:${c}%"></i>`).join('')}</div>` : ''}${f.alerte ? `<p class="p3-alerte">${esc(f.alerte)}</p>` : ''}${f.lignes.map((l) => ligne(...l)).join('')}`;
   const zone = $('#pc3d-fiche');
@@ -417,7 +419,7 @@ function afficherFichePc(fiches) {
 /** Analyse faite par une ancienne version : refaite une fois en fond pour les nouveaux détails (cache, usure, emplacements) */
 let detailDemande = false;
 async function completerAnalyse() {
-  if (detailDemande || !derniereAnalyse || derniereAnalyse.detail >= 2) return;
+  if (detailDemande || !derniereAnalyse || derniereAnalyse.detail >= 3) return;
   detailDemande = true;
   const info = await invoke('analyser').catch(() => null);
   if (!info) return;
@@ -429,7 +431,7 @@ function actualiserPc3d() {
   if (!pc3d.vue || !derniereAnalyse) return;
   const surAnalyse = $('#page-analyse').classList.contains('actif'), d = pc3d.direct, fiches = fichesPc(derniereAnalyse, d);
   pc3d.vue.etiqueter(fiches);
-  pc3d.vue.mesures({ tempGpu: d?.temp_gpu ?? derniereAnalyse.tempGpu, chargeGpu: d?.charge_gpu, chargeCpu: d?.charge_cpu ?? derniereAnalyse.cpu?.charge, memoire: fiches.ram.jauge != null ? fiches.ram.jauge / 100 : null });
+  pc3d.vue.mesures({ tempCpu: d?.detail?.cpu?.temp ?? d?.cpu?.temp, tempGpu: d?.temp_gpu ?? derniereAnalyse.tempGpu, chargeGpu: d?.charge_gpu, chargeCpu: d?.charge_cpu ?? derniereAnalyse.cpu?.charge, memoire: fiches.ram.jauge != null ? fiches.ram.jauge / 100 : null });
   if (surAnalyse) afficherFichePc(fiches);
   $('#oc-hud-temp').textContent = d?.temp_gpu != null ? `${d.temp_gpu} °C` : '–';
   $('#oc-hud-charge').textContent = d?.charge_gpu != null ? `${d.charge_gpu} %` : '–';
@@ -439,6 +441,8 @@ function actualiserPc3d() {
 function afficherPc3d(a) {
   const page = $('.page.actif')?.id, accueil = page === 'page-accueil', oc3d = page === 'page-oc', bench = page === 'page-benchmark', carte = $('#carte-pc3d');
   const materiel = a ? materiel3d(a) : { barrettes: 2, nvme: 1, sata: 0, gpu: { ventilos: 3 }, portable: false };
+  const config = configurer(a, reglages?.pc3d);
+  materiel.config = { ...config, couleur: COULEURS[config.lumiere] };
   const possible = !materiel.portable && !pc3d.panne;
   carte.hidden = !possible || !a;
   for (const h of ['#carte-hero', '#bench-hero']) $(h).classList.toggle('sans-3d', !possible);
@@ -506,6 +510,44 @@ $('#pc3d-eclater').addEventListener('click', (e) => {
   e.currentTarget.setAttribute('aria-pressed', oui);
   e.currentTarget.textContent = oui ? 'Remonter le PC' : 'Vue éclatée';
   pc3d.vue?.eclater(oui);
+});
+
+/* Ton PC : boîtier, ventilateurs, refroidissement. L'app met ce qu'elle a détecté, tes choix passent devant. */
+const TITRES_PC = { froid: 'Processeur refroidi par', radiateur: 'Radiateur (mm)', place: 'Radiateur placé', avant: 'Ventilateurs devant', dessus: 'Ventilateurs en haut', arriere: 'Ventilateur derrière', boitier: 'Boîtier', lumiere: 'Lumières' };
+function afficherPersoPc() {
+  const c = configurer(derniereAnalyse, reglages?.pc3d), aio = c.froid === 'aio', zone = $('#pc3d-fiche');
+  const cles = Object.keys(CHOIX).filter((k) => (aio || !['radiateur', 'place'].includes(k)) && !(aio && k === c.place));
+  zone.dataset.piece = 'perso';
+  zone.innerHTML = `<small>Ton PC</small><h2>Personnaliser</h2><p class="discret p3-detecte">${esc(phraseDetection(derniereAnalyse))}</p>${cles
+    .map((k) => `<div class="p3-choix" role="group" aria-label="${TITRES_PC[k]}"><span>${TITRES_PC[k]}</span><div>${CHOIX[k]
+      .filter(([v]) => k !== 'place' || (v === 'arriere') === (c.radiateur === 120) || (c.radiateur === 120 && v !== 'arriere'))
+      .map(([v, t]) => (k === 'lumiere'
+        ? `<button class="p3-couleur" data-cle="${k}" data-v="${v}" style="--c:rgb(${COULEURS[v].map((x) => Math.round(x * 255)).join(',')})" aria-label="${t}" title="${t}" aria-pressed="${c[k] === v}"></button>`
+        : `<button class="petit" data-cle="${k}" data-v="${v}" aria-pressed="${c[k] === v}">${t}</button>`)).join('')}</div></div>`)
+    .join('')}${reglages?.pc3d ? '<button class="lien" data-auto>Revenir à la détection</button>' : ''}`;
+}
+$('#pc3d-perso').addEventListener('click', (e) => {
+  pc3d.perso = !pc3d.perso;
+  e.currentTarget.setAttribute('aria-pressed', pc3d.perso);
+  e.currentTarget.textContent = pc3d.perso ? 'Terminé' : 'Personnaliser';
+  if (pc3d.perso) afficherPersoPc(); else actualiserPc3d();
+});
+$('#pc3d-fiche').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-cle], [data-auto]');
+  if (!b || !pc3d.perso) return;
+  if (b.dataset.auto != null) reglages.pc3d = null;
+  else {
+    const { cle, v } = b.dataset, valeur = CHOIX[cle].find(([x]) => String(x) === v)[0];
+    // On garde toute la configuration affichée : un choix ne change que lui-même
+    const { ...c } = configurer(derniereAnalyse, reglages.pc3d);
+    if (c.froid === 'aio') delete c[c.place];
+    reglages.pc3d = { ...c, ...(reglages.pc3d || {}), [cle]: valeur };
+  }
+  const suite = `[data-cle="${b.dataset.cle}"][data-v="${b.dataset.v}"]`;
+  afficherPersoPc();
+  $('#pc3d-fiche').querySelector(suite)?.focus();
+  afficherPc3d(derniereAnalyse);
+  await invoke('reglages_set', { reglages }).catch(() => {});
 });
 
 /* ---------- Optimisations ---------- */
@@ -5282,6 +5324,12 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.37.0': [
+    { icone: 'recherche', titre: 'Les vraies maps en 3D', texte: 'Tes manches Rainbow Six et la carte de tes kills se jouent dans le vrai décor : sols, meubles, extérieur, murs cassables et trappes, étage par étage.' },
+    { icone: 'reglages', titre: 'Ton PC, vraiment le tien', texte: 'Page Analyse, bouton « Personnaliser » : boîtier, ventilateurs, ventirad ou watercooling, couleur des lumières. L\'app reconnaît toute seule beaucoup de watercoolings.' },
+    { icone: 'chaud', titre: 'Compteur plus complet', texte: 'En jeu, les températures et la charge s\'affichent à côté des FPS.' },
+    { icone: 'montage', titre: 'Ta semaine en image', texte: 'Tes parties, tes heures et ton meilleur jeu sur une image à copier ou enregistrer.' },
+  ],
   '0.36.0': [
     { icone: 'recherche', titre: 'Coach Rainbow Six', texte: 'La map à bannir, celle à garder, l\'endroit où tu meurs trop souvent et l\'opérateur qui te réussit, d\'après tes propres parties.' },
     { icone: 'courbe', titre: 'Ce qui limite tes FPS', texte: 'Après chaque partie, page Statistiques FPS : processeur, carte graphique, chaleur ou limite de FPS, avec quoi faire.' },

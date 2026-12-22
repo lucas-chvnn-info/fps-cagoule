@@ -1,6 +1,8 @@
 // La manche en 3D : maquette de la map (cartes/*.json), joueurs, gadgets, tirs et morts, en WebGL sans bibliothèque.
 // Ne dessine que quand quelque chose bouge ; tout est libéré à la fermeture.
 
+import { creerCarte } from './carte3d.js';
+
 const escV = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const slug = (m) => (m || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
@@ -93,7 +95,7 @@ export async function chargerPlan(map, vue) {
   const nom = slug(map);
   if (nom && !plans.has(nom)) {
     const r = await fetch(`cartes/${nom}.json`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
-    if (r) r.couches.forEach((c) => (c.m = decoder(c.d, r.l * r.h)));
+    if (r?.couches) r.couches.forEach((c) => (c.m = decoder(c.d, r.l * r.h)));
     plans.set(nom, r);
   }
   return plans.get(nom) || (vue ? planDepuis(vue) : null);
@@ -184,7 +186,7 @@ const adoucie = (t) => t * t * (3 - 2 * t);
  * `molette` faux : zoom à la molette seulement après un clic dans la scène (la page garde son défilement).
  * Renvoie { aller(t), lire(bool), detruire(), ... } ; t en secondes de jeu écoulées.
  */
-export function creerVue3d(boite, { vue, plan, icone, surTemps, surLecture, debutA = 0, cadre = null, peindre = null, molette = true }) {
+export function creerVue3d(boite, { vue, plan, icone, surTemps, surLecture, debutA = 0, cadre = null, peindre = null, molette = true, principal = null }) {
   boite.innerHTML = '<canvas class="v3-canvas"></canvas><div class="v3-etiquettes" aria-hidden="true"></div>';
   const toile = boite.querySelector('canvas'), etiquettes = boite.querySelector('.v3-etiquettes');
   const gl = toile.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: false, powerPreference: 'low-power' });
@@ -220,8 +222,9 @@ export function creerVue3d(boite, { vue, plan, icone, surTemps, surLecture, debu
   const libre = tableau(null, [[pLibre.a('p'), 3], [pLibre.a('c'), 4]]);
 
   // Couches de la map : une texture par sol, des murs translucides le long des contours
-  const pas = plan ? plan.pas / 10 : 0.25;
-  const zone = plan ? [plan.x0 * pas, plan.y0 * pas, plan.l * pas, plan.h * pas] : [0, 0, 1, 1];
+  const vraie = plan?.v === 3 ? creerCarte(gl, plan, { programme, tableau, decoder, redessiner: () => dessiner() }) : null;
+  const pas = plan?.pas ? plan.pas / 10 : 0.25;
+  const zone = plan?.couches ? [plan.x0 * pas, plan.y0 * pas, plan.l * pas, plan.h * pas] : [0, 0, 1, 1];
   const couches = (plan?.couches || []).map((c) => {
     const f = adoucir(c.m, plan.l, plan.h), t = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, t);
@@ -241,6 +244,7 @@ export function creerVue3d(boite, { vue, plan, icone, surTemps, surLecture, debu
   (plan?.couches || []).forEach((c) => c.type === 'sol' && surface.set(c.z / 10, c.m.reduce((s, x) => s + x, 0)));
   const etages = [];
   for (const [z, n] of [...surface].sort((a, b) => b[1] - a[1])) if (n > 1200 && etages.every((e) => Math.abs(e - z) >= 2.2)) etages.push(z);
+  if (vraie) etages.push(...vraie.niveaux);
   etages.sort((a, b) => a - b);
   const etageDe = (z) => etages.reduce((m, e, i) => (z >= e - 1.2 ? i : m), 0);
 
@@ -264,7 +268,7 @@ export function creerVue3d(boite, { vue, plan, icone, surTemps, surLecture, debu
 
   const e = {
     t: debutA, joue: false, vitesse: 1, dernier: 0, demande: 0, etage: -1, suivi: null, ecart: 0, ecartVoulu: 0, noms: true,
-    cible: [0, 0, 0], dist: 60, tour: -0.6, pente: 0.95, vCible: null, vDist: null, survol: null, detruit: false,
+    vus: null, auto: null, autre: 0, cible: [0, 0, 0], dist: 60, tour: -0.6, pente: 0.95, vCible: null, vDist: null, survol: null, detruit: false,
   };
   // Cadre de départ : l'endroit où se passe l'action (positions des 10 joueurs pendant la phase d'action)
   function recentrer(doux = true) {
@@ -366,13 +370,31 @@ export function creerVue3d(boite, { vue, plan, icone, surTemps, surLecture, debu
     const ecran = (x, y, z) => { const w = vp[3] * x + vp[7] * y + vp[11] * z + vp[15]; return w < 0.1 ? null : [((vp[0] * x + vp[4] * y + vp[8] * z + vp[12]) / w + 1) * 0.5 * L, (1 - (vp[1] * x + vp[5] * y + vp[9] * z + vp[13]) / w) * 0.5 * H, w]; };
 
     // Étage visé : choisi, ou celui du joueur suivi ; ceux du dessus s'effacent
-    const vise = e.etage >= 0 ? e.etage : e.suivi && e.ecart < 0.05 ? etageDe((etats[joueurs.findIndex((j) => j.pseudo === e.suivi)]?.z ?? 0) / 10) : etages.length;
+    // Décor réel : les étages sont opaques, on montre donc d'office celui où ça se passe (toi, sinon le plus de vivants)
+    let action = null;
+    if (vraie && e.etage < 0 && !e.suivi && e.ecart < 0.05 && e.ecartVoulu === 0 && joueurs.length) {
+      const la = (i) => etats[i] && etats[i].x != null && !etats[i].mort, moi = joueurs.findIndex((j) => j.camp === 'moi');
+      if (moi >= 0 && la(moi)) action = etageDe(etats[moi].z / 10);
+      else { const n = etages.map(() => 0); joueurs.forEach((_, i) => la(i) && n[etageDe(etats[i].z / 10)]++); action = n.indexOf(Math.max(...n)); }
+      // Dans un escalier, on ne change d'étage qu'une fois arrivé
+      if (e.auto == null || action === e.auto) { e.auto = action; e.autre = 0; } else { e.autre += dt; if (e.autre > 0.5 || !e.joue) { e.auto = action; e.autre = 0; } }
+      action = e.auto;
+    }
+    const vise = e.etage >= 0 ? e.etage : action != null ? action : e.suivi && e.ecart < 0.05 ? etageDe((etats[joueurs.findIndex((j) => j.pseudo === e.suivi)]?.z ?? 0) / 10) : etages.length;
     const voir = (z) => { const k = etageDe(z); return k > vise ? 0.07 : k < vise && vise < etages.length ? 0.55 : 1; };
 
     gl.enable(gl.BLEND);
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
+    if (vraie) {
+      // Le sous-sol ne se montre que si on le regarde (ou étages écartés) : sinon il percerait le terrain
+      const coupe = vise === etages.length && principal != null && e.ecartVoulu === 0 ? etageDe(principal) : vise;
+      const buts = etages.map((_, k) => (k > coupe || (k < vraie.rdc && coupe >= vraie.rdc && e.ecartVoulu === 0) ? 0 : 1));
+      if (!e.vus) e.vus = buts;
+      e.vus = e.vus.map((v, k) => { const q = v + (buts[k] - v) * doux; if (Math.abs(buts[k] - q) < 0.01) return buts[k]; encore = true; return q; });
+      vraie.dessiner(vp, leve, e.vus);
+    }
     // Sols puis murs, du bas vers le haut
     for (const c of couches) {
       const z = leve(c.z), v = voir(c.z), n = etages.length > 1 ? etageDe(c.z) / (etages.length - 1) : 0.5, rare = c.type === 'rare';
@@ -448,6 +470,7 @@ export function creerVue3d(boite, { vue, plan, icone, surTemps, surLecture, debu
       if (reste) encore = true;
       if (lumiere.length) {
         gl.depthMask(false);
+        if (vraie) gl.disable(gl.DEPTH_TEST);
         gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ONE, gl.ONE);
         gl.useProgram(pLibre.p);
         gl.uniformMatrix4fv(pLibre.u.vp, false, vp);
@@ -455,6 +478,7 @@ export function creerVue3d(boite, { vue, plan, icone, surTemps, surLecture, debu
         gl.bindBuffer(gl.ARRAY_BUFFER, libre.b);
         gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(lumiere), gl.DYNAMIC_DRAW);
         gl.drawArrays(gl.TRIANGLES, 0, lumiere.length / 7);
+        gl.enable(gl.DEPTH_TEST);
         gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       }
     }
@@ -547,6 +571,7 @@ export function creerVue3d(boite, { vue, plan, icone, surTemps, surLecture, debu
     get suivi() { return e.suivi; },
     detruire() {
       e.detruit = true;
+      vraie?.detruire();
       cancelAnimationFrame(e.demande);
       taille.disconnect();
       toile.removeEventListener('webglcontextlost', perte);

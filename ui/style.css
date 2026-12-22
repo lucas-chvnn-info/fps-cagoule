@@ -1669,7 +1669,15 @@ input[type="range"]:disabled { opacity: .45; cursor: default; }
 .p3-jauge { height: 4px; border-radius: 2px; background: #3a3c42; overflow: hidden; margin-bottom: 14px; }
 .p3-jauge i { display: block; height: 100%; border-radius: 2px; background: var(--accent-clair); transition: width .8s cubic-bezier(.2, .8, .3, 1); }
 .p3-alerte { margin: 0 0 12px; padding: 9px 11px; border-radius: 9px; background: rgba(255, 181, 71, .1); color: var(--orange); font-size: 13px; }
-.p3-eclater { position: absolute; left: 18px; bottom: 16px; }
+.p3-actions { position: absolute; left: 18px; bottom: 16px; display: flex; gap: 8px; }
+.p3-detecte { margin: -6px 0 14px; font-size: 13px; }
+.p3-choix { margin-bottom: 13px; }
+.p3-choix > span { display: block; margin-bottom: 6px; color: var(--discret); font-size: 12.5px; }
+.p3-choix > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.p3-choix button.petit { padding: 6px 11px; min-width: 38px; }
+.p3-choix button[aria-pressed="true"], .p3-actions button[aria-pressed="true"] { border-color: var(--accent-clair); background: var(--accent-fond); color: var(--texte); }
+.p3-choix .p3-couleur { width: 30px; height: 30px; padding: 0; border-radius: 50%; background: var(--c); border: 2px solid transparent; box-shadow: inset 0 0 0 3px #232529; }
+.p3-choix .p3-couleur[aria-pressed="true"] { border-color: var(--texte); background: var(--c); }
 @media (max-width: 1000px) { .p3-carte { grid-template-columns: 1fr; } .p3-fiche { border-left: 0; border-top: 1px solid var(--bordure); } .p3-scene { height: 380px; } .p3-eclater { bottom: auto; top: 338px; left: 50%; translate: -50% 0; } }
 @media (prefers-reduced-motion: reduce) { .p3-entre { animation: none; } }
 .p3-traits { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }

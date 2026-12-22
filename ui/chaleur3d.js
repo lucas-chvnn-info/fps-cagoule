@@ -106,7 +106,11 @@ export async function creerChaleur(boite, { map, points, surChoix }) {
     return encore;
   }
 
-  v3 = creerVue3d(boite, { vue, plan: plan || null, icone: () => '', cadre: points.map((p) => p.moi), peindre, molette: false });
+  // Étage montré d'office : celui où il se passe le plus de choses
+  const etagesVus = new Map();
+  for (const q of points) { const z = Math.round(q.moi[2] / 20) * 2; etagesVus.set(z, (etagesVus.get(z) || 0) + 1); }
+  const principal = [...etagesVus].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  v3 = creerVue3d(boite, { principal, vue, plan: plan || null, icone: () => '', cadre: points.map((p) => p.moi), peindre, molette: false });
   v3.noms(false);
   const zone = boite.querySelector('.v3-etiquettes');
   zone.removeAttribute('aria-hidden');
