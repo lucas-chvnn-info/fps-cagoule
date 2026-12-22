@@ -9,6 +9,7 @@ import { ouvrirSceneBoost } from './scene-boost.js';
 import { fichesPc } from './composants.js';
 import { CHOIX, COULEURS, configurer, phraseDetection } from './monpc.js';
 import { adversaires, comparerParties, differences, etirer } from './comparer.js';
+import { jugerCharge } from './charge.js';
 import { dessinerConfig, resumerConfig } from './carte-config.js';
 import { baisse } from './baisse.js';
 import { comparables, ecart as ecartFps, effets } from './effet.js';
@@ -2366,6 +2367,56 @@ async function chargerCartes() {
     : '<p class="discret">Aucune carte réseau connectée.</p>';
 }
 
+/* Ping sous charge : la courbe se dessine pendant le test, puis le verdict */
+const PHASES_CHARGE = [['repos', 'Au repos'], ['descente', 'Téléchargement'], ['envoi', 'Envoi']];
+let mesuresCharge = null;
+
+function dessinerCharge(verdict = null) {
+  const L = 1000, H = 150, max = Math.max(40, ...mesuresCharge.map((m) => m.ping ?? 0)) * 1.12;
+  // Chaque phase a sa place, quel que soit le nombre de mesures déjà reçues
+  const places = { repos: [0, 160, 20], descente: [180, 400, 45], envoi: [600, 400, 45] };
+  const groupes = PHASES_CHARGE.map(([id, nom]) => {
+    const [x0, l, prevues] = places[id], m = mesuresCharge.filter((x) => x.phase === id), n = Math.max(prevues, m.length);
+    const pts = m.map((x, i) => ({ x: x0 + (i / (n - 1)) * l, y: x.ping == null ? null : H - (x.ping / max) * (H - 8) }));
+    const recus = pts.filter((p) => p.y != null), trace = recus.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+    return `<g class="ch-${id}"><title>${nom}</title><line class="ch-sol" x1="${x0}" x2="${x0 + l}" y1="${H}" y2="${H}"/>
+      ${recus.length > 1 ? `<polygon points="${recus[0].x.toFixed(1)},${H} ${trace} ${recus.at(-1).x.toFixed(1)},${H}"/><polyline points="${trace}"/>` : ''}
+      ${pts.filter((p) => p.y == null).map((p) => `<line class="ch-perte" x1="${p.x.toFixed(1)}" x2="${p.x.toFixed(1)}" y1="${H - 14}" y2="${H}"/>`).join('')}</g>`;
+  }).join('');
+  const enCours = mesuresCharge.at(-1)?.phase;
+  const chiffre = (id) => {
+    const p = verdict?.[id], dernier = mesuresCharge.filter((m) => m.phase === id && m.ping != null).at(-1);
+    const ping = p ? p.ping : dernier?.ping;
+    return `${ping == null ? (p ? 'aucune réponse' : '–') : `${ping} ms`}${p?.mbps ? `<small>${Math.round(p.mbps)} Mbit/s</small>` : ''}`;
+  };
+  $('#charge-resultat').innerHTML = `${verdict ? `<div class="charge-verdict"><strong class="n${verdict.niveau}">${verdict.titre}</strong><p class="discret">${esc(verdict.conseil)}</p></div>` : ''}
+    <svg class="charge-courbe" viewBox="0 0 ${L} ${H + 1}" preserveAspectRatio="none" role="img" aria-label="Ping au repos, pendant un téléchargement et pendant un envoi">${groupes}</svg>
+    <div class="charge-phases">${PHASES_CHARGE.map(([id, nom]) => `<div class="${!verdict && id === enCours ? 'en-cours' : ''}"><small>${nom}</small><strong>${chiffre(id)}</strong></div>`).join('')}</div>`;
+}
+listen('charge_mesure', ({ payload }) => {
+  if (!mesuresCharge) return;
+  mesuresCharge.push(payload);
+  if (!document.hidden && $('#page-analyse').classList.contains('actif')) dessinerCharge();
+});
+$('#btn-charge').addEventListener('click', async (e) => {
+  const b = e.currentTarget;
+  mesuresCharge = [];
+  b.disabled = true;
+  b.textContent = 'Test en cours…';
+  dessinerCharge();
+  try {
+    const verdict = jugerCharge(await appel('reseau_charge'));
+    dessinerCharge(verdict);
+  } catch {
+    // Le message d'erreur est déjà affiché
+    $('#charge-resultat').innerHTML = '';
+  } finally {
+    mesuresCharge = null;
+    b.disabled = false;
+    b.textContent = 'Relancer le test';
+  }
+});
+
 $('#btn-ping').addEventListener('click', async (e) => {
   const b = e.target;
   b.disabled = true;
@@ -4411,6 +4462,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.44.0': [
+    { icone: 'courbe', titre: 'Ton ping quand ça télécharge', texte: 'Page Analyse : 15 secondes pour savoir si tu lagues dès que quelqu\'un télécharge ou envoie chez toi, et quoi faire.' },
+  ],
   '0.43.0': [
     { icone: 'duo', titre: 'Compare deux parties', texte: 'Page Statistiques FPS : choisis une autre partie dans « Comparer à… ». Sa courbe passe derrière et les vrais écarts ressortent.' },
     { icone: 'sauvegarde', titre: 'Nettoyage tout seul', texte: 'Page Nettoyage : active « Tout seul, chaque semaine ». Jamais pendant une partie, et sans toucher à la corbeille ni aux navigateurs.' },
@@ -4762,7 +4816,7 @@ const MOTS_PAGES = {
   optimisations: 'tweaks reglages windows boost',
   nettoyage: 'nettoyer fichiers temporaires desinstaller programmes espace disque',
   pilotes: 'drivers nvidia amd mise a jour',
-  analyse: 'tests ping souris memoire ram bios dns',
+  analyse: 'tests ping souris memoire ram bios dns lag telechargement debit bufferbloat',
   benchmark: 'performances score cpu gpu disque',
   ecrans: 'resolution hz frequence ecran couleurs vibrance gamma 4:3 etire',
   oc: 'overclocking overclock carte graphique gpu frequence memoire',

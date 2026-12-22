@@ -30,13 +30,37 @@ fn adresse(ip: Ipv4Addr) -> u32 {
     u32::from_ne_bytes(ip.octets())
 }
 
+fn route() -> Option<MIB_IPFORWARDROW> {
+    let mut route: MIB_IPFORWARDROW = unsafe { std::mem::zeroed() };
+    (unsafe { GetBestRoute(adresse(INTERNET), 0, &mut route) } == 0).then_some(route)
+}
+
 /// Adresse de la box (passerelle utilisée pour aller sur Internet).
 fn passerelle() -> Option<Ipv4Addr> {
-    let mut route: MIB_IPFORWARDROW = unsafe { std::mem::zeroed() };
-    if unsafe { GetBestRoute(adresse(INTERNET), 0, &mut route) } != 0 || route.dwForwardNextHop == 0 {
-        return None;
+    route().filter(|r| r.dwForwardNextHop != 0).map(|r| Ipv4Addr::from(r.dwForwardNextHop.to_ne_bytes()))
+}
+
+/// Ping vers Internet, un par un, et la carte réseau par où il passe
+pub struct Sonde {
+    poignee: windows_sys::Win32::Foundation::HANDLE,
+    pub interface: Option<u32>,
+}
+
+impl Sonde {
+    pub fn ouvrir() -> Option<Self> {
+        let poignee = unsafe { IcmpCreateFile() };
+        (poignee != INVALID_HANDLE_VALUE).then(|| Self { poignee, interface: route().map(|r| r.dwForwardIfIndex) })
     }
-    Some(Ipv4Addr::from(route.dwForwardNextHop.to_ne_bytes()))
+
+    pub fn ping(&self) -> Option<u32> {
+        ping(self.poignee, INTERNET)
+    }
+}
+
+impl Drop for Sonde {
+    fn drop(&mut self) {
+        unsafe { IcmpCloseHandle(self.poignee) };
+    }
 }
 
 fn mesurer(ip: Ipv4Addr) -> Vec<Option<u32>> {
