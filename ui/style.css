@@ -1585,3 +1585,19 @@ nav button.tr-nouveau::before { content: ''; position: absolute; top: 7px; right
 @keyframes bs-tourne { to { transform: rotate(1turn); } }
 @media (max-width: 900px) { .scene-boost { grid-template-columns: 1fr; align-content: start; overflow-y: auto; } .bs-3d { height: 34vh; } .bs-compte strong { font-size: 64px; } }
 @media (prefers-reduced-motion: reduce) { .scene-boost, .bs-etapes i { animation: none !important; } }
+
+/* Coût des programmes au démarrage */
+.demarrage-durees { display: flex; align-items: flex-end; gap: 36px; padding-bottom: 16px; }
+.demarrage-durees[hidden] { display: none; }
+.demarrage-durees strong { display: block; font-size: 26px; line-height: 1.1; }
+.demarrage-durees small { color: var(--discret); }
+.barres-demarrage { display: flex; align-items: flex-end; gap: 4px; height: 48px; margin-left: auto; }
+.barres-demarrage span { display: flex; align-items: flex-end; width: 12px; height: 100%; }
+.barres-demarrage i { width: 100%; border-radius: 3px 3px 0 0; background: var(--accent); opacity: .55; }
+.barres-demarrage span:last-child i, .barres-demarrage span:hover i { opacity: 1; }
+.demarrage-durees:not([hidden]) + .liste-demarrage li:first-child { border-top: 1px solid var(--bordure); }
+.liste-demarrage .retard { color: var(--orange); font-size: 13px; white-space: nowrap; }
+.liste-demarrage .poids { display: flex; align-items: center; gap: 10px; width: 190px; flex: none; }
+.liste-demarrage .poids i { flex: 1; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--accent) calc(var(--part) * 100%), var(--bordure) 0); }
+.liste-demarrage .poids b { width: 62px; text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
+@media (max-width: 900px) { .liste-demarrage .poids i { display: none; } .liste-demarrage .poids { width: auto; } .demarrage-durees { flex-wrap: wrap; gap: 16px 28px; } }

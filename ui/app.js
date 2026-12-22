@@ -1017,20 +1017,46 @@ $('#programmes-liste').addEventListener('click', async (e) => {
 
 let demarrage = null;
 
+let dureesDemarrage = null;
+
+const texteMemoire = (o) => (o >= 1024 ** 3 ? `${nf(o / 1024 ** 3, 1)} Go` : `${Math.max(1, Math.round(o / 1024 ** 2))} Mo`);
+
 async function chargerDemarrage() {
   demarrage = await appel('demarrage_liste');
-  $('#demarrage-liste').innerHTML = demarrage.length
-    ? demarrage
-        .map(
-          (p, i) => `<li class="${p.actif ? '' : 'inactif'}">
-            <div class="info"><strong>${esc(p.nom.replace(/\.lnk$/i, ''))}</strong><small title="${esc(p.commande)}">${p.tous ? 'Tous les utilisateurs · ' : ''}${esc(p.commande)}</small></div>
-            <label class="bascule" title="${p.actif ? 'Désactiver' : 'Activer'}"><input type="checkbox" data-i="${i}" ${p.actif ? 'checked' : ''}><span></span></label>
-          </li>`
-        )
-        .join('')
-    : '<li class="discret">Aucun programme ne se lance avec Windows.</li>';
+  // Les plus lourds en premier
+  demarrage.sort((a, b) => b.actif - a.actif || (b.memoire || 0) - (a.memoire || 0) || a.nom.localeCompare(b.nom));
+  afficherDemarrage();
   afficherCategories();
   afficherScore();
+  // Le journal de Windows est plus long à lire, et ne change qu'au redémarrage
+  if (!dureesDemarrage) {
+    dureesDemarrage = await invoke('demarrage_durees').catch(() => null);
+    if (dureesDemarrage) afficherDemarrage();
+  }
+}
+
+function afficherDemarrage() {
+  const max = Math.max(1, ...demarrage.map((p) => p.memoire || 0));
+  $('#demarrage-liste').innerHTML = demarrage.length
+    ? demarrage
+        .map((p, i) => {
+          const lent = p.exe && dureesDemarrage?.lents.find((l) => l.exe === p.exe);
+          return `<li class="${p.actif ? '' : 'inactif'}">
+            <div class="info"><strong>${esc(p.nom.replace(/\.lnk$/i, ''))}</strong><small title="${esc(p.commande)}">${p.tous ? 'Tous les utilisateurs · ' : ''}${esc(p.commande)}</small></div>
+            ${lent ? `<span class="retard" title="Windows l'a noté ${lent.fois} fois dans son journal de démarrage">+${nf(lent.retard, 1)} s au démarrage</span>` : ''}
+            ${p.memoire ? `<div class="poids" title="En ce moment. Processeur utilisé depuis son lancement : ${nf(p.cpu_s, p.cpu_s < 10 ? 1 : 0)} s"><i style="--part:${(p.memoire / max).toFixed(3)}"></i><b>${texteMemoire(p.memoire)}</b></div>` : ''}
+            <label class="bascule" title="${p.actif ? 'Désactiver' : 'Activer'}"><input type="checkbox" data-i="${i}" ${p.actif ? 'checked' : ''}><span></span></label>
+          </li>`;
+        })
+        .join('')
+    : '<li class="discret">Aucun programme ne se lance avec Windows.</li>';
+  const l = dureesDemarrage?.demarrages || [], zone = $('#demarrage-durees');
+  zone.hidden = !l.length;
+  if (!l.length) return;
+  const d = l.at(-1), haut = Math.max(...l.map((x) => x.total)), total = demarrage.reduce((t, p) => t + (p.actif && p.memoire ? p.memoire : 0), 0);
+  zone.innerHTML = `<div><strong>${nf(d.total)} s</strong><small title="Jusqu'à ce que Windows ait fini de tout charger. Le Bureau, lui, est apparu en ${nf(d.bureau)} s.">dernier démarrage de Windows mesuré</small></div>
+    ${total ? `<div><strong>${texteMemoire(total)}</strong><small>pris par ces programmes</small></div>` : ''}
+    ${l.length > 2 ? `<div class="barres-demarrage" role="img" aria-label="Durée des ${l.length} derniers démarrages, de ${nf(Math.min(...l.map((x) => x.total)))} à ${nf(haut)} secondes">${l.map((x) => `<span title="${new Date(x.date * 1000).toLocaleDateString('fr-CH', { day: 'numeric', month: 'long' })} : ${nf(x.total)} s"><i style="height:${Math.max(6, (x.total / haut) * 100).toFixed(0)}%"></i></span>`).join('')}</div>` : ''}`;
 }
 
 $('#demarrage-liste').addEventListener('change', async (e) => {

@@ -8,6 +8,7 @@ mod bios;
 mod capteurs;
 mod config;
 mod connexion;
+mod cout_demarrage;
 mod demarrage;
 mod discord;
 mod dns;
@@ -458,9 +459,15 @@ fn redemarrer_pc(app: AppHandle) -> Res<()> {
     systeme::redemarrer()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn demarrage_liste() -> Vec<demarrage::Programme> {
     demarrage::liste()
+}
+
+/// Durée des derniers démarrages de Windows et programmes qui les ont ralentis
+#[tauri::command(async)]
+fn demarrage_durees() -> Res<demarrage::Durees> {
+    demarrage::durees()
 }
 
 #[tauri::command]
@@ -869,6 +876,7 @@ fn main() {
             programme_desinstaller,
             redemarrer_pc,
             demarrage_liste,
+            demarrage_durees,
             demarrage_changer,
             profils_get,
             profils_set,
@@ -970,7 +978,15 @@ mod tests_windows {
         assert_eq!(trouve(&demarrage::liste()), Some(false));
         demarrage::changer("hkcu-run", "FPSCagouleTest", true).unwrap();
         assert_eq!(trouve(&demarrage::liste()), Some(true));
+        // Le programme de test tourne : sa mémoire est mesurée
+        let moi = std::env::current_exe().unwrap();
+        run.set_value("FPSCagouleTest", &format!("\"{}\" /min", moi.display())).unwrap();
+        let memoire = demarrage::liste().into_iter().find(|p| p.nom == "FPSCagouleTest").and_then(|p| p.memoire);
         run.delete_value("FPSCagouleTest").unwrap();
+        assert!(memoire.is_some_and(|m| m > 100_000), "{memoire:?}");
+        // Le journal peut être vide sur ce PC, mais la lecture doit marcher
+        let d = demarrage::durees().unwrap();
+        println!("{} démarrages dans le journal, {} programmes lents", d.demarrages.len(), d.lents.len());
     }
 
     #[test]
