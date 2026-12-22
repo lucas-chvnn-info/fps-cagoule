@@ -180,9 +180,11 @@ const adoucie = (t) => t * t * (3 - 2 * t);
 
 /**
  * Ouvre la vue 3D dans `boite`. options : { vue, plan, icone(op), surTemps(t), debutA }
+ * `cadre` : points [x, y, z] (décimètres) à montrer au départ ; `peindre(outils)` : dessin en plus, à chaque image ;
+ * `molette` faux : zoom à la molette seulement après un clic dans la scène (la page garde son défilement).
  * Renvoie { aller(t), lire(bool), detruire(), ... } ; t en secondes de jeu écoulées.
  */
-export function creerVue3d(boite, { vue, plan, icone, surTemps, surLecture, debutA = 0 }) {
+export function creerVue3d(boite, { vue, plan, icone, surTemps, surLecture, debutA = 0, cadre = null, peindre = null, molette = true }) {
   boite.innerHTML = '<canvas class="v3-canvas"></canvas><div class="v3-etiquettes" aria-hidden="true"></div>';
   const toile = boite.querySelector('canvas'), etiquettes = boite.querySelector('.v3-etiquettes');
   const gl = toile.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: false, powerPreference: 'low-power' });
@@ -268,6 +270,7 @@ export function creerVue3d(boite, { vue, plan, icone, surTemps, surLecture, debu
   function recentrer(doux = true) {
     const xs = [], ys = [], zs = [], depuis = (vue.chrono[1]?.[0] ?? 0) * 10;
     for (const j of vue.joueurs) for (let i = 0; i < j.p.length; i += 5) if (j.p[i] >= depuis && (j.p[i + 1] || j.p[i + 2])) { xs.push(j.p[i + 1]); ys.push(j.p[i + 2]); zs.push(j.p[i + 3]); }
+    for (const c of cadre || []) { xs.push(c[0]); ys.push(c[1]); zs.push(c[2]); }
     if (!xs.length) return;
     const q = (l, k) => l.sort((a, b) => a - b)[Math.floor((l.length - 1) * k)] / 10;
     const [xa, xb, ya, yb] = [q(xs, 0.06), q(xs, 0.94), q(ys, 0.06), q(ys, 0.94)];
@@ -313,7 +316,12 @@ export function creerVue3d(boite, { vue, plan, icone, surTemps, surLecture, debu
     }
     dessiner();
   });
-  toile.addEventListener('wheel', (x) => { x.preventDefault(); e.vDist = Math.min(160, Math.max(6, (e.vDist ?? e.dist) * Math.exp(x.deltaY * 0.0011))); dessiner(); }, { passive: false });
+  let molettePrise = molette;
+  if (!molette) {
+    toile.addEventListener('pointerdown', () => (molettePrise = true));
+    boite.addEventListener('pointerleave', () => (molettePrise = false));
+  }
+  toile.addEventListener('wheel', (x) => { if (!molettePrise) return; x.preventDefault(); e.vDist = Math.min(160, Math.max(6, (e.vDist ?? e.dist) * Math.exp(x.deltaY * 0.0011))); dessiner(); }, { passive: false });
   function survoler(x) {
     const r = toile.getBoundingClientRect(), mx = x.clientX - r.left, my = x.clientY - r.top;
     let m = null, d = 18;
@@ -433,6 +441,23 @@ export function creerVue3d(boite, { vue, plan, icone, surTemps, surLecture, debu
       const R = 0.4 + age * 1.8, z = leve(q.z / 10) + 0.09;
       for (let n = 0; n < 20; n++) { const u = (n / 20) * 6.2832, w = ((n + 1) / 20) * 6.2832, X = q.x / 10, Y = q.y / 10; quad([X + Math.cos(u) * R, Y + Math.sin(u) * R, z], [X + Math.cos(w) * R, Y + Math.sin(w) * R, z], [X + Math.cos(w) * (R + 0.12), Y + Math.sin(w) * (R + 0.12), z], [X + Math.cos(u) * (R + 0.12), Y + Math.sin(u) * (R + 0.12), z], [...co, k]); }
     }
+    // Dessin ajouté (carte de chaleur) : lumière qui s'additionne, là où les points se superposent
+    if (peindre) {
+      const lumiere = [];
+      const reste = peindre({ tri: lumiere, ruban: (a, b, l, k, ka) => { const garde = tri.length; ruban(a, b, l, k, ka); lumiere.push(...tri.splice(garde)); }, leve, voir, ecran, dt, etageDe, taille: [L, H] });
+      if (reste) encore = true;
+      if (lumiere.length) {
+        gl.depthMask(false);
+        gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ONE, gl.ONE);
+        gl.useProgram(pLibre.p);
+        gl.uniformMatrix4fv(pLibre.u.vp, false, vp);
+        gl.bindVertexArray(libre.v);
+        gl.bindBuffer(gl.ARRAY_BUFFER, libre.b);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(lumiere), gl.DYNAMIC_DRAW);
+        gl.drawArrays(gl.TRIANGLES, 0, lumiere.length / 7);
+        gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      }
+    }
     if (tri.length) {
       gl.depthMask(false);
       gl.useProgram(pLibre.p);
@@ -505,6 +530,9 @@ export function creerVue3d(boite, { vue, plan, icone, surTemps, surLecture, debu
   return {
     etages,
     recentrer: () => recentrer(true),
+    redessiner: dessiner,
+    /** Amène doucement la caméra sur un point (mètres) */
+    viser(p, dist) { e.vCible = [...p]; if (dist) e.vDist = dist; dessiner(); },
     aller(t) { e.t = Math.min(vue.duree, Math.max(0, t)); surTemps?.(e.t); dessiner(); },
     caler(t) { e.t = Math.min(vue.duree, Math.max(0, t)); dessiner(); },
     lire,

@@ -4,6 +4,7 @@ import { ouvrirRevoir, fermerRevoir } from './revoir3d.js';
 import { creerPc3d, materiel3d } from './pc3d.js';
 import { choisirMoments } from './bestof.js';
 import { fichesPc } from './composants.js';
+import { creerChaleur, pointsDe, resumer } from './chaleur3d.js';
 import { testerGpu, preparerStabilite, references, testerStabilite } from './benchmark-gpu.js';
 
 const { invoke } = window.__TAURI__.core;
@@ -53,6 +54,7 @@ document.querySelectorAll('button[data-page]').forEach((b) =>
     b.classList.add('actif');
     $(`#page-${b.dataset.page}`).classList.add('actif');
     afficherPc3d(derniereAnalyse);
+    if (b.dataset.page !== 'r6') fermerChaleur();
     if (b.dataset.page === 'accueil') chargerTableau();
     if (b.dataset.page === 'optimisations') {
       chargerTweaks();
@@ -5089,6 +5091,11 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.35.0': [
+    { icone: 'chaud', titre: 'Tes composants en détail', texte: 'PC en 3D : fréquence réelle, charge de chaque cœur, watts, mémoire vidéo, ventilateurs, température et usure des disques. Pour la température du processeur, ouvre HWiNFO ou Core Temp : aucun pilote risqué n\'est installé.' },
+    { icone: 'recherche', titre: 'Où ça se joue', texte: 'Page Rainbow Six : tes kills et tes morts en 3D sur chaque map. Clique sur une colonne pour voir d\'où venaient les tirs.' },
+    { icone: 'montage', titre: 'Best of automatique', texte: 'Page Clips : l\'app choisit tes plus belles actions et monte la vidéo, en paysage ou en vertical pour TikTok.' },
+  ],
   '0.34.0': [
     { icone: 'courbe', titre: 'Ton PC en 3D', texte: 'Sur l\'accueil et la page Analyse : tes vrais composants, leur température et leur charge en direct. Tourne-le, clique sur une pièce, ouvre la vue éclatée.' },
     { icone: 'chaud', titre: 'Ta carte graphique en gros plan', texte: 'Page Overclocking : ses ventilateurs suivent sa charge et elle change de couleur quand elle chauffe.' },
@@ -5335,7 +5342,7 @@ async function afficherProfilR6() {
   const message = $('#r6-message'), profil = $('#r6-profil'), histo = $('#r6-historique');
   // Suivi R6 désactivé (par défaut) : un bouton pour tout activer
   if (!reglages.tracker_r6 && !reglages.tableau_r6 && !reglages.degats_fin_manche) {
-    profil.hidden = histo.hidden = $('#r6-saisons').hidden = $('#r6-duos').hidden = $('#r6-bilan').hidden = true;
+    profil.hidden = histo.hidden = $('#r6-saisons').hidden = $('#r6-duos').hidden = $('#r6-bilan').hidden = $('#r6-chaleur').hidden = true;
     message.hidden = false;
     message.innerHTML = `<div class="r6-active"><div><strong>Suivi Rainbow Six désactivé</strong>
       <small class="discret">Dégâts de fin de manche, tableau Ctrl+X, rangs et historique des joueurs.</small></div>
@@ -5350,7 +5357,7 @@ async function afficherProfilR6() {
     return;
   }
   if (!c) {
-    profil.hidden = histo.hidden = $('#r6-saisons').hidden = $('#r6-duos').hidden = $('#r6-bilan').hidden = true;
+    profil.hidden = histo.hidden = $('#r6-saisons').hidden = $('#r6-duos').hidden = $('#r6-bilan').hidden = $('#r6-chaleur').hidden = true;
     message.hidden = false;
     message.innerHTML = '<span class="discret">Joue une partie de Rainbow Six avec le Match Replay activé, ou cherche un joueur.</span>';
     return;
@@ -5408,6 +5415,7 @@ async function afficherProfilR6() {
       ${saisons.length < 2 ? '<p class="discret r6-note">L\'historique se remplit au fil des saisons : Ubisoft ne donne que la saison en cours, FPS Cagoule garde chaque saison vue.</p>' : ''}`;
   }
   afficherBilanR6(c, demande);
+  afficherChaleurR6(c, demande);
   afficherDuosR6(c.moi, demande);
   // Historique local ; les parties dont le replay est encore sur le PC se revoient en 3D
   histo.hidden = !parties.length;
@@ -5473,6 +5481,80 @@ async function afficherBilanR6(c, demande) {
   zone.innerHTML = `<div class="carte"><h2>Tes maps${forme}</h2><ul class="r6-maps"><li class="entete"><span>Map</span><span></span><span>Victoires</span><span>KD</span></li>${maps}</ul></div>
     <div class="carte"><h2>Tes opérateurs</h2><div class="r6-ops-grille">${ops}</div>${b.attaque.jouees + b.defense.jouees ? `<div class="r6-camps">${camp('Attaque', b.attaque)}${camp('Défense', b.defense)}</div>` : ''}</div>`;
 }
+
+// Carte de chaleur en 3D : où tu tues et où tu meurs, map par map
+const chaleur = { manches: [], map: '', genre: '', camp: '', scene: null, demande: 0, profil: '', relu: false };
+function fermerChaleur() {
+  chaleur.demande++;
+  chaleur.scene?.detruire();
+  chaleur.scene = null;
+}
+async function afficherChaleurR6(c, demande) {
+  const manches = c.moi ? await invoke('r6_lieux', { profil: c.profil }).catch(() => []) : [];
+  if (demande !== r6.demande) return;
+  const pareil = chaleur.scene && chaleur.profil === c.profil && chaleur.manches.length === manches.length;
+  chaleur.manches = manches;
+  $('#r6-chaleur').hidden = !manches.length;
+  if (!manches.length) fermerChaleur();
+  else if (!pareil) {
+    if (chaleur.profil !== c.profil) chaleur.map = '';
+    chaleur.profil = c.profil;
+    dessinerChaleur();
+  }
+  // Replays encore sur le PC : lus une fois par lancement, en fond, puis la carte se complète
+  if (c.moi && !chaleur.relu) {
+    chaleur.relu = true;
+    const n = await invoke('r6_lieux_relire').catch(() => 0);
+    if (n && r6.choisi?.profil === c.profil && $('#page-r6').classList.contains('actif')) afficherChaleurR6(c, r6.demande);
+  }
+}
+async function dessinerChaleur() {
+  const maps = Object.entries(chaleur.manches.reduce((o, m) => ({ ...o, [m.map]: (o[m.map] || 0) + m.lieux.length }), {})).sort((a, b) => b[1] - a[1]);
+  if (!maps.some((m) => m[0] === chaleur.map)) chaleur.map = maps[0][0];
+  $('#ch-maps').innerHTML = maps.map(([nom, n]) => `<button role="tab" aria-selected="${nom === chaleur.map}" class="${nom === chaleur.map ? 'actif' : ''}" data-map="${esc(nom)}">${esc(nom)}<small>${n}</small></button>`).join('');
+  document.querySelectorAll('#r6-chaleur [data-ch]').forEach((g) => g.querySelectorAll('button').forEach((b) => { const oui = b.dataset.v === chaleur[g.dataset.ch]; b.classList.toggle('actif', oui); b.setAttribute('aria-pressed', oui); }));
+  const points = pointsDe(chaleur.manches, chaleur);
+  fermerChaleur();
+  const demande = chaleur.demande;
+  $('#ch-etages').innerHTML = '';
+  ficheChaleur(null, points);
+  if (!points.length || !$('#page-r6').classList.contains('actif')) return ($('#ch-scene').innerHTML = '');
+  try {
+    const scene = await creerChaleur($('#ch-scene'), { map: chaleur.map, points, surChoix: (g) => ficheChaleur(g, points) });
+    if (demande !== chaleur.demande) return scene.detruire();
+    chaleur.scene = scene;
+    if (scene.etages.length > 1) $('#ch-etages').innerHTML = scene.etages.map((_, i) => `<button data-etage="${i}" title="Étage ${i + 1} seul">${i + 1}</button>`).reverse().join('') + '<button data-ecart title="Écarter les étages" aria-pressed="false" aria-label="Écarter les étages">⇅</button>';
+  } catch {
+    $('#r6-chaleur').hidden = true;
+  }
+}
+function ficheChaleur(g, points) {
+  const zone = $('#ch-fiche');
+  if (g) {
+    const r = resumer(g);
+    zone.innerHTML = `<strong class="${g.kill ? 'kill' : 'mort'}">${r.titre}</strong>${r.details.map((d) => `<span>${esc(d)}</span>`).join('')}<small>Les traits montrent ${g.kill ? 'où étaient tes cibles' : "d'où venaient les tirs"}.</small>`;
+    return;
+  }
+  const k = points.filter((p) => p.kill).length, m = points.length - k;
+  zone.innerHTML = points.length
+    ? `${k ? `<span><i class="kill"></i>${k} kill${k > 1 ? 's' : ''}</span>` : ''}${m ? `<span><i class="mort"></i>${m} mort${m > 1 ? 's' : ''}</span>` : ''}<small>Clique sur une colonne.</small>`
+    : '<span>Rien ici avec ces filtres.</span>';
+}
+$('#r6-chaleur').addEventListener('click', (e) => {
+  const map = e.target.closest('[data-map]'), choix = e.target.closest('[data-ch] button'), etage = e.target.closest('[data-etage]'), ecart = e.target.closest('[data-ecart]');
+  if (map) chaleur.map = map.dataset.map;
+  else if (choix) chaleur[choix.parentElement.dataset.ch] = choix.dataset.v;
+  if (map || choix) return dessinerChaleur();
+  if (etage) {
+    const actif = etage.classList.toggle('actif');
+    $('#ch-etages').querySelectorAll('[data-etage]').forEach((x) => x !== etage && x.classList.remove('actif'));
+    chaleur.scene?.etage(actif ? Number(etage.dataset.etage) : -1);
+  } else if (ecart) {
+    const oui = ecart.classList.toggle('actif');
+    ecart.setAttribute('aria-pressed', oui);
+    chaleur.scene?.ecarter(oui);
+  }
+});
 
 // Tes coéquipiers réguliers : avec qui tu gagnes le plus (tous tes comptes)
 async function afficherDuosR6(moi, demande) {

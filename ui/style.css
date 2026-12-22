@@ -1764,3 +1764,22 @@ main { isolation: isolate; }
 .p3-coeurs { display: flex; gap: 3px; height: 34px; margin-bottom: 14px; }
 .p3-coeurs i { flex: 1; min-width: 2px; border-radius: 2px; background: linear-gradient(to top, var(--accent-clair) var(--c), #303238 var(--c)); }
 @media (max-width: 1000px) { .p3-fiche { max-height: none; } }
+
+/* ---------- Carte de chaleur R6 en 3D ---------- */
+.ch-carte { padding: 0; overflow: hidden; } .ch-carte[hidden] { display: none; }
+.ch-tete { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; padding: 18px 22px; } .ch-tete h2 { margin: 0 auto 0 0; }
+.ch-carte i.kill, .ch-carte i.mort { display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: var(--accent-clair); } .ch-carte i.mort { background: var(--rouge); }
+.ch-corps { position: relative; } .ch-scene { height: clamp(380px, 60vh, 640px); }
+.ch-maps { position: absolute; z-index: 2; left: 16px; top: 16px; display: flex; flex-direction: column; gap: 4px; max-height: calc(100% - 32px); overflow-y: auto; }
+.ch-maps button { display: flex; justify-content: space-between; gap: 16px; min-width: 150px; padding: 7px 12px; border: 0; border-left: 2px solid transparent; border-radius: 8px; background: rgba(27, 28, 31, .78); box-shadow: none; font-size: 13px; text-align: left; }
+.ch-maps button small { color: var(--discret); font-variant-numeric: tabular-nums; }
+.ch-maps button:hover:not(:disabled) { background: #2c2e33; box-shadow: none; } .ch-maps button.actif { border-left-color: var(--accent-clair); background: #2b3140; }
+.ch-etages { position: absolute; z-index: 2; right: 16px; top: 16px; display: flex; flex-direction: column; gap: 4px; }
+.ch-etages button { width: 34px; height: 34px; padding: 0; border: 0; border-radius: 9px; background: rgba(34, 35, 38, .88); box-shadow: none; font-size: 13px; font-weight: 600; }
+.ch-etages button:hover:not(:disabled) { background: #3a3c42; box-shadow: none; } .ch-etages button.actif { background: var(--accent); color: #fff; }
+.ch-fiche { position: absolute; z-index: 2; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 3px; max-width: 260px; padding: 12px 15px; border-radius: 12px; background: rgba(15, 16, 19, .82); font-size: 13px; pointer-events: none; }
+.ch-fiche strong { font-size: 16px; } .ch-fiche strong.mort { color: var(--rouge); } .ch-fiche strong.kill { color: var(--accent-clair); } .ch-fiche small { color: var(--discret); }
+.v3-etiquettes .ch-etiquette { min-width: 24px; height: 22px; padding: 0 7px; border: 0; border-radius: 11px; background: var(--accent); box-shadow: none; color: #fff; font-size: 12px; font-weight: 700; line-height: 22px; pointer-events: auto; }
+.v3-etiquettes .ch-etiquette.mort { background: #c9303f; } .v3-etiquettes .ch-etiquette:hover:not(:disabled) { box-shadow: 0 0 0 2px rgba(255, 255, 255, .5); }
+.v3-etiquettes .ch-etiquette.actif { background: #fff; color: #17181b; } .v3-etiquettes .ch-etiquette[hidden] { display: none; }
+@media (max-width: 1000px) { .ch-maps { flex-direction: row; right: 60px; max-height: none; overflow-x: auto; } .ch-maps button { min-width: 0; white-space: nowrap; } }
