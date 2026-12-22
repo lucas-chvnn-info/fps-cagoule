@@ -25,6 +25,8 @@ pub struct EnCours {
     /// Température maximale de la carte graphique (°C) et dernière lecture
     temp_max: Option<i32>,
     temp: Option<i32>,
+    /// Charge du PC pendant la partie, pour dire ce qui limite les FPS
+    releves: Vec<crate::limites::Releve>,
     /// Overclocking mis de côté pour ce jeu (décalages à remettre à la fin)
     oc_suspendu: Option<(i32, i32)>,
     /// Partie jouée avec un overclocking actif
@@ -222,6 +224,7 @@ fn verifier(app: &AppHandle) -> bool {
             }
             entretenir_memoire(&etat);
             suivre_temperature(app, &etat);
+            relever_charge(&etat);
             maj_discord(&etat);
             lancer_clips_si_besoin(app, &etat, pid);
             surveiller_clips(app, &etat, pid);
@@ -369,6 +372,7 @@ fn demarrer(app: &AppHandle, etat: &Etat, profil: &crate::config::Profil, pid: u
         purges: 0,
         temp_max: None,
         temp: None,
+        releves: Vec::new(),
         oc_suspendu,
         oc_actif,
         abaisses: Vec::new(),
@@ -455,6 +459,7 @@ pub fn terminer(app: &AppHandle, etat: &Etat) {
         etat.stock.sauver();
     }
     crate::amd::fin_de_partie();
+    crate::mesures::fin_de_partie();
     for &(pid, classe) in &s.abaisses {
         systeme::remettre_priorite(pid, classe);
     }
@@ -482,6 +487,7 @@ pub fn terminer(app: &AppHandle, etat: &Etat) {
                 low1: st.low1,
                 low01: st.low01,
                 temp_gpu: s.temp_max,
+                limite: crate::limites::evaluer(&s.releves, &courbe),
                 courbe,
                 pas_s,
             });
@@ -1312,6 +1318,17 @@ fn suivre_temperature(app: &AppHandle, etat: &Etat) {
     s.temp_max = Some(s.temp_max.map_or(t, |m| m.max(t)));
     drop(session);
     let _ = app.emit("temp_gpu", t);
+}
+
+/// Seulement quand les FPS sont mesurés : sans eux, il n'y a pas de bilan où l'afficher
+fn relever_charge(etat: &Etat) {
+    if etat.session.lock().unwrap().as_ref().is_none_or(|s| s.capture.is_none()) {
+        return;
+    }
+    let r = crate::mesures::en_jeu();
+    if let Some(s) = etat.session.lock().unwrap().as_mut() {
+        s.releves.push(r);
+    }
 }
 
 /// Après une partie avec overclocking : si le pilote graphique ou le jeu a planté, l'OC baisse d'un cran

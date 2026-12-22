@@ -1,0 +1,109 @@
+// Ce qui a limité les FPS d'une partie : carte graphique, processeur, chaleur ou limite de FPS.
+// Calcul pur, à partir d'un relevé léger toutes les quelques secondes et de la courbe des FPS.
+
+use serde::{Deserialize, Serialize};
+
+/// Un relevé pendant la partie, en %
+#[derive(Clone, Copy, Default)]
+pub struct Releve {
+    pub gpu: Option<u32>,
+    pub cpu: Option<f64>,
+    pub vram: Option<f64>,
+    /// La carte graphique baisse sa fréquence parce qu'elle est trop chaude
+    pub chaleur: bool,
+}
+
+#[derive(Clone, Serialize, Deserialize, PartialEq, Debug)]
+pub struct Limite {
+    /// « chaleur », « gpu », « plafond » ou « cpu »
+    pub genre: String,
+    pub gpu: u32,
+    #[serde(default)]
+    pub cpu: Option<u32>,
+    #[serde(default)]
+    pub vram: Option<u32>,
+    /// FPS auxquels la partie est restée bloquée
+    #[serde(default)]
+    pub plafond: Option<u16>,
+}
+
+fn moyenne(v: impl Iterator<Item = f64>) -> Option<f64> {
+    let (n, s) = v.fold((0u32, 0.0), |(n, s), x| (n + 1, s + x));
+    (n > 0).then(|| s / n as f64)
+}
+
+/// FPS collés à une même valeur haute pendant plus de la moitié de la partie : limite du jeu, du pilote ou de l'écran
+pub fn plafond(courbe: &[u16]) -> Option<u16> {
+    if courbe.len() < 20 {
+        return None;
+    }
+    let mut c = courbe.to_vec();
+    c.sort_unstable();
+    let haut = c[c.len() * 95 / 100] as f64;
+    let colles = c.iter().filter(|f| (**f as f64 - haut).abs() <= (haut * 0.015).max(1.0)).count();
+    (haut >= 20.0 && colles * 2 > c.len()).then_some(haut as u16)
+}
+
+/// Rien sous une vingtaine de relevés (partie trop courte) ou sans la charge de la carte graphique
+pub fn evaluer(releves: &[Releve], courbe: &[u16]) -> Option<Limite> {
+    let gpus: Vec<u32> = releves.iter().filter_map(|r| r.gpu).collect();
+    if gpus.len() < 20 {
+        return None;
+    }
+    let part = |n: usize| n as f64 / gpus.len() as f64;
+    let pleine = part(gpus.iter().filter(|g| **g >= 95).count());
+    let chaude = part(releves.iter().filter(|r| r.chaleur).count());
+    let plafond = plafond(courbe);
+    let genre = if chaude >= 0.25 {
+        "chaleur"
+    } else if pleine >= 0.5 {
+        "gpu"
+    } else if plafond.is_some() {
+        "plafond"
+    } else {
+        // La carte graphique attend et rien ne retient les FPS : c'est le processeur qui ne prépare pas assez d'images
+        "cpu"
+    };
+    Some(Limite {
+        genre: genre.into(),
+        gpu: moyenne(gpus.iter().map(|g| *g as f64))?.round() as u32,
+        cpu: moyenne(releves.iter().filter_map(|r| r.cpu)).map(|v| v.round() as u32),
+        vram: releves.iter().filter_map(|r| r.vram).fold(None, |a: Option<f64>, v| Some(a.map_or(v, |a| a.max(v)))).map(|v| v.round() as u32),
+        plafond: if genre == "plafond" { plafond } else { None },
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn partie(gpu: u32, chaleur: bool) -> Vec<Releve> {
+        (0..60).map(|i| Releve { gpu: Some(if i < 5 { 20 } else { gpu }), cpu: Some(40.0), vram: Some(50.0 + i as f64 / 10.0), chaleur }).collect()
+    }
+    /// FPS libres, qui bougent d'une tranche à l'autre
+    fn libre() -> Vec<u16> {
+        (0..100).map(|i| 180 + (i * 37 % 60) as u16).collect()
+    }
+
+    #[test]
+    fn chaque_limite() {
+        let genre = |r: &[Releve], c: &[u16]| evaluer(r, c).unwrap().genre;
+        assert_eq!(genre(&partie(99, false), &libre()), "gpu");
+        assert_eq!(genre(&partie(99, true), &libre()), "chaleur");
+        assert_eq!(genre(&partie(60, false), &libre()), "cpu");
+        let mut bloque = vec![144u16; 80];
+        bloque.extend([60, 70, 90, 100, 120, 130, 143, 145, 110, 80]);
+        let l = evaluer(&partie(60, false), &bloque).unwrap();
+        assert_eq!((l.genre.as_str(), l.plafond, l.vram), ("plafond", Some(144), Some(56)));
+        // Carte graphique à fond : elle passe avant le plafond
+        assert_eq!(evaluer(&partie(99, false), &bloque).unwrap().plafond, None);
+    }
+
+    #[test]
+    fn pas_assez_de_releves() {
+        assert_eq!(evaluer(&partie(99, false)[..10], &libre()), None);
+        assert_eq!(evaluer(&vec![Releve::default(); 50], &libre()), None);
+        assert_eq!(plafond(&[]), None);
+        assert_eq!(plafond(&libre()), None);
+    }
+}

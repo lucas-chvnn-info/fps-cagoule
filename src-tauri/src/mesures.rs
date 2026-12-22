@@ -70,7 +70,8 @@ struct Compteurs {
 }
 
 impl Compteurs {
-    fn ouvrir() -> Option<Self> {
+    /// `complet` faux : seulement la charge du processeur, pour les parties
+    fn ouvrir(complet: bool) -> Option<Self> {
         unsafe {
             let mut requete: PDH_HQUERY = std::ptr::null_mut();
             if PdhOpenQueryW(std::ptr::null(), 0, &mut requete) != 0 {
@@ -79,6 +80,9 @@ impl Compteurs {
             // Noms anglais : valables quelle que soit la langue de Windows. Un compteur absent reste nul.
             let ajouter = |nom: &str| {
                 let mut c: PDH_HCOUNTER = std::ptr::null_mut();
+                if !complet && !nom.ends_with("Processor Time") {
+                    return c;
+                }
                 if PdhAddEnglishCounterW(requete, large(nom).as_ptr(), 0, &mut c) == 0 { c } else { std::ptr::null_mut() }
             };
             let c = Compteurs {
@@ -311,7 +315,7 @@ static SESSION: Mutex<Option<Session>> = Mutex::new(None);
 /// Un relevé complet ; les disques, qui chauffent lentement, sont relus toutes les 10 secondes
 pub fn lire() -> Mesures {
     let mut verrou = SESSION.lock().unwrap();
-    let s = verrou.get_or_insert_with(|| Session { compteurs: Compteurs::ouvrir(), nvml: Nvml::ouvrir(), zone: None, disques: vec![], disques_lus: None });
+    let s = verrou.get_or_insert_with(|| Session { compteurs: Compteurs::ouvrir(true), nvml: Nvml::ouvrir(), zone: None, disques: vec![], disques_lus: None });
     let mut m = Mesures { gpu: s.nvml.as_ref().map(Nvml::lire).unwrap_or_default(), ..Default::default() };
 
     let secondes = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
@@ -361,6 +365,36 @@ pub fn lire() -> Mesures {
     m
 }
 
+/// Relevé léger pendant une partie, avec sa propre session : l'interface peut s'ouvrir et se fermer sans le couper
+static PARTIE: Mutex<Option<(Option<Compteurs>, Option<Nvml>)>> = Mutex::new(None);
+unsafe impl Send for Compteurs {}
+unsafe impl Send for Nvml {}
+
+pub fn en_jeu() -> crate::limites::Releve {
+    let mut verrou = PARTIE.lock().unwrap();
+    let neuf = verrou.is_none();
+    let (compteurs, nvml) = verrou.get_or_insert_with(|| (Compteurs::ouvrir(false), Nvml::ouvrir()));
+    let mut r = crate::limites::Releve::default();
+    if let Some(c) = compteurs {
+        unsafe { PdhCollectQueryData(c.requete) };
+        // La charge se mesure entre deux relevés : le premier ne vaut rien
+        if !neuf {
+            let t: Vec<f64> = c.valeurs(c.coeurs).into_iter().filter(|(n, _)| !n.contains("_Total")).map(|v| v.1.clamp(0.0, 100.0)).collect();
+            r.cpu = (!t.is_empty()).then(|| t.iter().sum::<f64>() / t.len() as f64);
+        }
+    }
+    if let Some(g) = nvml.as_ref().map(Nvml::lire) {
+        r.vram = g.vram_utilisee.zip(g.vram_totale).map(|(u, t)| u as f64 / t as f64 * 100.0);
+        r.chaleur = g.bride == Some("chaleur");
+    }
+    r.gpu = crate::nvidia::utilisation();
+    r
+}
+
+pub fn fin_de_partie() {
+    *PARTIE.lock().unwrap() = None;
+}
+
 /// Referme tout (le PC en 3D n'est plus affiché)
 pub fn fermer() {
     *SESSION.lock().unwrap() = None;
@@ -378,7 +412,12 @@ mod tests {
         println!("{}", serde_json::to_string(&m).unwrap());
         let threads = std::thread::available_parallelism().unwrap().get();
         assert!(m.cpu.coeurs.len() >= threads, "{} threads mesurés sur {threads}", m.cpu.coeurs.len());
+        en_jeu();
+        std::thread::sleep(Duration::from_millis(300));
+        assert!(en_jeu().cpu.is_some_and(|c| (0.0..=100.0).contains(&c)));
         fermer();
+        assert!(PARTIE.lock().unwrap().is_some(), "fermer l'interface ne coupe pas le relevé de la partie");
+        fin_de_partie();
         assert!(SESSION.lock().unwrap().is_none());
     }
 }

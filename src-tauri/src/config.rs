@@ -270,6 +270,9 @@ pub struct Session {
     /// Température maximale de la carte graphique pendant la partie (°C, NVIDIA)
     #[serde(default)]
     pub temp_gpu: Option<i32>,
+    /// Ce qui a limité les FPS
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limite: Option<crate::limites::Limite>,
     /// FPS moyen par tranche de `pas_s` secondes, pour la courbe de la partie
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub courbe: Vec<u16>,

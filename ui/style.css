@@ -1816,3 +1816,11 @@ main { isolation: isolate; }
 .tweak.trouve { box-shadow: 0 0 0 2px var(--accent-clair); }
 @media (max-width: 1100px) { .boost-global { grid-template-columns: 220px 1fr; } .boost-global .boutons-boost { grid-column: 1 / -1; padding-bottom: 12px; } }
 @media (prefers-reduced-motion: reduce) { .re-plateau.arrive, .arrive .re-anneau path.actif { animation: none; } }
+
+/* ---------- Statistiques FPS : ce qui a limité la partie ---------- */
+.limite { display: grid; grid-template-columns: 1.3fr 1fr; gap: 28px; align-items: center; margin-top: 14px; padding-top: 16px; border-top: 1px solid var(--bordure); }
+.limite small { color: var(--discret); } .limite strong { display: block; font-size: 20px; color: var(--accent-clair); } .limite p { margin: 4px 0 0; color: var(--discret); font-size: 13px; }
+.limite p.alerte { color: var(--orange); }
+.li-jauge { display: grid; grid-template-columns: 110px 1fr 46px; align-items: center; gap: 12px; font-size: 13px; padding: 4px 0; } .li-jauge b { text-align: right; font-variant-numeric: tabular-nums; }
+.li-jauge .barre { margin: 0; }
+@media (max-width: 1000px) { .limite { grid-template-columns: 1fr; gap: 12px; } }

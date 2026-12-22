@@ -35,6 +35,7 @@ mod ps;
 mod raccourci;
 mod rampe;
 mod lieux_r6;
+mod limites;
 mod mesures;
 mod replays_r6;
 mod rencontres;

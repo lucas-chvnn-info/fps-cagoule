@@ -3089,6 +3089,23 @@ function pasAxe(max) {
   return 1000;
 }
 
+/** Ce qui a limité les FPS de la partie, avec quoi faire */
+const LIMITES = {
+  gpu: ['Ta carte graphique', 'Elle travaille à fond : c\'est le cas idéal. Pour plus de FPS, baisse la résolution ou les réglages graphiques.'],
+  cpu: ['Ton processeur', 'Ta carte graphique attend après lui. Baisser les graphismes ne changera presque rien : ferme les programmes en fond, ou monte les graphismes sans perdre de FPS.'],
+  chaleur: ['La chaleur', 'Ta carte graphique ralentit pour refroidir. Nettoie la poussière ou monte la vitesse de ses ventilateurs.'],
+  plafond: ['Une limite de FPS', 'Ton PC peut faire plus : regarde la limite du jeu, la synchronisation verticale ou le pilote.'],
+};
+function ligneLimite(l) {
+  if (!l || !LIMITES[l.genre]) return '';
+  const [nom, conseil] = LIMITES[l.genre];
+  const jauge = (titre, v, aide) => (v == null ? '' : `<div class="li-jauge" title="${aide}"><span>${titre}</span><div class="barre"><div style="width:${Math.min(100, v)}%"></div></div><b>${v} %</b></div>`);
+  return `<div class="limite">
+    <div><small>Ce qui limite tes FPS</small><strong>${nom}${l.plafond ? ` (${l.plafond})` : ''}</strong><p>${conseil}</p>${l.vram >= 97 ? '<p class="alerte">La mémoire vidéo était pleine : baisse la qualité des textures pour éviter les saccades.</p>' : ''}</div>
+    <div class="li-jauges">${jauge('Carte graphique', l.gpu, 'Charge moyenne pendant la partie')}${jauge('Processeur', l.cpu, 'Moyenne de tous les cœurs : un jeu n\'en utilise souvent que quelques-uns, elle peut donc rester basse même quand il est à la limite')}${jauge('Mémoire vidéo', l.vram, 'Maximum atteint pendant la partie')}</div>
+  </div>`;
+}
+
 /** Courbe d'une partie : FPS moyen par tranche de temps, moyenne de la partie et creux le plus bas */
 function afficherCourbe(s) {
   const carte = $('#courbe-partie');
@@ -3137,7 +3154,7 @@ function afficherCourbe(s) {
         <rect class="capteur" x="${g}" y="0" width="${L - g - d}" height="${H}" tabindex="0" aria-label="Parcourir la courbe avec les flèches"/>
       </svg>
       <div class="infobulle-courbe" hidden><strong></strong><span></span></div>
-    </div>`;
+    </div>${ligneLimite(s.limite)}`;
   const svg = carte.querySelector('svg');
   const survol = svg.querySelector('.survol');
   const bulle = carte.querySelector('.infobulle-courbe');
