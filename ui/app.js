@@ -1354,9 +1354,18 @@ function afficherCarrousel(visibles) {
 function placerCarrousel() {
   const zone = $('#carrousel'), n = carrousel.jeux.length;
   if (!n) return;
-  carrousel.i = Math.min(n - 1, Math.max(0, carrousel.i));
+  // En boucle : les jeux se répartissent des deux côtés de celui du milieu
+  const boucle = (k) => ((((k + ((n - 1) >> 1)) % n) + n) % n) - ((n - 1) >> 1);
+  carrousel.i = ((carrousel.i % n) + n) % n;
   zone.querySelectorAll('.cr-jeu').forEach((b, k) => {
-    const d = k - carrousel.i, a = Math.abs(d), s = Math.sign(d);
+    const d = boucle(k - carrousel.i), a = Math.abs(d), s = Math.sign(d), avant = b.dataset.d;
+    // Passé d'un bout à l'autre : il réapparaît de l'autre côté au lieu de traverser l'écran
+    if (avant != null && carrousel.avant != null && Number(avant) - boucle(carrousel.i - carrousel.avant) !== d) {
+      b.style.transition = 'none';
+      if (!calme()) b.animate([{ opacity: 0 }, { opacity: a > 4 ? 0 : 1 - a * 0.13 }], 350);
+      requestAnimationFrame(() => requestAnimationFrame(() => { b.style.transition = ''; }));
+    }
+    b.dataset.d = d;
     b.style.transform = d ? `translateX(${s * (196 + (a - 1) * 138)}px) translateZ(${-120 - a * 46}px) rotateY(${-s * 52}deg)` : 'translateZ(40px)';
     b.style.zIndex = 50 - a;
     b.style.opacity = a > 4 ? 0 : 1 - a * 0.13;
@@ -1364,11 +1373,11 @@ function placerCarrousel() {
     b.classList.toggle('actif', !d);
     b.tabIndex = d ? -1 : 0;
   });
+  carrousel.avant = carrousel.i;
   const [p, i] = carrousel.jeux[carrousel.i], v = vignettes.get(p.nom), t = carrousel.stats?.[p.nom], opti = estOptimise(p);
   zone.style.setProperty('--teinte', teinte(p.nom));
   zone.querySelector('.cr-fond').style.backgroundImage = v?.image && v.genre !== 'icone' ? `url('${v.image}')` : '';
-  zone.querySelector('[data-pas="-1"]').disabled = !carrousel.i;
-  zone.querySelector('[data-pas="1"]').disabled = carrousel.i === n - 1;
+  zone.querySelectorAll('[data-pas]').forEach((b) => { b.disabled = n < 2; });
   zone.querySelector('.cr-pied').innerHTML = `<div class="cr-infos"><h2>${esc(p.nom)}</h2><p class="discret">${[t?.s && `${duree(t.s)} ces 30 derniers jours`, t?.fps && `${t.fps} FPS en moyenne`, opti ? 'Optimisé' : 'Pas encore optimisé'].filter(Boolean).join(' · ')}</p></div>
     <div class="boutons">${v?.jouable ? `<button class="principal" data-jouer="${i}">Jouer</button>` : ''}<button data-eclair="${i}">${opti ? 'Réoptimiser' : 'Optimiser'}</button><button data-reglages="${i}">Réglages</button></div>`;
 }
@@ -2717,7 +2726,7 @@ async function rechercherWU() {
       ? `<ul class="liste-wu">${majWU
           .map((m) => `<li><label><input type="checkbox" value="${esc(m.id)}" checked><span>${esc(m.titre)}<small>${esc(m.fabricant || '')}${m.date ? ` · ${new Date(m.date).toLocaleDateString('fr-CH')}` : ''}${m.taille ? ` · ${Mo(m.taille)}` : ''}</small></span></label></li>`)
           .join('')}</ul><div class="boutons"><button class="principal" id="btn-wu-installer">Installer la sélection</button></div>`
-      : '<p class="ok">Aucune mise à jour de pilote proposée : tout est à jour.</p>';
+      : '<p class="ok">Windows Update n\'a rien de plus récent.</p>';
     afficherPeripheriques();
   } finally {
     b.disabled = false;
