@@ -11,6 +11,7 @@ import { CHOIX, COULEURS, configurer, phraseDetection } from './monpc.js';
 import { creerChaleur, pointsDe, resumer } from './chaleur3d.js';
 import { NIVEAUX, calculer, comparer, resumerR6 } from './trophees.js';
 import { creerTrophees3d } from './trophees3d.js';
+import { impact, conseilImpact } from './impact.js';
 import { testerGpu, preparerStabilite, references, testerStabilite } from './benchmark-gpu.js';
 
 const { invoke } = window.__TAURI__.core;
@@ -1800,7 +1801,9 @@ async function lireTrophees(sessions) {
   let r6 = null;
   if (reglages?.tracker_r6) {
     const comptes = await invoke('r6_comptes').catch(() => []);
-    r6 = resumerR6(await Promise.all(comptes.map((c) => invoke('r6_bilan', { profil: c.profil }).catch(() => null)))) || { gagnees: 0, kills: 0, maps: 0, operateurs: 0 };
+    const lire = (cmd, rien) => Promise.all(comptes.map((c) => invoke(cmd, { profil: c.profil }).catch(() => rien)));
+    const [bilans, manches] = await Promise.all([lire('r6_bilan', null), lire('r6_lieux', [])]);
+    r6 = resumerR6(bilans, manches.flat()) || { gagnees: 0, kills: 0, maps: 0, operateurs: 0 };
   }
   const etat = calculer({ sessions, clips, optimisations: tweaks.filter((t) => t.disponible && t.actif).length, score: scoreAffiche, r6 });
   let vus = null;
@@ -5835,6 +5838,34 @@ async function afficherBilanR6(c, demande) {
     <div class="carte"><h2>Tes opérateurs</h2><div class="r6-ops-grille">${ops}</div>${b.attaque.jouees + b.defense.jouees ? `<div class="r6-camps">${camp('Attaque', b.attaque)}${camp('Défense', b.defense)}</div>` : ''}</div>`;
 }
 
+// Ton impact dans les manches : ce que regardent les équipes pro
+let campImpact = '';
+function afficherImpact(manches) {
+  const zone = $('#r6-impact'), i = impact(manches, campImpact);
+  zone.hidden = !impact(manches);
+  if (zone.hidden) return;
+  const p = (x) => Math.round(x * 100), choix = [['', 'Les deux camps'], ['attaque', 'Attaque'], ['defense', 'Défense']];
+  const anneau = (x) => `<svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="33"/><circle class="v" cx="40" cy="40" r="33" pathLength="100" stroke-dasharray="${p(x)} 100"/></svg>`;
+  const tuile = (titre, aide, corps, sous) => `<div class="im-tuile" title="${esc(aide)}"><small>${titre}</small>${corps}<span>${sous}</span></div>`;
+  const conseil = conseilImpact(i);
+  zone.innerHTML = `<div class="ch-tete"><h2>Ton impact</h2><div class="choix-duree">${choix.map(([v, t]) => `<button data-camp="${v}" class="${v === campImpact ? 'actif' : ''}" aria-pressed="${v === campImpact}">${t}</button>`).join('')}</div></div>
+    ${!i ? '<p class="discret">Pas encore assez de manches dans ce camp.</p>' : `<div class="im-grille">
+      ${tuile('Manches utiles', 'Manches avec un kill, une survie ou une mort vengée. C\'est le KOST des joueurs pros, sans les objectifs.', `<div class="im-anneau">${anneau(i.utiles)}<b>${p(i.utiles)} %</b></div>`, `sur ${i.manches} manches`)}
+      ${tuile('Premier sang', 'Qui fait le premier kill de la manche : toi, ou celui qui te tue', `<div class="im-duel"><b>${i.premier.faits}</b><i style="--p:${p(i.premier.faits / Math.max(1, i.premier.faits + i.premier.subis))}%"></i><b>${i.premier.subis}</b></div>`, 'faits · subis')}
+      ${tuile('Morts vengées', 'Ton tueur est tombé dans les 10 secondes', `<b class="im-gros">${i.vengees.morts ? p(i.vengees.n / i.vengees.morts) : 0} %</b>`, `tu en as vengé ${i.venges}`)}
+      ${tuile('Clutchs', 'Dernier de ton équipe en vie', `<b class="im-gros">${i.clutchs.gagnes}<em> / ${i.clutchs.total}</em></b>`, i.clutchs.record ? `record : 1 contre ${i.clutchs.record}` : 'aucun gagné')}
+      ${tuile('Survie', 'Manches finies en vie', `<b class="im-gros">${p(i.survie)} %</b>`, 'des manches')}
+      ${tuile('Kills', 'Moyenne par manche', `<b class="im-gros">${i.kills.toFixed(2)}</b>`, 'par manche')}
+    </div>${conseil ? `<p class="im-conseil">${esc(conseil)}</p>` : ''}`}`;
+}
+$('#r6-impact').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-camp]');
+  if (!b) return;
+  campImpact = b.dataset.camp;
+  afficherImpact(chaleur.manches);
+  $(`#r6-impact [data-camp="${campImpact}"]`).focus();
+});
+
 // Carte de chaleur en 3D : où tu tues et où tu meurs, map par map
 const chaleur = { manches: [], map: '', genre: '', camp: '', scene: null, demande: 0, profil: '', relu: false };
 function fermerChaleur() {
@@ -5847,9 +5878,11 @@ async function afficherChaleurR6(c, demande) {
   if (demande !== r6.demande) return;
   const pareil = chaleur.scene && chaleur.profil === c.profil && chaleur.manches.length === manches.length;
   chaleur.manches = manches;
-  $('#r6-chaleur').hidden = !manches.length;
+  const places = manches.some((m) => m.lieux.length);
+  $('#r6-chaleur').hidden = !places;
   afficherCoach(c.moi ? r6.bilan : null, manches);
-  if (!manches.length) fermerChaleur();
+  afficherImpact(manches);
+  if (!places) fermerChaleur();
   else if (!pareil) {
     if (chaleur.profil !== c.profil) chaleur.map = '';
     chaleur.profil = c.profil;
@@ -5863,7 +5896,7 @@ async function afficherChaleurR6(c, demande) {
   }
 }
 async function dessinerChaleur() {
-  const maps = Object.entries(chaleur.manches.reduce((o, m) => ({ ...o, [m.map]: (o[m.map] || 0) + m.lieux.length }), {})).sort((a, b) => b[1] - a[1]);
+  const maps = Object.entries(chaleur.manches.reduce((o, m) => ({ ...o, [m.map]: (o[m.map] || 0) + m.lieux.length }), {})).filter((m) => m[1]).sort((a, b) => b[1] - a[1]);
   if (!maps.some((m) => m[0] === chaleur.map)) chaleur.map = maps[0][0];
   $('#ch-maps').innerHTML = maps.map(([nom, n]) => `<button role="tab" aria-selected="${nom === chaleur.map}" class="${nom === chaleur.map ? 'actif' : ''}" data-map="${esc(nom)}">${esc(nom)}<small>${n}</small></button>`).join('');
   document.querySelectorAll('#r6-chaleur [data-ch]').forEach((g) => g.querySelectorAll('button').forEach((b) => { const oui = b.dataset.v === chaleur[g.dataset.ch]; b.classList.toggle('actif', oui); b.setAttribute('aria-pressed', oui); }));

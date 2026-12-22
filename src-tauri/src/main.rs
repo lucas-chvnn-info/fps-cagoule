@@ -633,7 +633,7 @@ fn r6_bilan(app: AppHandle, profil: String) -> rencontres::BilanCompte {
 #[tauri::command(async)]
 fn r6_lieux(app: AppHandle, profil: String) -> Vec<lieux_r6::MancheLieux> {
     let profil = profil.to_lowercase();
-    etat(&app).lieux.lock().unwrap().manches.iter().filter(|m| m.profil == profil && !m.lieux.is_empty()).cloned().collect()
+    etat(&app).lieux.lock().unwrap().manches.iter().filter(|m| m.profil == profil && (!m.lieux.is_empty() || m.faits.is_some())).cloned().collect()
 }
 
 /// Lit les replays encore sur le PC pour compléter la carte de chaleur ; renvoie le nombre de manches ajoutées

@@ -1912,3 +1912,15 @@ nav button.tr-nouveau::before { content: ''; position: absolute; top: 7px; right
 .pil-versions .neuf strong { color: var(--accent-clair); } .pil-versions svg { width: 24px; fill: none; stroke: var(--discret); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #wu-resultats > p { margin: 0; }
 @media (max-width: 900px) { .pil-hero { grid-template-columns: 1fr; } .pil-gpu { padding: 0 24px 24px; } }
+
+/* Rainbow Six : ton impact */
+.im-grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.im-tuile { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 8px; min-height: 152px; padding: 14px 12px; border-radius: 12px; background: rgba(0, 0, 0, .16); text-align: center; }
+.im-tuile small { font-size: 13px; color: var(--texte); } .im-tuile span { font-size: 12.5px; color: var(--discret); }
+.im-gros { font-size: 32px; font-variant-numeric: tabular-nums; } .im-gros em { font-style: normal; font-size: 18px; color: var(--discret); }
+.im-anneau { position: relative; width: 84px; height: 84px; display: grid; place-items: center; } .im-anneau b { font-size: 19px; }
+.im-anneau svg { position: absolute; inset: 0; transform: rotate(-90deg); } .im-anneau circle { fill: none; stroke: #3a3c42; stroke-width: 6; } .im-anneau .v { stroke: var(--accent-clair); stroke-linecap: round; }
+.im-duel { display: flex; align-items: center; gap: 10px; width: 100%; font-size: 22px; font-variant-numeric: tabular-nums; } .im-duel b:first-child { color: var(--accent-clair); } .im-duel b:last-child { color: var(--rouge); }
+.im-duel i { flex: 1; height: 7px; border-radius: 4px; background: linear-gradient(to right, var(--accent-clair) calc(var(--p) - 1px), var(--carte) calc(var(--p) - 1px) calc(var(--p) + 1px), var(--rouge) calc(var(--p) + 1px)); }
+.im-conseil { margin: 14px 0 0; padding: 10px 14px; border-radius: 10px; background: var(--accent-fond); }
+.im-carte .ch-tete { padding: 0 0 14px; }
