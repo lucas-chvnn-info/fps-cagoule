@@ -13,11 +13,16 @@ $gpus = @(Get-CimInstance Win32_VideoController | ForEach-Object {
 $ram = @(Get-CimInstance Win32_PhysicalMemory | ForEach-Object {
   [ordered]@{
     capacite = $_.Capacity; vitesse = $_.Speed; vitesseReelle = $_.ConfiguredClockSpeed
+    emplacement = "$($_.DeviceLocator)".Trim(); tension = $_.ConfiguredVoltage
     type = $_.SMBIOSMemoryType; fabricant = "$($_.Manufacturer)".Trim(); reference = "$($_.PartNumber)".Trim()
   }
 })
 $disques = @(Essai { Get-PhysicalDisk | ForEach-Object {
-  [ordered]@{ nom = $_.FriendlyName; type = "$($_.MediaType)"; bus = "$($_.BusType)"; taille = $_.Size; sante = "$($_.HealthStatus)" }
+  $d = $_
+  # Compteurs du disque : usure (%), heures de marche, température ; beaucoup de disques n'en donnent qu'une partie
+  $c = Essai { $d | Get-StorageReliabilityCounter -ErrorAction Stop }
+  [ordered]@{ nom = $d.FriendlyName; type = "$($d.MediaType)"; bus = "$($d.BusType)"; taille = $d.Size; sante = "$($d.HealthStatus)"
+    numero = "$($d.DeviceId)"; usure = $c.Wear; heures = $c.PowerOnHours; temperature = $c.Temperature }
 } })
 $volumes = @(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | ForEach-Object {
   [ordered]@{ lettre = $_.DeviceID; taille = $_.Size; libre = $_.FreeSpace }
@@ -58,6 +63,8 @@ if ($smi) {
   cpu = [ordered]@{
     nom = "$($cpu.Name)".Trim(); coeurs = $cpu.NumberOfCores; threads = $cpu.NumberOfLogicalProcessors
     mhz = $cpu.MaxClockSpeed; charge = $cpu.LoadPercentage
+    socket = "$($cpu.SocketDesignation)".Trim(); l2Ko = $cpu.L2CacheSize; l3Ko = $cpu.L3CacheSize
+    virtualisation = [bool]($cpu.VirtualizationFirmwareEnabled -or (Get-CimInstance Win32_ComputerSystem).HypervisorPresent)
   }
   gpus = $gpus; ram = $ram; disques = $disques; volumes = $volumes
   lecteurSysteme = $systeme; typeDisqueSysteme = "$disqueSysteme"
@@ -72,6 +79,9 @@ if ($smi) {
   vbs = $vbs
   carteMere = Essai { $c = Get-CimInstance Win32_BaseBoard; "$($c.Manufacturer) $($c.Product)".Trim() }
   bios = Essai { (Get-CimInstance Win32_BIOS).SMBIOSBIOSVersion }
+  dateBios = Essai { Jour (Get-CimInstance Win32_BIOS).ReleaseDate }
+  emplacementsRam = Essai { [int](Get-CimInstance Win32_PhysicalMemoryArray | Measure-Object MemoryDevices -Sum).Sum }
+  detail = 2
   portable = [bool](Essai { Get-CimInstance Win32_Battery })
   limitesDemarrage = $limites
   tempGpu = $tempGpu; chargeGpu = $chargeGpu

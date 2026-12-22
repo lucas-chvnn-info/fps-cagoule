@@ -3,6 +3,7 @@ import { creerVue3d, chargerPlan } from './vue3d.js';
 import { ouvrirRevoir, fermerRevoir } from './revoir3d.js';
 import { creerPc3d, materiel3d } from './pc3d.js';
 import { choisirMoments } from './bestof.js';
+import { fichesPc } from './composants.js';
 import { testerGpu, preparerStabilite, references, testerStabilite } from './benchmark-gpu.js';
 
 const { invoke } = window.__TAURI__.core;
@@ -359,7 +360,7 @@ async function analyserTout() {
 }
 $('#btn-analyser').addEventListener('click', () => analyser());
 
-const ligne = (k, v) => (v === null || v === undefined || v === '' || v === false ? '' : `<div class="ligne-info"><span>${esc(k)}</span><span>${esc(v)}</span></div>`);
+const ligne = (k, v, aide) => (v === null || v === undefined || v === '' || v === false ? '' : `<div class="ligne-info"${aide ? ` title="${esc(aide)}"` : ''}><span>${esc(k)}</span><span>${esc(v)}</span></div>`);
 const taille = (o) => (o ? `${Math.round(Number(o) / Go)} Go` : '');
 
 function afficherMateriel() {
@@ -383,32 +384,11 @@ function afficherMateriel() {
   const en3d = afficherPc3d(a);
   // Avec le PC en 3D, les fiches des composants sont à côté de la scène
   $('#materiel').innerHTML = (en3d ? cartes.slice(-2) : cartes).join('');
+  if (en3d && $('#page-analyse').classList.contains('actif')) completerAnalyse();
 }
 
 /* ---------- PC en 3D ---------- */
 const pc3d = { vue: null, cle: '', piece: 'gpu', direct: null, minuteur: null, histoire: {} };
-
-function fichesPc(a, d) {
-  const ram = [].concat(a.ram || []), disques = [].concat(a.disques || []), volumes = [].concat(a.volumes || []);
-  const total = d?.memoire_totale || ram.reduce((s, b) => s + Number(b.capacite || 0), 0);
-  const libre = d?.memoire_libre ?? (a.os?.ramLibreKo || 0) * 1024;
-  const temp = d?.temp_gpu ?? a.tempGpu, lente = ram.some((b) => b.vitesseReelle && b.vitesse && b.vitesseReelle < b.vitesse * 0.95);
-  const typeRam = { 26: 'DDR4', 34: 'DDR5', 24: 'DDR3' }[ram[0]?.type] || '';
-  const malade = disques.find((x) => x.sante && x.sante !== 'Healthy'), plein = volumes.find((v) => v.taille && v.libre / v.taille < 0.1);
-  const gpu = [].concat(a.gpus || []).find((g) => g.nom === materiel3d(a).gpu?.nom);
-  const charge = d?.charge_cpu ?? a.cpu?.charge;
-  return {
-    cpu: { titre: 'Processeur', valeur: charge != null ? `${Math.round(charge)} %` : '', nom: a.cpu?.nom, jauge: charge, lignes: [['Cœurs / threads', `${a.cpu?.coeurs} / ${a.cpu?.threads}`], ['Fréquence de base', a.cpu?.mhz && `${(a.cpu.mhz / 1000).toFixed(2)} GHz`], ['Charge', charge != null && `${Math.round(charge)} %`]] },
-    ...(gpu && {
-      gpu: { titre: 'Carte graphique', valeur: temp != null ? `${temp} °C` : '', nom: gpu.nom, jauge: d?.charge_gpu, alerte: temp >= 85 && 'Elle chauffe : vérifie la poussière et les ventilateurs.', lignes: [['Température', temp != null && `${temp} °C`], ['Charge', d?.charge_gpu != null && `${d.charge_gpu} %`], ['Pilote', gpu.pilote], ['Écran', gpu.largeur && `${gpu.largeur} × ${gpu.hauteur} à ${gpu.hz} Hz`]] },
-    }),
-    ram: { titre: 'Mémoire', valeur: total ? `${Math.round(((total - libre) / total) * 100)} %` : '', nom: `${Math.round(total / Go)} Go ${typeRam}`, jauge: total ? ((total - libre) / total) * 100 : null, alerte: lente && 'Elle tourne sous sa vitesse prévue : active XMP ou EXPO dans le BIOS.', lignes: [['Barrettes', ram.length], ['Vitesse', ram[0]?.vitesseReelle && `${ram[0].vitesseReelle} MHz`], ['Prévue', ram[0]?.vitesse && `${ram[0].vitesse} MHz`], ['Libre', libre && `${(libre / Go).toFixed(1)} Go`]] },
-    ...(disques.length && {
-      disques: { titre: disques.length > 1 ? 'Disques' : 'Disque', valeur: volumes[0] ? `${taille(volumes[0].libre)} libres` : '', nom: disques.map((x) => x.nom).join(', '), jauge: volumes[0]?.taille ? (1 - volumes[0].libre / volumes[0].taille) * 100 : null, alerte: malade ? `${malade.nom} est en mauvais état : sauvegarde tes fichiers.` : plein && `Le lecteur ${plein.lettre} est presque plein.`, lignes: [...disques.map((x) => [x.nom, `${x.bus} ${taille(x.taille)}`]), ...volumes.map((v) => [`Lecteur ${v.lettre}`, `${taille(v.libre)} libres sur ${taille(v.taille)}`])] },
-    }),
-    'carte-mere': { titre: 'Carte mère', valeur: '', nom: a.carteMere || a.os?.nom, lignes: [['BIOS', a.bios], ['Windows', a.os?.nom], ['Build', a.os?.build], ["Plan d'alimentation", a.plan?.nom], ['Isolation du noyau', Number(a.vbs) === 2 ? 'Active' : 'Inactive']] },
-  };
-}
 
 /** Les deux dernières minutes de la pièce choisie */
 function courbeDirecte(piece) {
@@ -420,12 +400,23 @@ function courbeDirecte(piece) {
 
 function afficherFichePc(fiches) {
   const f = fiches[pc3d.piece] || fiches.cpu;
-  const html = `<small>${esc(f.titre)}</small><h2>${esc(f.nom || '')}</h2>${f.jauge != null ? `<div class="p3-jauge"><i style="width:${Math.min(100, Math.max(0, f.jauge)).toFixed(0)}%"></i></div>` : ''}${courbeDirecte(pc3d.piece)}${f.alerte ? `<p class="p3-alerte">${esc(f.alerte)}</p>` : ''}${f.lignes.map(([k, v]) => ligne(k, v)).join('')}`;
+  const html = `<small>${esc(f.titre)}</small><h2>${esc(f.nom || '')}</h2>${f.jauge != null ? `<div class="p3-jauge"><i style="width:${Math.min(100, Math.max(0, f.jauge)).toFixed(0)}%"></i></div>` : ''}${courbeDirecte(pc3d.piece)}${f.coeurs ? `<div class="p3-coeurs" role="img" aria-label="Charge des ${f.coeurs.length} threads" title="Charge de chaque thread">${f.coeurs.map((c) => `<i style="--c:${c}%"></i>`).join('')}</div>` : ''}${f.alerte ? `<p class="p3-alerte">${esc(f.alerte)}</p>` : ''}${f.lignes.map((l) => ligne(...l)).join('')}`;
   const zone = $('#pc3d-fiche');
   if (zone.dataset.piece !== pc3d.piece) {
     zone.dataset.piece = pc3d.piece;
     zone.innerHTML = `<div class="p3-entre">${html}</div>`;
   } else zone.firstElementChild.innerHTML = html;
+}
+
+/** Analyse faite par une ancienne version : refaite une fois en fond pour les nouveaux détails (cache, usure, emplacements) */
+let detailDemande = false;
+async function completerAnalyse() {
+  if (detailDemande || !derniereAnalyse || derniereAnalyse.detail >= 2) return;
+  detailDemande = true;
+  const info = await invoke('analyser').catch(() => null);
+  if (!info) return;
+  memoriserAnalyse(info);
+  afficherMateriel();
 }
 
 function actualiserPc3d() {
@@ -485,6 +476,7 @@ function afficherPc3d(a) {
 function fermerPc3d() {
   pc3d.vue?.detruire();
   pc3d.vue = null;
+  if (pc3d.cle) invoke('pc_direct_fin').catch(() => {});
   pc3d.cle = '';
   clearTimeout(pc3d.minuteur);
 }

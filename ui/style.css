@@ -1757,3 +1757,10 @@ main { isolation: isolate; }
 .bo-progression { position: relative; height: 26px; margin: 14px 0; border-radius: 8px; overflow: hidden; background: var(--fond); } .bo-progression[hidden] { display: none; }
 .bo-progression i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--degrade); transition: width .3s; }
 .bo-progression span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* Fiche d'un composant : charge de chaque thread, et défilement si la liste est longue */
+.p3-fiche { max-height: clamp(380px, 58vh, 620px); overflow-y: auto; }
+.p3-fiche .ligne-info { padding: 6px 0; }
+.p3-coeurs { display: flex; gap: 3px; height: 34px; margin-bottom: 14px; }
+.p3-coeurs i { flex: 1; min-width: 2px; border-radius: 2px; background: linear-gradient(to top, var(--accent-clair) var(--c), #303238 var(--c)); }
+@media (max-width: 1000px) { .p3-fiche { max-height: none; } }

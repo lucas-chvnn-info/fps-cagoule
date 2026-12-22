@@ -78,6 +78,8 @@ pub struct Etat {
     pub degats_historique: Mutex<std::collections::HashMap<String, Vec<u32>>>,
     /// Joueurs croisés dans R6 (rencontres.json)
     pub rencontres: Mutex<crate::rencontres::Rencontres>,
+    /// Lieux de tes kills et morts (lieux-r6.json), pour la carte de chaleur
+    pub lieux: Mutex<crate::lieux_r6::Lieux>,
     /// Stats Ubisoft des joueurs croisés : profil → (demandées à, stats ; None = rien reçu, nom caché…)
     pub ubisoft: Mutex<std::collections::HashMap<String, (Instant, Option<crate::ubisoft::StatsUbi>)>>,
 }
@@ -722,6 +724,13 @@ fn surveiller_replays(app: &AppHandle, etat: &Etat, pid: u32) {
                                 r.noter(&partie, date, &manche);
                                 r.noter_manche(&partie, &b);
                                 r.sauver();
+                                drop(r);
+                                if let Some(m) = crate::lieux_r6::manche_lieux(&flux, &manche, Some(&b), &partie, date) {
+                                    let mut l = etat.lieux.lock().unwrap();
+                                    if l.noter(m) {
+                                        l.sauver();
+                                    }
+                                }
                             }
                             b.partie = partie;
                             rafraichir_ubisoft(&app, b.joueurs.iter().map(|j| (j.profil.clone(), j.pseudo.clone())).collect());
@@ -899,6 +908,67 @@ fn relire_anciennes_parties(app: &AppHandle, etat: &Etat, pid: u32, dossiers: &[
         etat.rencontres.lock().unwrap().sauver();
         crate::clips::noter(&etat.stock, &format!("Rencontres : {lues} anciennes parties relues sur {}", a_relire.len()));
     });
+}
+
+/// Lieux des kills et morts : lit les replays encore sur le PC qui n'ont pas encore été rangés, l'un après l'autre.
+/// Renvoie le nombre de manches ajoutées.
+pub fn relire_lieux(etat: &Etat, avance: impl Fn(usize, usize)) -> usize {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static EN_COURS: AtomicBool = AtomicBool::new(false);
+    if EN_COURS.swap(true, Ordering::SeqCst) {
+        return 0;
+    }
+    // Libéré même si un replay abîmé fait échouer la lecture
+    struct Fini;
+    impl Drop for Fini {
+        fn drop(&mut self) {
+            EN_COURS.store(false, Ordering::SeqCst);
+        }
+    }
+    let _fini = Fini;
+    let dossiers = dossiers_replays_r6(etat);
+    let parties: std::collections::BTreeSet<String> = dossiers
+        .iter()
+        .filter_map(|d| std::fs::read_dir(d).ok())
+        .flat_map(|l| l.flatten())
+        .map(|e| e.file_name().to_string_lossy().to_string())
+        .filter(|n| n.starts_with("Match-"))
+        .collect();
+    let mut a_lire = Vec::new();
+    // Les plus récentes d'abord
+    for partie in parties.iter().rev() {
+        for (n, chemin) in crate::replays_r6::manches_de(&dossiers, partie) {
+            if !etat.lieux.lock().unwrap().connue(partie, n) {
+                a_lire.push((partie.clone(), chemin));
+            }
+        }
+    }
+    let (total, mut lues) = (a_lire.len(), 0);
+    for (i, (partie, chemin)) in a_lire.into_iter().enumerate() {
+        avance(i, total);
+        // Une partie est lancée : la lecture s'arrête, elle reprendra à la prochaine ouverture de la page
+        if etat.session.lock().unwrap().is_some() {
+            break;
+        }
+        let date = std::fs::metadata(&chemin).and_then(|m| m.modified()).ok();
+        let Some(date) = date.filter(|d| d.elapsed().is_ok_and(|a| a > Duration::from_secs(20))) else { continue };
+        let Ok(octets) = std::fs::read(&chemin) else { continue };
+        let Ok((m, flux)) = crate::replays_r6::lire_avec_flux(&octets) else { continue };
+        drop(octets);
+        let bilan = crate::degats_r6::bilan(&flux, &m, &mut Default::default());
+        let date_ms = date.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
+        if let Some(l) = crate::lieux_r6::manche_lieux(&flux, &m, bilan.as_ref(), &partie, date_ms) {
+            lues += usize::from(etat.lieux.lock().unwrap().noter(l));
+        }
+        if i % 10 == 9 {
+            etat.lieux.lock().unwrap().sauver();
+        }
+        thread::sleep(Duration::from_millis(60));
+    }
+    if lues > 0 {
+        etat.lieux.lock().unwrap().sauver();
+    }
+    lues
 }
 
 /// Fiche R6 d'un clip, montrée à côté de la vidéo : la manche (map, score, camp, résultat), tous ses kills

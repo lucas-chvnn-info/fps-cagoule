@@ -7,6 +7,7 @@ mod benchmark;
 mod bestof;
 mod bibliotheques;
 mod bios;
+mod capteurs;
 mod clips;
 mod config;
 mod demarrage;
@@ -33,6 +34,8 @@ mod programmes;
 mod ps;
 mod raccourci;
 mod rampe;
+mod lieux_r6;
+mod mesures;
 mod replays_r6;
 mod rencontres;
 mod reseau;
@@ -599,6 +602,22 @@ fn r6_bilan(app: AppHandle, profil: String) -> rencontres::BilanCompte {
     etat(&app).rencontres.lock().unwrap().bilan_compte(&profil)
 }
 
+/// Lieux de tes kills et morts, manche par manche, pour un de tes comptes
+#[tauri::command(async)]
+fn r6_lieux(app: AppHandle, profil: String) -> Vec<lieux_r6::MancheLieux> {
+    let profil = profil.to_lowercase();
+    etat(&app).lieux.lock().unwrap().manches.iter().filter(|m| m.profil == profil && !m.lieux.is_empty()).cloned().collect()
+}
+
+/// Lit les replays encore sur le PC pour compléter la carte de chaleur ; renvoie le nombre de manches ajoutées
+#[tauri::command(async)]
+fn r6_lieux_relire(app: AppHandle) -> usize {
+    let app2 = app.clone();
+    jeux::relire_lieux(&etat(&app), move |fait, total| {
+        let _ = app2.emit("r6_lieux", (fait, total));
+    })
+}
+
 /// Tes parties de R6 depuis une date (bilan de la dernière session, à l'accueil)
 #[tauri::command]
 fn r6_session(app: AppHandle, depuis_ms: u64) -> Vec<rencontres::PartieVue> {
@@ -1035,6 +1054,7 @@ struct PcDirect {
     charge_cpu: Option<f64>,
     memoire_totale: u64,
     memoire_libre: u64,
+    detail: mesures::Mesures,
 }
 
 /// Mesures en direct du PC en 3D (page Analyse), demandées seulement quand il est affiché
@@ -1046,7 +1066,14 @@ fn pc_direct() -> PcDirect {
         charge_cpu: systeme::charge_cpu(),
         memoire_totale: systeme::memoire_totale(),
         memoire_libre: systeme::memoire_libre(),
+        detail: mesures::lire(),
     }
+}
+
+/// Le PC en 3D n'est plus affiché : compteurs et bibliothèques de mesure refermés
+#[tauri::command(async)]
+fn pc_direct_fin() {
+    mesures::fermer();
 }
 
 #[derive(Serialize)]
@@ -1245,6 +1272,7 @@ fn main() {
             let presentmon = app.path().resource_dir()?.join("PresentMon.exe");
             let etat = Arc::new(Etat {
                 rencontres: Mutex::new(rencontres::Rencontres::ouvrir(&dossier)),
+                lieux: Mutex::new(lieux_r6::Lieux::ouvrir(&dossier)),
                 ubisoft: Mutex::new(Default::default()),
                 stock: Stockage::ouvrir(dossier),
                 session: Mutex::new(None),
@@ -1325,6 +1353,7 @@ fn main() {
             oc_defaut,
             temperature_gpu,
             pc_direct,
+            pc_direct_fin,
             carte_graphique,
             jeux_installes,
             jeux_cartes,
@@ -1341,6 +1370,8 @@ fn main() {
             clips_fiche_r6,
             clips_vue_r6,
             r6_bilan,
+            r6_lieux,
+            r6_lieux_relire,
             r6_manches,
             r6_session,
             r6_replays,
