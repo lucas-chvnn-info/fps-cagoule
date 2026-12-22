@@ -1667,3 +1667,4 @@ nav button.tr-nouveau::before { content: ''; position: absolute; top: 7px; right
 .cr-options p { margin: 0; }
 @media (max-width: 900px) { .compteur-reglage { flex-direction: column; align-items: flex-start; margin-left: 0; } }
 @media (prefers-reduced-motion: reduce) { .cr-apercu { transition: none; } }
+.cr-ecran::before { content: ''; position: absolute; inset: 0; margin: auto; width: 13px; height: 13px; pointer-events: none; opacity: .7; background: linear-gradient(#fff, #fff) center / 100% 1px no-repeat, linear-gradient(#fff, #fff) center / 1px 100% no-repeat; }

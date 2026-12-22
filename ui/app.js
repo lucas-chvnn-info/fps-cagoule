@@ -4384,6 +4384,7 @@ const ICONES_NOUVEAUTES = {
 
 const NOUVEAUTES = {
   '0.42.0': [
+    { icone: 'reglages', titre: 'Le compteur où tu veux', texte: 'Réglages, En jeu : clique sur un coin de l\'écran pour y placer le compteur FPS. Il montre aussi une mini-courbe des 40 dernières secondes.' },
     { icone: 'discord', titre: 'Ta config en image', texte: 'Page Analyse, bouton « Partager » : ton PC en 3D, ses composants et ton score sur une image à coller dans Discord.' },
   ],
   '0.41.0': [
