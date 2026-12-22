@@ -147,22 +147,6 @@ fn paires_vdf(texte: &str) -> Vec<(String, String)> {
         .collect()
 }
 
-/// Dossiers des jeux installés dans les bibliothèques Steam (steamapps\common\…), sans lire leurs manifestes
-pub fn dossiers_steam() -> Vec<PathBuf> {
-    let Some(racine) = steam_racine() else { return vec![] };
-    let mut bibliotheques = vec![racine.clone()];
-    if let Ok(t) = fs::read_to_string(racine.join(r"steamapps\libraryfolders.vdf")) {
-        bibliotheques.extend(paires_vdf(&t).into_iter().filter(|(k, _)| k == "path").map(|(_, v)| PathBuf::from(v)));
-    }
-    let mut vues = HashSet::new();
-    bibliotheques
-        .into_iter()
-        .filter(|b| vues.insert(b.to_string_lossy().to_lowercase()))
-        .filter_map(|b| fs::read_dir(b.join(r"steamapps\common")).ok())
-        .flat_map(|l| l.flatten().map(|e| e.path()).collect::<Vec<_>>())
-        .collect()
-}
-
 fn steam(avec_exes: bool) -> Vec<JeuTrouve> {
     let Some(racine) = steam_racine() else { return vec![] };
     let mut bibliotheques = vec![racine.clone()];
@@ -256,19 +240,6 @@ fn gog(avec_exes: bool) -> Vec<JeuTrouve> {
             let mut j = JeuTrouve::nouveau(nom, exes, "GOG", dossier);
             j.lancement = Path::new(&exe).is_file().then(|| Lancement::Programme(exe, vec![]));
             Some(j)
-        })
-        .collect()
-}
-
-/// Dossiers d'installation des jeux Ubisoft Connect (lecture du registre, sans parcourir les disques)
-pub fn dossiers_ubisoft() -> Vec<PathBuf> {
-    let Ok(installs) = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey_with_flags(r"SOFTWARE\WOW6432Node\Ubisoft\Launcher\Installs", KEY_READ) else { return vec![] };
-    installs
-        .enum_keys()
-        .flatten()
-        .filter_map(|id| {
-            let dossier: String = installs.open_subkey_with_flags(&id, KEY_READ).ok()?.get_value("InstallDir").ok()?;
-            Some(PathBuf::from(dossier.replace('/', "\\")))
         })
         .collect()
 }
