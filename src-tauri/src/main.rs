@@ -136,6 +136,19 @@ fn jeux_images_chercher(app: AppHandle, forcer: Option<String>) -> Vec<images::C
     images::cartes(stock, &profils)
 }
 
+/// Ajouter un jeu à la main : fenêtre de choix de son exécutable
+#[tauri::command(async)]
+fn jeu_choisir_exe(app: AppHandle) -> Res<Option<lancement::JeuChoisi>> {
+    let fenetre = app.get_webview_window("main").and_then(|f| f.hwnd().ok()).map_or(0, |h| h.0 as isize);
+    lancement::choisir_exe(fenetre)
+}
+
+/// Analyse Windows Defender d'un jeu ajouté à la main
+#[tauri::command(async)]
+fn jeu_analyser_exe(chemin: String) -> Res<&'static str> {
+    lancement::analyser_exe(&chemin)
+}
+
 /// Bouton « Jouer » ; le compte Steam choisi est retenu pour la prochaine fois
 #[tauri::command(async)]
 fn jeu_lancer(app: AppHandle, nom: String, compte: Option<String>) -> Res<String> {
@@ -577,6 +590,18 @@ fn r6_comptes(app: AppHandle) -> Vec<rencontres::Compte> {
 #[tauri::command]
 fn r6_parties(app: AppHandle, profil: String) -> Vec<rencontres::PartieVue> {
     etat(&app).rencontres.lock().unwrap().parties_de(&profil, 30)
+}
+
+/// Tes stats par map, opérateur et camp, pour un de tes comptes
+#[tauri::command]
+fn r6_bilan(app: AppHandle, profil: String) -> rencontres::BilanCompte {
+    etat(&app).rencontres.lock().unwrap().bilan_compte(&profil)
+}
+
+/// Tes parties de R6 depuis une date (bilan de la dernière session, à l'accueil)
+#[tauri::command]
+fn r6_session(app: AppHandle, depuis_ms: u64) -> Vec<rencontres::PartieVue> {
+    etat(&app).rencontres.lock().unwrap().parties_depuis(depuis_ms)
 }
 
 /// Parties dont les replays sont encore sur le PC (noms de leurs dossiers)
@@ -1267,6 +1292,8 @@ fn main() {
             jeux_images_chercher,
             jeu_image_choisir,
             jeu_lancer,
+            jeu_choisir_exe,
+            jeu_analyser_exe,
             clips_etat,
             clips_installer,
             clips_regler,
@@ -1274,7 +1301,9 @@ fn main() {
             clips_favori,
             clips_fiche_r6,
             clips_vue_r6,
+            r6_bilan,
             r6_manches,
+            r6_session,
             r6_replays,
             r6_vue,
             clips_locaux,

@@ -365,8 +365,8 @@ function afficherMateriel() {
         `<div class="carte"><h2>Carte graphique</h2>${ligne('Modèle', g.nom)}${ligne('Pilote', `${g.pilote || ''}${g.datePilote ? ` (${g.datePilote})` : ''}`)}${ligne('Écran', g.largeur && `${g.largeur} × ${g.hauteur} à ${g.hz} Hz`)}${ligne('Température', a.tempGpu != null && /nvidia|geforce|rtx|gtx/i.test(g.nom) ? `${a.tempGpu} °C` : '')}</div>`
     ),
     `<div class="carte"><h2>Mémoire vive</h2>${ligne('Total', `${Math.round(totalRam / Go)} Go ${typeRam}`)}${ligne('Barrettes', ram.length)}${ligne('Vitesse', ram[0] && `${ram[0].vitesseReelle} MHz (prévue : ${ram[0].vitesse} MHz)`)}${ligne('Libre maintenant', a.os?.ramLibreKo && `${(a.os.ramLibreKo / 1048576).toFixed(1)} Go`)}</div>`,
-    `<div class="carte"><h2>Stockage</h2>${(a.disques || []).map((d) => ligne(d.nom, `${d.type} ${d.bus} · ${taille(d.taille)} · ${d.sante}`)).join('')}${(a.volumes || []).map((v) => ligne(`Lecteur ${v.lettre}`, `${taille(v.libre)} libres sur ${taille(v.taille)}`)).join('')}</div>`,
-    `<div class="carte"><h2>Windows</h2>${ligne('Version', `${a.os?.nom} (build ${a.os?.build})`)}${ligne("Plan d'alimentation", a.plan?.nom)}${ligne('Allumé depuis', a.os?.joursAllume != null && `${a.os.joursAllume} jours`)}${ligne('Isolation du noyau', Number(a.vbs) === 2 ? 'Active' : 'Inactive')}</div>`,
+    `<div class="carte"><h2>Stockage</h2>${(a.disques || []).map((d) => ligne(d.nom, `${d.type} ${d.bus} · ${taille(d.taille)} · ${{ Healthy: 'bon état', Warning: 'à surveiller', Unhealthy: 'en mauvais état' }[d.sante] || d.sante || 'état inconnu'}`)).join('')}${(a.volumes || []).map((v) => ligne(`Lecteur ${v.lettre}`, `${taille(v.libre)} libres sur ${taille(v.taille)}`)).join('')}</div>`,
+    `<div class="carte"><h2>Windows</h2>${ligne('Version', `${a.os?.nom} (build ${a.os?.build})`)}${ligne("Plan d'alimentation", a.plan?.nom)}${ligne('Allumé depuis', a.os?.joursAllume != null && `${a.os.joursAllume} jour${a.os.joursAllume > 1 ? 's' : ''}`)}${ligne('Isolation du noyau', Number(a.vbs) === 2 ? 'Active' : 'Inactive')}</div>`,
     `<div class="carte"><h2>Programmes au démarrage (${(a.demarrage || []).length})</h2>${(a.demarrage || []).map((d) => ligne(d.nom, d.emplacement?.split('\\').pop())).join('') || '<p class="discret">Aucun.</p>'}</div>`,
   ];
   $('#materiel').innerHTML = cartes.join('');
@@ -1281,6 +1281,48 @@ $('#btn-jeux-detecter').addEventListener('click', async (e) => {
   chargerVignettes(true);
 });
 
+/* Un jeu hors des bibliothèques : on choisit son .exe. Sans signature d'éditeur, Windows Defender l'analyse d'abord. */
+$('#btn-jeux-ajouter').addEventListener('click', async (e) => {
+  const bouton = e.currentTarget;
+  if (bouton.classList.contains('chargement')) return;
+  const j = await appel('jeu_choisir_exe', undefined, bouton).catch(() => null);
+  if (!j) return;
+  const deja = profils.find((p) => p.exes.some((x) => x.toLowerCase() === j.exe.toLowerCase()));
+  let analyse = null;
+  if (!j.signe_par) {
+    toast('Fichier sans signature : Windows Defender l\'analyse…', 60000);
+    analyse = await appel('jeu_analyser_exe', { chemin: j.chemin }, bouton).catch(() => 'impossible');
+    toast('Analyse terminée', 1500);
+  }
+  if (analyse === 'menace') {
+    await confirmer('Menace trouvée', `<p><strong>Windows Defender a trouvé un virus dans ${esc(j.exe)}.</strong></p><p>Le jeu n'est pas ajouté. Ne le lance pas, et supprime-le depuis Sécurité Windows.</p>`, 'Compris', { non: 'Fermer' });
+    return;
+  }
+  const avis = j.signe_par
+    ? `<p class="avis-exe ok">Signé par ${esc(j.signe_par)}</p>`
+    : analyse === 'sain'
+      ? '<p class="avis-exe">Fichier sans signature. Defender n\'a rien trouvé, mais ce n\'est pas une garantie : n\'ajoute que ce que tu connais.</p>'
+      : '<p class="avis-exe alerte">Fichier sans signature, et Defender n\'a pas pu l\'analyser. Ne le lance que si tu es sûr de sa source.</p>';
+  const ok = await confirmer(
+    'Ajouter un jeu',
+    `<label class="champ-nom-jeu">Nom<input id="nom-jeu-ajoute" type="text" maxlength="60" spellcheck="false" value="${esc(deja ? deja.nom : j.nom)}"${deja ? ' disabled' : ''}></label><p class="discret chemin-exe">${esc(j.chemin)}</p>${avis}`,
+    'Ajouter'
+  );
+  if (!ok) return;
+  let nom = $('#nom-jeu-ajoute').value.trim() || j.nom || j.exe;
+  if (deja) deja.chemin = j.chemin;
+  else {
+    // Un nom par jeu : il sert de clé pour les images et les réglages
+    const base = nom;
+    for (let i = 2; profils.some((p) => p.nom.toLowerCase() === nom.toLowerCase()); i++) nom = `${base} (${i})`;
+    profils.push({ nom, exes: [j.exe], actif: true, boost: true, priorite_haute: true, gpu_perf: true, resolution: null, oc: true, chemin: j.chemin });
+  }
+  await sauverProfils();
+  toast(`${nom} ajouté à tes jeux`);
+  await chargerVignettes(false);
+  chargerVignettes(true);
+});
+
 /** Une fois par semaine, à l'ouverture : les jeux installés depuis sont ajoutés tout seuls */
 async function detecterJeuxAuto() {
   let derniere = 0;
@@ -1573,9 +1615,31 @@ function afficherDerniere(s) {
       <span class="tb-etiquette">${quand(s.debut)} · ${duree(s.duree_s)}${s.temp_gpu ? ` · carte graphique ${s.temp_gpu} °C au plus` : ''}</span>
       ${s.moyenne > 0 ? `<div class="tb-derniere-chiffres"><div><strong>${Math.round(s.moyenne)}</strong><small>FPS moyen</small></div><div><strong>${Math.round(s.low1)}</strong><small>1 % low</small></div></div>` : ''}
       ${miniCourbe(s.courbe)}`;
+    if (/rainbow six/i.test(s.jeu)) afficherSessionR6(s);
   }
   afficherJeu(jeuActuel);
 }
+
+/** Dernière session de R6 : victoires, KD et parties, avec la 3D si leurs replays sont encore là */
+async function afficherSessionR6(s) {
+  // Un peu avant le lancement mesuré : la date d'une partie est celle de sa première manche
+  const [parties, replays] = await Promise.all([invoke('r6_session', { depuisMs: Math.round((s.debut - 120) * 1000) }).catch(() => []), invoke('r6_replays').catch(() => [])]);
+  if (!parties?.length || tableau.derniere !== s) return;
+  const gagnees = parties.filter((p) => p.resultat.nous > p.resultat.eux).length, perdues = parties.filter((p) => p.resultat.nous < p.resultat.eux).length;
+  const k = parties.reduce((t, p) => t + p.resultat.kills, 0), m = parties.reduce((t, p) => t + p.resultat.morts, 0);
+  const ligne = (p) => {
+    const r = p.resultat, issue = r.nous > r.eux ? 'gagnee' : r.nous < r.eux ? 'perdue' : '';
+    const contenu = `<b>${r.nous} – ${r.eux}</b><span>${esc(p.map || 'Map inconnue')}</span><small>${r.partiel ? '' : `${r.kills} / ${r.morts} / ${r.assists}`}</small>`;
+    return replays?.includes(p.partie)
+      ? `<button class="tb-r6-partie ${issue}" data-revoir="${esc(p.partie)}" data-titre="${esc(`${p.map || 'Rainbow Six'} · ${datePartieR6(p.date_ms)}`)}" title="Revoir en 3D">${contenu}<em>3D</em></button>`
+      : `<div class="tb-r6-partie ${issue}">${contenu}</div>`;
+  };
+  $('#jeu-derniere').insertAdjacentHTML('beforeend', `<div class="tb-r6"><p><b class="gagnee">${gagnees}</b> gagnée${gagnees > 1 ? 's' : ''} <b class="perdue">${perdues}</b> perdue${perdues > 1 ? 's' : ''}${m ? ` <b>${(k / m).toFixed(2)}</b> KD` : ''}</p>${parties.slice(0, 3).map(ligne).join('')}</div>`);
+}
+$('#jeu-derniere').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-revoir]');
+  if (b) revoirPartie(b.dataset.revoir, b.dataset.titre, b);
+});
 
 async function majSante() {
   if (!tableau.materiel) {
@@ -2775,7 +2839,8 @@ function afficherCourbe(s) {
   const carte = $('#courbe-partie');
   if (!s?.courbe?.length) return (carte.hidden = true);
   carte.hidden = false;
-  const L = 800, H = 230, g = 44, d = 14, h = 14, b = 30;
+  // Dessinée à la largeur réelle : les textes gardent leur taille
+  const L = Math.min(1700, Math.max(480, carte.clientWidth - 42 || 800)), H = 250, g = 40, d = 84, h = 14, b = 28;
   const max = Math.max(...s.courbe, s.moyenne);
   const pas = pasAxe(max);
   const haut = Math.ceil((max * 1.08) / pas) * pas;
@@ -2809,7 +2874,7 @@ function afficherCourbe(s) {
         ${lignes.join('')}
         <path class="aire" d="M${x(0)},${y(0)} L${points.join(' L')} L${x(n - 1)},${y(0)} Z"/>
         <line class="moyenne" x1="${g}" x2="${L - d}" y1="${yMoy}" y2="${yMoy}"/>
-        <text class="etiquette" x="${L - d}" y="${yMoy - 6}" text-anchor="end">moyenne ${Math.round(s.moyenne)}</text>
+        <text class="etiquette" x="${L - d + 10}" y="${yMoy + 4}">moy. ${Math.round(s.moyenne)}</text>
         <polyline class="trace" points="${points.join(' ')}"/>
         <circle class="creux" cx="${x(iMin)}" cy="${y(s.courbe[iMin])}" r="4.5"/>
         <text class="etiquette" x="${Math.min(Math.max(x(iMin), g + 40), L - d - 40)}" y="${Math.min(y(s.courbe[iMin]) + 18, H - b - 4)}" text-anchor="middle">creux ${s.courbe[iMin]}</text>
@@ -5008,7 +5073,7 @@ async function afficherProfilR6() {
   const message = $('#r6-message'), profil = $('#r6-profil'), histo = $('#r6-historique');
   // Suivi R6 désactivé (par défaut) : un bouton pour tout activer
   if (!reglages.tracker_r6 && !reglages.tableau_r6 && !reglages.degats_fin_manche) {
-    profil.hidden = histo.hidden = $('#r6-saisons').hidden = $('#r6-duos').hidden = true;
+    profil.hidden = histo.hidden = $('#r6-saisons').hidden = $('#r6-duos').hidden = $('#r6-bilan').hidden = true;
     message.hidden = false;
     message.innerHTML = `<div class="r6-active"><div><strong>Suivi Rainbow Six désactivé</strong>
       <small class="discret">Dégâts de fin de manche, tableau Ctrl+X, rangs et historique des joueurs.</small></div>
@@ -5023,7 +5088,7 @@ async function afficherProfilR6() {
     return;
   }
   if (!c) {
-    profil.hidden = histo.hidden = $('#r6-saisons').hidden = $('#r6-duos').hidden = true;
+    profil.hidden = histo.hidden = $('#r6-saisons').hidden = $('#r6-duos').hidden = $('#r6-bilan').hidden = true;
     message.hidden = false;
     message.innerHTML = '<span class="discret">Joue une partie de Rainbow Six avec le Match Replay activé, ou cherche un joueur.</span>';
     return;
@@ -5080,6 +5145,7 @@ async function afficherProfilR6() {
       }).join('')}
       ${saisons.length < 2 ? '<p class="discret r6-note">L\'historique se remplit au fil des saisons : Ubisoft ne donne que la saison en cours, FPS Cagoule garde chaque saison vue.</p>' : ''}`;
   }
+  afficherBilanR6(c, demande);
   afficherDuosR6(c.moi, demande);
   // Historique local ; les parties dont le replay est encore sur le PC se revoient en 3D
   histo.hidden = !parties.length;
@@ -5118,6 +5184,32 @@ async function revoirPartie(partie, titre, bouton) {
   const manches = await appel('r6_manches', { partie }, bouton);
   if (!manches.length) return toast("Ce replay n'est plus sur ton PC.");
   ouvrirRevoir({ titre, manches, premiere: manches[0], charger: (manche) => invoke('r6_vue', { partie, manche }), icone });
+}
+
+// Tes maps, tes opérateurs, attaque et défense : d'après les parties suivies par l'app
+async function afficherBilanR6(c, demande) {
+  const zone = $('#r6-bilan');
+  const b = c.moi ? await invoke('r6_bilan', { profil: c.profil }).catch(() => null) : null;
+  if (demande !== r6.demande) return;
+  zone.hidden = !b || !b.maps.length;
+  if (zone.hidden) return;
+  const pc = (l) => (l.connues ? Math.round((100 * l.gagnees) / l.connues) : null);
+  const kd = (l) => (l.manches ? (l.morts ? l.kills / l.morts : l.kills).toFixed(2) : '–');
+  const s = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
+  const maps = b.maps.slice(0, 8).map((l) => {
+    const v = pc(l);
+    return `<li title="${esc(`${l.nom} : ${s(l.gagnees, 'victoire')} sur ${s(l.connues, 'partie')}`)}"><span class="nom">${esc(l.nom)}<small>${s(l.jouees, 'partie')}</small></span>
+      <span class="barre"><i class="${v != null && v >= 50 ? '' : 'moins'}" style="width:${v ?? 0}%"></i></span><b>${v == null ? '–' : v + ' %'}</b><span class="kd">${kd(l)}</span></li>`;
+  }).join('');
+  const ops = b.operateurs.slice(0, 10).map((l) => {
+    const v = pc(l);
+    const detail = [s(l.jouees, 'manche'), v != null ? `${v} % gagnées` : '', l.manches ? `KD ${kd(l)}` : ''].filter(Boolean).join(' · ');
+    return `<div class="r6-op" title="${esc(`${l.nom} : ${detail}`)}">${icone(l.nom)}<span><b>${esc(l.nom)}</b><small>${s(l.jouees, 'manche')}${l.manches >= 3 ? ` · KD ${kd(l)}` : ''}</small></span></div>`;
+  }).join('');
+  const camp = (nom, l) => (l.jouees ? `<div class="r6-camp"><small>${nom}</small><b>${pc(l) ?? '–'} %</b><small>${s(l.jouees, 'manche')} · KD ${kd(l)}</small></div>` : '');
+  const forme = b.forme.length > 2 ? `<div class="r6-forme" title="Tes ${b.forme.length} dernières parties, la plus récente à droite">${b.forme.map((g) => `<i class="${g ? 'gagnee' : 'perdue'}"></i>`).join('')}</div>` : '';
+  zone.innerHTML = `<div class="carte"><h2>Tes maps${forme}</h2><ul class="r6-maps"><li class="entete"><span>Map</span><span></span><span>Victoires</span><span>KD</span></li>${maps}</ul></div>
+    <div class="carte"><h2>Tes opérateurs</h2><div class="r6-ops-grille">${ops}</div>${b.attaque.jouees + b.defense.jouees ? `<div class="r6-camps">${camp('Attaque', b.attaque)}${camp('Défense', b.defense)}</div>` : ''}</div>`;
 }
 
 // Tes coéquipiers réguliers : avec qui tu gagnes le plus (tous tes comptes)

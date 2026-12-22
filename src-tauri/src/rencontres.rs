@@ -49,6 +49,19 @@ pub struct Resultat {
     /// Partie relue après coup : seulement le score final (dernier replay), pas les K/D/A ni les dégâts
     #[serde(default)]
     pub partiel: bool,
+    /// Tes manches une par une (parties suivies depuis la version 0.33)
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub detail: Vec<MancheJouee>,
+}
+
+/// Une de tes manches : sert aux stats par opérateur et par camp
+#[derive(Serialize, Deserialize, Clone, Default, Debug, PartialEq)]
+pub struct MancheJouee {
+    pub op: String,
+    pub kills: u32,
+    pub mort: bool,
+    pub gagnee: Option<bool>,
+    pub attaque: Option<bool>,
 }
 
 #[derive(Serialize, Clone, Default, Debug, PartialEq)]
@@ -149,6 +162,7 @@ impl Rencontres {
             }
         }
         r.operateurs.push(moi.operateur.clone().unwrap_or_default());
+        r.detail.push(MancheJouee { op: moi.operateur.clone().unwrap_or_default(), kills: moi.kills, mort: moi.mort, gagnee: b.gagnee, attaque: b.attaque });
     }
 
     /// Score final d'une partie relue après coup, d'après l'en-tête de son dernier replay
@@ -328,6 +342,96 @@ impl Rencontres {
     }
 }
 
+/// Tes chiffres sur une map, un opérateur ou un camp
+#[derive(Serialize, Clone, Debug, Default, PartialEq)]
+pub struct Ligne {
+    pub nom: String,
+    /// Parties (maps) ou manches (opérateurs, camps) jouées, celles dont on connaît l'issue, et les gagnées
+    pub jouees: u32,
+    pub connues: u32,
+    pub gagnees: u32,
+    /// Kills et morts, et sur combien de manches ils portent
+    pub kills: u32,
+    pub morts: u32,
+    pub manches: u32,
+}
+
+/// Tes stats d'après les parties suivies par l'app, pour un compte
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct BilanCompte {
+    pub maps: Vec<Ligne>,
+    pub operateurs: Vec<Ligne>,
+    pub attaque: Ligne,
+    pub defense: Ligne,
+    /// Issue des dernières parties, de la plus ancienne à la plus récente
+    pub forme: Vec<bool>,
+    pub parties: u32,
+}
+
+impl Rencontres {
+    pub fn bilan_compte(&self, profil: &str) -> BilanCompte {
+        let profil = profil.to_lowercase();
+        let mut parties: Vec<&PartieVue> = self.parties.iter().filter(|p| p.moi == profil && p.resultat.is_some()).collect();
+        parties.sort_by_key(|p| p.date_ms);
+        let (mut maps, mut ops): (HashMap<String, Ligne>, HashMap<String, Ligne>) = Default::default();
+        let mut out = BilanCompte { parties: parties.len() as u32, ..Default::default() };
+        for p in parties {
+            let r = p.resultat.as_ref().unwrap();
+            // Égalité (partie quittée ou replay manquant) : l'issue n'est pas connue
+            let issue = (r.nous != r.eux).then_some(r.nous > r.eux);
+            out.forme.extend(issue);
+            if let Some(map) = &p.map {
+                let l = maps.entry(map.clone()).or_default();
+                l.jouees += 1;
+                l.connues += u32::from(issue.is_some());
+                l.gagnees += u32::from(issue == Some(true));
+                if !r.partiel {
+                    (l.kills, l.morts, l.manches) = (l.kills + r.kills, l.morts + r.morts, l.manches + r.operateurs.len() as u32);
+                }
+            }
+            for (i, op) in r.operateurs.iter().enumerate() {
+                // Le détail des manches n'existe que pour les parties suivies depuis la 0.33
+                let d = r.detail.get(i).filter(|d| &d.op == op && r.detail.len() == r.operateurs.len());
+                let ajouter = |l: &mut Ligne| {
+                    l.jouees += 1;
+                    if let Some(d) = d {
+                        l.manches += 1;
+                        l.kills += d.kills;
+                        l.morts += u32::from(d.mort);
+                        l.connues += u32::from(d.gagnee.is_some());
+                        l.gagnees += u32::from(d.gagnee == Some(true));
+                    }
+                };
+                if !op.is_empty() {
+                    ajouter(ops.entry(op.clone()).or_default());
+                }
+                match d.and_then(|d| d.attaque) {
+                    Some(true) => ajouter(&mut out.attaque),
+                    Some(false) => ajouter(&mut out.defense),
+                    None => {}
+                }
+            }
+        }
+        let ranger = |m: HashMap<String, Ligne>| {
+            let mut l: Vec<Ligne> = m.into_iter().map(|(nom, l)| Ligne { nom, ..l }).collect();
+            l.sort_by(|a, b| b.jouees.cmp(&a.jouees).then(a.nom.cmp(&b.nom)));
+            l
+        };
+        (out.maps, out.operateurs) = (ranger(maps), ranger(ops));
+        let trop = out.forme.len().saturating_sub(20);
+        out.forme.drain(..trop);
+        out
+    }
+
+    /// Tes parties suivies depuis `depuis_ms`, la plus récente d'abord (bilan de la session à l'accueil)
+    pub fn parties_depuis(&self, depuis_ms: u64) -> Vec<PartieVue> {
+        let mut l: Vec<PartieVue> = self.parties.iter().filter(|p| p.date_ms >= depuis_ms && p.resultat.is_some()).cloned().collect();
+        l.sort_by_key(|p| std::cmp::Reverse(p.date_ms));
+        l.truncate(40);
+        l
+    }
+}
+
 /// Parties des dossiers « MatchReplay » à relire : pas encore dans l'historique, ou sans résultat.
 /// (dossier du match, premier replay, dernier replay, date, déjà connue)
 pub fn parties_a_relire(dossiers: &[PathBuf], connues: &Rencontres) -> Vec<(String, PathBuf, PathBuf, u64, bool)> {
@@ -418,5 +522,27 @@ mod tests {
         let k = &d.duos[0];
         assert_eq!((k.parties, k.jouees, k.victoires, k.kills, k.morts), (4, 3, 2, 10, 4));
         assert_eq!((d.jouees, d.victoires), (3, 2));
+    }
+
+    #[test]
+    fn bilan_par_map_et_operateur() {
+        let manche = |op: &str, kills, mort, gagnee, attaque| MancheJouee { op: op.into(), kills, mort, gagnee: Some(gagnee), attaque: Some(attaque) };
+        let mut parties = vec![partie("m1", "moi", &[]), partie("m2", "moi", &[]), partie("m3", "autre", &[]), partie("m4", "moi", &[])];
+        for (i, p) in parties.iter_mut().enumerate() {
+            p.date_ms = i as u64;
+            p.map = Some("Border".into());
+        }
+        parties[0].resultat = Some(Resultat { nous: 1, eux: 1, kills: 3, morts: 1, operateurs: vec!["Ash".into(), "Doc".into()], detail: vec![manche("Ash", 2, false, true, true), manche("Doc", 1, true, false, false)], ..Default::default() });
+        // Partie d'avant la 0.33 : opérateurs sans détail
+        parties[1].resultat = Some(Resultat { nous: 4, eux: 1, kills: 5, morts: 2, operateurs: vec!["Ash".into()], ..Default::default() });
+        parties[2].resultat = Some(Resultat { nous: 4, eux: 0, ..Default::default() });
+        parties[3].resultat = Some(Resultat { nous: 2, eux: 4, partiel: true, ..Default::default() });
+        let r = Rencontres { chemin: PathBuf::new(), parties };
+        let b = r.bilan_compte("MOI");
+        assert_eq!((b.parties, b.forme.clone()), (3, vec![true, false]));
+        assert_eq!(b.maps, vec![Ligne { nom: "Border".into(), jouees: 3, connues: 2, gagnees: 1, kills: 8, morts: 3, manches: 3 }]);
+        assert_eq!(b.operateurs[0], Ligne { nom: "Ash".into(), jouees: 2, connues: 1, gagnees: 1, kills: 2, morts: 0, manches: 1 });
+        assert_eq!((b.attaque.jouees, b.defense.jouees, b.defense.morts), (1, 1, 1));
+        assert_eq!(r.parties_depuis(2).len(), 2);
     }
 }

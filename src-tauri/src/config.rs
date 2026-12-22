@@ -118,6 +118,8 @@ pub struct Profil {
     pub oc: bool,
     /// Dernier compte Steam choisi pour lancer ce jeu (SteamID64)
     pub compte_steam: Option<String>,
+    /// Jeu ajouté à la main : chemin complet de son exécutable
+    pub chemin: Option<String>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -129,7 +131,7 @@ pub struct ResolutionJeu {
 
 impl Default for Profil {
     fn default() -> Self {
-        Self { nom: String::new(), exes: vec![], actif: true, boost: true, priorite_haute: true, gpu_perf: true, resolution: None, oc: true, compte_steam: None }
+        Self { nom: String::new(), exes: vec![], actif: true, boost: true, priorite_haute: true, gpu_perf: true, resolution: None, oc: true, compte_steam: None, chemin: None }
     }
 }
 
