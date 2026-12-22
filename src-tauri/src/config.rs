@@ -321,7 +321,26 @@ fn garder_avant_separation(dossier: &Path) {
     }
 }
 
+/// Les clips, le suivi ou les tableaux Rainbow Six étaient-ils allumés avant la séparation ?
+fn servait_r6(dossier: &Path) -> bool {
+    // Simple lecture : ce fichier attend R6 Cagoule, on n'y touche pas
+    let avant: Value = fs::read_to_string(dossier.join("avant-separation.json")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+    ["clips", "tracker_r6", "tableau_r6", "degats_fin_manche"].iter().any(|r| avant["reglages"][r] == Value::Bool(true))
+        || dossier.join("rencontres.json").exists()
+        || fs::read_dir(dossier.join("clips-infos")).is_ok_and(|mut d| d.next().is_some())
+}
+
 impl Stockage {
+    pub fn servait_r6(&self) -> bool {
+        servait_r6(&self.dossier)
+    }
+
+    /// Vrai une seule fois : pour montrer la fenêtre même quand l'app démarre cachée avec Windows
+    pub fn annoncer_separation(&self) -> bool {
+        let vu = self.dossier.join("separation-annoncee");
+        !vu.exists() && self.servait_r6() && fs::write(vu, "").is_ok()
+    }
+
     pub fn ouvrir(dossier: PathBuf) -> Self {
         let _ = fs::create_dir_all(&dossier);
         garder_avant_separation(&dossier);
@@ -415,10 +434,15 @@ mod tests_separation {
         }
         s.sauver();
         assert_eq!(fs::read_to_string(d.join("avant-separation.json")).unwrap(), avant);
+        assert!(s.servait_r6());
+        assert!(s.annoncer_separation() && !s.annoncer_separation(), "une seule fois");
         // Deuxième lancement : la copie ne bouge plus
         Stockage::ouvrir(d.clone()).sauver();
         assert_eq!(fs::read_to_string(d.join("avant-separation.json")).unwrap(), avant);
         assert!(!fs::read_to_string(d.join("config.json")).unwrap().contains("clips_touche"));
+        // Ceux qui n'ont jamais allumé les clips ni Rainbow Six ne voient rien
+        fs::write(d.join("avant-separation.json"), r#"{"reglages":{"clips":false,"tracker_r6":false}}"#).unwrap();
+        assert!(!s.servait_r6());
         let _ = fs::remove_dir_all(&d);
     }
 }

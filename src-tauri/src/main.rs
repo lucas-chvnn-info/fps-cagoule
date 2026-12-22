@@ -777,11 +777,12 @@ fn ouvrir_lien(lien: String) -> Res<()> {
 /// Vrai pour ceux qui se servaient des clips ou de Rainbow Six ici, tant que R6 Cagoule n'est pas installée
 #[tauri::command(async)]
 fn r6_cagoule_a_installer(app: AppHandle) -> bool {
+    etat(&app).stock.servait_r6() && !r6_cagoule_installee()
+}
+
+fn r6_cagoule_installee() -> bool {
     use winreg::{enums::HKEY_CURRENT_USER, RegKey};
-    let dossier = etat(&app).stock.dossier().to_path_buf();
-    let servait = ["avant-separation.json", "rencontres.json", "clips-infos"].iter().any(|f| dossier.join(f).exists());
-    let cle = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\R6 Cagoule";
-    servait && RegKey::predef(HKEY_CURRENT_USER).open_subkey(cle).is_err()
+    RegKey::predef(HKEY_CURRENT_USER).open_subkey(r"Software\Microsoft\Windows\CurrentVersion\Uninstall\R6 Cagoule").is_ok()
 }
 
 fn main() {
@@ -806,10 +807,12 @@ fn main() {
             // Compteur de FPS resté ouvert par une version d'avant : il prenait de la mémoire
             let presentmon = etat.presentmon.clone();
             std::thread::spawn(move || systeme::arreter_orphelins(&presentmon));
+            // Sans R6 Cagoule, plus rien n'enregistre les clips : la fenêtre s'ouvre une fois pour le dire
+            let annonce = !r6_cagoule_installee() && etat.stock.annoncer_separation();
             app.manage(etat);
 
             fenetres::creer_icone(app.handle())?;
-            if !std::env::args().any(|a| a == "--cache") {
+            if annonce || !std::env::args().any(|a| a == "--cache") {
                 fenetres::ouvrir_principale(app.handle());
             }
             jeux::lancer(app.handle().clone());

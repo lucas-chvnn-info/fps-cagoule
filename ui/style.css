@@ -1599,6 +1599,7 @@ nav button.tr-nouveau::before { content: ''; position: absolute; top: 7px; right
 .liste-demarrage .poids i { flex: 1; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--accent) calc(var(--part) * 100%), var(--bordure) 0); }
 .liste-demarrage .poids b { width: 62px; text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
 @media (max-width: 900px) { .liste-demarrage .poids i { display: none; } .liste-demarrage .poids { width: auto; } .demarrage-durees { flex-wrap: wrap; gap: 16px 28px; } }
+#carte-r6-cagoule { order: -2; }
 #carte-sautes { order: -1; }
 
 /* Nettoyage : l'espace à libérer en cubes 3D */
