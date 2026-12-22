@@ -300,10 +300,12 @@
     <!-- Pilotes -->
     <section id="page-pilotes" class="page">
       <header><h1>Pilotes</h1></header>
-      <div class="carte" id="carte-gpu"><h2>Carte graphique</h2><p class="discret">Recherche du dernier pilote…</p></div>
+      <div class="carte pil-hero" id="pil-hero">
+        <div class="p3-scene" id="pc3d-pilotes" hidden></div>
+        <div class="pil-gpu" id="carte-gpu" aria-live="polite"><h2>Carte graphique</h2><p class="discret">Recherche du dernier pilote…</p></div>
+      </div>
       <div class="carte">
-        <h2>Autres pilotes (Windows Update)</h2>
-        <button id="btn-wu" class="principal">Rechercher les mises à jour</button>
+        <div class="entete-diagnostic"><h2>Autres pilotes</h2><button id="btn-wu" class="petit">Rechercher les mises à jour</button></div>
         <div id="wu-resultats"></div>
       </div>
       <div class="carte">

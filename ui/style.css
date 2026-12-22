@@ -1900,3 +1900,15 @@ nav button.tr-nouveau::before { content: ''; position: absolute; top: 7px; right
 @media (max-width: 900px) { .tr-hero { grid-template-columns: 1fr; } .tr-fiche { padding: 0 24px 24px; } }
 /* Accueil : le titre de la semaine reste entier, les flèches se serrent */
 .tb-semaine-tete { gap: 4px; } .tb-semaine-tete h2 { font-size: 15px; flex: 1 0 auto; }
+
+/* Pilotes */
+.pil-hero { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(280px, 1fr); align-items: center; padding: 0; overflow: hidden; }
+.pil-hero.sans-3d { grid-template-columns: 1fr; } .pil-hero.sans-3d .pil-gpu { padding: 24px; }
+.pil-hero .p3-scene { height: clamp(230px, 32vh, 320px); } .pil-hero .p3-scene[hidden] { display: none; }
+.pil-hero .p3-canvas { -webkit-mask: linear-gradient(90deg, #000 70%, transparent 98%); mask: linear-gradient(90deg, #000 70%, transparent 98%); }
+.pil-gpu { padding: 24px 30px 24px 8px; } .pil-gpu h2 { margin: 12px 0 14px; font-size: 21px; } .pil-gpu .tb-verdict { display: inline-block; }
+.pil-versions { display: flex; align-items: center; gap: 18px; margin-bottom: 14px; }
+.pil-versions small { display: block; color: var(--discret); } .pil-versions strong { font-size: 28px; font-variant-numeric: tabular-nums; }
+.pil-versions .neuf strong { color: var(--accent-clair); } .pil-versions svg { width: 24px; fill: none; stroke: var(--discret); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#wu-resultats > p { margin: 0; }
+@media (max-width: 900px) { .pil-hero { grid-template-columns: 1fr; } .pil-gpu { padding: 0 24px 24px; } }

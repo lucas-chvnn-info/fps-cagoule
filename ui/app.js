@@ -442,15 +442,18 @@ function actualiserPc3d() {
 
 /** Scène de la page affichée (accueil ou analyse), une seule à la fois ; faux si la 3D n'est pas possible */
 function afficherPc3d(a) {
-  const page = $('.page.actif')?.id, accueil = page === 'page-accueil', oc3d = page === 'page-oc', bench = page === 'page-benchmark', carte = $('#carte-pc3d');
+  const page = $('.page.actif')?.id, accueil = page === 'page-accueil', pil = page === 'page-pilotes', oc3d = page === 'page-oc' || pil, bench = page === 'page-benchmark', carte = $('#carte-pc3d');
   const materiel = a ? materiel3d(a) : { barrettes: 2, nvme: 1, sata: 0, gpu: { ventilos: 3 }, portable: false };
   const config = configurer(a, reglages?.pc3d);
   materiel.config = { ...config, couleur: COULEURS[config.lumiere] };
   const possible = !materiel.portable && !pc3d.panne;
   carte.hidden = !possible || !a;
   for (const h of ['#carte-hero', '#bench-hero']) $(h).classList.toggle('sans-3d', !possible);
-  $('#oc-scene').hidden = !(oc3d && !pc3d.panne && a && materiel.gpu);
-  if (oc3d ? $('#oc-scene').hidden : !possible || (!accueil && !bench && (page !== 'page-analyse' || !a))) {
+  const carteSeule = oc3d && !pc3d.panne && !!a && !!materiel.gpu;
+  $('#oc-scene').hidden = !carteSeule || pil;
+  $('#pc3d-pilotes').hidden = !carteSeule || !pil;
+  $('#pil-hero').classList.toggle('sans-3d', !carteSeule);
+  if (oc3d ? !carteSeule : !possible || (!accueil && !bench && (page !== 'page-analyse' || !a))) {
     fermerPc3d();
     return possible;
   }
@@ -458,7 +461,7 @@ function afficherPc3d(a) {
   if (pc3d.cle !== cle) {
     fermerPc3d();
     try {
-      pc3d.vue = creerPc3d($(accueil ? '#pc3d-accueil' : oc3d ? '#pc3d-oc' : bench ? '#pc3d-bench' : '#pc3d'), {
+      pc3d.vue = creerPc3d($(accueil ? '#pc3d-accueil' : pil ? '#pc3d-pilotes' : oc3d ? '#pc3d-oc' : bench ? '#pc3d-bench' : '#pc3d'), {
         materiel,
         simple: accueil || oc3d || bench,
         seul: oc3d ? 'gpu' : null,
@@ -2576,11 +2579,11 @@ async function chargerGpu() {
     return;
   }
   const aJour = !nv.derniere || nv.installe === nv.derniere;
-  carte.innerHTML = `<h2>Carte graphique</h2>
-    ${ligne(nv.gpu, `Pilote ${nv.installe}`)}
-    ${nv.derniere ? ligne('Dernier pilote NVIDIA', `${nv.derniere} (${nv.date})`) : '<p class="discret">Modèle introuvable dans le catalogue NVIDIA.</p>'}
-    ${aJour && nv.derniere ? '<p class="ok">Ton pilote est à jour.</p>' : ''}
-    ${!aJour ? `<p class="discret">Téléchargement direct depuis NVIDIA (${esc(nv.taille)}), sans NVIDIA App. À l'installation, choisis « Personnalisée » pour décocher NVIDIA App si tu n'en veux pas, et coche « Installation propre » en cas de souci.</p>
+  carte.innerHTML = `<span class="tb-verdict ${!nv.derniere ? '' : aJour ? 'ok' : 'attention'}">${!nv.derniere ? 'Non vérifié' : aJour ? 'À jour' : 'Nouveau pilote'}</span>
+    <h2>${esc(nv.gpu)}</h2>
+    <div class="pil-versions"><div><small>Installé</small><strong>${esc(nv.installe)}</strong></div>${nv.derniere && !aJour ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg><div class="neuf"><small>Du ${esc(nv.date)}</small><strong>${esc(nv.derniere)}</strong></div>` : ''}</div>
+    ${nv.derniere ? '' : '<p class="discret">Modèle introuvable dans le catalogue NVIDIA.</p>'}
+    ${!aJour ? `<p class="discret" title="À l'installation, choisis « Personnalisée » pour décocher NVIDIA App si tu n'en veux pas, et coche « Installation propre » en cas de souci.">${esc(nv.taille)}, direct de NVIDIA, sans NVIDIA App.</p>
       <button class="principal" id="btn-nvidia">Télécharger le pilote ${esc(nv.derniere)}</button>
       <div id="nvidia-progression" hidden><div class="barre"><div></div></div><span class="discret"></span></div>` : ''}
     ${!nv.derniere ? `<button data-lien="nvidia">Ouvrir la page des pilotes NVIDIA</button>` : ''}`;
