@@ -2,6 +2,7 @@ import { resumerSemaine, dessinerSemaineCarte } from './carte-semaine.js';
 import { creerEcran3d } from './ecran3d.js';
 import { evaluer } from './evaluer.js';
 import { creerPc3d, materiel3d } from './pc3d.js';
+import { ouvrirSceneBoost } from './scene-boost.js';
 import { fichesPc } from './composants.js';
 import { CHOIX, COULEURS, configurer, phraseDetection } from './monpc.js';
 import { comparables, ecart as ecartFps, effets } from './effet.js';
@@ -433,12 +434,18 @@ function actualiserPc3d() {
   $('#oc-hud-charge').textContent = d?.charge_gpu != null ? `${d.charge_gpu} %` : '–';
 }
 
-/** Scène de la page affichée (accueil ou analyse), une seule à la fois ; faux si la 3D n'est pas possible */
-function afficherPc3d(a) {
-  const page = $('.page.actif')?.id, accueil = page === 'page-accueil', pil = page === 'page-pilotes', oc3d = page === 'page-oc' || pil, bench = page === 'page-benchmark', carte = $('#carte-pc3d');
+/** Ce que montre la 3D : le vrai matériel analysé et le boîtier choisi */
+function materielPc(a) {
   const materiel = a ? materiel3d(a) : { barrettes: 2, nvme: 1, sata: 0, gpu: { ventilos: 3 }, portable: false };
   const config = configurer(a, reglages?.pc3d);
   materiel.config = { ...config, couleur: COULEURS[config.lumiere] };
+  return materiel;
+}
+
+/** Scène de la page affichée (accueil ou analyse), une seule à la fois ; faux si la 3D n'est pas possible */
+function afficherPc3d(a) {
+  const page = $('.page.actif')?.id, accueil = page === 'page-accueil', pil = page === 'page-pilotes', oc3d = page === 'page-oc' || pil, bench = page === 'page-benchmark', carte = $('#carte-pc3d');
+  const materiel = materielPc(a);
   const possible = !materiel.portable && !pc3d.panne;
   carte.hidden = !possible || !a;
   for (const h of ['#carte-hero', '#bench-hero']) $(h).classList.toggle('sans-3d', !possible);
@@ -773,7 +780,30 @@ async function optimiserTout(max, bouton) {
     'Appliquer'
   );
   if (!ok) return;
-  await appliquerTweaks(a.map((t) => t.id), bouton);
+  if (a.length < 3) return appliquerTweaks(a.map((t) => t.id), bouton);
+  await boosterEnScene(a, max ? 'Boost maximum' : 'Optimisation recommandée');
+}
+
+/** Applique un lot catégorie par catégorie, avec le PC en 3D ; mêmes réglages et mêmes sauvegardes qu'un par un */
+async function boosterEnScene(liste, titre) {
+  const restauration = $('#restauration').checked, noms = new Map(CATEGORIES_OPTI);
+  let point = null;
+  const etapes = [...new Set(liste.map((t) => t.categorie))].sort((x, y) => [...noms.keys()].indexOf(x) - [...noms.keys()].indexOf(y)).map((c) => {
+    const ids = liste.filter((t) => t.categorie === c).map((t) => t.id);
+    return { nom: noms.get(c) || c, total: ids.length, faire: async () => (await invoke('tweaks_appliquer', { ids, restauration: false }))[1] };
+  });
+  // Le point de restauration d'abord : c'est lui qui prend du temps
+  if (restauration) etapes.unshift({ nom: 'Sauvegarde de Windows', total: 0, faire: async () => { [point] = await invoke('tweaks_appliquer', { ids: [], restauration: true }); return []; } });
+  const materiel = materielPc(derniereAnalyse);
+  const scene = ouvrirSceneBoost({ zone: $('#scene-boost'), titre, etapes, materiel: materiel.portable || pc3d.panne ? null : materiel, calme: calme() });
+  const resultats = await scene.derouler(), echecs = resultats.filter((r) => !r.ok), n = resultats.length - echecs.length;
+  const redemarrage = n > 0 && liste.some((t) => t.redemarrage);
+  await chargerTweaks().catch(() => {});
+  const choix = await scene.finir({
+    rate: !n, redemarrage,
+    texte: [n ? `${n} réglage${n > 1 ? 's' : ''} appliqué${n > 1 ? 's' : ''}.` : 'Rien n\'a pu être appliqué.', echecs.length ? `${echecs.length} refusé${echecs.length > 1 ? 's' : ''} : ${[...new Set(echecs.map((e) => e.erreur))].slice(0, 2).join(' ; ')}.` : '', redemarrage ? 'Redémarre ton PC pour terminer.' : '', point && /impossible/i.test(point) ? point : ''].filter(Boolean).join(' '),
+  });
+  if (choix === 'redemarrer') await appel('redemarrer_pc');
 }
 
 $('#btn-recommande').addEventListener('click', (e) => optimiserTout(false, e.target));
@@ -4075,6 +4105,7 @@ async function init() {
 /* ---------- Nouveautés après une mise à jour ---------- */
 
 const ICONES_NOUVEAUTES = {
+  eclair: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2.5 5 13.500h6L10 21.500l8.500-11.500h-6z"/></svg>',
   trophee: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 5.5H3.800c0 3 1.2 4.700 3.700 5M17 5.500h3.200c0 3-1.2 4.700-3.700 5M12 14v3.500M8.500 20h7"/></svg>',
   recherche: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>',
   sauvegarde: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a4 4 0 0 1-.6-7.96A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/><path d="M12 16v-5M9.5 13.5 12 11l2.5 2.5"/></svg>',
@@ -4093,6 +4124,7 @@ const NOUVEAUTES = {
   '0.38.0': [
     { icone: 'jouer', titre: 'Deux apps, chacune son métier', texte: 'FPS Cagoule se concentre sur ton PC et tes FPS. Les clips et Rainbow Six ont maintenant leur app : R6 Cagoule. Elle reprend tes clips, tes comptes et ton historique toute seule.' },
     { icone: 'courbe', titre: 'Qui mange tes FPS', texte: 'Page Statistiques FPS, après chaque partie : les saccades sur la courbe, les programmes de fond qui ont pris du processeur, et l\'effet réel de chaque pilote ou optimisation.' },
+    { icone: 'eclair', titre: 'Optimisation en 3D', texte: 'Optimisation recommandée et Boost maximum montrent ton PC en 3D et chaque étape qui se valide.' },
     { icone: 'recherche', titre: 'D\'où vient le lag', texte: 'Pendant tes parties, l\'app surveille aussi ta connexion : elle te dit si ça venait de chez toi (box, Wi-Fi) ou d\'Internet. Se coupe dans Réglages, En jeu.' },
     { icone: 'trophee', titre: 'Trophées en 3D', texte: 'Heures de jeu, FPS, score du PC, optimisations : 8 médailles à faire monter de Bronze à Diamant.' },
     { icone: 'reglages', titre: 'Pilotes, plus clair', texte: 'Ta carte graphique en 3D, le pilote installé et le nouveau côte à côte.' },
