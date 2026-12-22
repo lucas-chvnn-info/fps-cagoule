@@ -4706,6 +4706,10 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.32.4': [
+    { icone: 'clips', titre: 'Les bons gadgets', texte: 'Frag, fumigène, incapacitante, IEM, impact, bouclier, brèche lourde… chaque gadget a maintenant son vrai nom. Les « C4 » de Bandit et Mute étaient des batteries et des brouilleurs.' },
+    { icone: 'courbe', titre: 'Le bon opérateur', texte: 'Un changement d\'opérateur pendant la préparation est maintenant toujours pris en compte dans le nom de tes clips.' },
+  ],
   '0.32.3': [
     { icone: 'clips', titre: 'Encore plus de gadgets', texte: 'Barbelés, caméras pare-balles, alarmes, C4, claymores, charges de brèche et grenades apparaissent aussi dans tes clips R6.' },
   ],
