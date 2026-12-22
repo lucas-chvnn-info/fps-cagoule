@@ -1,6 +1,6 @@
 // Le PC en 3D (page Analyse) : les composants trouvés par l'analyse, avec leurs mesures en direct. WebGL sans bibliothèque.
 // 30 images par seconde au plus, et seulement quand la scène est visible et l'app au premier plan.
-import { mul, perspective, regarder, norme } from './math3d.js';
+import { programmeGl, mul, perspective, regarder, norme } from './math3d.js';
 
 /* ---------- Matrices ---------- */
 const ident = () => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
@@ -222,26 +222,12 @@ export function materiel3d(a) {
   };
 }
 
-export function creerPc3d(zone, { materiel, surChoix, arrivee = false, simple = false, seul = null }) {
+export function creerPc3d(zone, { materiel, surChoix, arrivee = false, simple = false, seul = null, surEchec = null }) {
   zone.innerHTML = '<canvas class="p3-canvas" aria-hidden="true"></canvas><svg class="p3-traits" aria-hidden="true"></svg><div class="p3-etiquettes"></div>';
   const toile = zone.querySelector('canvas'), etiquettes = zone.querySelector('.p3-etiquettes'), traits = zone.querySelector('.p3-traits');
   const gl = toile.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: false, powerPreference: 'low-power' });
   if (!gl) throw new Error('3D indisponible');
-  const programme = (v, f) => {
-    const p = gl.createProgram();
-    for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) {
-      const x = gl.createShader(t);
-      gl.shaderSource(x, s);
-      gl.compileShader(x);
-      if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x));
-      gl.attachShader(p, x);
-    }
-    gl.linkProgram(p);
-    const u = {};
-    for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name; u[n] = gl.getUniformLocation(p, n); }
-    return { p, u, a: (n) => gl.getAttribLocation(p, n) };
-  };
-  const pObj = programme(VS, FS), pVerre = programme(VS_V, FS_V);
+  const pObj = programmeGl(gl, VS, FS, ['p', 'n', 'c', 'e']), pVerre = programmeGl(gl, VS_V, FS_V, ['p']);
   const tampon = (d, champs) => {
     const v = gl.createVertexArray(), b = gl.createBuffer(), pas = champs.reduce((s, c) => s + c[1], 0) * 4;
     gl.bindVertexArray(v);
@@ -251,7 +237,7 @@ export function creerPc3d(zone, { materiel, surChoix, arrivee = false, simple = 
     for (const [l, n] of champs) { if (l >= 0) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, pas, o); } o += n * 4; }
     return { v, n: (d.length * 4) / pas };
   };
-  const champs = [[pObj.a('p'), 3], [pObj.a('n'), 3], [pObj.a('c'), 3], [pObj.a('e'), 1]];
+  const champs = [[0, 3], [1, 3], [2, 3], [3, 1]];
   // `seul` : une seule pièce en gros plan, face à nous (la carte graphique sur la page Overclocking)
   const TEINTE_ = () => materiel.config?.couleur || BLEU;
   const groupes = Object.values(pieces(materiel)).filter((g) => !seul || g.id === seul);
@@ -262,8 +248,8 @@ export function creerPc3d(zone, { materiel, surChoix, arrivee = false, simple = 
     g.lo = lo; g.hi = hi; g.mesh = null; g.lum = TEINTE_(g); g.niveau = 1; g.tour = 0; g.choix = 0;
   }
   const fPales = tampon(pales(), champs), fCadre = tampon(cadre(materiel.config?.boitier === 'blanc' ? [0.3, 0.307, 0.325] : NOIR), champs);
-  const carre = tampon(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0]), [[pVerre.a('p'), 3]]);
-  const sol = tampon(new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]), [[pVerre.a('p'), 3]]);
+  const carre = tampon(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0]), [[0, 3]]);
+  const sol = tampon(new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]), [[0, 3]]);
 
   const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const e = { tour: seul ? -1.32 : -1.12, pente: seul ? 0.16 : 0.24, balance: 0, ecart: seul ? 0.2 : arrivee ? 1.25 : 0, voulu: seul ? 1 : 0, lent: arrivee, scan: null, eclat: 0, choisi: null, survol: null, visible: true, main: false, temps: 1.5, demande: 0, dernier: 0, detruit: false, allure: { cpu: 0.4, gpu: 0.4, autres: 0.4 } };
@@ -330,6 +316,12 @@ export function creerPc3d(zone, { materiel, surChoix, arrivee = false, simple = 
   function image(t) {
     e.demande = 0;
     if (e.detruit || !toile.clientWidth) return;
+    try {
+      if (!pObj.pret() || !pVerre.pret()) return dessiner();
+    } catch (x) {
+      e.detruit = true;
+      return surEchec?.(x);
+    }
     // 30 images par seconde suffisent ici
     if (t - e.dernier < 30) return dessiner();
     const dt = Math.min(0.1, (t - (e.dernier || t)) / 1000), bouge = anime();

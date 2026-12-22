@@ -1,6 +1,8 @@
 // Médailles des trophées en 3D (WebGL2, sans bibliothèque) : métal poli, icône gravée en relief.
 // Une seule scène : la grande médaille qui tourne, et les vignettes de la grille rendues une fois.
 
+import { programmeGl } from './math3d.js';
+
 const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let l = 0; l < 4; l++) o[c * 4 + l] = a[l] * b[c * 4] + a[4 + l] * b[c * 4 + 1] + a[8 + l] * b[c * 4 + 2] + a[12 + l] * b[c * 4 + 3]; return o; };
 const tournerY = (a) => { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]); };
 const tournerX = (a) => { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]); };
@@ -72,20 +74,15 @@ export async function creerTrophees3d(zone, liste) {
   const reliefs = await Promise.all(liste.map((t) => dessinerRelief(t.icone)));
   const gl = toile.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: false, preserveDrawingBuffer: false, powerPreference: 'low-power' });
   if (!gl) throw new Error('3D indisponible');
-  const p = gl.createProgram();
-  for (const [t, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) {
-    const x = gl.createShader(t);
-    gl.shaderSource(x, s); gl.compileShader(x);
-    if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x));
-    gl.attachShader(p, x);
-  }
-  gl.linkProgram(p); gl.useProgram(p);
-  const u = (n) => gl.getUniformLocation(p, n), U = Object.fromEntries(['vp', 'm', 'clair', 'sombre', 'eteint', 'temps', 'lumiere', 'oeil'].map((n) => [n, u(n)]));
+  const prog = programmeGl(gl, VS, FS, ['p', 'n', 't']);
+  while (!prog.pret()) await new Promise((ok) => setTimeout(ok, 16));
+  gl.useProgram(prog.p);
+  const U = prog.u;
   const formes = new Map();
   for (const n of new Set(liste.map((t) => t.forme))) {
     const d = medaille(n), v = gl.createVertexArray();
     gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW);
-    for (const [nom, taille, o] of [['p', 3, 0], ['n', 3, 12], ['t', 2, 24]]) { const a = gl.getAttribLocation(p, nom); if (a >= 0) { gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, taille, gl.FLOAT, false, 32, o); } }
+    for (const [a, taille, o] of [[0, 3, 0], [1, 3, 12], [2, 2, 24]]) { gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, taille, gl.FLOAT, false, 32, o); }
     formes.set(n, { v, n: d.length / 8 });
   }
   const textures = new Map(liste.map((t, i) => {

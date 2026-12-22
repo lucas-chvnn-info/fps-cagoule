@@ -459,6 +459,7 @@ function afficherPc3d(a) {
         simple: accueil || oc3d || bench,
         seul: oc3d ? 'gpu' : null,
         arrivee: !oc3d && !pc3d.assemble,
+        surEchec: () => { fermerPc3d(); pc3d.panne = true; afficherPc3d(a); },
         surChoix: (id) => {
           pc3d.piece = id;
           if (oc3d || bench) return;
