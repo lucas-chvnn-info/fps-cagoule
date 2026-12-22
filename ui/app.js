@@ -1542,7 +1542,7 @@ function dessinerSemaine() {
       const auj = maintenant >= j.debut && maintenant < (jours[i + 1]?.debut ?? fin);
       const hauteur = j.secondes ? Math.max(6, Math.round((j.secondes / maxi) * 70)) : futur ? 70 : 2;
       const nom = NOMS_JOURS[j.date.getDay()];
-      return `<div class="tb-jour${j.secondes ? '' : ' vide'}${auj ? ' aujourdhui' : ''}${futur ? ' futur' : ''}" data-i="${i}" tabindex="0" aria-label="${nom} : ${j.secondes ? duree(j.secondes) + ' de jeu' : futur ? 'à venir' : 'pas joué'}"><span class="barre-jour" style="height:${hauteur}px"></span><small>${auj ? 'auj.' : nom.slice(0, 3) + '.'}</small></div>`;
+      return `<div class="tb-jour${j.secondes ? '' : ' vide'}${auj ? ' aujourdhui' : ''}${futur ? ' futur' : ''}" data-i="${i}" tabindex="0" aria-label="${nom} : ${j.secondes ? duree(j.secondes) + ' de jeu' : futur ? 'à venir' : 'pas joué'}"><span class="barre-jour" style="height:calc((100% - 22px) * ${hauteur / 70})"></span><small>${auj ? 'auj.' : nom.slice(0, 3) + '.'}</small></div>`;
     })
     .join('');
   cacherInfobulle();
@@ -4839,6 +4839,12 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.33.0': [
+    { icone: 'jouer', titre: 'Revois tes manches en 3D', texte: 'Bouton 3D dans l\'historique R6 : les 10 joueurs, les kills et les gadgets sur la map, étage par étage. Aussi à côté de tes nouveaux clips.' },
+    { icone: 'courbe', titre: 'Tes maps et tes opérateurs', texte: 'Victoires et KD par map, par opérateur, en attaque et en défense, sur la page Rainbow Six.' },
+    { icone: 'dossier', titre: 'Ajoute n\'importe quel jeu', texte: 'Mes jeux → Ajouter un jeu : choisis son .exe. S\'il n\'est pas signé, Windows Defender l\'analyse avant.' },
+    { icone: 'reglages', titre: 'Design plus net', texte: 'Tout en gris et bleu, courbe des FPS plus lisible, curseurs refaits, résumé de tes dernières parties à l\'accueil.' },
+  ],
   '0.32.4': [
     { icone: 'clips', titre: 'Les bons gadgets', texte: 'Frag, fumigène, incapacitante, IEM, impact, bouclier, brèche lourde… chaque gadget a maintenant son vrai nom. Les « C4 » de Bandit et Mute étaient des batteries et des brouilleurs.' },
     { icone: 'courbe', titre: 'Le bon opérateur', texte: 'Un changement d\'opérateur pendant la préparation est maintenant toujours pris en compte dans le nom de tes clips.' },

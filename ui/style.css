@@ -1639,3 +1639,10 @@ input[type="range"]::-webkit-slider-runnable-track { height: 5px; border-radius:
 input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 15px; height: 15px; margin-top: -5px; border-radius: 50%; background: var(--accent-clair); border: 2px solid var(--carte); }
 input[type="range"]:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--accent-clair); outline-offset: 2px; }
 input[type="range"]:disabled { opacity: .45; cursor: default; }
+
+/* Roue dentée : en haut de la page, elle ne recouvre plus le contenu quand on descend */
+.bouton-coin { position: absolute; }
+/* Cartes de l'accueil : contenu centré ou étiré au lieu d'un vide en bas */
+#carte-score { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+#carte-semaine { display: flex; flex-direction: column; }
+#carte-semaine .tb-jours { flex: 1; min-height: 110px; max-height: 240px; }
