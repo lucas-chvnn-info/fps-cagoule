@@ -16,6 +16,7 @@ mod degats_r6;
 mod dns;
 mod edition;
 mod ecrans;
+mod espace;
 mod fenetres;
 mod fps;
 mod gadgets_r6;
@@ -265,6 +266,14 @@ fn tweaks_annuler(app: AppHandle, ids: Vec<String>) -> Vec<tweaks::Resultat> {
 #[tauri::command(async)]
 fn reparer_msconfig() -> Res<Vec<String>> {
     tweaks::reparer_limites_demarrage()
+}
+
+/// Place prise par les jeux et les clips sur chaque disque du PC
+#[tauri::command(async)]
+fn espace_disques(app: AppHandle) -> Vec<espace::Disque> {
+    let stock = &etat(&app).stock;
+    let jeux = bibliotheques::sources(false).into_iter().map(|j| (j.nom, j.dossier)).collect();
+    espace::disques(jeux, &clips::dossiers_clips(stock))
 }
 
 #[tauri::command(async)]
@@ -1339,6 +1348,7 @@ fn main() {
             tweaks_liste,
             tweaks_appliquer,
             tweaks_annuler,
+            espace_disques,
             nettoyage_analyser,
             reparer_msconfig,
             nettoyage_nettoyer,

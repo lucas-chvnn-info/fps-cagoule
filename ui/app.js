@@ -75,6 +75,7 @@ document.querySelectorAll('button[data-page]').forEach((b) =>
     }
     if (b.dataset.page === 'nettoyage') {
       if (!nettoyage) analyserNettoyage();
+      if (!espaceLu) afficherEspace();
       chargerProgrammes();
       chargerApplis();
     }
@@ -766,6 +767,36 @@ $('#btn-tout-annuler').addEventListener('click', async (e) => {
 
 let nettoyage = null;
 const formatOctets = (o) => (o >= 1073741824 ? `${(o / 1073741824).toFixed(1).replace('.', ',')} Go` : o >= 1048576 ? `${Math.round(o / 1048576)} Mo` : `${Math.max(0, Math.round(o / 1024))} Ko`);
+
+/** Chaque disque en 3D : ce que prennent les jeux, les clips et le reste */
+let espaceLu = false;
+async function afficherEspace() {
+  espaceLu = true;
+  const zone = $('#espace');
+  const liste = await invoke('espace_disques').catch(() => []);
+  zone.hidden = !liste.length;
+  zone.innerHTML = liste.map((d, k) => {
+    const jeux = d.jeux.reduce((t, j) => t + j.octets, 0), pris = d.total - d.libre, reste = Math.max(0, pris - jeux - d.clips);
+    const parts = [['jeux', 'Jeux', jeux], ['clips', 'Clips', d.clips], ['autre', 'Windows et le reste', reste], ['libre', 'Libre', d.libre]].filter((p) => p[2] > 0);
+    // Anneau : 1,2 degré d'espace entre deux parts
+    let a = -90;
+    const somme = parts.reduce((t, p) => t + p[2], 0), pt = (g, R) => `${(Math.cos((g * Math.PI) / 180) * R).toFixed(2)},${(Math.sin((g * Math.PI) / 180) * R).toFixed(2)}`;
+    const arcs = parts.map(([id, nom, o]) => {
+      const angle = (o / somme) * 360, fin = a + Math.max(0.6, angle - 1.2), grand = fin - a > 180 ? 1 : 0;
+      const chemin = parts.length === 1 ? 'M0,-100A100,100 0 1 1 -0.01,-100L-0.01,-52A52,52 0 1 0 0,-52Z' : `M${pt(a, 100)}A100,100 0 ${grand} 1 ${pt(fin, 100)}L${pt(fin, 52)}A52,52 0 ${grand} 0 ${pt(a, 52)}Z`;
+      a += angle;
+      return `<path class="${id}" d="${chemin}"><title>${nom} : ${formatOctets(o)}</title></path>`;
+    }).join('');
+    const plein = d.libre / d.total < 0.1, max = d.jeux[0]?.octets || 1;
+    return `<div class="carte es-disque" style="--k:${k}">
+      <div class="es-scene"><div class="es-plateau"><svg class="es-tranche" viewBox="-110 -110 220 220" aria-hidden="true"><path d="M0,-100A100,100 0 1 1 -0.01,-100L-0.01,-52A52,52 0 1 0 0,-52Z"/></svg><svg class="es-dessus" viewBox="-110 -110 220 220" role="img" aria-label="Disque ${esc(d.lettre)}, ${formatOctets(d.libre)} libres sur ${formatOctets(d.total)}">${arcs}</svg></div></div>
+      <div class="es-infos"><h2>Disque ${esc(d.lettre)}</h2><p class="${plein ? 'alerte' : 'discret'}">${formatOctets(d.libre)} libres sur ${formatOctets(d.total)}${plein ? ' : presque plein' : ''}</p>
+        <ul class="es-legende">${parts.map(([id, nom, o]) => `<li><i class="${id}"></i>${nom}<b>${formatOctets(o)}</b></li>`).join('')}</ul></div>
+      ${d.jeux.length ? `<ul class="es-jeux"><li class="discret">Jeux les plus lourds</li>${d.jeux.slice(0, 6).map((j) => `<li title="${esc(j.dossier)}"><span>${esc(j.nom)}</span><div class="barre"><div style="width:${((j.octets / max) * 100).toFixed(1)}%"></div></div><b>${formatOctets(j.octets)}</b></li>`).join('')}</ul>` : ''}
+      ${d.partiel ? '<p class="discret es-partiel">Lecture arrêtée après 25 secondes : ces tailles sont des minimums.</p>' : ''}
+    </div>`;
+  }).join('');
+}
 
 async function analyserNettoyage() {
   const b = $('#btn-analyser-nettoyage');
@@ -5213,6 +5244,13 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.36.0': [
+    { icone: 'recherche', titre: 'Coach Rainbow Six', texte: 'La map à bannir, celle à garder, l\'endroit où tu meurs trop souvent et l\'opérateur qui te réussit, d\'après tes propres parties.' },
+    { icone: 'courbe', titre: 'Ce qui limite tes FPS', texte: 'Après chaque partie, page Statistiques FPS : processeur, carte graphique, chaleur ou limite de FPS, avec quoi faire.' },
+    { icone: 'reglages', titre: 'Écrans en 3D', texte: 'Vois l\'effet des couleurs, du 4:3 étiré et des Hz sur une scène de jeu avant d\'appliquer.' },
+    { icone: 'dossier', titre: 'Où part ta place', texte: 'Page Nettoyage : tes disques en 3D et tes jeux les plus lourds.' },
+    { icone: 'montage', titre: 'Clip vertical en un clic', texte: 'Dans le lecteur d\'un clip, « Vertical » prépare la vidéo pour TikTok. Le benchmark et les optimisations passent aussi en 3D.' },
+  ],
   '0.35.0': [
     { icone: 'chaud', titre: 'Tes composants en détail', texte: 'PC en 3D : fréquence réelle, charge de chaque cœur, watts, mémoire vidéo, ventilateurs, température et usure des disques. Pour la température du processeur, ouvre HWiNFO ou Core Temp : aucun pilote risqué n\'est installé.' },
     { icone: 'recherche', titre: 'Où ça se joue', texte: 'Page Rainbow Six : tes kills et tes morts en 3D sur chaque map. Clique sur une colonne pour voir d\'où venaient les tirs.' },
