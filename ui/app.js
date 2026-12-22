@@ -1987,6 +1987,7 @@ function miniCourbe(valeurs) {
   return `<svg class="tb-courbe" viewBox="0 0 ${l} ${h}" preserveAspectRatio="none" role="img" aria-label="FPS pendant la partie, de ${Math.min(...valeurs)} à ${maxi}"><title>FPS pendant la partie : de ${Math.min(...valeurs)} à ${maxi}</title><path class="aire" d="${ligne}L${l} ${h}L0 ${h}Z"/><path class="ligne" d="${ligne}" vector-effect="non-scaling-stroke"/></svg>`;
 }
 
+$('#jeu-derniere').addEventListener('click', (e) => e.target.closest('#tb-retenir') && allerA('fps'));
 function afficherDerniere(s) {
   tableau.derniere = s || null;
   if (s) {
@@ -1994,7 +1995,7 @@ function afficherDerniere(s) {
       <div class="jeu-ligne"><strong>${esc(s.jeu)}</strong>${s.boost ? '<span class="badge accent">Boosté</span>' : ''}</div>
       <span class="tb-etiquette">${quand(s.debut)} · ${duree(s.duree_s)}${s.temp_gpu ? ` · carte graphique ${s.temp_gpu} °C au plus` : ''}</span>
       ${s.moyenne > 0 ? `<div class="tb-derniere-chiffres"><div><strong>${Math.round(s.moyenne)}</strong><small>FPS moyen</small></div><div><strong>${Math.round(s.low1)}</strong><small>1 % low</small></div></div>` : ''}
-      ${miniCourbe(s.courbe)}`;
+      ${miniCourbe(s.courbe)}${aRetenir(s)}`;
   }
   afficherJeu(jeuActuel);
 }
@@ -3268,12 +3269,29 @@ $('#courbe-partie').addEventListener('click', (e) => {
   toast(`${nomProgramme(nom)} passera après le jeu dans tes parties boostées. À changer dans Réglages, En jeu.`);
 });
 
+/** Saccades par minute et mot qui va avec */
+function fluidite(s) {
+  const parMin = s.saccades.nombre / Math.max(1, (s.courbe.length * s.pas_s) / 60);
+  const [titre, classe] = parMin < 0.5 ? ['Très fluide', ''] : parMin < 2 ? ['Quelques à-coups', ''] : ['Saccadé', 'alerte'];
+  return { parMin, titre, classe };
+}
+
+/** L'essentiel de la dernière partie, sur l'accueil : un clic ouvre le détail */
+function aRetenir(s) {
+  const gros = s.fond?.find((f) => !f.fixe && f.cpu >= 2), f = s.saccades && fluidite(s);
+  const l = [
+    f && ['Fluidité', f.titre, f.classe],
+    LIMITES[s.limite?.genre] && ['Limité par', LIMITES[s.limite.genre][0].replace(/^(Ton|Ta) (.)/, (_, d, c) => `${d.toLowerCase()} ${c}`), s.limite.genre === 'chaleur' ? 'alerte' : ''],
+    gros && ['En fond', `${nomProgramme(gros.nom)} · ${nf(gros.cpu, 1)} %`, gros.cpu >= 5 ? 'alerte' : ''],
+  ].filter(Boolean);
+  return l.length ? `<button class="tb-retenir" id="tb-retenir" title="Ouvrir le détail de la partie">${l.map(([t, v, c]) => `<span><small>${t}</small><b class="${c}">${esc(v)}</b></span>`).join('')}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>` : '';
+}
+
 /** À-coups ressentis : combien, et ce que ça veut dire */
 function ligneSaccades(s) {
   const c = s.saccades;
   if (!c) return '';
-  const parMin = c.nombre / Math.max(1, (s.courbe.length * s.pas_s) / 60), pire = Math.max(0, ...c.pires.map((p) => p[1]));
-  const [titre, classe] = parMin < 0.5 ? ['Très fluide', ''] : parMin < 2 ? ['Quelques à-coups', ''] : ['Saccadé', 'alerte'];
+  const { parMin, titre, classe } = fluidite(s), pire = Math.max(0, ...c.pires.map((p) => p[1]));
   const texte = !c.nombre ? 'Aucune image n\'a traîné pendant la partie.'
     : c.rythme ? `Les saccades reviennent toutes les ${nf(c.rythme, c.rythme < 10 ? 1 : 0)} s environ : c'est souvent un programme de fond. Ferme-les un par un pour trouver lequel.`
     : parMin < 2 ? 'Les traits orange sur la courbe montrent où.'
