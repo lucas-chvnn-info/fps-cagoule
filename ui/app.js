@@ -3,6 +3,7 @@ import { creerEcran3d } from './ecran3d.js';
 import { evaluer } from './evaluer.js';
 import { creerPc3d, materiel3d } from './pc3d.js';
 import { nouveautesManquees } from './nouveautes.js';
+import { apresRemise, sautes } from './sautes.js';
 import { ouvrirSceneBoost } from './scene-boost.js';
 import { fichesPc } from './composants.js';
 import { CHOIX, COULEURS, configurer, phraseDetection } from './monpc.js';
@@ -178,7 +179,33 @@ const BOUTONS_CORRECTIF = {
   bios: ['Voir le guide', 'bios'],
 };
 
+/* Optimisations remises à zéro par Windows ou un pilote */
+const sautesIgnores = () => {
+  try { return JSON.parse(localStorage.getItem('sautesIgnores')) || []; } catch { return []; }
+};
+
+function afficherSautes() {
+  const l = sautes(tweaks, sautesIgnores()), n = l.length;
+  $('#carte-sautes').hidden = !n;
+  if (!n) return;
+  $('#sautes-titre').textContent = `${n} optimisation${n > 1 ? 's ont' : ' a'} sauté`;
+  $('#sautes-liste').textContent = `${l.slice(0, 3).map((t) => t.titre).join(', ')}${n > 3 ? ` et ${n - 3} autre${n > 4 ? 's' : ''}` : ''}. Ça arrive après une mise à jour de Windows ou d'un pilote.`;
+  $('#carte-sautes').title = l.map((t) => t.titre).join('\n');
+}
+$('#btn-sautes').addEventListener('click', async (e) => {
+  const l = sautes(tweaks, sautesIgnores()), ids = l.map((t) => t.id);
+  if (l.length < 3) await appliquerTweaks(ids, e.currentTarget);
+  else await boosterEnScene(l, 'Remettre mes optimisations');
+  localStorage.setItem('sautesIgnores', JSON.stringify(apresRemise(sautesIgnores(), ids, tweaks)));
+  afficherSautes();
+});
+$('#btn-sautes-ignorer').addEventListener('click', () => {
+  localStorage.setItem('sautesIgnores', JSON.stringify([...new Set([...sautesIgnores(), ...sautes(tweaks).map((t) => t.id)])]));
+  afficherSautes();
+});
+
 function afficherScore() {
+  afficherSautes();
   if (!derniereAnalyse) return;
   const info = demarrage ? { ...derniereAnalyse, demarrage: demarrage.filter((p) => p.actif) } : derniereAnalyse;
   const { score, problemes } = evaluer(info, { planPerso: [etat.plan_perso, etat.plan_max], extra: calculerExtra() });
@@ -4149,6 +4176,7 @@ const ICONES_NOUVEAUTES = {
 
 const NOUVEAUTES = {
   '0.39.0': [
+    { icone: 'reglages', titre: 'Plus rien ne saute en silence', texte: 'Quand une mise à jour de Windows ou d\'un pilote annule des optimisations, l\'accueil te le dit et les remet en un clic.' },
     { icone: 'chaud', titre: 'Un Windows qui démarre plus vite', texte: 'Optimisations, Démarrage : la mémoire que prend chaque programme lancé avec Windows, ceux qui le ralentissent, et la durée de tes derniers démarrages.' },
   ],
   '0.38.0': [
