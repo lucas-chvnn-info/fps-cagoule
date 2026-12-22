@@ -8,6 +8,7 @@ import { apresRemise, sautes } from './sautes.js';
 import { ouvrirSceneBoost } from './scene-boost.js';
 import { fichesPc } from './composants.js';
 import { CHOIX, COULEURS, configurer, phraseDetection } from './monpc.js';
+import { baisse } from './baisse.js';
 import { comparables, ecart as ecartFps, effets } from './effet.js';
 import { NIVEAUX, calculer, comparer } from './trophees.js';
 import { creerCubes3d } from './cubes3d.js';
@@ -1902,6 +1903,40 @@ function quand(ts) {
 
 const dureeLongue = (s) => (s >= 86400 ? `${Math.floor(s / 86400)} j ${Math.floor((s % 86400) / 3600)} h` : duree(s));
 
+/** FPS en baisse dans un jeu : prévenir, avec ce qui a changé au même moment */
+let baisseVue = null;
+const CAUSES = {
+  chaleur: (c) => `Ta carte graphique chauffe trop${c.temp ? ` (${c.temp} °C)` : ''} et ralentit : nettoie la poussière.`,
+  plafond: (c) => `Une limite${c.fps ? ` à ${c.fps} FPS` : ' de FPS'} est apparue : regarde dans le jeu et dans le pilote.`,
+  vram: () => 'Ta mémoire vidéo est pleine : baisse la qualité des textures.',
+  fond: (c) => `${nomProgramme(c.nom)} prend ${nf(c.cpu, 1)} % du processeur pendant tes parties, ce n'était pas le cas avant.`,
+  pilote: (c) => `Le pilote ${c.apres} est arrivé au même moment (avant : ${c.avant}).`,
+  annulations: (c) => `${c.ids.length > 1 ? `${c.ids.length} optimisations ont été annulées` : 'Une optimisation a été annulée'} juste avant.`,
+  optimisations: (c) => `${c.ids.length > 1 ? `${c.ids.length} optimisations ont été activées` : 'Une optimisation a été activée'} juste avant.`,
+  overclocking: (c) => c.ids.at(-1) === '0' ? 'Ton overclocking a été retiré juste avant.' : 'Ton overclocking a changé juste avant.',
+  temperature: (c) => `Ta carte graphique est plus chaude qu'avant : ${c.temp} °C, soit ${c.plus} de plus.`,
+};
+function afficherBaisse(sessions, journal) {
+  const b = baisse(sessions, journal), cle = b && `${b.jeu}|${b.depuis}`;
+  baisseVue = b && localStorage.getItem('baisseIgnoree') !== cle ? { ...b, cle } : null;
+  $('#carte-baisse').hidden = !baisseVue;
+  if (!baisseVue) return;
+  const texte = CAUSES[b.cause?.genre]?.(b.cause) || 'Une mise à jour du jeu, ou des graphismes montés ?';
+  $('#baisse-titre').textContent = `${Math.round(-b.pct)} % de FPS en moins sur ${b.jeu}`;
+  $('#baisse-texte').textContent = `${b.avant} → ${b.apres} FPS depuis le ${new Date(b.depuis * 1000).toLocaleDateString('fr-CH', { day: 'numeric', month: 'long' })}. ${texte}`;
+}
+$('#btn-baisse-ok').addEventListener('click', () => {
+  localStorage.setItem('baisseIgnoree', baisseVue.cle);
+  $('#carte-baisse').hidden = true;
+});
+$('#btn-baisse').addEventListener('click', async () => {
+  const { depuis, jeu } = baisseVue;
+  allerA('fps');
+  await chargerSessions();
+  const s = sessionsFps.find((x) => x.debut === depuis && x.jeu === jeu);
+  if (s?.courbe?.length) afficherCourbe(s);
+});
+
 async function chargerTableau() {
   tableau.charge = true;
   const [sessions, cartesJeux] = await Promise.all([invoke('sessions').catch(() => []), vignettes.size ? null : invoke('jeux_cartes').catch(() => null)]);
@@ -1911,6 +1946,7 @@ async function chargerTableau() {
   afficherJeuxRapides(sessions);
   majSante();
   afficherR6Cagoule();
+  afficherBaisse(sessions, await invoke('changements').catch(() => []));
   annoncerTrophees(sessions);
 }
 
@@ -4284,6 +4320,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.41.0': [
+    { icone: 'courbe', titre: 'Prévenu quand tes FPS baissent', texte: 'L\'accueil te le dit si un jeu tourne nettement moins bien qu\'avant, avec ce qui a changé au même moment : pilote, chaleur, programme de fond…' },
+  ],
   '0.40.0': [
     { icone: 'montage', titre: 'Tes parties en relief', texte: 'Page Statistiques FPS : une crête par partie, en 3D. Clique dessus pour l\'ouvrir, fais glisser pour tourner.' },
     { icone: 'courbe', titre: 'Ton écran est-il bien rempli ?', texte: 'Page Statistiques FPS : combien de temps tes FPS suivent vraiment ton écran, et quoi faire sinon. Marche aussi pour tes anciennes parties.' },
