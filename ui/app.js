@@ -433,13 +433,13 @@ function actualiserPc3d() {
 
 /** Scène de la page affichée (accueil ou analyse), une seule à la fois ; faux si la 3D n'est pas possible */
 function afficherPc3d(a) {
-  const page = $('.page.actif')?.id, accueil = page === 'page-accueil', oc3d = page === 'page-oc', carte = $('#carte-pc3d');
+  const page = $('.page.actif')?.id, accueil = page === 'page-accueil', oc3d = page === 'page-oc', bench = page === 'page-benchmark', carte = $('#carte-pc3d');
   const materiel = a ? materiel3d(a) : { barrettes: 2, nvme: 1, sata: 0, gpu: { ventilos: 3 }, portable: false };
   const possible = !materiel.portable && !pc3d.panne;
   carte.hidden = !possible || !a;
-  $('#carte-hero').classList.toggle('sans-3d', !possible);
+  for (const h of ['#carte-hero', '#bench-hero']) $(h).classList.toggle('sans-3d', !possible);
   $('#oc-scene').hidden = !(oc3d && !pc3d.panne && a && materiel.gpu);
-  if (oc3d ? $('#oc-scene').hidden : !possible || (!accueil && (page !== 'page-analyse' || !a))) {
+  if (oc3d ? $('#oc-scene').hidden : !possible || (!accueil && !bench && (page !== 'page-analyse' || !a))) {
     fermerPc3d();
     return possible;
   }
@@ -447,14 +447,14 @@ function afficherPc3d(a) {
   if (pc3d.cle !== cle) {
     fermerPc3d();
     try {
-      pc3d.vue = creerPc3d($(accueil ? '#pc3d-accueil' : oc3d ? '#pc3d-oc' : '#pc3d'), {
+      pc3d.vue = creerPc3d($(accueil ? '#pc3d-accueil' : oc3d ? '#pc3d-oc' : bench ? '#pc3d-bench' : '#pc3d'), {
         materiel,
-        simple: accueil || oc3d,
+        simple: accueil || oc3d || bench,
         seul: oc3d ? 'gpu' : null,
         arrivee: !oc3d && !pc3d.assemble,
         surChoix: (id) => {
           pc3d.piece = id;
-          if (oc3d) return;
+          if (oc3d || bench) return;
           if (accueil) document.querySelector('button[data-page="analyse"]').click();
           else if (derniereAnalyse) afficherFichePc(fichesPc(derniereAnalyse, pc3d.direct));
         },
@@ -466,7 +466,7 @@ function afficherPc3d(a) {
       return afficherPc3d(a);
     }
     if (!materiel.gpu && pc3d.piece === 'gpu') pc3d.piece = 'cpu';
-    if (!accueil && !oc3d) pc3d.vue.choisir(pc3d.piece);
+    if (!accueil && !oc3d && !bench) pc3d.vue.choisir(pc3d.piece);
     if (analyseEnCours) pc3d.vue.scanner(true);
     $('#pc3d-eclater').setAttribute('aria-pressed', 'false');
     $('#pc3d-eclater').textContent = 'Vue éclatée';
@@ -487,7 +487,7 @@ function fermerPc3d() {
 async function suivrePc3d() {
   clearTimeout(pc3d.minuteur);
   if (!pc3d.vue) return;
-  if (pc3d.vue.visible && document.hasFocus()) {
+  if (pc3d.vue.visible && document.hasFocus() && !benchEnCours) {
     const d = await invoke('pc_direct').catch(() => null);
     if (!pc3d.vue) return;
     pc3d.direct = d;
@@ -2469,10 +2469,30 @@ function ecart(actuel, avant) {
   return `<span class="ecart ${p > 0 ? 'plus' : 'moins'}">${p > 0 ? '+' : ''}${nf(p)} %</span>`;
 }
 
+/** Toile des 5 tests : le dernier en plein, le précédent en pointillé. Même échelle pour les deux. */
+function radarBenchmark(dernier, avant) {
+  const noms = ['1 cœur', 'Tous les cœurs', 'Mémoire', 'Disque', 'Carte graphique'], cles = TESTS_BENCH.map((t) => t[0]);
+  // Racine carrée : une carte graphique 10 fois plus forte n'écrase pas les autres axes
+  const max = Math.max(1, ...cles.flatMap((c) => [dernier[c] || 0, avant?.[c] || 0])), R = 92;
+  const pt = (i, k) => { const a = (i / 5) * 2 * Math.PI - Math.PI / 2; return [(Math.cos(a) * R * k).toFixed(1), (Math.sin(a) * R * k).toFixed(1)]; };
+  const forme = (b) => cles.map((c, i) => pt(i, Math.sqrt((b[c] || 0) / max)).join(',')).join(' ');
+  const cotes = ['middle', 'start', 'start', 'end', 'end'];
+  return `<svg viewBox="-215 -125 430 240" role="img" aria-label="${cles.map((c, i) => `${noms[i]} ${dernier[c] || 0} points`).join(', ')}">
+    ${[0.25, 0.5, 0.75, 1].map((k) => `<polygon class="grille" points="${cles.map((_, i) => pt(i, k).join(',')).join(' ')}"/>`).join('')}
+    ${cles.map((_, i) => `<line class="grille" x2="${pt(i, 1)[0]}" y2="${pt(i, 1)[1]}"/>`).join('')}
+    ${avant ? `<polygon class="avant" points="${forme(avant)}"><title>Test précédent</title></polygon>` : ''}
+    <polygon class="actuel" points="${forme(dernier)}"/>
+    ${cles.map((c, i) => { const [x, y] = pt(i, Math.sqrt((dernier[c] || 0) / max)), [X, Y] = pt(i, 1.13); return `<circle cx="${x}" cy="${y}" r="3.5"><title>${noms[i]} : ${nf(dernier[c] || 0)} points</title></circle><text x="${X}" y="${Number(Y) + 4}" text-anchor="${cotes[i]}">${noms[i]}</text>`; }).join('')}
+  </svg>${avant ? '<small><i></i>Maintenant<i class="avant"></i>Test précédent</small>' : ''}`;
+}
+
 function afficherBenchmark() {
   const dernier = benchHistorique.at(-1);
   const avant = benchHistorique.at(-2);
   $('#btn-bench-copier').hidden = !dernier;
+  $('#bench-radar').hidden = !dernier;
+  $('#bench-historique').hidden = !dernier;
+  if (dernier) $('#bench-radar').innerHTML = radarBenchmark(dernier, avant);
   if (!dernier) {
     $('#bench-resultats').innerHTML = '';
   } else {
@@ -2528,18 +2548,30 @@ async function lancerBenchmark() {
       minuteur = setInterval(() => (barre.style.width = `${Math.min(97, ((performance.now() - debut) / dureeEstimee) * 100)}%`), 100);
     }
   };
+  // La pièce testée s'illumine, puis la 3D se fige : elle ne doit rien prendre au PC pendant la mesure
+  const montrer = async (piece) => {
+    if (!pc3d.vue) return;
+    pc3d.vue.figer(false);
+    pc3d.vue.choisir(piece);
+    await new Promise((f) => setTimeout(f, 700));
+    pc3d.vue?.figer(true);
+  };
   const details = {};
   try {
+    await montrer('cpu');
     etape(1, 'Processeur…', 10500);
     details.cpu = await invoke('benchmark_cpu', { duree: 5 });
+    await montrer('ram');
     etape(2, 'Mémoire…', 5000);
     details.ram = await invoke('benchmark_ram');
+    await montrer('disques');
     etape(3, 'Disque…', 8000);
     try {
       details.disque = await invoke('benchmark_disque');
     } catch (e) {
       details.erreur_disque = `Test du disque impossible : ${e}`;
     }
+    await montrer('gpu');
     etape(4, 'Carte graphique…', 0);
     const canvas = $('#bench-gpu');
     canvas.hidden = false;
@@ -2570,6 +2602,8 @@ async function lancerBenchmark() {
     toast(`Benchmark interrompu : ${e}`, 7000);
   } finally {
     clearInterval(minuteur);
+    pc3d.vue?.figer(false);
+    pc3d.vue?.choisir(null);
     $('#bench-en-cours').hidden = true;
     bouton.classList.remove('chargement');
     bouton.textContent = 'Relancer le benchmark';

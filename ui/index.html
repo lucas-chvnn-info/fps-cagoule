@@ -177,13 +177,15 @@
     <!-- Benchmark -->
     <section id="page-benchmark" class="page">
       <header><h1>Benchmark</h1><button id="btn-benchmark" class="principal">Lancer le benchmark</button></header>
-      <div class="carte bench-total">
-        <div>
+      <div class="carte bench-total" id="bench-hero">
+        <div class="bench-score">
           <div class="discret">Score FPS Cagoule</div>
-          <div class="gros-chiffre" id="bench-total">–</div>
-          <p id="bench-comparaison" class="discret">Pas encore de test.</p>
+          <div class="gros-chiffre" id="bench-total">Prêt</div>
+          <p id="bench-comparaison" class="discret">Processeur, mémoire, disque et carte graphique testés en moins d'une minute.</p>
+          <button id="btn-bench-copier" class="petit" hidden>Copier le résultat</button>
         </div>
-        <button id="btn-bench-copier" class="petit" hidden>Copier le résultat</button>
+        <div class="bench-radar" id="bench-radar" hidden></div>
+        <div class="p3-scene bench-scene" id="pc3d-bench"></div>
       </div>
       <div id="bench-en-cours" class="carte" hidden>
         <div class="bench-etape"><strong id="bench-etape-nom"></strong><span id="bench-etape-numero" class="discret"></span></div>

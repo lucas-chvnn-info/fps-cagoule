@@ -510,12 +510,12 @@ button.chargement::before {
 }
 
 /* Benchmark */
-.bench-total { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.bench-total { display: grid; grid-template-columns: minmax(220px, .8fr) minmax(260px, .9fr) minmax(320px, 1.3fr); align-items: center; gap: 8px; padding-top: 0; padding-bottom: 0; }
 .bench-total .gros-chiffre { font-size: 46px; }
 .bench-etape { display: flex; justify-content: space-between; gap: 12px; }
 #bench-gpu { width: 100%; max-width: 640px; aspect-ratio: 16 / 9; border-radius: 10px; margin-top: 12px; display: block; }
 #bench-gpu[hidden] { display: none; }
-.grille-bench { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+.grille-bench { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
 .grille-bench .carte { animation: apparition .35s ease both; }
 .grille-bench .points { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--accent-clair); }
 .grille-bench .detail { color: var(--discret); font-size: 13px; }
@@ -1783,3 +1783,18 @@ main { isolation: isolate; }
 .v3-etiquettes .ch-etiquette.mort { background: #c9303f; } .v3-etiquettes .ch-etiquette:hover:not(:disabled) { box-shadow: 0 0 0 2px rgba(255, 255, 255, .5); }
 .v3-etiquettes .ch-etiquette.actif { background: #fff; color: #17181b; } .v3-etiquettes .ch-etiquette[hidden] { display: none; }
 @media (max-width: 1000px) { .ch-maps { flex-direction: row; right: 60px; max-height: none; overflow-x: auto; } .ch-maps button { min-width: 0; white-space: nowrap; } }
+
+/* ---------- Benchmark : score, toile des tests et PC en 3D ---------- */
+.bench-total .bench-scene { height: clamp(300px, 42vh, 420px); min-width: 0; }
+.bench-total:has(#bench-radar[hidden]) { grid-template-columns: minmax(240px, 1fr) minmax(320px, 1.8fr); }
+.bench-total.sans-3d { grid-template-columns: 1fr 1fr; min-height: 260px; } .bench-total.sans-3d .bench-scene { display: none; }
+.bench-total .gros-chiffre { font-size: 58px; line-height: 1.15; }
+.bench-radar { text-align: center; } .bench-radar[hidden] { display: none; } .bench-radar svg { width: 100%; max-height: 300px; }
+.bench-radar .grille { fill: none; stroke: #35373d; stroke-width: 1; }
+.bench-radar .actuel { fill: rgba(111, 157, 255, .22); stroke: var(--accent-clair); stroke-width: 2; stroke-linejoin: round; transform-origin: 0 0; animation: radar .7s cubic-bezier(.2, .8, .3, 1) both; }
+.bench-radar polygon.avant { fill: none; stroke: #9a9da6; stroke-width: 1.5; stroke-dasharray: 5 4; }
+.bench-radar circle { fill: #fff; } .bench-radar text { fill: var(--discret); font-size: 12px; }
+.bench-radar small { color: var(--discret); } .bench-radar small i { display: inline-block; width: 14px; margin: 0 6px 3px 12px; border-top: 2px solid var(--accent-clair); } .bench-radar small i.avant { border-top: 2px dashed #9a9da6; }
+@keyframes radar { from { transform: scale(.2); opacity: 0; } }
+@media (max-width: 1100px) { .bench-total, .bench-total:has(#bench-radar[hidden]) { grid-template-columns: 1fr 1fr; padding-bottom: 14px; } .bench-total .bench-scene { grid-column: 1 / -1; order: -1; height: 260px; } }
+@media (prefers-reduced-motion: reduce) { .bench-radar .actuel { animation: none; } }

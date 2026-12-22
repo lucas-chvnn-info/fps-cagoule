@@ -272,7 +272,7 @@ export function creerPc3d(zone, { materiel, surChoix, arrivee = false, simple = 
     traits.append(g.fil);
   }
 
-  function dessiner() { if (!e.demande && !e.detruit) e.demande = requestAnimationFrame(image); }
+  function dessiner() { if (!e.demande && !e.detruit && !e.fige) e.demande = requestAnimationFrame(image); }
   function image(t) {
     e.demande = 0;
     if (e.detruit || !toile.clientWidth) return;
@@ -402,6 +402,8 @@ export function creerPc3d(zone, { materiel, surChoix, arrivee = false, simple = 
   return {
     choisir,
     scanner(oui) { if (oui) e.scan ??= 0; else if (e.scan != null) { e.scan = null; e.eclat = 1; } dessiner(); },
+    /** Image arrêtée : pendant le benchmark, la 3D ne prend rien au processeur ni à la carte graphique */
+    figer(oui) { e.fige = oui; if (oui) { cancelAnimationFrame(e.demande); e.demande = 0; } else dessiner(); },
     eclater(oui) { e.lent = false; e.voulu = oui ? 1 : 0; dessiner(); },
     get visible() { return e.visible && !document.hidden && toile.clientWidth > 0; },
     /** { id: { titre, valeur, alerte } } */
