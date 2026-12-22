@@ -2,6 +2,7 @@ import { resumerSemaine, dessinerSemaineCarte } from './carte-semaine.js';
 import { creerEcran3d } from './ecran3d.js';
 import { evaluer } from './evaluer.js';
 import { creerPc3d, materiel3d } from './pc3d.js';
+import { remplissage } from './remplissage.js';
 import { nouveautesManquees } from './nouveautes.js';
 import { apresRemise, sautes } from './sautes.js';
 import { ouvrirSceneBoost } from './scene-boost.js';
@@ -10,6 +11,7 @@ import { CHOIX, COULEURS, configurer, phraseDetection } from './monpc.js';
 import { comparables, ecart as ecartFps, effets } from './effet.js';
 import { NIVEAUX, calculer, comparer } from './trophees.js';
 import { creerCubes3d } from './cubes3d.js';
+import { choisirParties, creerRelief3d } from './relief3d.js';
 import { creerTrophees3d } from './trophees3d.js';
 import { testerGpu, preparerStabilite, references, testerStabilite } from './benchmark-gpu.js';
 
@@ -69,6 +71,7 @@ document.querySelectorAll('button[data-page]').forEach((b) =>
       chargerCartes();
       chargerMemoire();
       chargerBios();
+      lireDemarrage();
     }
     if (b.dataset.page === 'jeux') chargerStatsCarrousel();
     if (b.dataset.page === 'benchmark') chargerBenchmarks();
@@ -412,13 +415,38 @@ function afficherMateriel() {
     `<div class="carte"><h2>Mémoire vive</h2>${ligne('Total', `${Math.round(totalRam / Go)} Go ${typeRam}`)}${ligne('Barrettes', ram.length)}${ligne('Vitesse', ram[0] && `${ram[0].vitesseReelle} MHz (prévue : ${ram[0].vitesse} MHz)`)}${ligne('Libre maintenant', a.os?.ramLibreKo && `${(a.os.ramLibreKo / 1048576).toFixed(1)} Go`)}</div>`,
     `<div class="carte"><h2>Stockage</h2>${(a.disques || []).map((d) => ligne(d.nom, `${d.type} ${d.bus} · ${taille(d.taille)} · ${{ Healthy: 'bon état', Warning: 'à surveiller', Unhealthy: 'en mauvais état' }[d.sante] || d.sante || 'état inconnu'}`)).join('')}${(a.volumes || []).map((v) => ligne(`Lecteur ${v.lettre}`, `${taille(v.libre)} libres sur ${taille(v.taille)}`)).join('')}</div>`,
     `<div class="carte"><h2>Windows</h2>${ligne('Version', `${a.os?.nom} (build ${a.os?.build})`)}${ligne("Plan d'alimentation", a.plan?.nom)}${ligne('Allumé depuis', a.os?.joursAllume != null && `${a.os.joursAllume} jour${a.os.joursAllume > 1 ? 's' : ''}`)}${ligne('Isolation du noyau', Number(a.vbs) === 2 ? 'Active' : 'Inactive')}</div>`,
-    `<div class="carte"><h2>Programmes au démarrage (${(a.demarrage || []).length})</h2>${(a.demarrage || []).map((d) => ligne(d.nom, d.emplacement?.split('\\').pop())).join('') || '<p class="discret">Aucun.</p>'}</div>`,
+    carteDemarrage(a),
   ];
   const en3d = afficherPc3d(a);
   // Avec le PC en 3D, les fiches des composants sont à côté de la scène
   $('#materiel').innerHTML = (en3d ? cartes.slice(-2) : cartes).join('');
+  $('#materiel').classList.toggle('duo', en3d);
   if (en3d && $('#page-analyse').classList.contains('actif')) completerAnalyse();
 }
+
+/** Ce qui se lance avec Windows, en bref : durée du démarrage et programmes les plus lourds */
+function carteDemarrage(a) {
+  const l = (demarrage || a.demarrage || []).filter((p) => p.actif !== false), lourds = l.filter((p) => p.memoire).sort((x, y) => y.memoire - x.memoire);
+  const dernier = dureesDemarrage?.demarrages.at(-1), max = lourds[0]?.memoire || 1, total = lourds.reduce((t, p) => t + p.memoire, 0);
+  return `<div class="carte carte-dem"><div class="tb-titre"><h2>Démarrage de Windows</h2><button class="petit" data-aller-demarrage>Gérer</button></div>
+    <div class="dem-chiffres">${dernier ? `<div><strong>${nf(dernier.total)} s</strong><small>dernier démarrage mesuré</small></div>` : ''}<div><strong>${l.length}</strong><small>programme${l.length > 1 ? 's' : ''} lancé${l.length > 1 ? 's' : ''}</small></div>${total ? `<div><strong>${texteMemoire(total)}</strong><small>de mémoire prise</small></div>` : ''}</div>
+    ${lourds.slice(0, 4).map((p) => `<div class="dem-ligne"><span>${esc(p.nom.replace(/\.lnk$/i, ''))}</span><i style="--part:${(p.memoire / max).toFixed(3)}"></i><b>${texteMemoire(p.memoire)}</b></div>`).join('')}</div>`;
+}
+let demarrageLu = false;
+/** Mesures lues une fois, à la première ouverture de la page Analyse */
+async function lireDemarrage() {
+  if (demarrageLu) return;
+  demarrageLu = true;
+  demarrage ??= await invoke('demarrage_liste').catch(() => null);
+  dureesDemarrage ??= await invoke('demarrage_durees').catch(() => null);
+  const carte = $('#materiel .carte-dem');
+  if (carte) carte.outerHTML = carteDemarrage(derniereAnalyse || {});
+}
+$('#materiel').addEventListener('click', (e) => {
+  if (!e.target.closest('[data-aller-demarrage]')) return;
+  allerA('optimisations');
+  choisirCategorie('demarrage');
+});
 
 /* ---------- PC en 3D ---------- */
 const pc3d = { vue: null, cle: '', piece: 'gpu', direct: null, minuteur: null, histoire: {} };
@@ -1326,9 +1354,18 @@ function afficherCarrousel(visibles) {
 function placerCarrousel() {
   const zone = $('#carrousel'), n = carrousel.jeux.length;
   if (!n) return;
-  carrousel.i = Math.min(n - 1, Math.max(0, carrousel.i));
+  // En boucle : les jeux se répartissent des deux côtés de celui du milieu
+  const boucle = (k) => ((((k + ((n - 1) >> 1)) % n) + n) % n) - ((n - 1) >> 1);
+  carrousel.i = ((carrousel.i % n) + n) % n;
   zone.querySelectorAll('.cr-jeu').forEach((b, k) => {
-    const d = k - carrousel.i, a = Math.abs(d), s = Math.sign(d);
+    const d = boucle(k - carrousel.i), a = Math.abs(d), s = Math.sign(d), avant = b.dataset.d;
+    // Passé d'un bout à l'autre : il réapparaît de l'autre côté au lieu de traverser l'écran
+    if (avant != null && carrousel.avant != null && Number(avant) - boucle(carrousel.i - carrousel.avant) !== d) {
+      b.style.transition = 'none';
+      if (!calme()) b.animate([{ opacity: 0 }, { opacity: a > 4 ? 0 : 1 - a * 0.13 }], 350);
+      requestAnimationFrame(() => requestAnimationFrame(() => { b.style.transition = ''; }));
+    }
+    b.dataset.d = d;
     b.style.transform = d ? `translateX(${s * (196 + (a - 1) * 138)}px) translateZ(${-120 - a * 46}px) rotateY(${-s * 52}deg)` : 'translateZ(40px)';
     b.style.zIndex = 50 - a;
     b.style.opacity = a > 4 ? 0 : 1 - a * 0.13;
@@ -1336,11 +1373,11 @@ function placerCarrousel() {
     b.classList.toggle('actif', !d);
     b.tabIndex = d ? -1 : 0;
   });
+  carrousel.avant = carrousel.i;
   const [p, i] = carrousel.jeux[carrousel.i], v = vignettes.get(p.nom), t = carrousel.stats?.[p.nom], opti = estOptimise(p);
   zone.style.setProperty('--teinte', teinte(p.nom));
   zone.querySelector('.cr-fond').style.backgroundImage = v?.image && v.genre !== 'icone' ? `url('${v.image}')` : '';
-  zone.querySelector('[data-pas="-1"]').disabled = !carrousel.i;
-  zone.querySelector('[data-pas="1"]').disabled = carrousel.i === n - 1;
+  zone.querySelectorAll('[data-pas]').forEach((b) => { b.disabled = n < 2; });
   zone.querySelector('.cr-pied').innerHTML = `<div class="cr-infos"><h2>${esc(p.nom)}</h2><p class="discret">${[t?.s && `${duree(t.s)} ces 30 derniers jours`, t?.fps && `${t.fps} FPS en moyenne`, opti ? 'Optimisé' : 'Pas encore optimisé'].filter(Boolean).join(' · ')}</p></div>
     <div class="boutons">${v?.jouable ? `<button class="principal" data-jouer="${i}">Jouer</button>` : ''}<button data-eclair="${i}">${opti ? 'Réoptimiser' : 'Optimiser'}</button><button data-reglages="${i}">Réglages</button></div>`;
 }
@@ -2689,7 +2726,7 @@ async function rechercherWU() {
       ? `<ul class="liste-wu">${majWU
           .map((m) => `<li><label><input type="checkbox" value="${esc(m.id)}" checked><span>${esc(m.titre)}<small>${esc(m.fabricant || '')}${m.date ? ` · ${new Date(m.date).toLocaleDateString('fr-CH')}` : ''}${m.taille ? ` · ${Mo(m.taille)}` : ''}</small></span></label></li>`)
           .join('')}</ul><div class="boutons"><button class="principal" id="btn-wu-installer">Installer la sélection</button></div>`
-      : '<p class="ok">Aucune mise à jour de pilote proposée : tout est à jour.</p>';
+      : '<p class="ok">Windows Update n\'a rien de plus récent.</p>';
     afficherPeripheriques();
   } finally {
     b.disabled = false;
@@ -3406,6 +3443,15 @@ function ligneSaccades(s) {
     <div class="sac-chiffres"><div><strong>${c.nombre}</strong><small>saccade${c.nombre > 1 ? 's' : ''}</small></div><div><strong>${nf(parMin, 1)}</strong><small>par minute</small></div>${pire ? `<div><strong>${pire} ms</strong><small>la plus longue</small></div>` : ''}</div></div>`;
 }
 
+/** Fréquence de l'écran le plus rapide, d'après la dernière analyse */
+const hzEcran = () => Math.max(0, ...(derniereAnalyse?.gpus || []).map((g) => Number(g.hz) || 0));
+function ligneEcran(s) {
+  const hz = hzEcran(), r = remplissage(s.courbe, hz, s.limite?.genre);
+  if (!r) return '';
+  return `<div class="limite saccades"><div><small title="Avec la fréquence actuelle de ton écran">Ton écran ${hz} Hz</small><strong class="${r.classe}">${r.titre}</strong><p>${r.conseil}</p></div>
+    <div class="sac-chiffres"><div><strong>${r.part} %</strong><small>du temps rempli</small></div>${r.part < 90 ? `<div><strong>${r.manque}</strong><small>FPS manquants</small></div>` : ''}</div></div>`;
+}
+
 /** La connexion pendant la partie : stable, ou d'où venait le lag */
 const CONNEXIONS = {
   stable: ['Stable', '', 'Si ça a lagué, ça ne venait pas de ta connexion.'],
@@ -3444,7 +3490,7 @@ function afficherCourbe(s) {
     lignes.push(`<text class="axe" x="${x(i)}" y="${H - 8}" text-anchor="${t === 0 ? 'start' : 'middle'}">${t === 0 ? '0' : `${Math.round(t / 60)} min`}</text>`);
   }
   const iMin = s.courbe.indexOf(Math.min(...s.courbe));
-  const yMoy = y(s.moyenne);
+  const yMoy = y(s.moyenne), hz = hzEcran();
   carte.innerHTML = `
     <div class="courbe-entete">
       <div><h2>${esc(s.jeu)}</h2><span class="discret">${dateCourte(s.debut)} · ${duree(s.duree_s)}</span></div>
@@ -3461,6 +3507,7 @@ function afficherCourbe(s) {
         <path class="aire" d="M${x(0)},${y(0)} L${points.join(' L')} L${x(n - 1)},${y(0)} Z"/>
         <line class="moyenne" x1="${g}" x2="${L - d}" y1="${yMoy}" y2="${yMoy}"/>
         <text class="etiquette" x="${L - d + 10}" y="${yMoy + 4}">moy. ${Math.round(s.moyenne)}</text>
+        ${hz && hz <= haut ? `<line class="hz" x1="${g}" x2="${L - d}" y1="${y(hz)}" y2="${y(hz)}"/>${Math.abs(y(hz) - yMoy) > 16 ? `<text class="etiquette hz" x="${L - d + 10}" y="${y(hz) + 4}">${hz} Hz</text>` : ''}` : ''}
         <polyline class="trace" points="${points.join(' ')}"/>
         ${(s.saccades?.pires || []).map(([q, d]) => { const i = Math.min(n - 1, q / s.pas_s), t = 6 + Math.min(1, d / 120) * 20; return `<line class="saccade" x1="${x(i).toFixed(1)}" x2="${x(i).toFixed(1)}" y1="${H - b}" y2="${(H - b - t).toFixed(1)}"/>`; }).join('')}
         ${s.connexion && s.connexion.genre !== 'stable' ? (s.connexion.lags || []).map(([q]) => `<circle class="lag" cx="${x(Math.min(n - 1, q / s.pas_s)).toFixed(1)}" cy="${h + 4}" r="3.5"/>`).join('') : ''}
@@ -3470,7 +3517,7 @@ function afficherCourbe(s) {
         <rect class="capteur" x="${g}" y="0" width="${L - g - d}" height="${H}" tabindex="0" aria-label="Parcourir la courbe avec les flèches"/>
       </svg>
       <div class="infobulle-courbe" hidden><strong></strong><span></span></div>
-    </div>${ligneSaccades(s)}${ligneConnexion(s)}${ligneLimite(s.limite, s.fond)}${lignesFond(s)}`;
+    </div>${ligneSaccades(s)}${ligneEcran(s)}${ligneConnexion(s)}${ligneLimite(s.limite, s.fond)}${lignesFond(s)}`;
   const svg = carte.querySelector('svg');
   const survol = svg.querySelector('.survol');
   const bulle = carte.querySelector('.infobulle-courbe');
@@ -3510,6 +3557,7 @@ function afficherCourbe(s) {
       montrer(courant + (e.key === 'ArrowRight' ? 1 : -1) * Math.max(1, Math.round(n / 60)));
     }
   });
+  afficherRelief(s);
   document.querySelectorAll('#sessions tr[data-s]').forEach((tr) => tr.classList.toggle('choisie', sessionsFps[tr.dataset.s] === s));
 }
 
@@ -3533,6 +3581,49 @@ function afficherEffets(sessions, journal) {
       : `<p class="discret ef-attente">${x.dernier && x.manque && x.avant.length >= 3 ? `Encore ${pluriel(x.manque, 'partie')} pour savoir` : 'Trop peu de parties pour comparer'}</p>`;
     return `<div class="ef-ligne"><span class="ef-point ${x.effet?.net ? (x.effet.pct >= 0 ? 'mieux' : 'moins') : ''}"></span><div title="${esc(x.quoi.map(detail).filter(Boolean).join('\n'))}"><strong>${x.quoi.map(nom).join(' + ')}</strong><small>${new Date(x.date * 1000).toLocaleDateString('fr-CH', { day: 'numeric', month: 'long' })}</small></div>${resultat}</div>`;
   }).join('');
+}
+
+/** Les parties du jeu choisi en relief 3D : une crête par partie, cliquable */
+const relief = { vue: null, panne: false, parties: [], cle: '' };
+function afficherRelief(s) {
+  const l = relief.panne ? [] : choisirParties(sessionsFps, s.jeu), carte = $('#relief');
+  carte.hidden = !l.length;
+  if (!l.length) return;
+  if (!relief.vue) {
+    const panne = () => { Object.assign(relief, { vue: null, panne: true }); carte.hidden = true; };
+    try {
+      relief.vue = creerRelief3d($('#relief-3d'), { surEchec: panne, surImage: nommerCretes, surSurvol: bulleRelief, surChoix: (i) => afficherCourbe(relief.parties[i]) });
+    } catch { return panne(); }
+  }
+  const cle = l.map((x) => `${x.jeu}${x.debut}`).join();
+  relief.parties = l;
+  relief.choisie = l.indexOf(s);
+  if (cle !== relief.cle) {
+    relief.cle = cle;
+    relief.vue.montrer(l);
+    $('#relief-jeu').textContent = `${s.jeu} · ${l.length} dernières parties`;
+  }
+  relief.vue.choisir(relief.choisie);
+}
+/** Au bout des crêtes : la partie choisie, la plus récente et la plus ancienne */
+function nommerCretes(bouts, montre) {
+  const zone = $('#relief-noms'), pris = [];
+  zone.innerHTML = !montre ? '' : [...new Set([relief.choisie, 0, bouts.length - 1])].filter((i) => i >= 0).map((i) => {
+    const [x, y] = bouts[i];
+    if (pris.some((v) => Math.abs(v - y) < 32)) return '';
+    pris.push(y);
+    const p = relief.parties[i];
+    return `<span class="${i === relief.choisie ? 'choisi' : ''}" style="left:${(x + 10).toFixed(1)}px;top:${y.toFixed(1)}px"><b>${Math.round(p.moyenne)} FPS</b>${new Date(p.debut * 1000).toLocaleDateString('fr-CH', { day: 'numeric', month: 'short' })}</span>`;
+  }).join('');
+}
+function bulleRelief(i, x, y) {
+  const b = $('#relief-bulle'), p = relief.parties[i];
+  b.hidden = !p;
+  if (!p) return;
+  b.querySelector('strong').textContent = `${Math.round(p.moyenne)} FPS`;
+  b.querySelector('span').textContent = `${dateCourte(p.debut)} · ${duree(p.duree_s)}`;
+  b.style.left = `${Math.min(Math.max(x, 90), $('#relief-3d').clientWidth - 90)}px`;
+  b.style.top = `${y}px`;
 }
 
 async function chargerSessions() {
@@ -4193,6 +4284,10 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.40.0': [
+    { icone: 'montage', titre: 'Tes parties en relief', texte: 'Page Statistiques FPS : une crête par partie, en 3D. Clique dessus pour l\'ouvrir, fais glisser pour tourner.' },
+    { icone: 'courbe', titre: 'Ton écran est-il bien rempli ?', texte: 'Page Statistiques FPS : combien de temps tes FPS suivent vraiment ton écran, et quoi faire sinon. Marche aussi pour tes anciennes parties.' },
+  ],
   '0.39.0': [
     { icone: 'reglages', titre: 'Plus rien ne saute en silence', texte: 'Quand une mise à jour de Windows ou d\'un pilote annule des optimisations, l\'accueil te le dit et les remet en un clic.' },
     { icone: 'dossier', titre: 'Le nettoyage en 3D', texte: 'Chaque cube est un bout de l\'espace à libérer. Au nettoyage, ils s\'envolent.' },
