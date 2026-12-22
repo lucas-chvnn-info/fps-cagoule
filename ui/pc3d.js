@@ -323,7 +323,7 @@ export function creerPc3d(zone, { materiel, surChoix, arrivee = false, simple = 
       return surEchec?.(x);
     }
     // 30 images par seconde suffisent ici
-    if (t - e.dernier < 30) return dessiner();
+    if (!e.photo && t - e.dernier < 30) return dessiner();
     const dt = Math.min(0.1, (t - (e.dernier || t)) / 1000), bouge = anime();
     e.dernier = t;
     let encore = bouge;
@@ -334,7 +334,7 @@ export function creerPc3d(zone, { materiel, surChoix, arrivee = false, simple = 
     if (bouge && !e.main) e.balance += dt * 0.3;
     if (bouge) e.temps += dt;
 
-    const px = Math.min(2, devicePixelRatio || 1), L = toile.clientWidth, H = toile.clientHeight;
+    const px = e.photo ? 1 : Math.min(2, devicePixelRatio || 1), L = e.photo?.[0] || toile.clientWidth, H = e.photo?.[1] || toile.clientHeight;
     if (toile.width !== Math.round(L * px) || toile.height !== Math.round(H * px)) { toile.width = Math.round(L * px); toile.height = Math.round(H * px); }
     gl.viewport(0, 0, toile.width, toile.height);
     gl.clearColor(0, 0, 0, 0);
@@ -374,7 +374,7 @@ export function creerPc3d(zone, { materiel, surChoix, arrivee = false, simple = 
       if (g.bascule) { const [x, y, z] = g.pivot; g.m = mul(g.m, mul(deplacer(x, y, z), mul(tournerX(-e.ecart * 1.45), deplacer(-x, -y, -z)))); }
       gl.uniform3fv(pObj.u.lum, g.lum);
       gl.uniform1f(pObj.u.niveau, g.niveau);
-      gl.uniform1f(pObj.u.choix, g.choix);
+      gl.uniform1f(pObj.u.choix, e.photo ? 0 : g.choix);
       gl.uniform1f(pObj.u.fond, 0);
       if (g.forme) tracer(g.forme, g.m);
       if (bouge) g.tour += dt * (3 + 15 * (e.allure[g.id] ?? e.allure.autres));
@@ -414,6 +414,7 @@ export function creerPc3d(zone, { materiel, surChoix, arrivee = false, simple = 
       gl.depthMask(true);
     }
 
+    if (e.photo) return;
     // Étiquettes rangées de chaque côté, reliées à leur pièce par un trait
     const places = [];
     for (const g of groupes) {
@@ -451,6 +452,20 @@ export function creerPc3d(zone, { materiel, surChoix, arrivee = false, simple = 
     /** Image arrêtée : pendant le benchmark, la 3D ne prend rien au processeur ni à la carte graphique */
     figer(oui) { e.fige = oui; if (oui) { cancelAnimationFrame(e.demande); e.demande = 0; } else dessiner(); },
     eclater(oui) { e.lent = false; e.voulu = oui ? 1 : 0; dessiner(); },
+    /** Le PC seul, sans étiquettes, sur fond transparent ; null si la scène n'est pas prête */
+    photo(L, H) {
+      if (e.detruit || !toile.clientWidth || !pObj.pret() || !pVerre.pret()) return null;
+      const avant = [e.tour, e.balance, e.pente], sortie = Object.assign(document.createElement('canvas'), { width: L, height: H });
+      cancelAnimationFrame(e.demande);
+      Object.assign(e, { photo: [L, H], balance: 0 });
+      image(e.dernier);
+      sortie.getContext('2d').drawImage(toile, 0, 0);
+      [e.tour, e.balance, e.pente] = avant;
+      e.photo = null;
+      e.demande = 0;
+      dessiner();
+      return sortie;
+    },
     get visible() { return e.visible && !document.hidden && toile.clientWidth > 0; },
     /** { id: { titre, valeur, alerte } } */
     etiqueter(liste) {

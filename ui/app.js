@@ -8,6 +8,7 @@ import { apresRemise, sautes } from './sautes.js';
 import { ouvrirSceneBoost } from './scene-boost.js';
 import { fichesPc } from './composants.js';
 import { CHOIX, COULEURS, configurer, phraseDetection } from './monpc.js';
+import { dessinerConfig, resumerConfig } from './carte-config.js';
 import { baisse } from './baisse.js';
 import { comparables, ecart as ecartFps, effets } from './effet.js';
 import { NIVEAUX, calculer, comparer } from './trophees.js';
@@ -2124,11 +2125,23 @@ $('#tb-semaine-partager').addEventListener('click', async (e) => {
   const d = resumerSemaine({ sessions: tableau.semaine, jours: tableau.jours });
   const jour = (t, o) => new Date(t * 1000).toLocaleDateString('fr-CH', o);
   await dessinerSemaineCarte($('#ps-toile'), d, { titre: `Du ${jour(debut, { day: 'numeric' })} au ${jour(fin - 7200, { day: 'numeric', month: 'long' })}` });
+  ouvrirPartage(`Ma semaine ${jourFichier(debut)}`, e.currentTarget ?? $('#tb-semaine-partager'));
+});
+const jourFichier = (t) => new Date(t * 1000).toLocaleDateString('fr-CH').replaceAll('.', '-');
+/** Aperçu de l'image dessinée dans #ps-toile ; `retour` reprend le focus à la fermeture */
+const partage = { nom: '', retour: null };
+function ouvrirPartage(nom, retour) {
+  Object.assign(partage, { nom, retour });
   $('#partage-semaine').hidden = false;
   $('#ps-copier').focus();
+}
+$('#pc3d-partager').addEventListener('click', async () => {
+  const [bancs, sessions] = await Promise.all([invoke('benchmarks').catch(() => []), invoke('sessions').catch(() => [])]);
+  await dessinerConfig($('#ps-toile'), resumerConfig(derniereAnalyse, { bench: bancs.at(-1), sessions }), pc3d.vue?.photo(1000, 800));
+  ouvrirPartage(`Ma config ${jourFichier(Date.now() / 1000)}`, $('#pc3d-partager'));
 });
 const imageSemaine = () => new Promise((ok, non) => $('#ps-toile').toBlob((b) => (b ? ok(b) : non(new Error('image vide'))), 'image/png'));
-const fermerSemaine = () => { $('#partage-semaine').hidden = true; $('#tb-semaine-partager').focus(); };
+const fermerSemaine = () => { $('#partage-semaine').hidden = true; partage.retour?.focus(); };
 $('#ps-fermer').addEventListener('click', fermerSemaine);
 $('#partage-semaine').addEventListener('click', (e) => e.target.id === 'partage-semaine' && fermerSemaine());
 document.addEventListener('keydown', (e) => e.key === 'Escape' && !$('#partage-semaine').hidden && fermerSemaine());
@@ -2142,7 +2155,7 @@ $('#ps-copier').addEventListener('click', async () => {
 });
 $('#ps-enregistrer').addEventListener('click', async (e) => {
   const lu = new FileReader();
-  lu.onload = () => appel('image_enregistrer', { nom: `Ma semaine ${new Date(tableau.jours[0].debut * 1000).toLocaleDateString('fr-CH').replaceAll('.', '-')}`, donnees: lu.result.split(',')[1] }, e.target).then(() => toast('Image enregistrée dans Images\\FPS Cagoule.')).catch(() => {});
+  lu.onload = () => appel('image_enregistrer', { nom: partage.nom, donnees: lu.result.split(',')[1] }, e.target).then(() => toast('Image enregistrée dans Images\\FPS Cagoule.')).catch(() => {});
   lu.readAsDataURL(await imageSemaine());
 });
 
@@ -4345,6 +4358,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.42.0': [
+    { icone: 'discord', titre: 'Ta config en image', texte: 'Page Analyse, bouton « Partager » : ton PC en 3D, ses composants et ton score sur une image à coller dans Discord.' },
+  ],
   '0.41.0': [
     { icone: 'chaud', titre: 'La température sous la courbe', texte: 'Dans le détail d\'une partie, vois si tes FPS baissent quand ta carte graphique chauffe. Pour les parties jouées à partir de maintenant.' },
     { icone: 'courbe', titre: 'Prévenu quand tes FPS baissent', texte: 'L\'accueil te le dit si un jeu tourne nettement moins bien qu\'avant, avec ce qui a changé au même moment : pilote, chaleur, programme de fond…' },
