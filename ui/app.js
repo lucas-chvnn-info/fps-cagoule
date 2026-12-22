@@ -4,6 +4,7 @@ import { evaluer } from './evaluer.js';
 import { creerPc3d, materiel3d } from './pc3d.js';
 import { fichesPc } from './composants.js';
 import { CHOIX, COULEURS, configurer, phraseDetection } from './monpc.js';
+import { comparables, ecart as ecartFps, effets } from './effet.js';
 import { NIVEAUX, calculer, comparer } from './trophees.js';
 import { creerTrophees3d } from './trophees3d.js';
 import { testerGpu, preparerStabilite, references, testerStabilite } from './benchmark-gpu.js';
@@ -3232,15 +3233,40 @@ const LIMITES = {
   chaleur: ['La chaleur', 'Ta carte graphique ralentit pour refroidir. Nettoie la poussière ou monte la vitesse de ses ventilateurs.'],
   plafond: ['Une limite de FPS', 'Ton PC peut faire plus : regarde la limite du jeu, la synchronisation verticale ou le pilote.'],
 };
-function ligneLimite(l) {
+function ligneLimite(l, fond) {
   if (!l || !LIMITES[l.genre]) return '';
-  const [nom, conseil] = LIMITES[l.genre];
+  let [nom, conseil] = LIMITES[l.genre];
+  const gros = l.genre === 'cpu' && fond?.find((f) => !f.fixe && f.cpu >= 3);
+  if (gros) conseil = `Ta carte graphique attend après lui, et ${esc(nomProgramme(gros.nom))} en prenait ${nf(gros.cpu, 1)} % à lui seul : ferme-le ou fais-le passer après le jeu.`;
   const jauge = (titre, v, aide) => (v == null ? '' : `<div class="li-jauge" title="${aide}"><span>${titre}</span><div class="barre"><div style="width:${Math.min(100, v)}%"></div></div><b>${v} %</b></div>`);
   return `<div class="limite">
     <div><small>Ce qui limite tes FPS</small><strong>${nom}${l.plafond ? ` (${l.plafond})` : ''}</strong><p>${conseil}</p>${l.vram >= 97 ? '<p class="alerte">La mémoire vidéo était pleine : baisse la qualité des textures pour éviter les saccades.</p>' : ''}</div>
     <div class="li-jauges">${jauge('Carte graphique', l.gpu, 'Charge moyenne pendant la partie')}${jauge('Processeur', l.cpu, 'Moyenne de tous les cœurs : un jeu n\'en utilise souvent que quelques-uns, elle peut donc rester basse même quand il est à la limite')}${jauge('Mémoire vidéo', l.vram, 'Maximum atteint pendant la partie')}</div>
   </div>`;
 }
+
+const nomProgramme = (exe) => NOMS_CONNUS[exe.toLowerCase()] || exe.replace(/\.exe$/i, '');
+/** Programmes de fond qui ont pris du processeur pendant la partie */
+function lignesFond(s) {
+  if (!s.fond?.length) return '';
+  const dans = (liste, nom) => (reglages?.[liste] || []).some((a) => a.toLowerCase() === nom.toLowerCase()), max = Math.max(4, s.fond[0].cpu);
+  return `<div class="fond"><small title="Part du processeur entier prise en moyenne par chaque programme">Ce qui tournait en même temps</small>${s.fond.map((f) => {
+    const etat = f.fixe ? '<em title="Windows, anti-triche, lanceur ou pilote : à laisser tranquille">Nécessaire</em>'
+      : dans('fermer_applis', f.nom) ? '<em>Fermé en jeu</em>'
+      : dans('priorite_basse_applis', f.nom) && reglages.priorite_basse ? '<em>Passe après le jeu</em>'
+      : `<button class="petit" data-fond="${esc(f.nom)}" title="Il reste ouvert, mais le jeu est servi en premier (parties boostées)">Passer après le jeu</button>`;
+    return `<div class="fond-ligne"><span title="${esc(f.nom)}">${esc(nomProgramme(f.nom))}</span><div class="barre"><div style="width:${((f.cpu / max) * 100).toFixed(1)}%"></div></div><b>${nf(f.cpu, 1)} %</b>${etat}</div>`;
+  }).join('')}</div>`;
+}
+$('#courbe-partie').addEventListener('click', (e) => {
+  const nom = e.target.closest('[data-fond]')?.dataset.fond;
+  if (!nom) return;
+  reglages.priorite_basse = true;
+  reglages.priorite_basse_applis.push(nom);
+  sauverReglages();
+  e.target.closest('[data-fond]').outerHTML = '<em>Passe après le jeu</em>';
+  toast(`${nomProgramme(nom)} passera après le jeu dans tes parties boostées. À changer dans Réglages, En jeu.`);
+});
 
 /** Courbe d'une partie : FPS moyen par tranche de temps, moyenne de la partie et creux le plus bas */
 function afficherCourbe(s) {
@@ -3290,7 +3316,7 @@ function afficherCourbe(s) {
         <rect class="capteur" x="${g}" y="0" width="${L - g - d}" height="${H}" tabindex="0" aria-label="Parcourir la courbe avec les flèches"/>
       </svg>
       <div class="infobulle-courbe" hidden><strong></strong><span></span></div>
-    </div>${ligneLimite(s.limite)}`;
+    </div>${ligneLimite(s.limite, s.fond)}${lignesFond(s)}`;
   const svg = carte.querySelector('svg');
   const survol = svg.querySelector('.survol');
   const bulle = carte.querySelector('.infobulle-courbe');
@@ -3332,8 +3358,32 @@ function afficherCourbe(s) {
   document.querySelectorAll('#sessions tr[data-s]').forEach((tr) => tr.classList.toggle('choisie', sessionsFps[tr.dataset.s] === s));
 }
 
+const texteEffet = (e, suite) => (e.net ? `<p class="${e.pct >= 0 ? 'gain' : 'perte'}">${e.pct >= 0 ? '+' : ''}${nf(e.pct, 1)} % de FPS ${suite}</p>` : `<p class="discret" title="Mesuré : ${e.pct >= 0 ? '+' : ''}${nf(e.pct, 1)} %, moins que les variations normales d'une partie à l'autre">Pas de différence nette ${suite}</p>`);
+
+/** Ce que chaque pilote ou réglage a changé aux FPS */
+function afficherEffets(sessions, journal) {
+  const l = effets(sessions, journal).slice(0, 6), pluriel = (n, m) => `${n} ${m}${n > 1 ? 's' : ''}`;
+  const nom = (q) => ({
+    pilote: () => `Pilote ${esc(q.ids[1])}`,
+    optimisations: () => `${pluriel(q.ids.length, 'optimisation')} activée${q.ids.length > 1 ? 's' : ''}`,
+    annulations: () => `${pluriel(q.ids.length, 'optimisation')} annulée${q.ids.length > 1 ? 's' : ''}`,
+    overclocking: () => (q.ids.at(-1) === '0' ? 'Overclocking retiré' : `Overclocking ${esc(q.ids.at(-1))} MHz`),
+  })[q.genre]?.() || '';
+  const detail = (q) => (q.genre === 'pilote' ? `Avant : ${q.ids[0]}` : q.ids.map((id) => tweaks.find((t) => t.id === id)?.nom || '').filter(Boolean).join('\n'));
+  $('#effets').hidden = !l.length;
+  $('#effets-liste').innerHTML = l.map((x) => {
+    const m = (v) => Math.round(moyenne(v, (n) => n));
+    const resultat = x.effet
+      ? `<div class="ef-fps"><span>${m(x.avant)}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 7l5 5-5 5"/></svg><strong>${m(x.apres)}</strong><small>FPS</small></div>${texteEffet(x.effet, `sur ${esc(x.jeu)}`)}`
+      : `<p class="discret ef-attente">${x.dernier && x.manque && x.avant.length >= 3 ? `Encore ${pluriel(x.manque, 'partie')} pour savoir` : 'Trop peu de parties pour comparer'}</p>`;
+    return `<div class="ef-ligne"><span class="ef-point ${x.effet?.net ? (x.effet.pct >= 0 ? 'mieux' : 'moins') : ''}"></span><div title="${esc(x.quoi.map(detail).filter(Boolean).join('\n'))}"><strong>${x.quoi.map(nom).join(' + ')}</strong><small>${new Date(x.date * 1000).toLocaleDateString('fr-CH', { day: 'numeric', month: 'long' })}</small></div>${resultat}</div>`;
+  }).join('');
+}
+
 async function chargerSessions() {
-  const sessions = (await appel('sessions')).reverse();
+  const [sessions, journal] = await Promise.all([appel('sessions'), invoke('changements').catch(() => [])]);
+  afficherEffets(sessions, journal);
+  sessions.reverse();
   sessionsFps = sessions;
   $('#sessions tbody').innerHTML = sessions.length
     ? sessions
@@ -3344,9 +3394,9 @@ async function chargerSessions() {
     : '<tr><td colspan="8" class="discret">Aucune partie mesurée pour l\'instant.</td></tr>';
   afficherCourbe(sessions.find((s) => s.courbe?.length));
 
-  // Comparaison avec / sans boost, par jeu (parties de plus de 2 minutes)
+  // Comparaison avec / sans boost, par jeu (parties d'au moins 5 minutes)
   const parJeu = {};
-  for (const s of sessions.filter((s) => s.duree_s >= 120)) (parJeu[s.jeu] ??= []).push(s);
+  for (const s of comparables(sessions)) (parJeu[s.jeu] ??= []).push(s);
   $('#comparaisons').innerHTML = Object.entries(parJeu)
     .map(([jeu, l]) => {
       const avec = l.filter((s) => s.boost);
@@ -3355,12 +3405,9 @@ async function chargerSessions() {
         liste.length
           ? `<div><div class="discret">${titre} (${liste.length})</div><div class="chiffres"><div class="chiffre">${Math.round(moyenne(liste, (s) => s.moyenne))}<small>FPS moyen</small></div><div class="chiffre">${Math.round(moyenne(liste, (s) => s.low1))}<small>1 % low</small></div></div></div>`
           : `<div><div class="discret">${titre}</div><p class="discret">Pas encore de partie.</p></div>`;
-      let ecart = '';
-      if (avec.length && sans.length) {
-        const g = (moyenne(avec, (s) => s.moyenne) / moyenne(sans, (s) => s.moyenne) - 1) * 100;
-        ecart = `<p class="${g >= 0 ? 'gain' : 'perte'}">${g >= 0 ? '+' : ''}${g.toFixed(1)} % de FPS moyen avec le boost</p>`;
-      }
-      return `<div class="carte compar"><h2>${esc(jeu)}</h2>${ecart}<div class="grille-2">${bloc('Avec boost', avec)}${bloc('Sans boost', sans)}</div></div>`;
+      const e = ecartFps(sans.map((s) => s.moyenne), avec.map((s) => s.moyenne));
+      const texte = e ? texteEffet(e, 'avec le boost') : avec.length && sans.length ? '<p class="discret">Encore trop peu de parties pour comparer (3 de chaque).</p>' : '';
+      return `<div class="carte compar"><h2>${esc(jeu)}</h2>${texte}<div class="grille-2">${bloc('Avec boost', avec)}${bloc('Sans boost', sans)}</div></div>`;
     })
     .join('');
 }
@@ -3975,6 +4022,7 @@ async function init() {
 /* ---------- Nouveautés après une mise à jour ---------- */
 
 const ICONES_NOUVEAUTES = {
+  trophee: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 5.5H3.800c0 3 1.2 4.700 3.700 5M17 5.500h3.200c0 3-1.2 4.700-3.700 5M12 14v3.500M8.500 20h7"/></svg>',
   recherche: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>',
   sauvegarde: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a4 4 0 0 1-.6-7.96A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/><path d="M12 16v-5M9.5 13.5 12 11l2.5 2.5"/></svg>',
   duo: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><circle cx="16.5" cy="9" r="2.5"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M14 14.5a4.5 4.5 0 0 1 6.5 4.5"/></svg>',
@@ -3991,7 +4039,8 @@ const ICONES_NOUVEAUTES = {
 const NOUVEAUTES = {
   '0.38.0': [
     { icone: 'jouer', titre: 'Deux apps, chacune son métier', texte: 'FPS Cagoule se concentre sur ton PC et tes FPS. Les clips et Rainbow Six ont maintenant leur app : R6 Cagoule. Elle reprend tes clips, tes comptes et ton historique toute seule.' },
-    { icone: 'courbe', titre: 'Trophées en 3D', texte: 'Heures de jeu, FPS, score du PC, optimisations : 8 médailles à faire monter de Bronze à Diamant.' },
+    { icone: 'courbe', titre: 'Qui mange tes FPS', texte: 'Page Statistiques FPS, après chaque partie : les programmes qui ont pris du processeur, à faire passer après le jeu en un clic. Et l\'effet réel de chaque pilote ou optimisation sur tes FPS.' },
+    { icone: 'trophee', titre: 'Trophées en 3D', texte: 'Heures de jeu, FPS, score du PC, optimisations : 8 médailles à faire monter de Bronze à Diamant.' },
     { icone: 'reglages', titre: 'Pilotes, plus clair', texte: 'Ta carte graphique en 3D, le pilote installé et le nouveau côte à côte.' },
   ],
 };

@@ -873,6 +873,11 @@ fn pour_chaque(stock: &Stockage, ids: &[String], annulation: bool) -> Vec<Result
     res
 }
 
+/// Identifiants des changements qui ont marché
+pub fn reussis(l: &[Resultat]) -> Vec<String> {
+    l.iter().filter(|r| r.ok).map(|r| r.id.clone()).collect()
+}
+
 pub fn appliquer(stock: &Stockage, ids: &[String]) -> Vec<Resultat> {
     pour_chaque(stock, ids, false)
 }

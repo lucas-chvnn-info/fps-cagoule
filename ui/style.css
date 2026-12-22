@@ -1515,3 +1515,25 @@ nav button.tr-nouveau::before { content: ''; position: absolute; top: 7px; right
 .tb-r6c > svg { width: 34px; height: 34px; flex: none; fill: none; stroke: var(--accent-clair); stroke-width: 1.6; stroke-linecap: round; }
 .tb-r6c > div:not(.boutons) { flex: 1; min-width: 0; }
 .tb-r6c h2, .tb-r6c p { margin: 0; }
+
+/* Statistiques : programmes de fond et effet des changements */
+.fond { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--bordure); }
+.fond > small { display: block; color: var(--discret); margin-bottom: 6px; }
+.fond-ligne { display: grid; grid-template-columns: 180px 1fr 56px 150px; align-items: center; gap: 14px; min-height: 34px; font-size: 13px; }
+.fond-ligne > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fond-ligne .barre { margin: 0; }
+.fond-ligne b { text-align: right; font-variant-numeric: tabular-nums; }
+.fond-ligne em { font-style: normal; color: var(--discret); text-align: right; font-size: 12px; }
+.fond-ligne button { justify-self: end; }
+.ef-ligne { display: grid; grid-template-columns: 14px minmax(0, 1fr) 150px 340px; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--bordure); }
+.ef-ligne:last-child { border-bottom: 0; padding-bottom: 0; }
+.ef-ligne small { display: block; color: var(--discret); font-size: 12px; }
+.ef-ligne p { margin: 0; text-align: right; }
+.ef-point { width: 10px; height: 10px; border-radius: 50%; background: var(--bordure); }
+.ef-point.mieux { background: var(--accent-clair); box-shadow: 0 0 10px var(--accent); }
+.ef-point.moins { background: var(--rouge); }
+.ef-fps { display: flex; align-items: baseline; justify-content: flex-end; gap: 8px; font-variant-numeric: tabular-nums; }
+.ef-fps span { color: var(--discret); } .ef-fps strong { font-size: 20px; }
+.ef-fps svg { width: 16px; height: 16px; align-self: center; fill: none; stroke: var(--discret); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ef-attente { grid-column: 3 / -1; }
+@media (max-width: 1000px) { .fond-ligne { grid-template-columns: 120px 1fr 50px 140px; gap: 10px; } .ef-ligne { grid-template-columns: 14px minmax(0, 1fr) auto; } .ef-ligne > p { grid-column: 2 / -1; text-align: left; } }

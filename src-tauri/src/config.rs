@@ -229,6 +229,12 @@ pub struct Session {
     /// Ce qui a limité les FPS
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub limite: Option<crate::limites::Limite>,
+    /// Programmes de fond qui ont pris du processeur pendant la partie
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fond: Vec<crate::gourmands::Fond>,
+    /// Version du pilote graphique
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pilote: Option<String>,
     /// FPS moyen par tranche de `pas_s` secondes, pour la courbe de la partie
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub courbe: Vec<u16>,
@@ -242,7 +248,19 @@ pub struct AlerteTemp {
     pub temp: i32,
 }
 
+/// Réglages changés à un moment donné : l'effet se lit dans les parties d'avant et d'après
+#[derive(Clone, Serialize, Deserialize, Debug, PartialEq)]
+pub struct Changement {
+    /// Horodatage Unix (secondes)
+    pub date: u64,
+    /// « optimisations », « annulations » ou « overclocking »
+    pub genre: String,
+    #[serde(default)]
+    pub ids: Vec<String>,
+}
+
 const MAX_SESSIONS: usize = 500;
+const MAX_CHANGEMENTS: usize = 200;
 
 pub struct Stockage {
     dossier: PathBuf,
@@ -307,6 +325,20 @@ impl Stockage {
         lire_json(&self.dossier.join("sessions.json"))
     }
 
+    pub fn changements(&self) -> Vec<Changement> {
+        lire_json(&self.dossier.join("changements.json"))
+    }
+
+    pub fn noter_changement(&self, genre: &str, ids: Vec<String>) {
+        if ids.is_empty() {
+            return;
+        }
+        let date = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+        let mut l = self.changements();
+        ajouter_changement(&mut l, date, genre, ids);
+        ecrire_json(&self.dossier.join("changements.json"), &l);
+    }
+
     pub fn ajouter_session(&self, s: Session) {
         let mut liste = self.sessions();
         liste.push(s);
@@ -314,6 +346,37 @@ impl Stockage {
             liste.drain(..liste.len() - MAX_SESSIONS);
         }
         ecrire_json(&self.dossier.join("sessions.json"), &liste);
+    }
+}
+
+/// Plusieurs clics à la suite comptent pour un seul changement (même genre, moins de 10 minutes d'écart)
+fn ajouter_changement(l: &mut Vec<Changement>, date: u64, genre: &str, ids: Vec<String>) {
+    match l.last_mut().filter(|c| c.genre == genre && date.saturating_sub(c.date) < 600) {
+        Some(c) => {
+            c.date = date;
+            c.ids.extend(ids);
+            c.ids.sort();
+            c.ids.dedup();
+        }
+        None => l.push(Changement { date, genre: genre.into(), ids }),
+    }
+    if l.len() > MAX_CHANGEMENTS {
+        l.drain(..l.len() - MAX_CHANGEMENTS);
+    }
+}
+
+#[cfg(test)]
+mod tests_changements {
+    use super::*;
+
+    #[test]
+    fn clics_groupes() {
+        let (mut l, i) = (vec![], |s: &str| vec![s.to_string()]);
+        ajouter_changement(&mut l, 1000, "optimisations", i("b"));
+        ajouter_changement(&mut l, 1100, "optimisations", i("a"));
+        ajouter_changement(&mut l, 1200, "annulations", i("a"));
+        ajouter_changement(&mut l, 9000, "annulations", i("b"));
+        assert_eq!(l.iter().map(|c| (c.date, c.ids.len())).collect::<Vec<_>>(), [(1100, 2), (1200, 1), (9000, 1)]);
     }
 }
 

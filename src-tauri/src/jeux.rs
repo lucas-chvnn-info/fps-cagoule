@@ -27,6 +27,8 @@ pub struct EnCours {
     temp: Option<i32>,
     /// Charge du PC pendant la partie, pour dire ce qui limite les FPS
     releves: Vec<crate::limites::Releve>,
+    /// Temps de processeur des programmes de fond
+    fond: crate::gourmands::Suivi,
     /// Overclocking mis de côté pour ce jeu (décalages à remettre à la fin)
     oc_suspendu: Option<(i32, i32)>,
     /// Partie jouée avec un overclocking actif
@@ -96,6 +98,7 @@ fn verifier(app: &AppHandle) -> bool {
             entretenir_memoire(&etat);
             suivre_temperature(app, &etat);
             relever_charge(app, &etat);
+            relever_fond(&etat, &procs);
             maj_discord(&etat);
             abaisser_fond(&etat, &procs);
             true
@@ -240,6 +243,7 @@ fn demarrer(app: &AppHandle, etat: &Etat, profil: &crate::config::Profil, pid: u
         temp_max: None,
         temp: None,
         releves: Vec::new(),
+        fond: Default::default(),
         oc_suspendu,
         oc_actif,
         abaisses: Vec::new(),
@@ -320,6 +324,8 @@ pub fn terminer(app: &AppHandle, etat: &Etat) {
         let acc = capture.terminer();
         if let Some(st) = stats::calculer(acc.principale()) {
             let (courbe, pas_s) = stats::courbe(acc.principale(), 300);
+            let coeurs = thread::available_parallelism().map_or(1, |n| n.get());
+            let fond = s.fond.bilan(&s.exe, s.debut.elapsed().as_secs_f64(), coeurs, systeme::est_protege);
             etat.stock.ajouter_session(Session {
                 jeu: s.profil.clone(),
                 debut: s.debut_unix,
@@ -331,6 +337,8 @@ pub fn terminer(app: &AppHandle, etat: &Etat) {
                 low01: st.low01,
                 temp_gpu: s.temp_max,
                 limite: crate::limites::evaluer(&s.releves, &courbe),
+                fond,
+                pilote: systeme::pilote_graphique(),
                 courbe,
                 pas_s,
             });
@@ -498,6 +506,13 @@ fn relever_charge(app: &AppHandle, etat: &Etat) {
     if etat.stock.donnees.lock().unwrap().reglages.overlay_details {
         crate::fenetres::details_overlay(app, serde_json::json!({ "gpu": r.gpu, "cpu": r.cpu.map(|c| c.round()), "temp_gpu": temp_gpu, "temp_cpu": r.temp_cpu }));
     }
+}
+
+/// Temps de processeur de chaque programme, un tour sur cinq (toutes les 15 s environ)
+fn relever_fond(etat: &Etat, procs: &[systeme::Processus]) {
+    let mut session = etat.session.lock().unwrap();
+    let Some(s) = session.as_mut().filter(|s| s.capture.is_some() && s.releves.len() % 5 == 1) else { return };
+    s.fond.relever(procs.iter().filter(|p| p.pid > 4).filter_map(|p| Some((p.pid, p.nom.clone(), systeme::temps_cpu(p.pid)?))));
 }
 
 /// Après une partie avec overclocking : si le pilote graphique ou le jeu a planté, l'OC baisse d'un cran

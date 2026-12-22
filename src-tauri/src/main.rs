@@ -15,6 +15,7 @@ mod ecrans;
 mod espace;
 mod fenetres;
 mod fps;
+mod gourmands;
 mod gpu;
 mod images;
 mod lancement;
@@ -248,12 +249,24 @@ fn tweaks_appliquer(app: AppHandle, ids: Vec<String>, restauration: bool) -> (Op
         Ok(_) => "Point de restauration Windows créé".to_string(),
         Err(e) => e,
     });
-    (point, tweaks::appliquer(&etat(&app).stock, &ids))
+    let e = etat(&app);
+    let r = tweaks::appliquer(&e.stock, &ids);
+    e.stock.noter_changement("optimisations", tweaks::reussis(&r));
+    (point, r)
 }
 
 #[tauri::command(async)]
 fn tweaks_annuler(app: AppHandle, ids: Vec<String>) -> Vec<tweaks::Resultat> {
-    tweaks::annuler(&etat(&app).stock, &ids)
+    let e = etat(&app);
+    let r = tweaks::annuler(&e.stock, &ids);
+    e.stock.noter_changement("annulations", tweaks::reussis(&r));
+    r
+}
+
+/// Quand les réglages ont changé, pour mesurer leur effet sur les FPS
+#[tauri::command(async)]
+fn changements(app: AppHandle) -> Vec<config::Changement> {
+    etat(&app).stock.changements()
 }
 
 #[tauri::command(async)]
@@ -382,8 +395,10 @@ fn oc_enregistrer(app: AppHandle, reglage: config::ReglageOc) -> Res<()> {
         nvidia::appliquer_puissance(p)?;
     }
     let e = etat(&app);
+    let texte = format!("+{} / +{}", reglage.coeur_mhz, reglage.memoire_mhz);
     e.stock.donnees.lock().unwrap().oc = Some(reglage);
     e.stock.sauver();
+    e.stock.noter_changement("overclocking", vec![texte]);
     Ok(())
 }
 
@@ -391,8 +406,11 @@ fn oc_enregistrer(app: AppHandle, reglage: config::ReglageOc) -> Res<()> {
 fn oc_defaut(app: AppHandle) -> Res<()> {
     nvidia::remettre_par_defaut()?;
     let e = etat(&app);
-    e.stock.donnees.lock().unwrap().oc = None;
+    let avait = e.stock.donnees.lock().unwrap().oc.take().is_some();
     e.stock.sauver();
+    if avait {
+        e.stock.noter_changement("overclocking", vec!["0".into()]);
+    }
     Ok(())
 }
 
@@ -796,6 +814,7 @@ fn main() {
             tweaks_liste,
             tweaks_appliquer,
             tweaks_annuler,
+            changements,
             image_enregistrer,
             espace_disques,
             nettoyage_analyser,
