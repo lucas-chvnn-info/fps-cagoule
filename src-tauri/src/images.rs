@@ -210,7 +210,7 @@ $sortie = New-Object System.Collections.ArrayList
 foreach ($n in $noms) {{
   $items = @()
   try {{
-    $r = Invoke-RestMethod -UseBasicParsing -TimeoutSec 10 ('https://store.steampowered.com/api/storesearch/?l=english&cc=US&term=' + [uri]::EscapeDataString($n))
+    $r = Invoke-RestMethod -UseBasicParsing -TimeoutSec 10 ('https://store.steampowered.com/api/storesearch/?l=english&cc=CH&term=' + [uri]::EscapeDataString($n))
     $items = @($r.items | Where-Object {{ $_.type -eq 'app' }} | Select-Object -First 8 | ForEach-Object {{ [pscustomobject]@{{ id = [int]$_.id; nom = [string]$_.name }} }})
   }} catch {{ }}
   [void]$sortie.Add($items)
