@@ -375,9 +375,7 @@ h2.danger { color: var(--rouge); }
 .liste-applis { list-style: none; margin: 0 0 12px; padding: 0; max-height: 300px; overflow-y: auto; }
 .liste-applis label { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; cursor: pointer; }
 .liste-applis small { display: block; color: var(--discret); }
-.nettoyage-resume { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .gros-chiffre { font-size: 34px; font-weight: 700; color: var(--accent-clair); font-variant-numeric: tabular-nums; }
-.nettoyage-resume p { margin: 0; }
 .liste-nettoyage { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .liste-nettoyage label {
   display: grid; grid-template-columns: 22px 1fr auto; gap: 12px; align-items: start; cursor: pointer;
@@ -1585,3 +1583,35 @@ nav button.tr-nouveau::before { content: ''; position: absolute; top: 7px; right
 @keyframes bs-tourne { to { transform: rotate(1turn); } }
 @media (max-width: 900px) { .scene-boost { grid-template-columns: 1fr; align-content: start; overflow-y: auto; } .bs-3d { height: 34vh; } .bs-compte strong { font-size: 64px; } }
 @media (prefers-reduced-motion: reduce) { .scene-boost, .bs-etapes i { animation: none !important; } }
+
+/* Coût des programmes au démarrage */
+.demarrage-durees { display: flex; align-items: flex-end; gap: 36px; padding-bottom: 16px; }
+.demarrage-durees[hidden] { display: none; }
+.demarrage-durees strong { display: block; font-size: 26px; line-height: 1.1; }
+.demarrage-durees small { color: var(--discret); }
+.barres-demarrage { display: flex; align-items: flex-end; gap: 4px; height: 48px; margin-left: auto; }
+.barres-demarrage span { display: flex; align-items: flex-end; width: 12px; height: 100%; }
+.barres-demarrage i { width: 100%; border-radius: 3px 3px 0 0; background: var(--accent); opacity: .55; }
+.barres-demarrage span:last-child i, .barres-demarrage span:hover i { opacity: 1; }
+.demarrage-durees:not([hidden]) + .liste-demarrage li:first-child { border-top: 1px solid var(--bordure); }
+.liste-demarrage .retard { color: var(--orange); font-size: 13px; white-space: nowrap; }
+.liste-demarrage .poids { display: flex; align-items: center; gap: 10px; width: 190px; flex: none; }
+.liste-demarrage .poids i { flex: 1; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--accent) calc(var(--part) * 100%), var(--bordure) 0); }
+.liste-demarrage .poids b { width: 62px; text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
+@media (max-width: 900px) { .liste-demarrage .poids i { display: none; } .liste-demarrage .poids { width: auto; } .demarrage-durees { flex-wrap: wrap; gap: 16px 28px; } }
+#carte-sautes { order: -1; }
+
+/* Nettoyage : l'espace à libérer en cubes 3D */
+.nettoyage-hero { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr); gap: 24px; align-items: center; }
+.nettoyage-hero.sans-3d { grid-template-columns: 1fr; }
+.nettoyage-hero.sans-3d .nh-scene { display: none; }
+.nh-scene { position: relative; align-self: stretch; min-height: 380px; margin: -20px 0 -20px -20px; border-radius: var(--rayon) 0 0 var(--rayon); background: radial-gradient(circle at 50% 58%, rgba(47, 111, 237, .22), transparent 62%); }
+.nh-3d, .nh-3d canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.nh-scene small { position: absolute; left: 22px; bottom: 16px; }
+.nh-cote p { margin: 2px 0 12px; }
+.nh-cote .gros-chiffre { font-size: 48px; line-height: 1.1; }
+.nh-cote .liste-nettoyage { gap: 0; margin-bottom: 16px; max-height: 340px; overflow-y: auto; }
+.nh-cote .liste-nettoyage label { background: none; border: 0; border-top: 1px solid var(--bordure); border-radius: 0; padding: 10px 6px; align-items: center; box-shadow: none; }
+.nh-cote .liste-nettoyage label::after { display: none; }
+.nh-cote .liste-nettoyage label:hover { background: var(--accent-fond); box-shadow: none; border-color: var(--bordure); }
+@media (max-width: 1000px) { .nettoyage-hero { grid-template-columns: 1fr; } .nh-scene { min-height: 260px; margin: -20px -20px 0; border-radius: var(--rayon) var(--rayon) 0 0; } }

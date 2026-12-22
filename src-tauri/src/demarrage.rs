@@ -1,6 +1,8 @@
 // Programmes lancés avec Windows : liste et activation, avec le même mécanisme que le
 // Gestionnaire des tâches (clés StartupApproved). Rien n'est supprimé : tout se réactive.
 
+use crate::cout_demarrage::{self, Demarrage, Lent};
+use crate::{ps, systeme};
 use serde::Serialize;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -18,6 +20,41 @@ pub struct Programme {
     pub actif: bool,
     /// Pour tous les utilisateurs du PC (sinon : seulement toi)
     pub tous: bool,
+    /// Exécutable visé (nom seul), quand la ligne est lisible
+    pub exe: Option<String>,
+    /// Mémoire prise en ce moment, en octets (None : ne tourne pas)
+    pub memoire: Option<u64>,
+    /// Secondes de processeur utilisées depuis son lancement
+    pub cpu_s: f64,
+}
+
+#[derive(Serialize)]
+pub struct Durees {
+    /// Du plus ancien au plus récent
+    pub demarrages: Vec<Demarrage>,
+    pub lents: Vec<Lent>,
+}
+
+/// Journal « Diagnostics-Performance » de Windows : 100 = un démarrage, 101 = un programme qui l'a ralenti
+pub fn durees() -> Result<Durees, String> {
+    let v = ps::json(
+        "function Lus($id, $n) {
+  try { Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Diagnostics-Performance/Operational'; Id = $id } -MaxEvents $n -ErrorAction Stop | ForEach-Object {
+    $d = @{}; ([xml]$_.ToXml()).Event.EventData.Data | ForEach-Object { $d[$_.Name] = $_.'#text' }
+    [pscustomobject]@{ date = [DateTimeOffset]::new($_.TimeCreated).ToUnixTimeSeconds(); d = $d } } } catch { }
+}
+$b = @(Lus 100 15 | ForEach-Object { ,@([long]$_.date, [long]$_.d.BootTime, [long]$_.d.MainPathBootTime) })
+$l = @(Lus 101 60 | ForEach-Object { [ordered]@{ nom = [string]$_.d.Name; ms = [long]$_.d.DegradationTime } })
+ConvertTo-Json -Compress -Depth 4 -InputObject ([ordered]@{ b = $b; l = $l })",
+    )?;
+    let nombre = |v: &serde_json::Value| v.as_u64().unwrap_or(0);
+    let mut demarrages: Vec<Demarrage> = v["b"].as_array().into_iter().flatten()
+        .map(|x| Demarrage { date: nombre(&x[0]), total: nombre(&x[1]) as f32 / 1000.0, bureau: nombre(&x[2]) as f32 / 1000.0 })
+        .filter(|d| d.total > 0.0)
+        .collect();
+    demarrages.sort_by_key(|d| d.date);
+    let ralentis: Vec<(String, u64)> = v["l"].as_array().into_iter().flatten().filter_map(|x| Some((x["nom"].as_str().filter(|n| !n.is_empty())?.to_string(), nombre(&x["ms"])))).collect();
+    Ok(Durees { demarrages, lents: cout_demarrage::lents(&ralentis) })
 }
 
 struct Source {
@@ -54,11 +91,24 @@ fn est_actif(source: &Source, nom: &str) -> bool {
         .map_or(true, |v| v.bytes.first().map_or(true, |o| o % 2 == 0))
 }
 
+/// Mémoire et processeur de chaque programme, en additionnant tous ses processus
+fn mesurer(l: &mut [Programme]) {
+    let processus: Vec<(u32, String)> = systeme::processus().into_iter().filter_map(|p| Some((p.pid, systeme::chemin_exe(p.pid)?))).collect();
+    for p in l {
+        let Some(exe) = cout_demarrage::executable(&p.commande, |v| std::env::var(v).ok()) else { continue };
+        for (pid, _) in processus.iter().filter(|(_, c)| cout_demarrage::appartient(&exe, c)) {
+            *p.memoire.get_or_insert(0) += systeme::memoire(*pid);
+            p.cpu_s += systeme::temps_cpu(*pid).unwrap_or(0) as f64 / 1e7;
+        }
+        p.exe = exe.rsplit('\\').next().map(String::from);
+    }
+}
+
 pub fn liste() -> Vec<Programme> {
     let mut res = Vec::new();
     for s in &SOURCES {
         let mut ajouter = |nom: String, commande: String| {
-            res.push(Programme { source: s.id.into(), actif: est_actif(s, &nom), nom, commande, tous: s.machine });
+            res.push(Programme { source: s.id.into(), actif: est_actif(s, &nom), nom, commande, tous: s.machine, exe: None, memoire: None, cpu_s: 0.0 });
         };
         match s.run {
             Some(chemin) => {
@@ -80,6 +130,7 @@ pub fn liste() -> Vec<Programme> {
             }
         }
     }
+    mesurer(&mut res);
     res.sort_by_key(|p| p.nom.to_lowercase());
     res
 }

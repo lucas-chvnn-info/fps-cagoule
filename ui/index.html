@@ -111,6 +111,11 @@
             <ul id="jeu-actions" class="liste-actions"></ul>
           </div>
         </div>
+        <div class="carte tb-r6c" id="carte-sautes" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.700-5.600L20 8.500M20 4v4.500h-4.500M20 12a8 8 0 0 1-13.700 5.600L4 15.500M4 20v-4.500h4.500"/></svg>
+          <div><h2 id="sautes-titre"></h2><p class="discret" id="sautes-liste"></p></div>
+          <div class="boutons"><button id="btn-sautes-ignorer" class="petit discret-btn">Laisser</button><button id="btn-sautes" class="principal">Remettre</button></div>
+        </div>
         <div class="carte tb-r6c" id="carte-r6-cagoule" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
           <div><h2>Tes clips et Rainbow Six ont leur app</h2><p class="discret">R6 Cagoule reprend tes clips, tes comptes et ton historique. Rien n'a été effacé.</p></div>
@@ -254,6 +259,7 @@
       <section class="categorie" data-categorie="demarrage" id="carte-demarrage">
         <div class="entete-categorie"><h2>Programmes au démarrage</h2><span class="compte"></span></div>
         <div class="carte">
+          <div id="demarrage-durees" class="demarrage-durees" hidden></div>
           <ul id="demarrage-liste" class="liste-demarrage"><li class="discret">Chargement…</li></ul>
         </div>
       </section>
@@ -267,14 +273,15 @@
     <!-- Nettoyage -->
     <section id="page-nettoyage" class="page">
       <header><h1>Nettoyage</h1><button id="btn-analyser-nettoyage">Analyser</button></header>
-      <div class="carte nettoyage-resume">
-        <div>
+      <div class="carte nettoyage-hero" id="nettoyage-hero">
+        <div class="nh-scene"><div class="nh-3d" id="nettoyage-3d"></div><small class="discret" id="nettoyage-echelle"></small></div>
+        <div class="nh-cote">
           <div class="gros-chiffre" id="nettoyage-total">–</div>
           <p class="discret" id="nettoyage-detail">Analyse de ton PC…</p>
+          <ul id="nettoyage-categories" class="liste-nettoyage"></ul>
+          <button class="principal" id="btn-nettoyer" disabled>Nettoyer la sélection</button>
         </div>
-        <button class="principal" id="btn-nettoyer" disabled>Nettoyer la sélection</button>
       </div>
-      <ul id="nettoyage-categories" class="liste-nettoyage"></ul>
       <div id="espace" class="espace" hidden></div>
       <div class="grille-2">
         <div class="carte">

@@ -2,11 +2,14 @@ import { resumerSemaine, dessinerSemaineCarte } from './carte-semaine.js';
 import { creerEcran3d } from './ecran3d.js';
 import { evaluer } from './evaluer.js';
 import { creerPc3d, materiel3d } from './pc3d.js';
+import { nouveautesManquees } from './nouveautes.js';
+import { apresRemise, sautes } from './sautes.js';
 import { ouvrirSceneBoost } from './scene-boost.js';
 import { fichesPc } from './composants.js';
 import { CHOIX, COULEURS, configurer, phraseDetection } from './monpc.js';
 import { comparables, ecart as ecartFps, effets } from './effet.js';
 import { NIVEAUX, calculer, comparer } from './trophees.js';
+import { creerCubes3d } from './cubes3d.js';
 import { creerTrophees3d } from './trophees3d.js';
 import { testerGpu, preparerStabilite, references, testerStabilite } from './benchmark-gpu.js';
 
@@ -177,7 +180,33 @@ const BOUTONS_CORRECTIF = {
   bios: ['Voir le guide', 'bios'],
 };
 
+/* Optimisations remises à zéro par Windows ou un pilote */
+const sautesIgnores = () => {
+  try { return JSON.parse(localStorage.getItem('sautesIgnores')) || []; } catch { return []; }
+};
+
+function afficherSautes() {
+  const l = sautes(tweaks, sautesIgnores()), n = l.length;
+  $('#carte-sautes').hidden = !n;
+  if (!n) return;
+  $('#sautes-titre').textContent = `${n} optimisation${n > 1 ? 's ont' : ' a'} sauté`;
+  $('#sautes-liste').textContent = `${l.slice(0, 3).map((t) => t.titre).join(', ')}${n > 3 ? ` et ${n - 3} autre${n > 4 ? 's' : ''}` : ''}. Ça arrive après une mise à jour de Windows ou d'un pilote.`;
+  $('#carte-sautes').title = l.map((t) => t.titre).join('\n');
+}
+$('#btn-sautes').addEventListener('click', async (e) => {
+  const l = sautes(tweaks, sautesIgnores()), ids = l.map((t) => t.id);
+  if (l.length < 3) await appliquerTweaks(ids, e.currentTarget);
+  else await boosterEnScene(l, 'Remettre mes optimisations');
+  localStorage.setItem('sautesIgnores', JSON.stringify(apresRemise(sautesIgnores(), ids, tweaks)));
+  afficherSautes();
+});
+$('#btn-sautes-ignorer').addEventListener('click', () => {
+  localStorage.setItem('sautesIgnores', JSON.stringify([...new Set([...sautesIgnores(), ...sautes(tweaks).map((t) => t.id)])]));
+  afficherSautes();
+});
+
 function afficherScore() {
+  afficherSautes();
   if (!derniereAnalyse) return;
   const info = demarrage ? { ...derniereAnalyse, demarrage: demarrage.filter((p) => p.actif) } : derniereAnalyse;
   const { score, problemes } = evaluer(info, { planPerso: [etat.plan_perso, etat.plan_max], extra: calculerExtra() });
@@ -838,6 +867,17 @@ $('#btn-tout-annuler').addEventListener('click', async (e) => {
 /* ---------- Nettoyage ---------- */
 
 let nettoyage = null;
+const cubes = { vue: null, panne: false };
+
+/** Plaque de cubes de la page Nettoyage, créée à la première analyse */
+function afficherCubes() {
+  if (!cubes.vue && !cubes.panne) {
+    const panne = () => { Object.assign(cubes, { vue: null, panne: true }); $('#nettoyage-hero').classList.add('sans-3d'); };
+    try { cubes.vue = creerCubes3d($('#nettoyage-3d'), { surEchec: panne }); } catch { panne(); }
+  }
+  const unite = cubes.vue?.montrer(nettoyage);
+  $('#nettoyage-echelle').textContent = unite ? `1 cube = ${formatOctets(unite).replace(',0', '')}` : '';
+}
 const formatOctets = (o) => (o >= 1073741824 ? `${(o / 1073741824).toFixed(1).replace('.', ',')} Go` : o >= 1048576 ? `${Math.round(o / 1048576)} Mo` : `${Math.max(0, Math.round(o / 1024))} Ko`);
 
 /** Chaque disque en 3D : ce que prennent les jeux et le reste */
@@ -881,13 +921,14 @@ async function analyserNettoyage() {
     $('#nettoyage-categories').innerHTML = nettoyage
       .map((c) => {
         const coche = coches.size ? coches.has(c.id) : c.defaut;
-        return `<li><label>
+        return `<li data-id="${esc(c.id)}"><label title="${esc(c.description)}">
           <input type="checkbox" value="${c.id}" ${coche ? 'checked' : ''}>
-          <span><strong>${esc(c.titre)}</strong><small>${esc(c.description)}</small></span>
+          <span><strong>${esc(c.titre)}</strong></span>
           <span class="taille ${c.octets ? '' : 'discret'}">${c.octets ? formatOctets(c.octets) : 'Rien à nettoyer'}</span>
         </label></li>`;
       })
       .join('');
+    afficherCubes();
     afficherTotalNettoyage();
   } finally {
     b.disabled = false;
@@ -903,9 +944,12 @@ function afficherTotalNettoyage() {
   $('#nettoyage-total').textContent = formatOctets(octets);
   $('#nettoyage-detail').textContent = `à libérer · ${fichiers.toLocaleString('fr-CH')} fichier${fichiers > 1 ? 's' : ''} dans ${choisies.length} catégorie${choisies.length > 1 ? 's' : ''} sélectionnée${choisies.length > 1 ? 's' : ''}`;
   $('#btn-nettoyer').disabled = !octets;
+  cubes.vue?.cocher(ids);
 }
 
 $('#nettoyage-categories').addEventListener('change', afficherTotalNettoyage);
+$('#nettoyage-categories').addEventListener('pointerover', (e) => cubes.vue?.eclairer(e.target.closest('li')?.dataset.id ?? null));
+$('#nettoyage-categories').addEventListener('pointerleave', () => cubes.vue?.eclairer(null));
 $('#btn-analyser-nettoyage').addEventListener('click', analyserNettoyage);
 $('#btn-nettoyer').addEventListener('click', async (e) => {
   const ids = [...document.querySelectorAll('#nettoyage-categories input:checked')].map((c) => c.value);
@@ -914,6 +958,8 @@ $('#btn-nettoyer').addEventListener('click', async (e) => {
     const bilan = await appel('nettoyage_nettoyer', { ids }, e.target);
     const octets = bilan.reduce((t, b) => t + b.octets, 0);
     const fichiers = bilan.reduce((t, b) => t + b.fichiers, 0);
+    // Seule la part vraiment supprimée s'envole
+    await cubes.vue?.envoler(new Map(bilan.map((b) => [b.id, b.octets / (nettoyage?.find((c) => c.id === b.id)?.octets || 1)])));
     toast(`${formatOctets(octets)} libérés (${fichiers.toLocaleString('fr-CH')} fichiers). Les fichiers en cours d'utilisation ont été laissés.`, 7000);
   } finally {
     e.target.textContent = 'Nettoyer la sélection';
@@ -1017,20 +1063,46 @@ $('#programmes-liste').addEventListener('click', async (e) => {
 
 let demarrage = null;
 
+let dureesDemarrage = null;
+
+const texteMemoire = (o) => (o >= 1024 ** 3 ? `${nf(o / 1024 ** 3, 1)} Go` : `${Math.max(1, Math.round(o / 1024 ** 2))} Mo`);
+
 async function chargerDemarrage() {
   demarrage = await appel('demarrage_liste');
-  $('#demarrage-liste').innerHTML = demarrage.length
-    ? demarrage
-        .map(
-          (p, i) => `<li class="${p.actif ? '' : 'inactif'}">
-            <div class="info"><strong>${esc(p.nom.replace(/\.lnk$/i, ''))}</strong><small title="${esc(p.commande)}">${p.tous ? 'Tous les utilisateurs · ' : ''}${esc(p.commande)}</small></div>
-            <label class="bascule" title="${p.actif ? 'Désactiver' : 'Activer'}"><input type="checkbox" data-i="${i}" ${p.actif ? 'checked' : ''}><span></span></label>
-          </li>`
-        )
-        .join('')
-    : '<li class="discret">Aucun programme ne se lance avec Windows.</li>';
+  // Les plus lourds en premier
+  demarrage.sort((a, b) => b.actif - a.actif || (b.memoire || 0) - (a.memoire || 0) || a.nom.localeCompare(b.nom));
+  afficherDemarrage();
   afficherCategories();
   afficherScore();
+  // Le journal de Windows est plus long à lire, et ne change qu'au redémarrage
+  if (!dureesDemarrage) {
+    dureesDemarrage = await invoke('demarrage_durees').catch(() => null);
+    if (dureesDemarrage) afficherDemarrage();
+  }
+}
+
+function afficherDemarrage() {
+  const max = Math.max(1, ...demarrage.map((p) => p.memoire || 0));
+  $('#demarrage-liste').innerHTML = demarrage.length
+    ? demarrage
+        .map((p, i) => {
+          const lent = p.exe && dureesDemarrage?.lents.find((l) => l.exe === p.exe);
+          return `<li class="${p.actif ? '' : 'inactif'}">
+            <div class="info"><strong>${esc(p.nom.replace(/\.lnk$/i, ''))}</strong><small title="${esc(p.commande)}">${p.tous ? 'Tous les utilisateurs · ' : ''}${esc(p.commande)}</small></div>
+            ${lent ? `<span class="retard" title="Windows l'a noté ${lent.fois} fois dans son journal de démarrage">+${nf(lent.retard, 1)} s au démarrage</span>` : ''}
+            ${p.memoire ? `<div class="poids" title="En ce moment. Processeur utilisé depuis son lancement : ${nf(p.cpu_s, p.cpu_s < 10 ? 1 : 0)} s"><i style="--part:${(p.memoire / max).toFixed(3)}"></i><b>${texteMemoire(p.memoire)}</b></div>` : ''}
+            <label class="bascule" title="${p.actif ? 'Désactiver' : 'Activer'}"><input type="checkbox" data-i="${i}" ${p.actif ? 'checked' : ''}><span></span></label>
+          </li>`;
+        })
+        .join('')
+    : '<li class="discret">Aucun programme ne se lance avec Windows.</li>';
+  const l = dureesDemarrage?.demarrages || [], zone = $('#demarrage-durees');
+  zone.hidden = !l.length;
+  if (!l.length) return;
+  const d = l.at(-1), haut = Math.max(...l.map((x) => x.total)), total = demarrage.reduce((t, p) => t + (p.actif && p.memoire ? p.memoire : 0), 0);
+  zone.innerHTML = `<div><strong>${nf(d.total)} s</strong><small title="Jusqu'à ce que Windows ait fini de tout charger. Le Bureau, lui, est apparu en ${nf(d.bureau)} s.">dernier démarrage de Windows mesuré</small></div>
+    ${total ? `<div><strong>${texteMemoire(total)}</strong><small>pris par ces programmes</small></div>` : ''}
+    ${l.length > 2 ? `<div class="barres-demarrage" role="img" aria-label="Durée des ${l.length} derniers démarrages, de ${nf(Math.min(...l.map((x) => x.total)))} à ${nf(haut)} secondes">${l.map((x) => `<span title="${new Date(x.date * 1000).toLocaleDateString('fr-CH', { day: 'numeric', month: 'long' })} : ${nf(x.total)} s"><i style="height:${Math.max(6, (x.total / haut) * 100).toFixed(0)}%"></i></span>`).join('')}</div>` : ''}`;
 }
 
 $('#demarrage-liste').addEventListener('change', async (e) => {
@@ -4121,6 +4193,11 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.39.0': [
+    { icone: 'reglages', titre: 'Plus rien ne saute en silence', texte: 'Quand une mise à jour de Windows ou d\'un pilote annule des optimisations, l\'accueil te le dit et les remet en un clic.' },
+    { icone: 'dossier', titre: 'Le nettoyage en 3D', texte: 'Chaque cube est un bout de l\'espace à libérer. Au nettoyage, ils s\'envolent.' },
+    { icone: 'chaud', titre: 'Un Windows qui démarre plus vite', texte: 'Optimisations, Démarrage : la mémoire que prend chaque programme lancé avec Windows, ceux qui le ralentissent, et la durée de tes derniers démarrages.' },
+  ],
   '0.38.0': [
     { icone: 'jouer', titre: 'Deux apps, chacune son métier', texte: 'FPS Cagoule se concentre sur ton PC et tes FPS. Les clips et Rainbow Six ont maintenant leur app : R6 Cagoule. Elle reprend tes clips, tes comptes et ton historique toute seule.' },
     { icone: 'courbe', titre: 'Qui mange tes FPS', texte: 'Page Statistiques FPS, après chaque partie : les saccades sur la courbe, les programmes de fond qui ont pris du processeur, et l\'effet réel de chaque pilote ou optimisation.' },
@@ -4137,7 +4214,7 @@ function afficherNouveautes() {
   const n = nouveautes.liste.length;
   const e = nouveautes.liste[nouveautes.etape];
   $('#nouveautes-etape').innerHTML = `<div class="nouveaute-icone">${ICONES_NOUVEAUTES[e.icone] || ''}</div>
-    <p class="nouveaute-version">Nouveau dans la ${esc(etat.version)}</p>
+    <p class="nouveaute-version">Nouveau dans la ${esc(e.version)}</p>
     <h2 id="nouveautes-titre">${esc(e.titre)}</h2>
     <p>${esc(e.texte)}</p>`;
   $('.nouveautes-points').innerHTML = nouveautes.liste.map((_, i) => `<span class="${i === nouveautes.etape ? 'actif' : ''}"></span>`).join('');
@@ -4145,14 +4222,14 @@ function afficherNouveautes() {
   $('#nouveautes-passer').hidden = nouveautes.etape === n - 1;
 }
 
-/** Une fois par version, si ce n'est pas la première installation */
+/** Une fois par mise à jour (versions sautées comprises), si ce n'est pas la première installation */
 function montrerNouveautes() {
   let vue = null;
   try {
     vue = localStorage.getItem('versionVue');
     localStorage.setItem('versionVue', etat.version);
   } catch {}
-  const liste = (NOUVEAUTES[etat.version] || []).filter((e) => e.icone !== 'discord' || etat.discord);
+  const liste = nouveautesManquees(NOUVEAUTES, vue, etat.version).filter((e) => e.icone !== 'discord' || etat.discord);
   if (!liste.length || vue === etat.version || !reglages?.assistant_fait) return;
   Object.assign(nouveautes, { liste, etape: 0 });
   afficherNouveautes();
