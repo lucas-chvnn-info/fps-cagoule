@@ -8,6 +8,7 @@ import { apresRemise, sautes } from './sautes.js';
 import { ouvrirSceneBoost } from './scene-boost.js';
 import { fichesPc } from './composants.js';
 import { CHOIX, COULEURS, configurer, phraseDetection } from './monpc.js';
+import { adversaires, comparerParties, differences, etirer } from './comparer.js';
 import { dessinerConfig, resumerConfig } from './carte-config.js';
 import { baisse } from './baisse.js';
 import { comparables, ecart as ecartFps, effets } from './effet.js';
@@ -3552,6 +3553,18 @@ function ligneConnexion(s) {
     <div class="sac-chiffres"><div><strong>${c.ping} ms</strong><small>ping habituel</small></div><div><strong>${n}</strong><small>coup${n > 1 ? 's' : ''} de lag</small></div><div><strong>${nf(c.pertes, 1)} %</strong><small>pertes</small></div></div></div>`;
 }
 
+/** Liste des autres parties du même jeu, à mettre en face */
+function choixAdversaire(s, autre) {
+  const l = adversaires(sessionsFps, s);
+  if (!l.length) return '';
+  return `<select id="comparer-a" aria-label="Comparer à une autre partie"><option value="">Comparer à…</option>${l.map((x) => `<option value="${x.debut}" ${x === autre ? 'selected' : ''}>${dateCourte(x.debut)} · ${Math.round(x.moyenne)} FPS</option>`).join('')}</select>`;
+}
+function blocComparaison(s, autre) {
+  const d = differences(s, autre);
+  return `<div class="comparaison"><p class="discret"><i></i>En gris : la partie du ${dateCourte(autre.debut)}${d.length ? ` · ${esc(d.join(', '))}` : ''}</p>
+    <div class="cp-lignes">${comparerParties(s, autre).map((x) => `<div title="${x.sens ? '' : 'Écart trop petit pour compter'}"><small>${x.nom}</small><strong>${x.ici}</strong><span class="discret">contre ${x.la}</span><b class="${x.sens > 0 ? 'mieux' : x.sens < 0 ? 'moins' : 'discret'}">${x.ecart}</b></div>`).join('')}</div></div>`;
+}
+
 /** Température de la carte graphique, alignée sous la courbe des FPS. Orange quand elle est assez chaude pour ralentir. */
 function courbeChaleur(s, L, g, d) {
   const l = s.temps || [];
@@ -3568,13 +3581,13 @@ function courbeChaleur(s, L, g, d) {
 }
 
 /** Courbe d'une partie : FPS moyen par tranche de temps, moyenne de la partie et creux le plus bas */
-function afficherCourbe(s) {
+function afficherCourbe(s, autre = null) {
   const carte = $('#courbe-partie');
   if (!s?.courbe?.length) return (carte.hidden = true);
   carte.hidden = false;
   // Dessinée à la largeur réelle : les textes gardent leur taille
   const L = Math.min(1700, Math.max(480, carte.clientWidth - 42 || 800)), H = 250, g = 40, d = 84, h = 14, b = 28;
-  const max = Math.max(...s.courbe, s.moyenne);
+  const ombre = autre ? etirer(autre.courbe, s.courbe.length) : [], max = Math.max(...s.courbe, ...ombre, s.moyenne);
   const pas = pasAxe(max);
   const haut = Math.ceil((max * 1.08) / pas) * pas;
   const n = s.courbe.length;
@@ -3595,6 +3608,7 @@ function afficherCourbe(s) {
   carte.innerHTML = `
     <div class="courbe-entete">
       <div><h2>${esc(s.jeu)}</h2><span class="discret">${dateCourte(s.debut)} · ${duree(s.duree_s)}</span></div>
+      ${choixAdversaire(s, autre)}
       <div class="courbe-chiffres">
         <span><strong>${Math.round(s.moyenne)}</strong> FPS moyen</span>
         <span><strong>${Math.round(s.low1)}</strong> 1 % low</span>
@@ -3609,6 +3623,7 @@ function afficherCourbe(s) {
         <line class="moyenne" x1="${g}" x2="${L - d}" y1="${yMoy}" y2="${yMoy}"/>
         <text class="etiquette" x="${L - d + 10}" y="${yMoy + 4}">moy. ${Math.round(s.moyenne)}</text>
         ${hz && hz <= haut ? `<line class="hz" x1="${g}" x2="${L - d}" y1="${y(hz)}" y2="${y(hz)}"/>${Math.abs(y(hz) - yMoy) > 16 ? `<text class="etiquette hz" x="${L - d + 10}" y="${y(hz) + 4}">${hz} Hz</text>` : ''}` : ''}
+        ${ombre.length ? `<polyline class="ombre" points="${ombre.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')}"/>` : ''}
         <polyline class="trace" points="${points.join(' ')}"/>
         ${(s.saccades?.pires || []).map(([q, d]) => { const i = Math.min(n - 1, q / s.pas_s), t = 6 + Math.min(1, d / 120) * 20; return `<line class="saccade" x1="${x(i).toFixed(1)}" x2="${x(i).toFixed(1)}" y1="${H - b}" y2="${(H - b - t).toFixed(1)}"/>`; }).join('')}
         ${s.connexion && s.connexion.genre !== 'stable' ? (s.connexion.lags || []).map(([q]) => `<circle class="lag" cx="${x(Math.min(n - 1, q / s.pas_s)).toFixed(1)}" cy="${h + 4}" r="3.5"/>`).join('') : ''}
@@ -3618,8 +3633,9 @@ function afficherCourbe(s) {
         <rect class="capteur" x="${g}" y="0" width="${L - g - d}" height="${H}" tabindex="0" aria-label="Parcourir la courbe avec les flèches"/>
       </svg>
       <div class="infobulle-courbe" hidden><strong></strong><span></span></div>
-    </div>${courbeChaleur(s, L, g, d)}${ligneSaccades(s)}${ligneEcran(s)}${ligneConnexion(s)}${ligneLimite(s.limite, s.fond)}${lignesFond(s)}`;
-  const svg = carte.querySelector('svg');
+    </div>${autre ? blocComparaison(s, autre) : ''}${courbeChaleur(s, L, g, d)}${ligneSaccades(s)}${ligneEcran(s)}${ligneConnexion(s)}${ligneLimite(s.limite, s.fond)}${lignesFond(s)}`;
+  carte.querySelector('#comparer-a')?.addEventListener('change', (e) => { afficherCourbe(s, sessionsFps.find((x) => String(x.debut) === e.target.value) || null); $('#comparer-a')?.focus(); });
+  const svg = carte.querySelector('svg.courbe');
   const survol = svg.querySelector('.survol');
   const bulle = carte.querySelector('.infobulle-courbe');
   let courant = n - 1;
@@ -4396,6 +4412,7 @@ const ICONES_NOUVEAUTES = {
 
 const NOUVEAUTES = {
   '0.43.0': [
+    { icone: 'duo', titre: 'Compare deux parties', texte: 'Page Statistiques FPS : choisis une autre partie dans « Comparer à… ». Sa courbe passe derrière et les vrais écarts ressortent.' },
     { icone: 'sauvegarde', titre: 'Nettoyage tout seul', texte: 'Page Nettoyage : active « Tout seul, chaque semaine ». Jamais pendant une partie, et sans toucher à la corbeille ni aux navigateurs.' },
   ],
   '0.42.0': [

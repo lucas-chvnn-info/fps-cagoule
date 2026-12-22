@@ -1671,3 +1671,14 @@ nav button.tr-nouveau::before { content: ''; position: absolute; top: 7px; right
 
 .nh-auto { margin-top: 14px; } .nh-auto-texte small { display: block; margin-top: 2px; }
 .nh-auto-texte small:empty { display: none; }
+
+/* Comparer deux parties */
+#comparer-a { width: auto; margin-left: auto; margin-right: 18px; font-size: 13px; }
+.courbe .ombre { fill: none; stroke: #8b8e97; stroke-width: 1.5; opacity: .75; }
+.comparaison { padding: 12px 0 14px; }
+.comparaison p { margin: 0 0 12px; font-size: 13px; } .comparaison p i { display: inline-block; width: 16px; height: 2px; margin-right: 8px; vertical-align: middle; background: #8b8e97; }
+.cp-lignes { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.cp-lignes > div { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; padding: 12px 14px; border: 1px solid var(--bordure); border-radius: 10px; background: rgba(0, 0, 0, .16); }
+.cp-lignes small { grid-column: 1 / -1; color: var(--discret); }
+.cp-lignes strong { font-size: 20px; } .cp-lignes span { font-size: 12.5px; grid-row: 3; } .cp-lignes b { align-self: center; grid-row: 2 / 4; grid-column: 2; }
+.cp-lignes .mieux { color: var(--vert); } .cp-lignes .moins { color: var(--orange); }
