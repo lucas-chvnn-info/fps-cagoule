@@ -325,6 +325,13 @@
           <button id="btn-jeux-tout" class="principal"><svg class="icone-eclair" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2 4 13.5h6.5L9.5 22 20 9.5h-6.6z"/></svg>Tout optimiser</button>
         </div>
       </header>
+      <div id="carrousel" class="carrousel" tabindex="0" aria-label="Tes jeux (flèches pour changer)" hidden>
+        <div class="cr-fond" aria-hidden="true"></div>
+        <div class="cr-piste"></div>
+        <button class="cr-fleche" data-pas="-1" aria-label="Jeu précédent"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <button class="cr-fleche droite" data-pas="1" aria-label="Jeu suivant"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+        <div class="cr-pied" aria-live="polite"></div>
+      </div>
       <div id="grille-jeux" class="grille-jeux"></div>
       <details id="jeux-absents" class="jeux-absents" hidden>
         <summary></summary>

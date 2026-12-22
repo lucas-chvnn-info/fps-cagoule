@@ -61,6 +61,7 @@ document.querySelectorAll('button[data-page]').forEach((b) =>
       chargerMemoire();
       chargerBios();
     }
+    if (b.dataset.page === 'jeux') chargerStatsCarrousel();
     if (b.dataset.page === 'benchmark') chargerBenchmarks();
     if (b.dataset.page === 'oc') {
       chargerOc();
@@ -985,6 +986,7 @@ function afficherProfils() {
   $('#grille-jeux').innerHTML =
     visibles.map(([p, i]) => tuileJeu(p, i)).join('') +
     `<button class="tuile-ajout" data-ajout><span>+</span>Détecter mes jeux</button>`;
+  afficherCarrousel(visibles);
   const zone = $('#jeux-absents');
   zone.hidden = !absents.length;
   zone.querySelector('summary').textContent = `${absents.length} autre${absents.length > 1 ? 's' : ''} jeu${absents.length > 1 ? 'x' : ''} de la liste, pas trouvé${absents.length > 1 ? 's' : ''} sur ce PC`;
@@ -1102,6 +1104,65 @@ async function optimiserJeu(i, { silencieux = false } = {}) {
   if (!silencieux) toast(avertir.length ? `${p.nom} : ${avertir.join(', ')}` : `⚡ ${p.nom} optimisé`, avertir.length ? 7000 : 3000);
   return !avertir.length;
 }
+
+/* ---------- Carrousel 3D des jeux ---------- */
+const carrousel = { jeux: [], i: 0, stats: null, cle: '' };
+function afficherCarrousel(visibles) {
+  const zone = $('#carrousel');
+  zone.hidden = visibles.length < 3;
+  if (zone.hidden) return;
+  const choisi = carrousel.jeux[carrousel.i]?.[0].nom, temps = (p) => carrousel.stats?.[p.nom]?.s || 0;
+  carrousel.jeux = [...visibles].sort((a, b) => temps(b[0]) - temps(a[0]));
+  carrousel.i = Math.max(0, carrousel.jeux.findIndex(([p]) => p.nom === choisi));
+  // Les jaquettes ne sont reconstruites que si elles changent : sinon le mouvement serait coupé
+  const cle = carrousel.jeux.map(([p]) => p.nom + (vignettes.get(p.nom)?.image?.length || 0)).join('|');
+  if (cle !== carrousel.cle) {
+    carrousel.cle = cle;
+    zone.querySelector('.cr-piste').innerHTML = carrousel.jeux.map(([p], k) => `<button class="cr-jeu" data-k="${k}" aria-label="${esc(p.nom)}" style="--teinte:${teinte(p.nom)}">${visuelJeu(p)}</button>`).join('');
+  }
+  placerCarrousel();
+}
+function placerCarrousel() {
+  const zone = $('#carrousel'), n = carrousel.jeux.length;
+  if (!n) return;
+  carrousel.i = Math.min(n - 1, Math.max(0, carrousel.i));
+  zone.querySelectorAll('.cr-jeu').forEach((b, k) => {
+    const d = k - carrousel.i, a = Math.abs(d), s = Math.sign(d);
+    b.style.transform = d ? `translateX(${s * (196 + (a - 1) * 138)}px) translateZ(${-120 - a * 46}px) rotateY(${-s * 52}deg)` : 'translateZ(40px)';
+    b.style.zIndex = 50 - a;
+    b.style.opacity = a > 4 ? 0 : 1 - a * 0.13;
+    b.style.pointerEvents = a > 4 ? 'none' : '';
+    b.classList.toggle('actif', !d);
+    b.tabIndex = d ? -1 : 0;
+  });
+  const [p, i] = carrousel.jeux[carrousel.i], v = vignettes.get(p.nom), t = carrousel.stats?.[p.nom], opti = estOptimise(p);
+  zone.style.setProperty('--teinte', teinte(p.nom));
+  zone.querySelector('.cr-fond').style.backgroundImage = v?.image && v.genre !== 'icone' ? `url('${v.image}')` : '';
+  zone.querySelector('[data-pas="-1"]').disabled = !carrousel.i;
+  zone.querySelector('[data-pas="1"]').disabled = carrousel.i === n - 1;
+  zone.querySelector('.cr-pied').innerHTML = `<div class="cr-infos"><h2>${esc(p.nom)}</h2><p class="discret">${[t?.s && `${duree(t.s)} ces 30 derniers jours`, t?.fps && `${t.fps} FPS en moyenne`, opti ? 'Optimisé' : 'Pas encore optimisé'].filter(Boolean).join(' · ')}</p></div>
+    <div class="boutons">${v?.jouable ? `<button class="principal" data-jouer="${i}">Jouer</button>` : ''}<button data-eclair="${i}">${opti ? 'Réoptimiser' : 'Optimiser'}</button><button data-reglages="${i}">Réglages</button></div>`;
+}
+function tournerCarrousel(pas) { carrousel.i += pas; placerCarrousel(); }
+async function chargerStatsCarrousel() {
+  const depuis = Date.now() / 1000 - 30 * 86400, l = {};
+  for (const s of await invoke('sessions').catch(() => [])) if (s.debut >= depuis) { const x = (l[s.jeu] ??= { s: 0, m: 0, d: 0 }); x.s += s.duree_s; if (s.moyenne > 0) { x.m += s.moyenne * s.duree_s; x.d += s.duree_s; } }
+  for (const x of Object.values(l)) x.fps = x.d ? Math.round(x.m / x.d) : 0;
+  const premiere = !carrousel.stats;
+  carrousel.stats = l;
+  if (premiere) carrousel.jeux = [];
+  afficherProfils();
+}
+$('#carrousel').addEventListener('click', (e) => {
+  const f = e.target.closest('[data-pas]'), j = e.target.closest('.cr-jeu');
+  if (f) tournerCarrousel(Number(f.dataset.pas));
+  else if (j) { carrousel.i = Number(j.dataset.k); placerCarrousel(); }
+});
+$('#carrousel').addEventListener('keydown', (e) => {
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  e.preventDefault();
+  tournerCarrousel(e.key === 'ArrowRight' ? 1 : -1);
+});
 
 document.addEventListener('click', (e) => {
   const b = e.target.closest('#page-jeux button');
@@ -4975,6 +5036,12 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.34.0': [
+    { icone: 'courbe', titre: 'Ton PC en 3D', texte: 'Sur l\'accueil et la page Analyse : tes vrais composants, leur température et leur charge en direct. Tourne-le, clique sur une pièce, ouvre la vue éclatée.' },
+    { icone: 'chaud', titre: 'Ta carte graphique en gros plan', texte: 'Page Overclocking : ses ventilateurs suivent sa charge et elle change de couleur quand elle chauffe.' },
+    { icone: 'jouer', titre: 'Carrousel de jeux', texte: 'Mes jeux passe en 3D, façon console : flèches du clavier, temps de jeu, FPS moyen et lancement direct.' },
+    { icone: 'reglages', titre: 'Design futuriste', texte: 'Grille néon, arrivées en 3D, score en HUD. Tout se met en pause quand l\'app n\'est pas au premier plan.' },
+  ],
   '0.33.0': [
     { icone: 'jouer', titre: 'Revois tes manches en 3D', texte: 'Bouton 3D dans l\'historique R6 : les 10 joueurs, les kills et les gadgets sur la map, étage par étage. Aussi à côté de tes nouveaux clips.' },
     { icone: 'courbe', titre: 'Tes maps et tes opérateurs', texte: 'Victoires et KD par map, par opérateur, en attaque et en défense, sur la page Rainbow Six.' },
