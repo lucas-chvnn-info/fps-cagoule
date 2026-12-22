@@ -13,11 +13,14 @@
     }
     #fps { font-size: 24px; color: #6f9dff; }
     small { font-size: 11px; color: #a3a9b8; font-weight: 600; margin: 0 3px; }
+    body.droite { text-align: right; }
+    canvas { width: 74px; height: 24px; }
+    [hidden] { display: none; }
     .chaud { color: #ffb547; } .brulant { color: #ff5468; }
   </style>
 </head>
 <body>
-  <div><span><span id="fps">–</span><small>FPS</small></span><span id="gpu" hidden></span><span id="cpu" hidden></span></div>
+  <div><span><span id="fps">–</span><small>FPS</small></span><canvas id="courbe" width="148" height="48" hidden></canvas><span id="gpu" hidden></span><span id="cpu" hidden></span></div>
   <script src="overlay.js"></script>
 </body>
 </html>

@@ -504,6 +504,8 @@ fn reglages_set(app: AppHandle, reglages: Reglages) {
     e.stock.donnees.lock().unwrap().reglages = reglages;
     e.stock.sauver();
     jeux::synchroniser_priorites(&e.stock);
+    // Dans un fil à part : sous Windows, créer une fenêtre depuis une commande synchrone fige l'app
+    std::thread::spawn(move || fenetres::regler_overlay(&app));
 }
 
 /// Sauvegarde des réglages : `id` = empreinte du code (64 hex), `donnees` = réglages chiffrés dans l'interface (base64)
