@@ -18,6 +18,8 @@ pub struct Reglages {
     pub overlay: bool,
     /// Température et charge à côté du compteur FPS
     pub overlay_details: bool,
+    /// Ping de la box et d'Internet pendant les parties, pour savoir d'où vient un lag
+    pub veille_connexion: bool,
     /// Serveur de la sauvegarde des réglages
     #[serde(rename = "tracker_serveur")]
     pub serveur: String,
@@ -57,7 +59,7 @@ pub fn applis_fond_par_defaut() -> Vec<String> {
 
 impl Default for Reglages {
     fn default() -> Self {
-        Self { boost_auto: true, boost_max: false, mesure_fps: true, overlay: false, overlay_details: true, serveur: "https://r6.lucas-chvnn.ch".into(), maj_auto: true, couleurs_en_jeu: false, fermer_applis: vec![], assistant_fait: false, mode_simple: false, oc_protection: true, pc3d: None, priorite_basse: true, priorite_basse_applis: applis_fond_par_defaut(), discord: true, sauvegarde_code: None }
+        Self { boost_auto: true, boost_max: false, mesure_fps: true, overlay: false, overlay_details: true, veille_connexion: true, serveur: "https://r6.lucas-chvnn.ch".into(), maj_auto: true, couleurs_en_jeu: false, fermer_applis: vec![], assistant_fait: false, mode_simple: false, oc_protection: true, pc3d: None, priorite_basse: true, priorite_basse_applis: applis_fond_par_defaut(), discord: true, sauvegarde_code: None }
     }
 }
 
@@ -235,6 +237,9 @@ pub struct Session {
     /// À-coups ressentis pendant la partie
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub saccades: Option<Saccades>,
+    /// Connexion pendant la partie
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub connexion: Option<crate::connexion::Connexion>,
     /// Version du pilote graphique
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pilote: Option<String>,

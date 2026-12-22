@@ -29,6 +29,7 @@ pub struct EnCours {
     releves: Vec<crate::limites::Releve>,
     /// Temps de processeur des programmes de fond
     fond: crate::gourmands::Suivi,
+    connexion: Option<crate::reseau::Veille>,
     /// Overclocking mis de côté pour ce jeu (décalages à remettre à la fin)
     oc_suspendu: Option<(i32, i32)>,
     /// Partie jouée avec un overclocking actif
@@ -229,6 +230,8 @@ fn demarrer(app: &AppHandle, etat: &Etat, profil: &crate::config::Profil, pid: u
         None
     };
 
+    // Sans mesure des FPS, il n'y a pas de bilan de partie où l'afficher
+    let connexion = (capture.is_some() && reglages.veille_connexion).then(crate::reseau::Veille::lancer);
     *etat.session.lock().unwrap() = Some(EnCours {
         profil: profil.nom.clone(),
         exe: exe.to_string(),
@@ -243,6 +246,7 @@ fn demarrer(app: &AppHandle, etat: &Etat, profil: &crate::config::Profil, pid: u
         temp_max: None,
         temp: None,
         releves: Vec::new(),
+        connexion,
         fond: Default::default(),
         oc_suspendu,
         oc_actif,
@@ -339,6 +343,7 @@ pub fn terminer(app: &AppHandle, etat: &Etat) {
                 temp_gpu: s.temp_max,
                 limite: crate::limites::evaluer(&s.releves, &courbe),
                 fond,
+                connexion: s.connexion.and_then(crate::reseau::Veille::bilan),
                 saccades: Some(crate::config::Saccades { nombre: sac.nombre, pires: sac.pires, rythme: sac.rythme }),
                 pilote: systeme::pilote_graphique(),
                 courbe,

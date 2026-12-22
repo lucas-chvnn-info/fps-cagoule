@@ -15,7 +15,7 @@ Analyse, optimisation et boost par jeu pour Windows 11. Gratuit, pour moi et mes
 - **Jeux détectés tout seuls** : Steam, Epic, GOG, Ubisoft Connect, Battle.net, EA, Rockstar et Riot.
 - **Selon ta carte graphique** : NVIDIA (réglages du pilote, overclocking), AMD Radeon (Anti-Lag, Chill, Boost, Enhanced Sync, préréglages Économie à Rage, via ADLX) ou Intel (renvoi vers son logiciel).
 - **Overclocking NVIDIA** : décalage de fréquence du GPU et de la mémoire, limite de puissance ; mode automatique qui monte par paliers en vérifiant pixel par pixel que la carte calcule juste, garde une marge, et coupe l'OC après un arrêt brutal pendant une partie. Pas d'OC processeur (BIOS).
-- **Compteur FPS** : FPS moyen, 1 % low et 0,1 % low de chaque partie (avec [PresentMon](https://github.com/GameTechDev/PresentMon), Intel, licence MIT), comparaison avec et sans boost.
+- **Compteur FPS** : FPS moyen, 1 % low et 0,1 % low de chaque partie (avec [PresentMon](https://github.com/GameTechDev/PresentMon), Intel, licence MIT), comparaison avec et sans boost, saccades, programmes de fond gourmands, origine des lags (box ou Internet) et effet réel de chaque pilote ou optimisation.
 
 Les clips et le suivi Rainbow Six ont leur propre app depuis la 0.38 : [R6 Cagoule](https://github.com/lucas-chvnn-info/r6-cagoule).
 

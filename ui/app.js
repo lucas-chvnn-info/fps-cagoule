@@ -1643,6 +1643,7 @@ function afficherReglages() {
   $('#mesure-fps').checked = reglages.mesure_fps;
   $('#overlay').checked = reglages.overlay;
   $('#overlay-details').checked = reglages.overlay_details;
+  $('#veille-connexion').checked = reglages.veille_connexion;
   $('#ligne-overlay-details').hidden = !reglages.overlay;
   afficherSauvegarde();
   $('#maj-auto').checked = reglages.maj_auto;
@@ -1658,7 +1659,7 @@ function afficherReglages() {
     : '<span class="discret">Aucun programme.</span>';
 }
 
-for (const [id, champ] of [['#boost-auto', 'boost_auto'], ['#boost-max', 'boost_max'], ['#mesure-fps', 'mesure_fps'], ['#overlay', 'overlay'], ['#overlay-details', 'overlay_details'], ['#maj-auto', 'maj_auto'], ['#couleurs-en-jeu', 'couleurs_en_jeu'], ['#priorite-basse', 'priorite_basse'], ['#discord', 'discord']]) {
+for (const [id, champ] of [['#boost-auto', 'boost_auto'], ['#boost-max', 'boost_max'], ['#mesure-fps', 'mesure_fps'], ['#overlay', 'overlay'], ['#overlay-details', 'overlay_details'], ['#veille-connexion', 'veille_connexion'], ['#maj-auto', 'maj_auto'], ['#couleurs-en-jeu', 'couleurs_en_jeu'], ['#priorite-basse', 'priorite_basse'], ['#discord', 'discord']]) {
   $(id).addEventListener('change', (e) => {
     reglages[champ] = e.target.checked;
     sauverReglages();
@@ -3283,6 +3284,7 @@ function aRetenir(s) {
   const l = [
     f && ['Fluidité', f.titre, f.classe],
     LIMITES[s.limite?.genre] && ['Limité par', LIMITES[s.limite.genre][0].replace(/^(Ton|Ta) (.)/, (_, d, c) => `${d.toLowerCase()} ${c}`), s.limite.genre === 'chaleur' ? 'alerte' : ''],
+    s.connexion && s.connexion.genre !== 'stable' && ['Connexion', s.connexion.genre === 'maison' ? 'lag vers ta box' : 'lag Internet', 'alerte'],
     gros && ['En fond', `${nomProgramme(gros.nom)} · ${nf(gros.cpu, 1)} %`, gros.cpu >= 5 ? 'alerte' : ''],
   ].filter(Boolean);
   return l.length ? `<button class="tb-retenir" id="tb-retenir" title="Ouvrir le détail de la partie">${l.map(([t, v, c]) => `<span><small>${t}</small><b class="${c}">${esc(v)}</b></span>`).join('')}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>` : '';
@@ -3300,6 +3302,20 @@ function ligneSaccades(s) {
     : 'Souvent des shaders qui se préparent (après une mise à jour du jeu ou du pilote) : regarde si ça se calme après quelques parties.';
   return `<div class="limite saccades"><div><small title="Une image qui dure au moins 2,5 fois plus longtemps que les autres">Fluidité</small><strong class="${classe}">${titre}</strong><p>${texte}</p></div>
     <div class="sac-chiffres"><div><strong>${c.nombre}</strong><small>saccade${c.nombre > 1 ? 's' : ''}</small></div><div><strong>${nf(parMin, 1)}</strong><small>par minute</small></div>${pire ? `<div><strong>${pire} ms</strong><small>la plus longue</small></div>` : ''}</div></div>`;
+}
+
+/** La connexion pendant la partie : stable, ou d'où venait le lag */
+const CONNEXIONS = {
+  stable: ['Stable', '', 'Si ça a lagué, ça ne venait pas de ta connexion.'],
+  maison: ['Lag entre ton PC et ta box', 'alerte', 'C\'est souvent le Wi-Fi : essaie un câble, ou rapproche-toi de la box.'],
+  internet: ['Lag côté Internet', 'alerte', 'Entre ton PC et ta box, tout allait bien. Regarde si quelqu\'un téléchargeait ou regardait une vidéo, sinon c\'est ton opérateur.'],
+};
+function ligneConnexion(s) {
+  const c = s.connexion;
+  if (!CONNEXIONS[c?.genre]) return '';
+  const [titre, classe, conseil] = CONNEXIONS[c.genre], n = (c.lags || []).length;
+  return `<div class="limite saccades"><div><small title="Mesurée vers 1.1.1.1 : le serveur du jeu, lui, peut avoir ses propres problèmes">Connexion</small><strong class="${classe}">${titre}</strong><p>${conseil}${n && c.genre !== 'stable' ? ' Les points rouges sur la courbe montrent quand.' : ''}</p></div>
+    <div class="sac-chiffres"><div><strong>${c.ping} ms</strong><small>ping habituel</small></div><div><strong>${n}</strong><small>coup${n > 1 ? 's' : ''} de lag</small></div><div><strong>${nf(c.pertes, 1)} %</strong><small>pertes</small></div></div></div>`;
 }
 
 /** Courbe d'une partie : FPS moyen par tranche de temps, moyenne de la partie et creux le plus bas */
@@ -3345,13 +3361,14 @@ function afficherCourbe(s) {
         <text class="etiquette" x="${L - d + 10}" y="${yMoy + 4}">moy. ${Math.round(s.moyenne)}</text>
         <polyline class="trace" points="${points.join(' ')}"/>
         ${(s.saccades?.pires || []).map(([q, d]) => { const i = Math.min(n - 1, q / s.pas_s), t = 6 + Math.min(1, d / 120) * 20; return `<line class="saccade" x1="${x(i).toFixed(1)}" x2="${x(i).toFixed(1)}" y1="${H - b}" y2="${(H - b - t).toFixed(1)}"/>`; }).join('')}
+        ${s.connexion && s.connexion.genre !== 'stable' ? (s.connexion.lags || []).map(([q]) => `<circle class="lag" cx="${x(Math.min(n - 1, q / s.pas_s)).toFixed(1)}" cy="${h + 4}" r="3.5"/>`).join('') : ''}
         <circle class="creux" cx="${x(iMin)}" cy="${y(s.courbe[iMin])}" r="4.5"/>
         <text class="etiquette" x="${Math.min(Math.max(x(iMin), g + 40), L - d - 40)}" y="${Math.min(y(s.courbe[iMin]) + 18, H - b - 4)}" text-anchor="middle">creux ${s.courbe[iMin]}</text>
         <g class="survol" hidden><line class="viseur" y1="${h}" y2="${H - b}"/><circle class="point" r="5"/></g>
         <rect class="capteur" x="${g}" y="0" width="${L - g - d}" height="${H}" tabindex="0" aria-label="Parcourir la courbe avec les flèches"/>
       </svg>
       <div class="infobulle-courbe" hidden><strong></strong><span></span></div>
-    </div>${ligneSaccades(s)}${ligneLimite(s.limite, s.fond)}${lignesFond(s)}`;
+    </div>${ligneSaccades(s)}${ligneConnexion(s)}${ligneLimite(s.limite, s.fond)}${lignesFond(s)}`;
   const svg = carte.querySelector('svg');
   const survol = svg.querySelector('.survol');
   const bulle = carte.querySelector('.infobulle-courbe');
@@ -3366,7 +3383,7 @@ function afficherCourbe(s) {
     bulle.hidden = false;
     bulle.querySelector('strong').textContent = `${s.courbe[courant]} FPS`;
     const sac = (s.saccades?.pires || []).filter(([q]) => Math.abs(q / s.pas_s - courant) <= 0.5).map((p) => p[1]);
-    bulle.querySelector('span').textContent = `à ${minutes(courant * s.pas_s)}${sac.length ? ` · saccade de ${Math.max(...sac)} ms` : ''}`;
+    bulle.querySelector('span').textContent = `à ${minutes(courant * s.pas_s)}${sac.length ? ` · saccade de ${Math.max(...sac)} ms` : ''}${s.connexion?.genre !== 'stable' && s.connexion?.lags?.some(([q]) => Math.abs(q / s.pas_s - courant) <= 0.6) ? ' · lag' : ''}`;
     const r = svg.getBoundingClientRect();
     const px = (x(courant) / L) * r.width;
     bulle.style.left = `${Math.min(Math.max(px, 50), r.width - 50)}px`;
@@ -4076,6 +4093,7 @@ const NOUVEAUTES = {
   '0.38.0': [
     { icone: 'jouer', titre: 'Deux apps, chacune son métier', texte: 'FPS Cagoule se concentre sur ton PC et tes FPS. Les clips et Rainbow Six ont maintenant leur app : R6 Cagoule. Elle reprend tes clips, tes comptes et ton historique toute seule.' },
     { icone: 'courbe', titre: 'Qui mange tes FPS', texte: 'Page Statistiques FPS, après chaque partie : les saccades sur la courbe, les programmes de fond qui ont pris du processeur, et l\'effet réel de chaque pilote ou optimisation.' },
+    { icone: 'recherche', titre: 'D\'où vient le lag', texte: 'Pendant tes parties, l\'app surveille aussi ta connexion : elle te dit si ça venait de chez toi (box, Wi-Fi) ou d\'Internet. Se coupe dans Réglages, En jeu.' },
     { icone: 'trophee', titre: 'Trophées en 3D', texte: 'Heures de jeu, FPS, score du PC, optimisations : 8 médailles à faire monter de Bronze à Diamant.' },
     { icone: 'reglages', titre: 'Pilotes, plus clair', texte: 'Ta carte graphique en 3D, le pilote installé et le nouveau côte à côte.' },
   ],

@@ -7,6 +7,7 @@ mod bibliotheques;
 mod bios;
 mod capteurs;
 mod config;
+mod connexion;
 mod demarrage;
 mod discord;
 mod dns;

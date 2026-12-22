@@ -1554,3 +1554,5 @@ nav button.tr-nouveau::before { content: ''; position: absolute; top: 7px; right
 .tb-retenir svg { width: 16px; height: 16px; margin-left: auto; flex: none; fill: none; stroke: var(--discret); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 @media (max-width: 760px) { .tb-retenir { flex-wrap: wrap; gap: 12px 22px; } }
 @media (max-width: 900px) { .tb-r6c { flex-wrap: wrap; } .tb-r6c .boutons { margin-left: auto; } .tb-r6c > div:not(.boutons) { flex-basis: 70%; } }
+
+.courbe .lag { fill: var(--rouge); }
