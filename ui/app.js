@@ -583,12 +583,41 @@ async function chargerTweaks() {
   afficherTweaks();
 }
 
+/** Anneau en 3D : une barrette par optimisation, allumée quand elle est active. Cliquer dessus y mène. */
+function afficherReacteur(dispo) {
+  const n = dispo.length, zone = $('#reacteur');
+  if (!n) return;
+  const actifs = dispo.filter((t) => t.actif).length, pas = 360 / n, R = 96;
+  const arc = (i, r0, r1) => {
+    const a = ((i * pas - 90 + pas * 0.14) * Math.PI) / 180, b = (((i + 1) * pas - 90 - pas * 0.14) * Math.PI) / 180, p = (r, t) => `${(Math.cos(t) * r).toFixed(2)},${(Math.sin(t) * r).toFixed(2)}`;
+    return `M${p(r0, a)}A${r0},${r0} 0 0 1 ${p(r0, b)}L${p(r1, b)}A${r1},${r1} 0 0 0 ${p(r1, a)}Z`;
+  };
+  const etatDe = (t) => (t.attente ? 'attente' : t.actif ? 'actif' : '');
+  const cle = dispo.map((t) => t.id + etatDe(t)).join();
+  if (zone.dataset.cle === cle) return;
+  const premier = !zone.dataset.cle;
+  zone.dataset.cle = cle;
+  zone.innerHTML = `<div class="re-plateau${premier ? ' arrive' : ''}"><svg class="re-base" viewBox="-110 -110 220 220" aria-hidden="true"><circle r="${R + 9}"/><circle r="${R - 21}"/></svg>
+    <svg class="re-anneau" viewBox="-110 -110 220 220">${dispo.map((t, i) => `<path class="${etatDe(t)}" d="${arc(i, R - 16, R + 3)}" style="--i:${i}" data-vers="${esc(t.id)}"><title>${esc(t.titre)}${t.attente ? ' (redémarrage)' : t.actif ? '' : ' (pas active)'}</title></path>`).join('')}</svg></div>
+    <div class="re-centre"><strong>${actifs}</strong><small>sur ${n}</small></div>`;
+}
+$('#reacteur').addEventListener('click', (e) => {
+  const id = e.target.closest('[data-vers]')?.dataset.vers;
+  if (!id) return;
+  choisirCategorie(tweaks.find((t) => t.id === id)?.categorie || '');
+  const cible = document.querySelector(`[data-tweak-bascule="${CSS.escape(id)}"]`)?.closest('.tweak');
+  cible?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  cible?.classList.add('trouve');
+  setTimeout(() => cible?.classList.remove('trouve'), 1600);
+});
+
 function afficherTweaks() {
   document.querySelectorAll('.tweaks[data-categorie]').forEach((ul) => {
     ul.innerHTML = tweaks.filter((t) => t.categorie === ul.dataset.categorie).map(ligneTweak).join('');
   });
   const dispo = tweaks.filter((t) => t.disponible);
   const actifs = dispo.filter((t) => t.actif).length;
+  afficherReacteur(dispo);
   $('#resume-tweaks').textContent = `${actifs} optimisation${actifs > 1 ? 's' : ''} active${actifs > 1 ? 's' : ''} sur ${dispo.length} disponibles sur ton PC.`;
   $('#btn-tout-annuler').disabled = !tweaks.some((t) => t.annulable);
   const pilote = ['nvidia', 'amd'].find((f) => tweaks.some((t) => t.special === f && t.disponible));
@@ -4105,6 +4134,7 @@ function dessinerEditeur() {
   const sansCoupe = ed.passages.every((p) => p.garde);
   $('#ed-exporter').disabled = !ed.duree || garde < 0.2 || (sansCoupe && !sonsModifies());
   $('#ed-exporter').textContent = sansCoupe && sonsModifies() ? 'Enregistrer les sons' : 'Exporter';
+  $('#ed-vertical').disabled = !ed.duree || garde < 1 || bo.enCours;
   $('#ed-supprimer').disabled = !ed.duree;
   $('#ed-annuler').disabled = !ed.historique.length;
   dessinerZone();
@@ -4413,6 +4443,29 @@ $('#ed-exporter').addEventListener('click', async (e) => {
     $('#ed-progression').hidden = true;
   }
 });
+// Même montage en vertical, avec le moteur du best of ; le clip d'origine n'est pas touché
+$('#ed-vertical').addEventListener('click', async (e) => {
+  if (bo.enCours) return toast('Un best of est déjà en cours : attends qu\'il soit fini.');
+  const bouton = e.currentTarget, clip = ed.clip;
+  video.pause();
+  bo.enCours = true;
+  $('#ed-barre').style.width = '0%';
+  $('#ed-progression').hidden = false;
+  bouton.classList.add('chargement');
+  bouton.disabled = true;
+  try {
+    await invoke('clips_bestof', { moments: morceauxGardes().map(([debut, fin]) => ({ chemin: clip.chemin, debut, fin, titre: '' })), vertical: true, nom: `${clip.nom} · vertical` });
+    toast('Vidéo verticale prête, dans le dossier « Best of » de tes clips.', 6000);
+    chargerClips();
+  } catch (err) {
+    toast(String(err), 8000);
+  } finally {
+    bo.enCours = false;
+    bouton.classList.remove('chargement');
+    bouton.disabled = false;
+    $('#ed-progression').hidden = true;
+  }
+});
 listen('clips_export', (e) => ($('#ed-barre').style.width = `${Math.round(e.payload.fraction * 100)}%`));
 
 /* ---------- Best of automatique ---------- */
@@ -4472,7 +4525,10 @@ function avancerBestof(f) {
   $('#bo-progression i').style.width = `${(f * 100).toFixed(1)}%`;
   $('#bo-progression span').textContent = `${Math.round(f * 100)} %`;
 }
-listen('clips_bestof', (e) => avancerBestof(e.payload.fraction));
+listen('clips_bestof', (e) => {
+  avancerBestof(e.payload.fraction);
+  $('#ed-barre').style.width = `${Math.round(e.payload.fraction * 100)}%`;
+});
 
 /* ---------- Réglages et mises à jour ---------- */
 
