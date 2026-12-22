@@ -7,7 +7,7 @@ use std::ffi::c_void;
 use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use windows_sys::Win32::Foundation::FreeLibrary;
-use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
+use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryExW, LOAD_LIBRARY_SEARCH_SYSTEM32};
 use windows_sys::Win32::System::Performance::*;
 
 fn large(t: &str) -> Vec<u16> {
@@ -168,7 +168,8 @@ impl Nvml {
 
     fn ouvrir() -> Option<Self> {
         unsafe {
-            let dll = LoadLibraryW(large("nvml.dll").as_ptr());
+            // Dossier système seulement : l'app tourne en administrateur, un fichier du même nom ailleurs ne doit pas être chargé
+            let dll = LoadLibraryExW(large("nvml.dll").as_ptr(), std::ptr::null_mut(), LOAD_LIBRARY_SEARCH_SYSTEM32);
             if dll.is_null() {
                 return None;
             }

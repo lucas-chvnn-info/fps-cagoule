@@ -1845,6 +1845,10 @@ fn ffmpeg_suivi(stock: &Stockage, args: &[String], suivi: impl Fn(f64)) -> Resul
         .spawn()
         .map_err(|e| e.to_string())?;
     crate::systeme::attacher_a_l_app(&enfant);
+    // Lues à part : un clip abîmé peut écrire assez d'erreurs pour remplir le tuyau et bloquer FFmpeg
+    let erreurs = enfant.stderr.take().map(|e| {
+        std::thread::spawn(move || std::io::BufReader::new(e).lines().map_while(Result::ok).filter(|l| !l.trim().is_empty()).last().unwrap_or_default())
+    });
     if let Some(out) = enfant.stdout.take() {
         for ligne in std::io::BufReader::new(out).lines().map_while(Result::ok) {
             if ARRET_BESTOF.load(std::sync::atomic::Ordering::Relaxed) {
@@ -1856,14 +1860,12 @@ fn ffmpeg_suivi(stock: &Stockage, args: &[String], suivi: impl Fn(f64)) -> Resul
             }
         }
     }
-    let mut erreur = String::new();
-    if let Some(mut e) = enfant.stderr.take() {
-        let _ = e.read_to_string(&mut erreur);
-    }
-    if enfant.wait().is_ok_and(|s| s.success()) {
+    let fini = enfant.wait().is_ok_and(|s| s.success());
+    let erreur = erreurs.and_then(|e| e.join().ok()).unwrap_or_default();
+    if fini {
         Ok(())
     } else {
-        Err(erreur.lines().last().unwrap_or("arrêté").to_string())
+        Err(if erreur.is_empty() { "arrêté".into() } else { erreur })
     }
 }
 
