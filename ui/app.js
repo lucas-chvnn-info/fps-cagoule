@@ -3502,6 +3502,21 @@ function ligneConnexion(s) {
     <div class="sac-chiffres"><div><strong>${c.ping} ms</strong><small>ping habituel</small></div><div><strong>${n}</strong><small>coup${n > 1 ? 's' : ''} de lag</small></div><div><strong>${nf(c.pertes, 1)} %</strong><small>pertes</small></div></div></div>`;
 }
 
+/** Température de la carte graphique, alignée sous la courbe des FPS. Orange quand elle est assez chaude pour ralentir. */
+function courbeChaleur(s, L, g, d) {
+  const l = s.temps || [];
+  if (l.length < 20) return '';
+  const H = 74, min = Math.min(...l), max = Math.max(...l), bas = Math.min(min - 3, max - 12), haut = max + 3, chaud = 83;
+  const x = (i) => (g + (i / (l.length - 1)) * (L - g - d)).toFixed(1), y = (v) => (8 + (1 - (v - bas) / (haut - bas)) * (H - 16)).toFixed(1);
+  const pts = l.map((v, i) => `${x(i)},${y(v)}`), part = haut > chaud ? Math.max(0, Math.min(1, (haut - chaud) / (haut - bas))) : 0;
+  return `<div class="chaleur"><small>Température de la carte graphique</small><svg viewBox="0 0 ${L} ${H}" role="img" aria-label="Température de la carte graphique : de ${min} à ${max} °C">
+    <defs><linearGradient id="degrade-chaleur" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="8" y2="${H - 8}"><stop offset="${part}" stop-color="var(--orange)"/><stop offset="${part}" stop-color="var(--accent-clair)"/></linearGradient></defs>
+    <path d="M${x(0)},${H - 4} L${pts.join(' L')} L${x(l.length - 1)},${H - 4} Z" fill="url(#degrade-chaleur)" opacity=".12"/>
+    <polyline points="${pts.join(' ')}" fill="none" stroke="url(#degrade-chaleur)" stroke-width="2" stroke-linejoin="round"/>
+    <text class="etiquette" x="${L - d + 10}" y="${Number(y(l.at(-1))) + 4}">${l.at(-1)} °C</text><text class="axe" x="${g - 8}" y="${Number(y(max)) + 4}" text-anchor="end">${max}°</text>${max - min >= 6 ? `<text class="axe" x="${g - 8}" y="${Number(y(min)) + 4}" text-anchor="end">${min}°</text>` : ''}
+  </svg></div>`;
+}
+
 /** Courbe d'une partie : FPS moyen par tranche de temps, moyenne de la partie et creux le plus bas */
 function afficherCourbe(s) {
   const carte = $('#courbe-partie');
@@ -3553,7 +3568,7 @@ function afficherCourbe(s) {
         <rect class="capteur" x="${g}" y="0" width="${L - g - d}" height="${H}" tabindex="0" aria-label="Parcourir la courbe avec les flèches"/>
       </svg>
       <div class="infobulle-courbe" hidden><strong></strong><span></span></div>
-    </div>${ligneSaccades(s)}${ligneEcran(s)}${ligneConnexion(s)}${ligneLimite(s.limite, s.fond)}${lignesFond(s)}`;
+    </div>${courbeChaleur(s, L, g, d)}${ligneSaccades(s)}${ligneEcran(s)}${ligneConnexion(s)}${ligneLimite(s.limite, s.fond)}${lignesFond(s)}`;
   const svg = carte.querySelector('svg');
   const survol = svg.querySelector('.survol');
   const bulle = carte.querySelector('.infobulle-courbe');
@@ -3568,7 +3583,7 @@ function afficherCourbe(s) {
     bulle.hidden = false;
     bulle.querySelector('strong').textContent = `${s.courbe[courant]} FPS`;
     const sac = (s.saccades?.pires || []).filter(([q]) => Math.abs(q / s.pas_s - courant) <= 0.5).map((p) => p[1]);
-    bulle.querySelector('span').textContent = `à ${minutes(courant * s.pas_s)}${sac.length ? ` · saccade de ${Math.max(...sac)} ms` : ''}${s.connexion?.genre !== 'stable' && s.connexion?.lags?.some(([q]) => Math.abs(q / s.pas_s - courant) <= 0.6) ? ' · lag' : ''}`;
+    bulle.querySelector('span').textContent = `à ${minutes(courant * s.pas_s)}${s.temps?.length >= 20 ? ` · ${s.temps[Math.round((courant / Math.max(1, n - 1)) * (s.temps.length - 1))]} °C` : ''}${sac.length ? ` · saccade de ${Math.max(...sac)} ms` : ''}${s.connexion?.genre !== 'stable' && s.connexion?.lags?.some(([q]) => Math.abs(q / s.pas_s - courant) <= 0.6) ? ' · lag' : ''}`;
     const r = svg.getBoundingClientRect();
     const px = (x(courant) / L) * r.width;
     bulle.style.left = `${Math.min(Math.max(px, 50), r.width - 50)}px`;
@@ -3625,6 +3640,19 @@ function afficherRelief(s) {
   const l = relief.panne ? [] : choisirParties(sessionsFps, s.jeu), carte = $('#relief');
   carte.hidden = !l.length;
   if (!l.length) return;
+  relief.parties = l;
+  relief.choisie = l.indexOf(s);
+  $('#relief-jeu').textContent = `${s.jeu} · ${l.length} dernières parties`;
+  // La scène n'est créée que lorsqu'on arrive dessus : la page s'ouvre plus vite
+  if (!relief.approche) {
+    relief.guet ??= new IntersectionObserver(([x]) => {
+      if (!x.isIntersecting) return;
+      relief.guet.disconnect();
+      relief.approche = true;
+      afficherRelief(relief.parties[relief.choisie] || relief.parties[0]);
+    }, { rootMargin: '150px' });
+    return relief.guet.observe(carte);
+  }
   if (!relief.vue) {
     const panne = () => { Object.assign(relief, { vue: null, panne: true }); carte.hidden = true; };
     try {
@@ -3632,12 +3660,9 @@ function afficherRelief(s) {
     } catch { return panne(); }
   }
   const cle = l.map((x) => `${x.jeu}${x.debut}`).join();
-  relief.parties = l;
-  relief.choisie = l.indexOf(s);
   if (cle !== relief.cle) {
     relief.cle = cle;
     relief.vue.montrer(l);
-    $('#relief-jeu').textContent = `${s.jeu} · ${l.length} dernières parties`;
   }
   relief.vue.choisir(relief.choisie);
 }
@@ -4321,6 +4346,7 @@ const ICONES_NOUVEAUTES = {
 
 const NOUVEAUTES = {
   '0.41.0': [
+    { icone: 'chaud', titre: 'La température sous la courbe', texte: 'Dans le détail d\'une partie, vois si tes FPS baissent quand ta carte graphique chauffe. Pour les parties jouées à partir de maintenant.' },
     { icone: 'courbe', titre: 'Prévenu quand tes FPS baissent', texte: 'L\'accueil te le dit si un jeu tourne nettement moins bien qu\'avant, avec ce qui a changé au même moment : pilote, chaleur, programme de fond…' },
   ],
   '0.40.0': [

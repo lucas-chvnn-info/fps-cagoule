@@ -1642,3 +1642,9 @@ nav button.tr-nouveau::before { content: ''; position: absolute; top: 7px; right
 #relief-noms span { position: absolute; transform: translateY(-50%); font-size: 11.5px; line-height: 1.3; color: var(--discret); white-space: nowrap; }
 #relief-noms b { display: block; font-size: 13px; }
 #relief-noms .choisi b { color: var(--accent-clair); }
+
+.chaleur { margin: 6px 0 4px; }
+.chaleur small { color: var(--discret); }
+.chaleur svg { display: block; width: 100%; height: auto; }
+.chaleur text.axe { fill: var(--discret); font-size: 11px; }
+.chaleur text.etiquette { fill: var(--texte); font-size: 11.5px; font-weight: 600; }

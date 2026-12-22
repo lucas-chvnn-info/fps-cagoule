@@ -346,6 +346,7 @@ pub fn terminer(app: &AppHandle, etat: &Etat) {
                 connexion: s.connexion.and_then(crate::reseau::Veille::bilan),
                 saccades: Some(crate::config::Saccades { nombre: sac.nombre, pires: sac.pires, rythme: sac.rythme }),
                 pilote: systeme::pilote_graphique(),
+                temps: crate::limites::temperatures(&s.releves, 120),
                 courbe,
                 pas_s,
             });
@@ -502,9 +503,10 @@ fn relever_charge(app: &AppHandle, etat: &Etat) {
     if etat.session.lock().unwrap().as_ref().is_none_or(|s| s.capture.is_none()) {
         return;
     }
-    let r = crate::mesures::en_jeu();
+    let mut r = crate::mesures::en_jeu();
     let temp_gpu = match etat.session.lock().unwrap().as_mut() {
         Some(s) => {
+            r.temp_gpu = s.temp;
             s.releves.push(r);
             s.temp
         }
