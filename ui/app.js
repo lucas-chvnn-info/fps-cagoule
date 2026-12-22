@@ -9,6 +9,8 @@ import { choisirMoments } from './bestof.js';
 import { fichesPc } from './composants.js';
 import { CHOIX, COULEURS, configurer, phraseDetection } from './monpc.js';
 import { creerChaleur, pointsDe, resumer } from './chaleur3d.js';
+import { NIVEAUX, calculer, comparer, resumerR6 } from './trophees.js';
+import { creerTrophees3d } from './trophees3d.js';
 import { testerGpu, preparerStabilite, references, testerStabilite } from './benchmark-gpu.js';
 
 const { invoke } = window.__TAURI__.core;
@@ -84,6 +86,7 @@ document.querySelectorAll('button[data-page]').forEach((b) =>
     if (b.dataset.page === 'ecrans') chargerEcrans();
     if (b.dataset.page === 'pilotes') chargerPilotes();
     if (b.dataset.page === 'fps') chargerSessions();
+    if (b.dataset.page === 'trophees') chargerTrophees(); else fermerTrophees();
     if (b.dataset.page === 'clips') chargerClips();
     if (b.dataset.page === 'r6') chargerR6();
     if (b.dataset.page === 'reglages') chargerOngletReglages();
@@ -1782,7 +1785,74 @@ async function chargerTableau() {
     tableau.clips = clipsListe.length ? clipsListe : await invoke('clips_liste').then(avecImages).catch(() => []);
   }
   afficherClipsTableau(clipsListe.length ? clipsListe : tableau.clips || []);
+  annoncerTrophees(sessions);
 }
+
+/* ---------- Trophées ---------- */
+const trophees = { scene: null, etat: [], choisi: null };
+
+async function lireTrophees(sessions) {
+  const clips = clipsListe.length ? clipsListe : tableau.clips?.length ? tableau.clips : await invoke('clips_liste').catch(() => []);
+  if (!tweaks.length) tweaks = await invoke('tweaks_liste').catch(() => []);
+  let r6 = null;
+  if (reglages?.tracker_r6) {
+    const comptes = await invoke('r6_comptes').catch(() => []);
+    r6 = resumerR6(await Promise.all(comptes.map((c) => invoke('r6_bilan', { profil: c.profil }).catch(() => null)))) || { gagnees: 0, kills: 0, maps: 0, operateurs: 0 };
+  }
+  const etat = calculer({ sessions, clips, optimisations: tweaks.filter((t) => t.disponible && t.actif).length, score: scoreAffiche, r6 });
+  let vus = null;
+  try { vus = JSON.parse(localStorage.getItem('trophees')); } catch {}
+  const r = comparer(etat, vus);
+  try { localStorage.setItem('trophees', JSON.stringify(r.vus)); } catch {}
+  return { etat, nouveaux: r.nouveaux };
+}
+/** Au tableau de bord : un mot quand un niveau vient d'être gagné */
+async function annoncerTrophees(sessions) {
+  const { nouveaux } = await lireTrophees(sessions);
+  if (!nouveaux.length) return;
+  const t = nouveaux.sort((a, b) => b.niveau - a.niveau)[0];
+  trophees.choisi = t.id;
+  document.querySelector('nav [data-page="trophees"]').classList.add('tr-nouveau');
+  toast(nouveaux.length > 1 ? `${nouveaux.length} nouveaux trophées, dont ${t.titre} (${NIVEAUX[t.niveau - 1]})` : `Nouveau trophée : ${t.titre} (${NIVEAUX[t.niveau - 1]})`, 7000);
+}
+function fermerTrophees() {
+  trophees.ouvert = false;
+  trophees.scene?.detruire();
+  trophees.scene = null;
+}
+const nombreTr = (n) => n.toLocaleString('fr-CH');
+function choisirTrophee(id) {
+  const t = trophees.etat.find((x) => x.id === id) || trophees.etat[0];
+  trophees.choisi = t.id;
+  trophees.scene?.montrer(t);
+  document.querySelectorAll('#tr-grille .tr-tuile').forEach((b) => b.setAttribute('aria-pressed', b.dataset.id === t.id));
+  $('#tr-fiche').innerHTML = `<div class="p3-entre"><small class="tr-niveau n${t.niveau}">${t.niveau ? NIVEAUX[t.niveau - 1] : 'Pas encore gagné'}</small><h2>${esc(t.titre)}</h2><p class="discret">${esc(t.texte)}</p>
+    ${t.ferme ? '<p>Active le suivi Rainbow Six dans les réglages pour le débloquer.</p>' : `<p class="tr-valeur"><strong>${nombreTr(t.valeur)}</strong> ${esc(t.valeur < 2 ? t.unite.replace(/s$/, '') : t.unite)}</p>
+    <div class="tr-paliers">${t.paliers.map((p, i) => `<div class="n${i + 1}${t.niveau > i ? ' gagne' : ''}" title="${NIVEAUX[i]} : ${nombreTr(p)} ${esc(t.unite)}"><i style="--p:${t.niveau > i ? 100 : t.niveau === i ? Math.round(t.progres * 100) : 0}%"></i><span>${nombreTr(p)}</span></div>`).join('')}</div>
+    <p class="discret">${t.prochain == null ? 'Niveau maximum atteint.' : `Encore ${nombreTr(Math.max(0, t.prochain - t.valeur))} pour le niveau ${NIVEAUX[t.niveau]}.`}</p>`}</div>`;
+}
+async function chargerTrophees() {
+  trophees.ouvert = true;
+  document.querySelector('nav [data-page="trophees"]').classList.remove('tr-nouveau');
+  const { etat } = await lireTrophees(tableau.sessions || (await invoke('sessions').catch(() => [])));
+  if (!trophees.ouvert) return;
+  // Les plus beaux d'abord, puis ceux qui sont les plus proches
+  trophees.etat = etat.sort((a, b) => b.niveau - a.niveau || a.ferme - b.ferme || b.progres - a.progres);
+  $('#tr-total').textContent = `${etat.reduce((n, t) => n + t.niveau, 0)} sur ${etat.length * NIVEAUX.length}`;
+  $('#tr-grille').innerHTML = etat.map((t) => `<button class="tr-tuile n${t.niveau}" data-id="${t.id}" aria-pressed="false"><img alt="" width="92" height="92" hidden><strong>${esc(t.titre)}</strong><small>${t.ferme ? 'Suivi R6 coupé' : t.prochain == null ? 'Niveau maximum' : `${nombreTr(t.valeur)} / ${nombreTr(t.prochain)}`}</small><i style="--p:${Math.round(t.progres * 100)}%"></i></button>`).join('');
+  if (!trophees.scene) {
+    try {
+      const scene = await creerTrophees3d($('#tr-scene'), etat);
+      if (!trophees.ouvert) return scene.detruire();
+      trophees.scene?.detruire();
+      trophees.scene = scene;
+    } catch { $('#tr-scene').hidden = true; }
+  }
+  const images = trophees.scene?.vignettes(etat);
+  if (images) document.querySelectorAll('#tr-grille .tr-tuile').forEach((b) => { const i = b.querySelector('img'); i.src = images.get(b.dataset.id); i.hidden = false; });
+  choisirTrophee(trophees.choisi);
+}
+$('#tr-grille').addEventListener('click', (e) => { const b = e.target.closest('.tr-tuile'); if (b) choisirTrophee(b.dataset.id); });
 
 const NOMS_JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 
@@ -6140,6 +6210,7 @@ const MOTS_PAGES = {
   r6: 'rainbow six siege tracker rang ranked kd duo stats.cc ctrl+x degats',
   clips: 'video enregistrer medal replay montage partage discord touche f8',
   fps: 'statistiques fps 1% low courbe sessions',
+  trophees: 'succes medailles recompenses objectifs',
   optimisations: 'tweaks reglages windows boost',
   nettoyage: 'nettoyer fichiers temporaires desinstaller programmes espace disque',
   pilotes: 'drivers nvidia amd mise a jour',

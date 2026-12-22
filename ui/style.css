@@ -1877,3 +1877,26 @@ button.coach-conseil:hover:not(:disabled) { border-color: var(--c); box-shadow: 
 
 /* ---------- Semaine en image ---------- */
 .ps-boite { width: auto; max-width: 92vw; } #ps-toile { display: block; height: min(70vh, 720px); width: auto; border-radius: 12px; margin: 0 auto 14px; }
+
+/* Trophées */
+.tr-hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(280px, 1fr); align-items: center; padding: 0; overflow: hidden; margin-bottom: 18px;
+  background: radial-gradient(circle at 28% 45%, rgba(47, 111, 237, .2), transparent 55%), var(--carte); }
+.tr-scene { height: clamp(280px, 42vh, 420px); }
+.tr-fiche { padding: 26px 34px 26px 10px; }
+.tr-fiche h2 { margin: 4px 0 6px; font-size: 26px; }
+.tr-niveau { font-weight: 700; font-size: 13px; color: var(--discret); }
+.n1 { --metal: #e8a071; } .n2 { --metal: #d5dbe8; } .n3 { --metal: #f3c552; } .n4 { --metal: #8fd3ff; }
+.tr-niveau:is(.n1, .n2, .n3, .n4) { color: var(--metal); }
+.tr-valeur { margin: 16px 0 12px; color: var(--discret); } .tr-valeur strong { font-size: 34px; color: var(--texte); font-variant-numeric: tabular-nums; }
+.tr-paliers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 14px; }
+.tr-paliers i, .tr-tuile i { display: block; height: 5px; border-radius: 3px; background: linear-gradient(to right, var(--metal, var(--accent-clair)) var(--p), #3a3c42 var(--p)); }
+.tr-paliers span { display: block; margin-top: 6px; font-size: 12px; color: var(--discret); font-variant-numeric: tabular-nums; } .tr-paliers .gagne span { color: var(--metal); }
+.tr-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.tr-tuile { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 12px 14px; border-radius: 14px; background: var(--carte); border: 1px solid var(--bordure); text-align: center; }
+.tr-tuile img { margin-bottom: 4px; } .tr-tuile small { color: var(--discret); font-variant-numeric: tabular-nums; } .tr-tuile i { width: 100%; margin-top: 8px; }
+.tr-tuile.n0 strong { color: var(--discret); }
+.tr-tuile[aria-pressed="true"] { border-color: var(--accent-clair); background: var(--accent-fond); }
+nav button.tr-nouveau::before { content: ''; position: absolute; top: 7px; right: 9px; width: 7px; height: 7px; border-radius: 50%; background: #f3c552; }
+@media (max-width: 900px) { .tr-hero { grid-template-columns: 1fr; } .tr-fiche { padding: 0 24px 24px; } }
+/* Accueil : le titre de la semaine reste entier, les flèches se serrent */
+.tb-semaine-tete { gap: 4px; } .tb-semaine-tete h2 { font-size: 15px; flex: 1 0 auto; }
