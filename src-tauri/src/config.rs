@@ -28,6 +28,8 @@ pub struct Reglages {
     #[serde(rename = "tracker_serveur")]
     pub serveur: String,
     pub maj_auto: bool,
+    /// Fichiers inutiles supprimés une fois par semaine, hors partie
+    pub nettoyage_auto: bool,
     /// Appliquer les couleurs choisies dans « Écrans » pendant les parties
     pub couleurs_en_jeu: bool,
     /// Programmes fermés au lancement d'un jeu (noms d'exe)
@@ -63,7 +65,7 @@ pub fn applis_fond_par_defaut() -> Vec<String> {
 
 impl Default for Reglages {
     fn default() -> Self {
-        Self { boost_auto: true, boost_max: false, mesure_fps: true, overlay: false, overlay_details: true, overlay_courbe: true, overlay_coin: "hg".into(), veille_connexion: true, serveur: "https://r6.lucas-chvnn.ch".into(), maj_auto: true, couleurs_en_jeu: false, fermer_applis: vec![], assistant_fait: false, mode_simple: false, oc_protection: true, pc3d: None, priorite_basse: true, priorite_basse_applis: applis_fond_par_defaut(), discord: true, sauvegarde_code: None }
+        Self { boost_auto: true, boost_max: false, mesure_fps: true, overlay: false, overlay_details: true, overlay_courbe: true, overlay_coin: "hg".into(), veille_connexion: true, serveur: "https://r6.lucas-chvnn.ch".into(), maj_auto: true, nettoyage_auto: false, couleurs_en_jeu: false, fermer_applis: vec![], assistant_fait: false, mode_simple: false, oc_protection: true, pc3d: None, priorite_basse: true, priorite_basse_applis: applis_fond_par_defaut(), discord: true, sauvegarde_code: None }
     }
 }
 
@@ -159,6 +161,8 @@ pub struct Donnees {
     pub oc_baisse_auto: Option<String>,
     /// Carte graphique trop chaude pendant la dernière partie (montré une fois)
     pub alerte_temp: Option<AlerteTemp>,
+    /// Dernier nettoyage automatique
+    pub nettoyage_auto: Option<NettoyageAuto>,
     /// Serveurs DNS d'origine des cartes réseau changées par l'app
     pub dns_avant: Vec<DnsAvant>,
 }
@@ -207,6 +211,7 @@ impl Default for Donnees {
             oc_coupe_apres_plantage: false,
             oc_baisse_auto: None,
             alerte_temp: None,
+            nettoyage_auto: None,
             dns_avant: Vec::new(),
         }
     }
@@ -255,6 +260,12 @@ pub struct Session {
     /// Température de la carte graphique du début à la fin de la partie
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub temps: Vec<u8>,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct NettoyageAuto {
+    pub date: u64,
+    pub octets: u64,
 }
 
 #[derive(Clone, Serialize, Deserialize)]

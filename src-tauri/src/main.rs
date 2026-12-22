@@ -13,6 +13,7 @@ mod demarrage;
 mod discord;
 mod dns;
 mod edition;
+mod entretien;
 mod ecrans;
 mod espace;
 mod fenetres;
@@ -304,6 +305,11 @@ fn nettoyage_analyser() -> Vec<nettoyage::Categorie> {
 #[tauri::command(async)]
 fn nettoyage_nettoyer(ids: Vec<String>) -> Vec<nettoyage::Bilan> {
     nettoyage::nettoyer(&ids)
+}
+
+#[tauri::command]
+fn nettoyage_dernier(app: AppHandle) -> Option<config::NettoyageAuto> {
+    etat(&app).stock.donnees.lock().unwrap().nettoyage_auto.clone()
 }
 
 #[tauri::command(async)]
@@ -818,6 +824,7 @@ fn main() {
                 fenetres::ouvrir_principale(app.handle());
             }
             jeux::lancer(app.handle().clone());
+            entretien::lancer(app.handle().clone());
             maj::lancer(app.handle().clone());
             Ok(())
         })
@@ -833,6 +840,7 @@ fn main() {
             nettoyage_analyser,
             reparer_msconfig,
             nettoyage_nettoyer,
+            nettoyage_dernier,
             programmes_liste,
             optimiser_disques,
             memoire_programmes,

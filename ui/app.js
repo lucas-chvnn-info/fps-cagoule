@@ -83,6 +83,7 @@ document.querySelectorAll('button[data-page]').forEach((b) =>
     }
     if (b.dataset.page === 'nettoyage') {
       if (!nettoyage) analyserNettoyage();
+      afficherNettoyageAuto();
       if (!espaceLu) afficherEspace();
       chargerProgrammes();
       chargerApplis();
@@ -966,6 +967,16 @@ async function analyserNettoyage() {
   }
 }
 
+async function afficherNettoyageAuto() {
+  const d = await invoke('nettoyage_dernier').catch(() => null);
+  $('#nettoyage-auto-dernier').textContent = d ? `Dernier : ${new Date(d.date * 1000).toLocaleDateString('fr-CH', { weekday: 'long', day: 'numeric', month: 'long' })}, ${formatOctets(d.octets)} libérés` : '';
+}
+listen('nettoyage_auto', () => {
+  if (!$('#page-nettoyage').classList.contains('actif')) return;
+  afficherNettoyageAuto();
+  analyserNettoyage();
+});
+
 function afficherTotalNettoyage() {
   const ids = new Set([...document.querySelectorAll('#nettoyage-categories input:checked')].map((c) => c.value));
   const choisies = (nettoyage || []).filter((c) => ids.has(c.id));
@@ -1812,6 +1823,7 @@ function afficherReglages() {
   $('#ligne-overlay-details').hidden = !reglages.overlay;
   afficherSauvegarde();
   $('#maj-auto').checked = reglages.maj_auto;
+  $('#nettoyage-auto').checked = reglages.nettoyage_auto;
   $('#couleurs-en-jeu').checked = reglages.couleurs_en_jeu;
   $('#priorite-basse').checked = reglages.priorite_basse;
   $('#discord').checked = reglages.discord;
@@ -1824,7 +1836,7 @@ function afficherReglages() {
     : '<span class="discret">Aucun programme.</span>';
 }
 
-for (const [id, champ] of [['#boost-auto', 'boost_auto'], ['#boost-max', 'boost_max'], ['#mesure-fps', 'mesure_fps'], ['#overlay', 'overlay'], ['#overlay-details', 'overlay_details'], ['#overlay-courbe', 'overlay_courbe'], ['#veille-connexion', 'veille_connexion'], ['#maj-auto', 'maj_auto'], ['#couleurs-en-jeu', 'couleurs_en_jeu'], ['#priorite-basse', 'priorite_basse'], ['#discord', 'discord']]) {
+for (const [id, champ] of [['#boost-auto', 'boost_auto'], ['#boost-max', 'boost_max'], ['#mesure-fps', 'mesure_fps'], ['#overlay', 'overlay'], ['#overlay-details', 'overlay_details'], ['#overlay-courbe', 'overlay_courbe'], ['#veille-connexion', 'veille_connexion'], ['#maj-auto', 'maj_auto'], ['#nettoyage-auto', 'nettoyage_auto'], ['#couleurs-en-jeu', 'couleurs_en_jeu'], ['#priorite-basse', 'priorite_basse'], ['#discord', 'discord']]) {
   $(id).addEventListener('change', (e) => {
     reglages[champ] = e.target.checked;
     sauverReglages();
@@ -4383,6 +4395,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.43.0': [
+    { icone: 'sauvegarde', titre: 'Nettoyage tout seul', texte: 'Page Nettoyage : active « Tout seul, chaque semaine ». Jamais pendant une partie, et sans toucher à la corbeille ni aux navigateurs.' },
+  ],
   '0.42.0': [
     { icone: 'reglages', titre: 'Le compteur où tu veux', texte: 'Réglages, En jeu : clique sur un coin de l\'écran pour y placer le compteur FPS. Il montre aussi une mini-courbe des 40 dernières secondes.' },
     { icone: 'discord', titre: 'Ta config en image', texte: 'Page Analyse, bouton « Partager » : ton PC en 3D, ses composants et ton score sur une image à coller dans Discord.' },

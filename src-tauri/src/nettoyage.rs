@@ -236,6 +236,11 @@ pub fn analyser() -> Vec<Categorie> {
         .collect()
 }
 
+#[cfg(test)]
+pub fn existe(id: &str) -> bool {
+    DEFINITIONS.iter().any(|d| d.id == id)
+}
+
 pub fn nettoyer(ids: &[String]) -> Vec<Bilan> {
     let fils: Vec<_> = ids
         .iter()
