@@ -1778,12 +1778,36 @@ async function sauverReglages() {
   planifierSauvegarde();
 }
 
+/** Aperçu du compteur en jeu, dans le coin choisi */
+function afficherCompteur() {
+  const ecran = $('#overlay-ecran'), coin = ['hd', 'bg', 'bd'].includes(reglages.overlay_coin) ? reglages.overlay_coin : 'hg';
+  ecran.dataset.coin = coin;
+  ecran.querySelectorAll('[data-coin]').forEach((b) => { b.setAttribute('aria-checked', b.dataset.coin === coin); b.tabIndex = b.dataset.coin === coin ? 0 : -1; });
+  ecran.querySelector('svg').style.display = reglages.overlay_courbe ? '' : 'none';
+  ecran.querySelector('.cr-apercu span').hidden = !reglages.overlay_details;
+}
+function choisirCoin(coin) {
+  reglages.overlay_coin = coin;
+  sauverReglages();
+  afficherCompteur();
+}
+$('#overlay-ecran').addEventListener('click', (e) => e.target.dataset.coin && e.target.tagName === 'BUTTON' && choisirCoin(e.target.dataset.coin));
+$('#overlay-ecran').addEventListener('keydown', (e) => {
+  const [v, h] = $('#overlay-ecran').dataset.coin, n = { ArrowUp: `h${h}`, ArrowDown: `b${h}`, ArrowLeft: `${v}g`, ArrowRight: `${v}d` }[e.key];
+  if (!n) return;
+  e.preventDefault();
+  choisirCoin(n);
+  $(`#overlay-ecran button[data-coin="${n}"]`).focus();
+});
+
 function afficherReglages() {
   $('#boost-auto').checked = reglages.boost_auto;
   $('#boost-max').checked = reglages.boost_max;
   $('#mesure-fps').checked = reglages.mesure_fps;
   $('#overlay').checked = reglages.overlay;
   $('#overlay-details').checked = reglages.overlay_details;
+  $('#overlay-courbe').checked = reglages.overlay_courbe;
+  afficherCompteur();
   $('#veille-connexion').checked = reglages.veille_connexion;
   $('#ligne-overlay-details').hidden = !reglages.overlay;
   afficherSauvegarde();
@@ -1800,11 +1824,12 @@ function afficherReglages() {
     : '<span class="discret">Aucun programme.</span>';
 }
 
-for (const [id, champ] of [['#boost-auto', 'boost_auto'], ['#boost-max', 'boost_max'], ['#mesure-fps', 'mesure_fps'], ['#overlay', 'overlay'], ['#overlay-details', 'overlay_details'], ['#veille-connexion', 'veille_connexion'], ['#maj-auto', 'maj_auto'], ['#couleurs-en-jeu', 'couleurs_en_jeu'], ['#priorite-basse', 'priorite_basse'], ['#discord', 'discord']]) {
+for (const [id, champ] of [['#boost-auto', 'boost_auto'], ['#boost-max', 'boost_max'], ['#mesure-fps', 'mesure_fps'], ['#overlay', 'overlay'], ['#overlay-details', 'overlay_details'], ['#overlay-courbe', 'overlay_courbe'], ['#veille-connexion', 'veille_connexion'], ['#maj-auto', 'maj_auto'], ['#couleurs-en-jeu', 'couleurs_en_jeu'], ['#priorite-basse', 'priorite_basse'], ['#discord', 'discord']]) {
   $(id).addEventListener('change', (e) => {
     reglages[champ] = e.target.checked;
     sauverReglages();
     if (champ === 'overlay') $('#ligne-overlay-details').hidden = !e.target.checked;
+    if (champ.startsWith('overlay')) afficherCompteur();
   });
 }
 

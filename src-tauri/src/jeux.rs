@@ -293,7 +293,7 @@ fn demarrer(app: &AppHandle, etat: &Etat, profil: &crate::config::Profil, pid: u
         }
     }
     if reglages.overlay && reglages.mesure_fps {
-        crate::fenetres::ouvrir_overlay(app);
+        crate::fenetres::ouvrir_overlay(app, &reglages);
     }
     crate::fenetres::infobulle(app, &format!("FPS Cagoule : {}{}", profil.nom, if boost { " boosté" } else { "" }));
     let _ = app.emit("jeu", etat.info_jeu());

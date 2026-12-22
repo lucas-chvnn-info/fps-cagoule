@@ -18,6 +18,10 @@ pub struct Reglages {
     pub overlay: bool,
     /// Température et charge à côté du compteur FPS
     pub overlay_details: bool,
+    /// Mini-courbe des FPS dans le compteur
+    pub overlay_courbe: bool,
+    /// Coin de l'écran où s'affiche le compteur : « hg », « hd », « bg » ou « bd »
+    pub overlay_coin: String,
     /// Ping de la box et d'Internet pendant les parties, pour savoir d'où vient un lag
     pub veille_connexion: bool,
     /// Serveur de la sauvegarde des réglages
@@ -59,7 +63,7 @@ pub fn applis_fond_par_defaut() -> Vec<String> {
 
 impl Default for Reglages {
     fn default() -> Self {
-        Self { boost_auto: true, boost_max: false, mesure_fps: true, overlay: false, overlay_details: true, veille_connexion: true, serveur: "https://r6.lucas-chvnn.ch".into(), maj_auto: true, couleurs_en_jeu: false, fermer_applis: vec![], assistant_fait: false, mode_simple: false, oc_protection: true, pc3d: None, priorite_basse: true, priorite_basse_applis: applis_fond_par_defaut(), discord: true, sauvegarde_code: None }
+        Self { boost_auto: true, boost_max: false, mesure_fps: true, overlay: false, overlay_details: true, overlay_courbe: true, overlay_coin: "hg".into(), veille_connexion: true, serveur: "https://r6.lucas-chvnn.ch".into(), maj_auto: true, couleurs_en_jeu: false, fermer_applis: vec![], assistant_fait: false, mode_simple: false, oc_protection: true, pc3d: None, priorite_basse: true, priorite_basse_applis: applis_fond_par_defaut(), discord: true, sauvegarde_code: None }
     }
 }
 

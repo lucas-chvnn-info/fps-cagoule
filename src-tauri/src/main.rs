@@ -501,9 +501,11 @@ fn reglages_get(app: AppHandle) -> Reglages {
 #[tauri::command]
 fn reglages_set(app: AppHandle, reglages: Reglages) {
     let e = etat(&app);
-    e.stock.donnees.lock().unwrap().reglages = reglages;
+    e.stock.donnees.lock().unwrap().reglages = reglages.clone();
     e.stock.sauver();
     jeux::synchroniser_priorites(&e.stock);
+    let en_partie = e.session.lock().unwrap().is_some();
+    fenetres::regler_overlay(&app, &reglages, en_partie);
 }
 
 /// Sauvegarde des réglages : `id` = empreinte du code (64 hex), `donnees` = réglages chiffrés dans l'interface (base64)
