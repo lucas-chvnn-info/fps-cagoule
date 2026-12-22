@@ -108,48 +108,6 @@ fn groupe_app() -> Option<HANDLE> {
     (h != 0).then_some(h as HANDLE)
 }
 
-/// Priorité haute sur la carte graphique pour un outil de l'app (capture des clips), comme OBS :
-/// quand le jeu occupe la carte à 100 %, la capture reçoit quand même chaque image
-/// Renvoie le code de Windows (0 = accepté), pour le journal des clips. Le processus doit déjà utiliser la carte.
-pub fn priorite_gpu_haute_pid(pid: u32) -> Option<i32> {
-    use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
-    type Fonction = unsafe extern "system" fn(HANDLE, i32) -> i32;
-    const HAUTE: i32 = 4; // D3DKMT_SCHEDULINGPRIORITYCLASS_HIGH
-    // Au-delà de « normale », Windows demande le privilège d'augmenter les priorités (l'app est administrateur)
-    activer_privilege("SeIncreaseBasePriorityPrivilege");
-    let nom: Vec<u16> = "gdi32.dll\0".encode_utf16().collect();
-    unsafe {
-        let h = LoadLibraryW(nom.as_ptr());
-        if h.is_null() {
-            return None;
-        }
-        let f: Fonction = std::mem::transmute(GetProcAddress(h, b"D3DKMTSetProcessSchedulingPriorityClass\0".as_ptr())?);
-        let processus = Poignee::ouvrir(PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION, pid)?;
-        Some(f(processus.0, HAUTE))
-    }
-}
-
-/// Active un privilège du jeton de l'app (déjà détenu en administrateur, mais désactivé par défaut)
-fn activer_privilege(nom: &str) -> bool {
-    use windows_sys::Win32::Security::{AdjustTokenPrivileges, LookupPrivilegeValueW, LUID_AND_ATTRIBUTES, SE_PRIVILEGE_ENABLED, TOKEN_ADJUST_PRIVILEGES, TOKEN_PRIVILEGES, TOKEN_QUERY};
-    use windows_sys::Win32::System::Threading::OpenProcessToken;
-    let nom_w: Vec<u16> = nom.encode_utf16().chain(std::iter::once(0)).collect();
-    unsafe {
-        let mut jeton: HANDLE = std::ptr::null_mut();
-        if OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &mut jeton) == 0 {
-            return false;
-        }
-        let mut p: TOKEN_PRIVILEGES = std::mem::zeroed();
-        p.PrivilegeCount = 1;
-        let ok = LookupPrivilegeValueW(std::ptr::null(), nom_w.as_ptr(), &mut p.Privileges[0].Luid) != 0 && {
-            p.Privileges[0] = LUID_AND_ATTRIBUTES { Luid: p.Privileges[0].Luid, Attributes: SE_PRIVILEGE_ENABLED };
-            AdjustTokenPrivileges(jeton, 0, &p, 0, std::ptr::null_mut(), std::ptr::null_mut()) != 0
-        };
-        CloseHandle(jeton);
-        ok
-    }
-}
-
 /// Rattache un outil lancé par l'app à son groupe : il s'arrêtera avec elle
 pub fn attacher_a_l_app(enfant: &std::process::Child) {
     use std::os::windows::io::AsRawHandle;
@@ -208,6 +166,36 @@ pub fn memoire(pid: u32) -> u64 {
 
 fn filetime(f: &FILETIME) -> u64 {
     ((f.dwHighDateTime as u64) << 32) | f.dwLowDateTime as u64
+}
+
+/// Temps de processeur utilisé par un programme depuis son lancement (centaines de nanosecondes)
+pub fn temps_cpu(pid: u32) -> Option<u64> {
+    let h = Poignee::ouvrir(PROCESS_QUERY_LIMITED_INFORMATION, pid)?;
+    unsafe {
+        let (mut a, mut b, mut k, mut u): (FILETIME, FILETIME, FILETIME, FILETIME) = std::mem::zeroed();
+        (GetProcessTimes(h.0, &mut a, &mut b, &mut k, &mut u) != 0).then(|| filetime(&k) + filetime(&u))
+    }
+}
+
+/// Version du pilote de la carte graphique dédiée (« 591.44 » chez NVIDIA), lue dans le registre
+pub fn pilote_graphique() -> Option<String> {
+    use winreg::{enums::HKEY_LOCAL_MACHINE, RegKey};
+    let classe = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey(r"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}").ok()?;
+    let lire = |k: String| {
+        let c = classe.open_subkey(k).ok()?;
+        let (f, v): (String, String) = (c.get_value("ProviderName").ok()?, c.get_value("DriverVersion").ok()?);
+        let rang = if f.contains("NVIDIA") { 3 } else if f.contains("Advanced Micro") || f.contains("AMD") { 2 } else if f.contains("Intel") { 1 } else { return None };
+        let nombres: Vec<u32> = v.split('.').filter_map(|n| n.parse().ok()).collect();
+        Some((rang, nombres, v))
+    };
+    let (rang, _, v) = classe.enum_keys().flatten().filter(|k| k.starts_with('0')).filter_map(lire).max()?;
+    Some(if rang == 3 { version_nvidia(&v) } else { v })
+}
+
+/// 32.0.15.9144 → 591.44
+fn version_nvidia(v: &str) -> String {
+    let c: String = v.chars().filter(char::is_ascii_digit).collect();
+    if c.len() < 5 { v.into() } else { format!("{}.{}", &c[c.len() - 5..c.len() - 2], &c[c.len() - 2..]) }
 }
 
 static DERNIER_CPU: Mutex<Option<(Instant, u64)>> = Mutex::new(None);
@@ -555,7 +543,7 @@ const PROTEGES: &[&str] = &[
     "msedgewebview2.exe", "searchhost.exe", "startmenuexperiencehost.exe", "shellexperiencehost.exe", "ctfmon.exe", "sihost.exe",
 ];
 
-fn est_protege(nom: &str) -> bool {
+pub fn est_protege(nom: &str) -> bool {
     PROTEGES.iter().any(|p| p.eq_ignore_ascii_case(nom))
 }
 
@@ -664,4 +652,23 @@ pub fn plantage_depuis_test() -> bool {
     valide("System", &requete_pilote(3_600_000))
         && valide("Application", &requete_jeu(3_600_000, "RainbowSix.exe"))
         && evenement_present("System", "*[System[Provider[@Name='EventLog']]]")
+}
+
+#[cfg(test)]
+mod tests_fond {
+    use super::*;
+
+    #[test]
+    fn temps_de_processeur_des_programmes() {
+        let debut = Instant::now();
+        let lus = processus().iter().filter(|p| p.pid > 4 && temps_cpu(p.pid).is_some()).count();
+        println!("{lus} programmes lus en {:?} ; pilote graphique : {:?}", debut.elapsed(), pilote_graphique());
+        assert!(lus > 10 && temps_cpu(std::process::id()).is_some());
+    }
+
+    #[test]
+    fn version_du_pilote_nvidia() {
+        assert_eq!(version_nvidia("32.0.15.9144"), "591.44");
+        assert_eq!(version_nvidia("31.0.15.3623"), "536.23");
+    }
 }

@@ -19,7 +19,6 @@ pub struct Disque {
     pub libre: u64,
     /// Du plus lourd au plus léger
     pub jeux: Vec<Element>,
-    pub clips: u64,
     /// Lecture arrêtée avant la fin : les tailles sont des minimums
     pub partiel: bool,
 }
@@ -63,7 +62,7 @@ pub fn sans_imbriques(mut jeux: Vec<(String, String)>) -> Vec<(String, String)> 
 }
 
 #[cfg(windows)]
-pub fn disques(jeux: Vec<(String, String)>, clips: &[std::path::PathBuf]) -> Vec<Disque> {
+pub fn disques(jeux: Vec<(String, String)>) -> Vec<Disque> {
     use windows_sys::Win32::Storage::FileSystem::{GetDiskFreeSpaceExW, GetDriveTypeW, GetLogicalDrives};
     const FIXE: u32 = 3;
     let fin = Instant::now() + Duration::from_secs(25);
@@ -75,7 +74,7 @@ pub fn disques(jeux: Vec<(String, String)>, clips: &[std::path::PathBuf]) -> Vec
             let racine: Vec<u16> = format!("{lettre}\\").encode_utf16().chain([0]).collect();
             let (mut libre, mut total, mut x) = (0, 0, 0);
             unsafe { GetDriveTypeW(racine.as_ptr()) == FIXE && GetDiskFreeSpaceExW(racine.as_ptr(), &mut libre, &mut total, &mut x) != 0 && total > 0 }
-                .then_some(Disque { lettre, total, libre, jeux: vec![], clips: 0, partiel: false })
+                .then_some(Disque { lettre, total, libre, jeux: vec![], partiel: false })
         })
         .collect();
     for (nom, dossier) in sans_imbriques(jeux) {
@@ -85,13 +84,6 @@ pub fn disques(jeux: Vec<(String, String)>, clips: &[std::path::PathBuf]) -> Vec
         if octets > 0 {
             d.jeux.push(Element { nom, dossier, octets });
         }
-    }
-    // Le dossier de secours peut être rangé dans le dossier choisi
-    for (_, c) in sans_imbriques(clips.iter().map(|c| (String::new(), c.to_string_lossy().into_owned())).collect()) {
-        let Some(d) = lettre(&c).and_then(|l| liste.iter_mut().find(|d| d.lettre == l)) else { continue };
-        let (octets, fini) = taille(Path::new(&c), fin);
-        d.clips += octets;
-        d.partiel |= !fini;
     }
     for d in &mut liste {
         d.jeux.sort_by_key(|j| std::cmp::Reverse(j.octets));
@@ -127,7 +119,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn disques_reels() {
-        let l = disques(vec![], &[]);
+        let l = disques(vec![]);
         println!("{}", serde_json::to_string(&l).unwrap());
         assert!(l.iter().any(|d| d.lettre == "C:" && d.libre < d.total));
     }

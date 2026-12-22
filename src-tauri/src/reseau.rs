@@ -2,10 +2,11 @@
 
 use crate::{ps, stats};
 use serde::Serialize;
-use std::ffi::c_void;
 use std::net::Ipv4Addr;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE;
 use windows_sys::Win32::NetworkManagement::IpHelper::{
     GetBestRoute, IcmpCloseHandle, IcmpCreateFile, IcmpSendEcho, ICMP_ECHO_REPLY, IP_SUCCESS, MIB_IPFORWARDROW,
@@ -44,22 +45,9 @@ fn mesurer(ip: Ipv4Addr) -> Vec<Option<u32>> {
         if h == INVALID_HANDLE_VALUE {
             return vec![None; NB_PINGS];
         }
-        let donnees = *b"fps-cagoule-ping";
-        let mut reponse = [0u8; std::mem::size_of::<ICMP_ECHO_REPLY>() + 16 + 8];
         let mut mesures = Vec::with_capacity(NB_PINGS);
         for i in 0..NB_PINGS {
-            let n = IcmpSendEcho(
-                h,
-                adresse(ip),
-                donnees.as_ptr() as *const c_void,
-                donnees.len() as u16,
-                std::ptr::null(),
-                reponse.as_mut_ptr() as *mut c_void,
-                reponse.len() as u32,
-                1000,
-            );
-            let r = &*(reponse.as_ptr() as *const ICMP_ECHO_REPLY);
-            mesures.push((n > 0 && r.Status == IP_SUCCESS).then_some(r.RoundTripTime));
+            mesures.push(ping(h, ip));
             if i + 1 < NB_PINGS {
                 thread::sleep(Duration::from_millis(100));
             }
@@ -94,6 +82,63 @@ pub fn tester() -> Vec<ResultatPing> {
         .collect()
 }
 
+/// Un ping, ou None sans réponse en une seconde
+fn ping(h: windows_sys::Win32::Foundation::HANDLE, ip: Ipv4Addr) -> Option<u32> {
+    let donnees = *b"fps-cagoule-ping";
+    let mut reponse = [0u64; (std::mem::size_of::<ICMP_ECHO_REPLY>() + 16 + 8) / 8 + 1];
+    unsafe {
+        let n = IcmpSendEcho(h, adresse(ip), donnees.as_ptr().cast(), donnees.len() as u16, std::ptr::null(), reponse.as_mut_ptr().cast(), std::mem::size_of_val(&reponse) as u32, 1000);
+        let r = &*(reponse.as_ptr() as *const ICMP_ECHO_REPLY);
+        (n > 0 && r.Status == IP_SUCCESS).then_some(r.RoundTripTime)
+    }
+}
+
+/// Surveille la connexion pendant une partie : un ping à la box et un à Internet toutes les 3 secondes.
+/// S'arrête tout seul quand il est lâché.
+pub struct Veille {
+    arret: Arc<AtomicBool>,
+    releves: Arc<Mutex<Vec<crate::connexion::Releve>>>,
+}
+
+impl Veille {
+    pub fn lancer() -> Self {
+        let v = Self { arret: Default::default(), releves: Default::default() };
+        let (arret, releves) = (v.arret.clone(), v.releves.clone());
+        let _ = thread::Builder::new().name("connexion".into()).spawn(move || {
+            let h = unsafe { IcmpCreateFile() };
+            if h == INVALID_HANDLE_VALUE {
+                return;
+            }
+            let (debut, mut box_) = (Instant::now(), passerelle());
+            while !arret.load(Ordering::Relaxed) {
+                let seconde = debut.elapsed().as_secs() as u32;
+                let maison = box_.and_then(|ip| ping(h, ip));
+                let internet = ping(h, INTERNET);
+                if let Ok(mut l) = releves.lock() {
+                    l.push(crate::connexion::Releve { seconde, maison, internet });
+                }
+                // Changement de réseau (câble branché, autre Wi-Fi) : la box n'est peut-être plus la même
+                if maison.is_none() {
+                    box_ = passerelle();
+                }
+                thread::sleep(Duration::from_secs(3));
+            }
+            unsafe { IcmpCloseHandle(h) };
+        });
+        v
+    }
+
+    pub fn bilan(self) -> Option<crate::connexion::Connexion> {
+        self.releves.lock().ok().and_then(|l| crate::connexion::analyser(&l))
+    }
+}
+
+impl Drop for Veille {
+    fn drop(&mut self) {
+        self.arret.store(true, Ordering::Relaxed);
+    }
+}
+
 /// Cartes réseau connectées (nom, Wi-Fi ou câble, vitesse).
 pub fn cartes() -> Result<serde_json::Value, String> {
     ps::json(
@@ -103,4 +148,19 @@ pub fn cartes() -> Result<serde_json::Value, String> {
 })",
     )
     .map(|v| if v.is_array() { v } else { serde_json::Value::Array(vec![v]) })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn veille_releve_et_s_arrete() {
+        let v = Veille::lancer();
+        thread::sleep(Duration::from_millis(3500));
+        let (l, arret) = (v.releves.clone(), v.arret.clone());
+        assert!(!l.lock().unwrap().is_empty());
+        assert!(v.bilan().is_none(), "trop court pour un bilan");
+        assert!(arret.load(Ordering::Relaxed));
+    }
 }

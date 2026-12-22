@@ -58,6 +58,54 @@ pub fn courbe(temps: &[f32], points: usize) -> (Vec<u16>, f32) {
     (sortie, (pas / 1000.0) as f32)
 }
 
+/// Saccades d'une partie : images bien plus longues que leurs voisines
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Saccades {
+    pub nombre: u32,
+    /// Les plus longues, dans l'ordre de la partie : (seconde, durée en ms)
+    pub pires: Vec<(u32, u16)>,
+    /// Elles reviennent à intervalle régulier (secondes) : signe d'un programme de fond
+    pub rythme: Option<f32>,
+}
+
+const MAX_PIRES: usize = 60;
+
+/// Une saccade : au moins 2,5 fois le temps d'une image normale et 12 ms de plus. Au-delà d'une seconde, c'est un
+/// chargement ou un retour au bureau. Celles qui se suivent à moins d'une demi-seconde n'en font qu'une.
+pub fn saccades(temps: &[f32]) -> Saccades {
+    let (mut normal, mut vues, mut ms) = (0.0f64, 0u32, 0.0f64);
+    let mut l: Vec<(f64, f64)> = vec![];
+    for t in temps.iter().map(|&t| t as f64).filter(|t| *t > 0.0 && t.is_finite()) {
+        ms += t;
+        if t > 1000.0 {
+            // On réapprend le rythme normal après la coupure
+            vues = 0;
+            continue;
+        }
+        if vues >= 60 && t >= normal * 2.5 && t >= normal + 12.0 {
+            match l.last_mut().filter(|(quand, _)| ms - *quand < 500.0) {
+                Some(s) => *s = (ms, s.1.max(t)),
+                None => l.push((ms, t)),
+            }
+            // Une vraie baisse de FPS finit par devenir la nouvelle normale
+            normal += (t - normal) * 0.02;
+        } else {
+            vues += 1;
+            normal += (t - normal) / vues.min(60) as f64;
+        }
+    }
+    let mut ecarts: Vec<f64> = l.windows(2).map(|w| w[1].0 - w[0].0).collect();
+    ecarts.sort_by(f64::total_cmp);
+    let rythme = (ecarts.len() >= 8).then(|| ecarts[ecarts.len() / 2]).filter(|m| {
+        *m >= 2000.0 && ecarts.iter().filter(|e| (**e - m).abs() <= m * 0.15).count() * 5 >= ecarts.len() * 3
+    });
+    let nombre = l.len() as u32;
+    l.sort_by(|a, b| b.1.total_cmp(&a.1));
+    l.truncate(MAX_PIRES);
+    l.sort_by(|a, b| a.0.total_cmp(&b.0));
+    Saccades { nombre, pires: l.into_iter().map(|(q, d)| ((q / 1000.0) as u32, d.round() as u16)).collect(), rythme: rythme.map(|m| (m / 100.0).round() as f32 / 10.0) }
+}
+
 /// Lecture du CSV de PresentMon, ligne par ligne.
 pub struct LecteurCsv {
     col_app: usize,
@@ -158,6 +206,41 @@ mod tests {
         let (c, pas) = courbe(&vec![10.0f32; 360_000], 300);
         assert!(c.len() <= 300 && pas == 12.0, "{} points, pas {pas}", c.len());
         assert!(courbe(&[16.0; 5], 300).0.is_empty());
+    }
+
+    #[test]
+    fn saccades_comptees_et_rythme() {
+        // 200 FPS avec un à-coup de 40 ms toutes les 10 s, dont un double, puis un chargement
+        let mut t = vec![];
+        for i in 0..12 {
+            t.extend(vec![5.0f32; 1992]);
+            t.push(40.0);
+            if i == 3 {
+                t.extend([5.0, 60.0]);
+            }
+        }
+        t.push(4000.0);
+        t.extend(vec![6.0f32; 500]);
+        let s = saccades(&t);
+        assert_eq!((s.nombre, s.pires.len()), (12, 12));
+        assert_eq!(s.pires[3], (40, 60));
+        assert!((s.rythme.unwrap() - 10.0).abs() < 0.2);
+    }
+
+    #[test]
+    fn pas_de_fausse_saccade() {
+        // Variations normales, puis passage durable de 200 à 60 FPS : au plus une au moment du changement
+        let mut t: Vec<f32> = (0..5000).map(|i| 5.0 + (i % 7) as f32 * 0.5).collect();
+        assert_eq!(saccades(&t).nombre, 0);
+        t.extend(vec![16.6f32; 3000]);
+        assert!(saccades(&t).nombre <= 1, "{:?}", saccades(&t));
+        // Irrégulières : pas de rythme annoncé
+        let mut t = vec![];
+        for n in [400, 2600, 900, 3000, 700, 1500, 2200, 500, 1800, 1100, 3500] {
+            t.extend(vec![5.0f32; n]);
+            t.push(50.0);
+        }
+        assert_eq!((saccades(&t).nombre, saccades(&t).rythme), (11, None));
     }
 
     #[test]

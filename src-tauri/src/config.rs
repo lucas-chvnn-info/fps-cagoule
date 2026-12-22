@@ -18,16 +18,11 @@ pub struct Reglages {
     pub overlay: bool,
     /// Température et charge à côté du compteur FPS
     pub overlay_details: bool,
-    /// Fenêtre des dégâts à la fin de chaque manche de Rainbow Six Siege
-    pub degats_fin_manche: bool,
-    /// Tableau de la partie de Rainbow Six avec Ctrl+X (seulement pendant le jeu)
-    pub tableau_r6: bool,
-    /// Pseudo du compte Ubisoft connecté pour les rangs (les identifiants restent dans Windows)
-    pub ubisoft_pseudo: Option<String>,
-    /// Tracker R6 : stats Ubisoft des joueurs (tableau, fiche, page Rainbow Six)
-    pub tracker_r6: bool,
-    /// Serveur des stats Ubisoft (r6-api), utilisé sans compte Ubisoft perso
-    pub tracker_serveur: String,
+    /// Ping de la box et d'Internet pendant les parties, pour savoir d'où vient un lag
+    pub veille_connexion: bool,
+    /// Serveur de la sauvegarde des réglages
+    #[serde(rename = "tracker_serveur")]
+    pub serveur: String,
     pub maj_auto: bool,
     /// Appliquer les couleurs choisies dans « Écrans » pendant les parties
     pub couleurs_en_jeu: bool,
@@ -46,47 +41,9 @@ pub struct Reglages {
     pub priorite_basse_applis: Vec<String>,
     /// Statut Discord pendant les parties (« Joue à … · boosté par FPS Cagoule »)
     pub discord: bool,
-    /// Clips : enregistrement des parties et touche de sauvegarde
-    pub clips: bool,
-    /// Durée sauvegardée par la touche (secondes : 30, 60 ou 180)
-    pub clips_duree_s: u32,
-    pub clips_touche: Touche,
-    /// Clips automatiques dans Rainbow Six Siege (2K, 3K, 4K, ACE), lus dans les replays du jeu
-    pub clips_auto: bool,
-    /// Nombres de kills qui déclenchent un clip automatique (2, 3, 4 ; 5 = ACE)
-    pub clips_auto_kills: Vec<u8>,
-    /// Dossier des clips choisi (dossier réseau possible), sinon Vidéos\FPS Cagoule
-    pub clips_dossier: Option<String>,
-    /// Qualité des clips : « standard », « haute » ou « ultra »
-    pub clips_qualite: String,
-    /// Images par seconde des clips : 60 ou 120
-    pub clips_ips: u32,
-    /// Partage des clips : dossier publié sur le web (ex. \\serveur\fichiers\Partages) et son adresse publique
-    pub partage_dossier: Option<String>,
-    pub partage_url: Option<String>,
-    /// Webhook d'un salon Discord : chaque nouveau clip partagé y est posté
-    pub partage_discord: Option<String>,
-    /// Clips auto partagés et postés sur Discord tout seuls (nombres de kills : 2, 3, 4 ; 5 = ACE)
-    pub discord_auto_kills: Vec<u8>,
-    /// Sons enregistrés, chacun sur sa piste : « pc » (jeu, Discord, musique…), « micro » (« discord » à part : suspendu)
-    pub clips_sons: Vec<String>,
     /// Code de sauvegarde : réglages et jeux chiffrés avec ce code et gardés sur le serveur FPS Cagoule
     /// (le serveur ne voit que du texte chiffré ; le code sert à tout récupérer sur un autre PC)
     pub sauvegarde_code: Option<String>,
-}
-
-/// Raccourci clavier (modificateurs MOD_ALT 1, MOD_CONTROL 2, MOD_SHIFT 4 ; code de touche virtuelle Windows)
-#[derive(Clone, Serialize, Deserialize, PartialEq)]
-pub struct Touche {
-    pub modificateurs: u32,
-    pub vk: u32,
-    pub nom: String,
-}
-
-impl Default for Touche {
-    fn default() -> Self {
-        Self { modificateurs: 0, vk: 0x77, nom: "F8".into() }
-    }
 }
 
 /// Programmes de fond courants : ils restent ouverts (vocal, musique) mais passent après le jeu
@@ -102,7 +59,7 @@ pub fn applis_fond_par_defaut() -> Vec<String> {
 
 impl Default for Reglages {
     fn default() -> Self {
-        Self { boost_auto: true, boost_max: false, mesure_fps: true, overlay: false, overlay_details: true, degats_fin_manche: false, tableau_r6: false, ubisoft_pseudo: None, tracker_r6: false, tracker_serveur: "https://r6.lucas-chvnn.ch".into(), maj_auto: true, couleurs_en_jeu: false, fermer_applis: vec![], assistant_fait: false, mode_simple: false, oc_protection: true, pc3d: None, priorite_basse: true, priorite_basse_applis: applis_fond_par_defaut(), discord: true, clips: false, clips_duree_s: 30, clips_touche: Touche::default(), clips_auto: true, clips_auto_kills: vec![2, 3, 4, 5], clips_dossier: None, clips_qualite: "haute".into(), clips_ips: 60, partage_dossier: None, partage_url: None, partage_discord: None, discord_auto_kills: vec![], clips_sons: vec!["pc".into()], sauvegarde_code: None }
+        Self { boost_auto: true, boost_max: false, mesure_fps: true, overlay: false, overlay_details: true, veille_connexion: true, serveur: "https://r6.lucas-chvnn.ch".into(), maj_auto: true, couleurs_en_jeu: false, fermer_applis: vec![], assistant_fait: false, mode_simple: false, oc_protection: true, pc3d: None, priorite_basse: true, priorite_basse_applis: applis_fond_par_defaut(), discord: true, sauvegarde_code: None }
     }
 }
 
@@ -200,8 +157,6 @@ pub struct Donnees {
     pub alerte_temp: Option<AlerteTemp>,
     /// Serveurs DNS d'origine des cartes réseau changées par l'app
     pub dns_avant: Vec<DnsAvant>,
-    /// Clips partagés : chemin du clip (minuscules) → identifiant du lien
-    pub partages: HashMap<String, String>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -249,7 +204,6 @@ impl Default for Donnees {
             oc_baisse_auto: None,
             alerte_temp: None,
             dns_avant: Vec::new(),
-            partages: HashMap::new(),
         }
     }
 }
@@ -277,6 +231,18 @@ pub struct Session {
     /// Ce qui a limité les FPS
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub limite: Option<crate::limites::Limite>,
+    /// Programmes de fond qui ont pris du processeur pendant la partie
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fond: Vec<crate::gourmands::Fond>,
+    /// À-coups ressentis pendant la partie
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub saccades: Option<Saccades>,
+    /// Connexion pendant la partie
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub connexion: Option<crate::connexion::Connexion>,
+    /// Version du pilote graphique
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pilote: Option<String>,
     /// FPS moyen par tranche de `pas_s` secondes, pour la courbe de la partie
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub courbe: Vec<u16>,
@@ -290,7 +256,28 @@ pub struct AlerteTemp {
     pub temp: i32,
 }
 
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Saccades {
+    pub nombre: u32,
+    /// Les plus longues : (seconde de la partie, durée en ms)
+    pub pires: Vec<(u32, u16)>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rythme: Option<f32>,
+}
+
+/// Réglages changés à un moment donné : l'effet se lit dans les parties d'avant et d'après
+#[derive(Clone, Serialize, Deserialize, Debug, PartialEq)]
+pub struct Changement {
+    /// Horodatage Unix (secondes)
+    pub date: u64,
+    /// « optimisations », « annulations » ou « overclocking »
+    pub genre: String,
+    #[serde(default)]
+    pub ids: Vec<String>,
+}
+
 const MAX_SESSIONS: usize = 500;
+const MAX_CHANGEMENTS: usize = 200;
 
 pub struct Stockage {
     dossier: PathBuf,
@@ -325,9 +312,19 @@ fn ecrire_json<T: Serialize>(chemin: &Path, valeur: &T) {
     }
 }
 
+/// Les clips et Rainbow Six sont partis dans R6 Cagoule (0.38) : leurs réglages disparaîtraient de config.json au
+/// premier enregistrement. Le fichier d'avant est gardé tel quel, R6 Cagoule le reprend à son premier lancement.
+fn garder_avant_separation(dossier: &Path) {
+    let (actuel, copie) = (dossier.join("config.json"), dossier.join("avant-separation.json"));
+    if !copie.exists() && fs::read_to_string(&actuel).is_ok_and(|t| t.contains("\"clips_touche\"")) {
+        let _ = fs::copy(&actuel, &copie);
+    }
+}
+
 impl Stockage {
     pub fn ouvrir(dossier: PathBuf) -> Self {
         let _ = fs::create_dir_all(&dossier);
+        garder_avant_separation(&dossier);
         let donnees = lire_json(&dossier.join("config.json"));
         Self { dossier, donnees: Mutex::new(donnees) }
     }
@@ -345,6 +342,20 @@ impl Stockage {
         lire_json(&self.dossier.join("sessions.json"))
     }
 
+    pub fn changements(&self) -> Vec<Changement> {
+        lire_json(&self.dossier.join("changements.json"))
+    }
+
+    pub fn noter_changement(&self, genre: &str, ids: Vec<String>) {
+        if ids.is_empty() {
+            return;
+        }
+        let date = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+        let mut l = self.changements();
+        ajouter_changement(&mut l, date, genre, ids);
+        ecrire_json(&self.dossier.join("changements.json"), &l);
+    }
+
     pub fn ajouter_session(&self, s: Session) {
         let mut liste = self.sessions();
         liste.push(s);
@@ -352,5 +363,62 @@ impl Stockage {
             liste.drain(..liste.len() - MAX_SESSIONS);
         }
         ecrire_json(&self.dossier.join("sessions.json"), &liste);
+    }
+}
+
+/// Plusieurs clics à la suite comptent pour un seul changement (même genre, moins de 10 minutes d'écart)
+fn ajouter_changement(l: &mut Vec<Changement>, date: u64, genre: &str, ids: Vec<String>) {
+    match l.last_mut().filter(|c| c.genre == genre && date.saturating_sub(c.date) < 600) {
+        Some(c) => {
+            c.date = date;
+            c.ids.extend(ids);
+            c.ids.sort();
+            c.ids.dedup();
+        }
+        None => l.push(Changement { date, genre: genre.into(), ids }),
+    }
+    if l.len() > MAX_CHANGEMENTS {
+        l.drain(..l.len() - MAX_CHANGEMENTS);
+    }
+}
+
+#[cfg(test)]
+mod tests_changements {
+    use super::*;
+
+    #[test]
+    fn clics_groupes() {
+        let (mut l, i) = (vec![], |s: &str| vec![s.to_string()]);
+        ajouter_changement(&mut l, 1000, "optimisations", i("b"));
+        ajouter_changement(&mut l, 1100, "optimisations", i("a"));
+        ajouter_changement(&mut l, 1200, "annulations", i("a"));
+        ajouter_changement(&mut l, 9000, "annulations", i("b"));
+        assert_eq!(l.iter().map(|c| (c.date, c.ids.len())).collect::<Vec<_>>(), [(1100, 2), (1200, 1), (9000, 1)]);
+    }
+}
+
+#[cfg(test)]
+mod tests_separation {
+    use super::*;
+
+    #[test]
+    fn reglages_d_avant_gardes_pour_r6_cagoule() {
+        let d = std::env::temp_dir().join("fps-cagoule-test-separation");
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        let avant = r#"{"reglages":{"clips":true,"clips_touche":{"vk":120,"modificateurs":0,"nom":"F9"},"tracker_serveur":"https://exemple.ch","boost_max":true},"partages":{"a":"b"}}"#;
+        fs::write(d.join("config.json"), avant).unwrap();
+        let s = Stockage::ouvrir(d.clone());
+        {
+            let r = &s.donnees.lock().unwrap().reglages;
+            assert!(r.boost_max && r.serveur == "https://exemple.ch");
+        }
+        s.sauver();
+        assert_eq!(fs::read_to_string(d.join("avant-separation.json")).unwrap(), avant);
+        // Deuxième lancement : la copie ne bouge plus
+        Stockage::ouvrir(d.clone()).sauver();
+        assert_eq!(fs::read_to_string(d.join("avant-separation.json")).unwrap(), avant);
+        assert!(!fs::read_to_string(d.join("config.json")).unwrap().contains("clips_touche"));
+        let _ = fs::remove_dir_all(&d);
     }
 }
