@@ -4199,7 +4199,7 @@ const NOUVEAUTES = {
     { icone: 'chaud', titre: 'Un Windows qui démarre plus vite', texte: 'Optimisations, Démarrage : la mémoire que prend chaque programme lancé avec Windows, ceux qui le ralentissent, et la durée de tes derniers démarrages.' },
   ],
   '0.38.0': [
-    { icone: 'jouer', titre: 'Deux apps, chacune son métier', texte: 'FPS Cagoule se concentre sur ton PC et tes FPS. Les clips et Rainbow Six ont maintenant leur app : R6 Cagoule. Elle reprend tes clips, tes comptes et ton historique toute seule.' },
+    { icone: 'jouer', titre: 'Deux apps, chacune son métier', texte: 'FPS Cagoule se concentre sur ton PC et tes FPS. Les clips et Rainbow Six ont maintenant leur app : R6 Cagoule. Installe-la depuis l\'accueil : elle reprend tes clips, tes comptes et ton historique.' },
     { icone: 'courbe', titre: 'Qui mange tes FPS', texte: 'Page Statistiques FPS, après chaque partie : les saccades sur la courbe, les programmes de fond qui ont pris du processeur, et l\'effet réel de chaque pilote ou optimisation.' },
     { icone: 'eclair', titre: 'Optimisation en 3D', texte: 'Optimisation recommandée et Boost maximum montrent ton PC en 3D et chaque étape qui se valide.' },
     { icone: 'recherche', titre: 'D\'où vient le lag', texte: 'Pendant tes parties, l\'app surveille aussi ta connexion : elle te dit si ça venait de chez toi (box, Wi-Fi) ou d\'Internet. Se coupe dans Réglages, En jeu.' },
