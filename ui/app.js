@@ -39,19 +39,24 @@ async function appel(cmd, args, bouton) {
   }
 }
 
+// L'app en arrière-plan : les animations de décor s'arrêtent
+const sommeil = () => document.documentElement.classList.toggle('endormi', document.hidden || !document.hasFocus());
+for (const e of ['focus', 'blur']) addEventListener(e, sommeil);
+document.addEventListener('visibilitychange', sommeil);
+
 // Navigation
 document.querySelectorAll('button[data-page]').forEach((b) =>
   b.addEventListener('click', () => {
     document.querySelectorAll('button[data-page], .page').forEach((e) => e.classList.remove('actif'));
     b.classList.add('actif');
     $(`#page-${b.dataset.page}`).classList.add('actif');
+    afficherPc3d(derniereAnalyse);
     if (b.dataset.page === 'accueil') chargerTableau();
     if (b.dataset.page === 'optimisations') {
       chargerTweaks();
       chargerDemarrage();
     }
     if (b.dataset.page === 'analyse') {
-      suivrePc3d();
       chargerCartes();
       chargerMemoire();
       chargerBios();
@@ -314,6 +319,7 @@ async function analyserTout() {
   b.classList.add('chargement');
   b.textContent = 'Analyse…';
   carte.classList.add('analyse');
+  pc3d.vue?.scanner(true);
   const etapes = $('#etapes-analyse');
   etapes.hidden = false;
   etapes.innerHTML = ETAPES.map(([, nom]) => `<li><span class="icone"></span>${nom}</li>`).join('');
@@ -342,6 +348,7 @@ async function analyserTout() {
   } finally {
     analyseEnCours = false;
     carte.classList.remove('analyse');
+    pc3d.vue?.scanner(false);
     etapes.hidden = true;
     b.classList.remove('chargement');
     b.textContent = 'Analyser mon PC';
@@ -421,43 +428,72 @@ function afficherFichePc(fiches) {
 
 function actualiserPc3d() {
   if (!pc3d.vue || !derniereAnalyse) return;
-  const d = pc3d.direct, fiches = fichesPc(derniereAnalyse, d);
+  const surAnalyse = $('#page-analyse').classList.contains('actif'), d = pc3d.direct, fiches = fichesPc(derniereAnalyse, d);
   pc3d.vue.etiqueter(fiches);
   pc3d.vue.mesures({ tempGpu: d?.temp_gpu ?? derniereAnalyse.tempGpu, chargeGpu: d?.charge_gpu, chargeCpu: d?.charge_cpu ?? derniereAnalyse.cpu?.charge, memoire: fiches.ram.jauge != null ? fiches.ram.jauge / 100 : null });
-  afficherFichePc(fiches);
+  if (surAnalyse) afficherFichePc(fiches);
 }
 
-/** Construit la scène ; faux si elle n'est pas possible (portable, 3D absente) */
+/** Scène de la page affichée (accueil ou analyse), une seule à la fois ; faux si la 3D n'est pas possible */
 function afficherPc3d(a) {
-  const materiel = materiel3d(a), cle = JSON.stringify(materiel), carte = $('#carte-pc3d');
-  if (materiel.portable) return !(carte.hidden = true);
+  const page = $('.page.actif')?.id, accueil = page === 'page-accueil', carte = $('#carte-pc3d');
+  const materiel = a ? materiel3d(a) : { barrettes: 2, nvme: 1, sata: 0, gpu: { ventilos: 3 }, portable: false };
+  const possible = !materiel.portable && !pc3d.panne;
+  carte.hidden = !possible || !a;
+  $('#carte-hero').classList.toggle('sans-3d', !possible);
+  if (!possible || (!accueil && (page !== 'page-analyse' || !a))) {
+    fermerPc3d();
+    return possible;
+  }
+  const cle = page + JSON.stringify(materiel);
   if (pc3d.cle !== cle) {
-    pc3d.vue?.detruire();
-    pc3d.vue = null;
-    carte.hidden = false;
+    fermerPc3d();
     try {
-      pc3d.vue = creerPc3d($('#pc3d'), { materiel, surChoix: (id) => { pc3d.piece = id; if (derniereAnalyse) afficherFichePc(fichesPc(derniereAnalyse, pc3d.direct)); } });
+      pc3d.vue = creerPc3d($(accueil ? '#pc3d-accueil' : '#pc3d'), {
+        materiel,
+        simple: accueil,
+        arrivee: !pc3d.assemble,
+        surChoix: (id) => {
+          pc3d.piece = id;
+          if (accueil) document.querySelector('button[data-page="analyse"]').click();
+          else if (derniereAnalyse) afficherFichePc(fichesPc(derniereAnalyse, pc3d.direct));
+        },
+      });
       pc3d.cle = cle;
+      pc3d.assemble = true;
     } catch {
-      carte.hidden = true;
-      return false;
+      pc3d.panne = true;
+      return afficherPc3d(a);
     }
     if (!materiel.gpu && pc3d.piece === 'gpu') pc3d.piece = 'cpu';
-    pc3d.vue.choisir(pc3d.piece);
+    if (!accueil) pc3d.vue.choisir(pc3d.piece);
+    if (analyseEnCours) pc3d.vue.scanner(true);
+    $('#pc3d-eclater').setAttribute('aria-pressed', 'false');
+    $('#pc3d-eclater').textContent = 'Vue éclatée';
   }
   actualiserPc3d();
+  suivrePc3d();
   return true;
+}
+function fermerPc3d() {
+  pc3d.vue?.detruire();
+  pc3d.vue = null;
+  pc3d.cle = '';
+  clearTimeout(pc3d.minuteur);
 }
 
 /** Mesures toutes les 2 s, seulement quand la scène est à l'écran et l'app au premier plan */
 async function suivrePc3d() {
   clearTimeout(pc3d.minuteur);
-  if (!$('#page-analyse').classList.contains('actif')) return;
-  if (pc3d.vue?.visible && document.hasFocus()) {
-    const d = (pc3d.direct = await invoke('pc_direct').catch(() => null));
+  if (!pc3d.vue) return;
+  if (pc3d.vue.visible && document.hasFocus()) {
+    const d = await invoke('pc_direct').catch(() => null);
+    if (!pc3d.vue) return;
+    pc3d.direct = d;
     if (d) for (const [k, v] of [['gpu', d.charge_gpu ?? d.temp_gpu], ['cpu', d.charge_cpu], ['ram', (1 - d.memoire_libre / d.memoire_totale) * 100]]) if (v != null) (pc3d.histoire[k] = (pc3d.histoire[k] || []).slice(-59)).push(v);
     actualiserPc3d();
   }
+  clearTimeout(pc3d.minuteur);
   pc3d.minuteur = setTimeout(suivrePc3d, 2000);
 }
 $('#pc3d-eclater').addEventListener('click', (e) => {

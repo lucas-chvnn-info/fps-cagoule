@@ -126,13 +126,15 @@ const VS = `#version 300 es
 in vec3 p; in vec3 n; in vec3 c; in float e; uniform mat4 vp; uniform mat4 m; out vec3 nn; out vec3 w; out vec3 k; out float l;
 void main(){ vec4 q = m * vec4(p, 1.); w = q.xyz; nn = mat3(m) * n; k = c; l = e; gl_Position = vp * q; }`;
 const FS = `#version 300 es
-precision highp float; in vec3 nn; in vec3 w; in vec3 k; in float l; uniform vec3 oeil; uniform vec3 lum; uniform float niveau; uniform float choix; uniform float fond; out vec4 o;
+precision highp float; in vec3 nn; in vec3 w; in vec3 k; in float l; uniform vec3 oeil; uniform vec3 lum; uniform float niveau; uniform float choix; uniform float fond; uniform float scan; uniform float eclat; out vec4 o;
 void main(){ vec3 n = normalize(nn), v = normalize(oeil - w); if (dot(n, v) < 0.) n = -n;
  vec3 a = normalize(vec3(.35, -.75, .7)), b = normalize(vec3(-.8, -.3, .25));
  float d = max(dot(n, a), 0.), d2 = max(dot(n, b), 0.), s = pow(max(dot(n, normalize(a + v)), 0.), 40.), r = pow(1. - max(dot(n, v), 0.), 3.);
  vec3 c = k * (.62 + 1.35 * d) + k * vec3(.45, .65, 1.2) * d2 * .9 + vec3(.55, .65, .85) * s * .34 + vec3(.3, .42, .7) * r * (.16 + choix * .55);
  c += choix * vec3(.05, .09, .2);
  if (l > 1.5) c = l - 2. < niveau ? lum * (1.05 + .25 * r) : k * .55; else if (l > .5) c = lum * (1. + .3 * r);
+ if (scan > -50.) { float h = w.z - scan, b = exp(-h * h * .9), t = h < 0. ? exp(h * .16) * .28 : 0.; vec2 q = abs(fract(vec2(w.x + w.y, w.z) * .55) - .5); c += vec3(.3, .6, 1.) * (b * 1.5 + t * (.35 + step(.44, max(q.x, q.y)) * 1.6)); }
+ c += vec3(.25, .5, 1.) * eclat * (.35 + r);
  o = vec4(mix(c, vec3(.1, .105, .12), fond), 1.); }`;
 const VS_V = `#version 300 es
 in vec3 p; uniform mat4 vp; uniform vec4 zone; uniform vec3 dx; uniform vec3 dy; uniform vec3 centre; uniform float sol; out vec3 q; void main(){ q = p; if (sol > 1.5) { gl_Position = vp * vec4(centre + (dx * p.x + dy * p.y) * zone.x, 1.); return; } vec3 w = sol > .5 ? vec3(p.xy * zone.xy, zone.z) : vec3(mix(-22.6, 22.6, p.x), zone.x, mix(11.4, 46.6, p.y)); gl_Position = vp * vec4(w, 1.); }`;
@@ -167,7 +169,7 @@ export function materiel3d(a) {
   };
 }
 
-export function creerPc3d(zone, { materiel, surChoix }) {
+export function creerPc3d(zone, { materiel, surChoix, arrivee = false, simple = false }) {
   zone.innerHTML = '<canvas class="p3-canvas" aria-hidden="true"></canvas><svg class="p3-traits" aria-hidden="true"></svg><div class="p3-etiquettes"></div>';
   const toile = zone.querySelector('canvas'), etiquettes = zone.querySelector('.p3-etiquettes'), traits = zone.querySelector('.p3-traits');
   const gl = toile.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: false, powerPreference: 'low-power' });
@@ -209,7 +211,7 @@ export function creerPc3d(zone, { materiel, surChoix }) {
   const sol = tampon(new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]), [[pVerre.a('p'), 3]]);
 
   const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const e = { tour: -1.12, pente: 0.24, balance: 0, ecart: 0, voulu: 0, choisi: null, survol: null, visible: true, main: false, temps: 1.5, demande: 0, dernier: 0, detruit: false, allure: { cpu: 0.4, gpu: 0.4, autres: 0.4 } };
+  const e = { tour: -1.12, pente: 0.24, balance: 0, ecart: arrivee ? 1.25 : 0, voulu: 0, lent: arrivee, scan: null, eclat: 0, choisi: null, survol: null, visible: true, main: false, temps: 1.5, demande: 0, dernier: 0, detruit: false, allure: { cpu: 0.4, gpu: 0.4, autres: 0.4 } };
   const anime = () => !calme && e.visible && !document.hidden && document.hasFocus();
 
   /* ---------- Souris ---------- */
@@ -248,7 +250,7 @@ export function creerPc3d(zone, { materiel, surChoix }) {
     }
     return mieux;
   }
-  function choisir(id) { if (!id) return; e.choisi = id; for (const b of etiquettes.children) b.classList.toggle('actif', b.dataset.piece === id);
+  function choisir(id) { if (!id) return; if (!simple) e.choisi = id; for (const b of etiquettes.children) b.classList.toggle('actif', b.dataset.piece === id);
     for (const g of groupes) g.fil?.classList.toggle('actif', g.id === id); surChoix?.(id); dessiner(); }
 
   const boutons = new Map();
@@ -278,7 +280,10 @@ export function creerPc3d(zone, { materiel, surChoix }) {
     const dt = Math.min(0.1, (t - (e.dernier || t)) / 1000), bouge = anime();
     e.dernier = t;
     let encore = bouge;
-    if (Math.abs(e.voulu - e.ecart) > 0.002) { e.ecart += (e.voulu - e.ecart) * (calme ? 1 : 1 - Math.exp(-dt * 5)); encore = true; } else e.ecart = e.voulu;
+    if (Math.abs(e.voulu - e.ecart) > 0.002) { e.ecart += (e.voulu - e.ecart) * (calme ? 1 : 1 - Math.exp(-dt * (e.lent ? 2.2 : 5))); encore = true; } else { e.ecart = e.voulu; e.lent = false; }
+    // Balayage pendant l'analyse, éclat quand elle finit
+    if (e.scan != null) { e.scan += dt; encore = true; }
+    if (e.eclat > 0.01) { e.eclat *= Math.exp(-dt * 2.2); encore = true; } else e.eclat = 0;
     if (bouge && !e.main) e.balance += dt * 0.3;
     if (bouge) e.temps += dt;
 
@@ -310,6 +315,8 @@ export function creerPc3d(zone, { materiel, surChoix }) {
     gl.useProgram(pObj.p);
     gl.uniformMatrix4fv(pObj.u.vp, false, vp);
     gl.uniform3fv(pObj.u.oeil, oeil);
+    gl.uniform1f(pObj.u.scan, e.scan == null ? -99 : 24 - Math.cos(e.scan * 1.9) * 26);
+    gl.uniform1f(pObj.u.eclat, e.eclat);
     const tracer = (forme, m) => { gl.uniformMatrix4fv(pObj.u.m, false, m); gl.bindVertexArray(forme.v); gl.drawArrays(gl.TRIANGLES, 0, forme.n); };
     const halos = [];
     for (const g of groupes) {
@@ -393,14 +400,15 @@ export function creerPc3d(zone, { materiel, surChoix }) {
 
   return {
     choisir,
-    eclater(oui) { e.voulu = oui ? 1 : 0; dessiner(); },
+    scanner(oui) { if (oui) e.scan ??= 0; else if (e.scan != null) { e.scan = null; e.eclat = 1; } dessiner(); },
+    eclater(oui) { e.lent = false; e.voulu = oui ? 1 : 0; dessiner(); },
     get visible() { return e.visible && !document.hidden && toile.clientWidth > 0; },
     /** { id: { titre, valeur, alerte } } */
     etiqueter(liste) {
       for (const [id, b] of boutons) {
         const p = liste[id], g = groupes.find((x) => x.id === id);
-        b.hidden = !p;
-        g.fil.style.display = p ? '' : 'none';
+        b.hidden = !p || simple;
+        g.fil.style.display = p && !simple ? '' : 'none';
         if (!p) continue;
         b.classList.toggle('alerte', !!p.alerte);
         b.replaceChildren(Object.assign(document.createElement('span'), { textContent: p.titre }), Object.assign(document.createElement('strong'), { textContent: p.valeur || '' }));

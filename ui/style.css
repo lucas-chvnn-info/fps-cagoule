@@ -1681,3 +1681,40 @@ input[type="range"]:disabled { opacity: .45; cursor: default; }
 .p3-courbe { display: block; width: 100%; height: 60px; margin-bottom: 14px; }
 .p3-courbe path { fill: rgba(111, 157, 255, .12); } .p3-courbe polyline { fill: none; stroke: var(--accent-clair); stroke-width: 2; vector-effect: non-scaling-stroke; }
 @media (prefers-reduced-motion: reduce) { .p3-traits .actif path { animation: none; } }
+
+/* ---------- Accueil : score, PC en 3D et santé dans une seule grande carte ---------- */
+.tb-hero { display: grid; grid-template-columns: 250px minmax(0, 1fr) minmax(290px, 340px); gap: 10px; align-items: center; padding: 14px 26px; overflow: hidden;
+  background: radial-gradient(ellipse 46% 80% at 47% 56%, rgba(47, 111, 237, .2), transparent 72%), var(--carte); }
+.tb-hero.sans-3d { grid-template-columns: 280px minmax(0, 1fr); padding: 22px 26px; }
+.tb-hero.sans-3d .th-scene { display: none; }
+.th-scene { height: clamp(330px, 46vh, 460px); min-width: 0; }
+.tb-hero .anneau-zone, .tb-hero .anneau { width: 212px; height: 212px; }
+.tb-hero .anneau-valeur, .tb-hero .anneau-fond, .tb-hero .anneau-attente { stroke-width: 7; }
+.hud-graduations { fill: none; stroke: rgba(111, 157, 255, .45); stroke-width: 4; stroke-dasharray: 1 6.33; transform-origin: 60px 60px; animation: tourne 60s linear infinite; }
+.hud-arcs { fill: none; stroke: rgba(111, 157, 255, .55); stroke-width: 1.4; transform-origin: 60px 60px; animation: tourne 18s linear infinite reverse; }
+.score-carte.analyse .hud-graduations { animation-duration: 6s; } .score-carte.analyse .hud-arcs { animation-duration: 2.4s; }
+.tableau-bord #carte-jeu { grid-column: span 2; }
+.tableau-bord .tb-clips { grid-column: 1 / -1; }
+@media (max-width: 1180px) { .tb-hero { grid-template-columns: 220px minmax(0, 1fr); } .tb-hero .tb-sante { grid-column: 1 / -1; } }
+@media (max-width: 760px) { .tb-hero, .tb-hero.sans-3d { grid-template-columns: minmax(0, 1fr); justify-items: center; } .tb-hero > * { width: 100%; } .tableau-bord #carte-jeu { grid-column: auto; } }
+@media (prefers-reduced-motion: reduce) { .hud-graduations, .hud-arcs { animation: none; } }
+.th-scene .p3-canvas { -webkit-mask: linear-gradient(transparent, #000 8%, #000 78%, transparent 99%), linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); -webkit-mask-composite: source-in; mask: linear-gradient(transparent, #000 8%, #000 78%, transparent 99%) intersect, linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); }
+@media (min-width: 1181px) {
+  #jeu-derniere:has(.tb-r6) { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); column-gap: 34px; align-content: start; }
+  #jeu-derniere:has(.tb-r6) > * { grid-column: 1; }
+  #jeu-derniere > .tb-r6 { grid-column: 2; grid-row: 1 / span 5; margin: 0; }
+}
+
+/* ---------- Décor futuriste : grille au sol qui défile, cartes qui arrivent en 3D, traits de lumière ---------- */
+main { isolation: isolate; }
+.fond-hud { position: fixed; inset: auto 0 0 0; height: 46vh; z-index: -1; pointer-events: none; overflow: hidden; perspective: 420px; perspective-origin: 50% 0;
+  -webkit-mask: linear-gradient(transparent, #000 90%); mask: linear-gradient(transparent, #000 90%); opacity: .5; }
+.fond-hud i { position: absolute; left: -60%; right: -60%; top: 0; height: 200%; transform-origin: 50% 0; transform: rotateX(64deg);
+  background: repeating-linear-gradient(90deg, rgba(80, 130, 255, .16) 0 1px, transparent 1px 64px), repeating-linear-gradient(0deg, rgba(80, 130, 255, .16) 0 1px, transparent 1px 64px); animation: grille-avance 7s linear infinite; }
+@keyframes grille-avance { from { transform: rotateX(64deg) translateY(-64px); } to { transform: rotateX(64deg) translateY(0); } }
+.page.actif > :not(header) { animation: arrive-3d .55s cubic-bezier(.16, .84, .3, 1) backwards; }
+.page.actif > :nth-child(3) { animation-delay: .05s; } .page.actif > :nth-child(4) { animation-delay: .1s; } .page.actif > :nth-child(5) { animation-delay: .15s; } .page.actif > :nth-child(n + 6) { animation-delay: .2s; }
+@keyframes arrive-3d { from { opacity: 0; transform: perspective(1100px) rotateX(-11deg) translateY(34px) translateZ(-60px); } }
+.carte::before { content: ""; position: absolute; top: -1px; left: 20px; width: 42px; height: 2px; border-radius: 0 0 2px 2px; background: var(--accent-clair); box-shadow: 0 0 10px rgba(111, 157, 255, .75); opacity: .75; pointer-events: none; }
+.endormi :is(.fond-hud i, .hud-graduations, .hud-arcs, .page > header *) { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .fond-hud i, .page.actif > :not(header) { animation: none; } }
