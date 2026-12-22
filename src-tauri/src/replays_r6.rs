@@ -84,9 +84,9 @@ pub const OPERATEURS: &[(u64, &str, Option<bool>)] = &[
     (92270642292, "Ying", Some(true)),
     (291191151607, "Zero", Some(true)),
     (92270644189, "Zofia", Some(true)),
-    // Y11 : vus dans les replays de l'utilisateur (nom lu dans l'en-tête, côté pas encore vérifié)
-    (444310693746, "Solid Snake", None),
-    (456757346397, "Noor", None),
+    // Y11 : vus dans les replays de l'utilisateur (nom lu dans l'en-tête, côté vérifié sur 226 manches)
+    (444310693746, "Solid Snake", Some(true)),
+    (456757346397, "Noor", Some(false)),
 ];
 
 /// Maps connues : (worldid, nom)
@@ -465,6 +465,7 @@ fn lire_interne(fichier: &[u8], limite: usize) -> Result<(Manche, Vec<u8>), Stri
     for j in &mut manche.joueurs {
         j.operateur = nom_operateur(j.operateur_id).map(String::from).or_else(|| nom_lisible(&j.role_entete));
     }
+    corriger_attaquants(&mut manche.joueurs, &crate::degats_r6::attaquants(&donnees));
     manche.moi = manche
         .joueurs
         .iter()
@@ -472,6 +473,25 @@ fn lire_interne(fichier: &[u8], limite: usize) -> Result<(Manche, Vec<u8>), Stri
         .map(|j| j.pseudo.clone());
     manche.mon_equipe_entete = manche.joueurs.iter().find(|j| (!profil_moi.is_empty() && j.profil == profil_moi) || (id_moi != 0 && j.id_entete == id_moi)).filter(|j| j.id_entete != 0).map(|j| j.equipe);
     Ok((manche, donnees))
+}
+
+/// Opérateurs réellement joués par les attaquants (`ordre` : voir degats_r6::attaquants). Les paquets de changement
+/// ne suffisent pas : 8 % des attaquants gardaient l'opérateur choisi avant leur dernier changement
+fn corriger_attaquants(joueurs: &mut [Joueur], ordre: &[&'static str]) {
+    let attaque = |j: &Joueur| OPERATEURS.iter().any(|(_, n, a)| Some(*n) == j.operateur.as_deref() && *a == Some(true));
+    let nombre = |e: u8| joueurs.iter().filter(|j| j.equipe == e && attaque(j)).count();
+    let equipe = u8::from(nombre(1) > nombre(0));
+    let places: Vec<usize> = (0..joueurs.len()).filter(|&i| joueurs[i].equipe == equipe).collect();
+    // Une place vide ou un remplaçant en cours de manche : l'ordre n'est plus sûr, on ne touche à rien
+    if ordre.is_empty() || places.len() != ordre.len() {
+        return;
+    }
+    for (i, op) in places.into_iter().zip(ordre) {
+        if let Some((id, n, _)) = OPERATEURS.iter().find(|(_, n, _)| n == op) {
+            joueurs[i].operateur_id = *id;
+            joueurs[i].operateur = Some((*n).to_string());
+        }
+    }
 }
 
 /// Parcourt les paquets dans l'ordre : joueurs (opérateur), changements d'opérateur, chrono, killfeed
@@ -741,6 +761,20 @@ pub fn titre_clip(m: &Manche) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn operateur_reellement_joue() {
+        let j = |nom: &str, equipe: u8| Joueur { pseudo: nom.into(), equipe, operateur_id: 1, operateur: Some(nom.into()), profil: String::new(), id_entete: 0, id_dissect: vec![], id_ui: 0, role_entete: String::new() };
+        let ops = |l: &[Joueur]| l.iter().map(|j| j.operateur.clone().unwrap()).collect::<Vec<_>>();
+        // Deux changements ratés : l'ordre de l'équipement l'emporte, les défenseurs ne bougent pas
+        let mut l = vec![j("Kaid", 1), j("Mute", 1), j("Twitch", 0), j("Thatcher", 0), j("Nomad", 0)];
+        corriger_attaquants(&mut l, &["Ash", "Striker", "Nomad"]);
+        assert_eq!(ops(&l), ["Kaid", "Mute", "Ash", "Striker", "Nomad"]);
+        assert_eq!(nom_operateur(l[3].operateur_id), Some("Striker"));
+        // Il manque quelqu'un : on ne touche à rien
+        corriger_attaquants(&mut l, &["Ace", "Zofia"]);
+        assert_eq!(ops(&l), ["Kaid", "Mute", "Ash", "Striker", "Nomad"]);
+    }
 
     #[test]
     fn dossier_des_replays() {

@@ -9,7 +9,7 @@
 // la victime à cet instant (regard = cap du corps + 90°). Vérifié sur 279 kills : 96 % justes quand la visée est nette.
 
 use serde::Serialize;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 const NOM: &[u8] = &[0x22, 0x07, 0x94, 0x9B, 0xDC];
 const ID_JOUEUR: &[u8] = &[0xEE, 0xD4, 0x45, 0xC8, 0x08];
@@ -179,106 +179,6 @@ pub struct Bilan {
 }
 
 
-/// Gadgets d'opérateurs reconnus dans le replay : code des entrées du journal (sections 1 et suivantes) qui
-/// citent l'objet, 8 octets avant son identifiant. Trouvés sur 53 manches (novembre 2026) : chaque code n'apparaît
-/// qu'avec cet opérateur, et le nombre d'objets par manche colle au jeu (3 caméras Valkyrie, 4 brouilleurs Mute…)
-const GADGETS: &[(u32, &str, &str)] = &[
-    (0xaff41639, "Ace", "S.E.L.M.A."),
-    (0xa4b0b8a9, "Alibi", "Prisma"),
-    (0xcb33cdfa, "Denari", "T.R.I.P."), (0x57fe2815, "Denari", "T.R.I.P."), (0x27a6e9b0, "Denari", "T.R.I.P."),
-    (0xb680c3ba, "Frost", "Tapis de bienvenue"), (0xb6805e02, "Frost", "Tapis de bienvenue"),
-    (0x5c82b4e1, "Goyo", "Volcán"), (0x66a3d07c, "Goyo", "Volcán"),
-    (0x6ed87150, "Hibana", "X-KAIROS"),
-    (0xa6460af0, "Jäger", "ADS"), (0xa11fd9d9, "Jäger", "ADS"),
-    (0x36a2345e, "Kaid", "Electroclaw"), (0xd03d021f, "Kaid", "Electroclaw"), (0x36475432, "Kaid", "Electroclaw"), (0xa13e1386, "Kaid", "Electroclaw"),
-    (0xfbf20799, "Kapkan", "Piège EDD"), (0x38793c95, "Kapkan", "Piège EDD"), (0xccb38668, "Kapkan", "Piège EDD"), (0x2bb081d3, "Kapkan", "Piège EDD"),
-    (0xfb260188, "Lesion", "Mine Gu"),
-    (0x58c19058, "Maestro", "Evil Eye"), (0x34e411e6, "Maestro", "Evil Eye"), (0x34e411e5, "Maestro", "Evil Eye"), (0x3b34303c, "Maestro", "Evil Eye"),
-    (0xd3264ab5, "Melusi", "Banshee"), (0x336d761f, "Melusi", "Banshee"), (0x70d9b654, "Melusi", "Banshee"),
-    (0x434eda54, "Mute", "Brouilleur"), (0x91696200, "Mute", "Brouilleur"),
-    (0x2a98622d, "Nomad", "Airjab"), (0x2a206861, "Nomad", "Airjab"),
-    // 0x10560833 retiré : vu en masse sur les grenades de la charge de Fuze (clips du 16/12), pas propre à Smoke
-    (0x4568f8f0, "Tachanka", "Shumikha"), (0x2273e815, "Tachanka", "Shumikha"),
-    (0x6d0f076a, "Thermite", "Charge exothermique"), (0x76a70d21, "Thermite", "Charge exothermique"),
-    (0x8037cc62, "Thorn", "Razorbloom"), (0x8037cca3, "Thorn", "Razorbloom"), (0x8037ce11, "Thorn", "Razorbloom"), (0x8037cdc5, "Thorn", "Razorbloom"),
-    (0x4038db86, "Thunderbird", "Station Kóna"), (0xa156071e, "Thunderbird", "Station Kóna"), (0xa1560697, "Thunderbird", "Station Kóna"),
-    (0x172fc651, "Valkyrie", "Black Eye"), (0xca06a825, "Valkyrie", "Black Eye"), (0x61646ac6, "Valkyrie", "Black Eye"),
-    (0x97ee9ee2, "Wamai", "Mag-NET"), (0x2ae233f6, "Wamai", "Mag-NET"), (0xc9391c05, "Wamai", "Mag-NET"),
-    (0xca06a782, "Zero", "Argus"), (0x3adf04f9, "Zero", "Argus"), (0x2fa100fe, "Zero", "Argus"),
-];
-
-/// Distance au joueur (m) à partir de laquelle un gadget est posé ou lancé
-const SEPARATION_GADGET: f32 = 0.9;
-
-/// Gadgets communs (choisis par plusieurs opérateurs) : code du journal, clé de l'équipement, nom affiché.
-/// Trouvés en recoupant 226 manches avec l'équipement possible de chaque opérateur (siege.gg, 12/2026) :
-/// barbelés 247/247, caméra pare-balles 100 %, alarme 100 %, C4 98 %, claymore 94 %, charge de brèche 86 %.
-/// « Grenade » : objet lancé par un attaquant, sans savoir laquelle (frag, incapacitante…)
-const GADGETS_COMMUNS: &[(u32, &str, &str)] = &[
-    (0x403858ed, "barbeles", "Barbelés"),
-    (0x34e411df, "camera", "Caméra pare-balles"), (0x34e411e0, "camera", "Caméra pare-balles"),
-    (0x0eb26414, "camera", "Caméra pare-balles"), (0xc497408d, "camera", "Caméra pare-balles"),
-    (0x45c90dd9, "alarme", "Alarme de proximité"), (0x405e6f53, "alarme", "Alarme de proximité"), (0x227d7265, "alarme", "Alarme de proximité"),
-    (0x2323a386, "c4", "C4"),
-    (0xb468b55c, "claymore", "Claymore"),
-    (0x751f0339, "breche", "Charge de brèche"), (0x751f45af, "breche", "Charge de brèche"), (0x751f4a01, "breche", "Charge de brèche"),
-    (0x00007ffc, "grenade", "Grenade"),
-];
-
-/// Équipement secondaire possible de chaque opérateur (siege.gg, 12/2026). Un opérateur absent (recrues,
-/// nouveaux) peut tout porter
-const EQUIPEMENT: &[(&str, &[&str])] = &[
-    ("sledge", &["grenade"]), ("thatcher", &["breche", "claymore"]), ("ash", &["breche", "claymore"]), ("thermite", &["grenade"]),
-    ("twitch", &["grenade", "claymore"]), ("montagne", &["grenade"]), ("glaz", &["grenade", "claymore"]), ("fuze", &["breche", "grenade"]),
-    ("blitz", &["grenade", "breche"]), ("iq", &["breche", "claymore", "grenade"]), ("buck", &["grenade"]), ("blackbeard", &["claymore", "grenade"]),
-    ("capitao", &["claymore"]), ("hibana", &["grenade", "breche"]), ("jackal", &["claymore", "grenade"]), ("ying", &["grenade"]),
-    ("zofia", &["breche", "claymore"]), ("dokkaebi", &["grenade"]), ("lion", &["grenade", "claymore"]), ("finka", &["grenade"]),
-    ("maverick", &["grenade", "claymore"]), ("nomad", &["breche", "grenade"]), ("gridlock", &["grenade"]), ("nokk", &["grenade"]),
-    ("amaru", &["grenade"]), ("kali", &["claymore", "breche"]), ("iana", &["grenade"]), ("ace", &["breche", "claymore"]),
-    ("zero", &["claymore"]), ("flores", &["grenade", "claymore"]), ("osa", &["grenade", "claymore"]), ("sens", &["claymore"]),
-    ("grim", &["breche", "claymore", "grenade"]), ("brava", &["grenade", "claymore"]), ("ram", &["grenade"]), ("deimos", &["grenade"]),
-    ("rauora", &["grenade", "breche"]),
-    ("smoke", &["alarme", "barbeles"]), ("mute", &["c4", "camera"]), ("castle", &["camera", "alarme"]), ("pulse", &["barbeles", "c4"]),
-    ("doc", &["camera", "barbeles"]), ("rook", &["alarme"]), ("kapkan", &["camera", "barbeles"]), ("tachanka", &["barbeles"]),
-    ("jager", &["camera", "barbeles"]), ("bandit", &["barbeles", "c4"]), ("frost", &["camera"]), ("valkyrie", &["c4"]),
-    ("caveira", &["alarme"]), ("echo", &[]), ("mira", &["alarme", "c4"]), ("lesion", &["camera"]), ("ela", &["barbeles"]),
-    ("vigil", &["camera"]), ("maestro", &["barbeles"]), ("alibi", &["alarme"]), ("clash", &["barbeles"]), ("kaid", &["c4", "barbeles"]),
-    ("mozzie", &["barbeles", "c4"]), ("warden", &["c4"]), ("goyo", &["alarme", "c4"]), ("wamai", &["alarme"]), ("oryx", &["barbeles", "alarme"]),
-    ("melusi", &["camera"]), ("aruni", &["barbeles", "camera"]), ("thunderbird", &["barbeles", "camera"]), ("thorn", &["barbeles"]),
-    ("azami", &["barbeles"]), ("solis", &["alarme", "camera"]), ("fenrir", &["camera"]), ("tubarao", &["c4", "alarme"]),
-];
-
-/// « Jäger » → « jager », « Capitão » → « capitao », « Nøkk » → « nokk »
-fn cle_operateur(op: &str) -> String {
-    op.to_lowercase().replace('ä', "a").replace('ã', "a").replace('ø', "o").chars().filter(|c| c.is_ascii_alphanumeric()).collect()
-}
-
-fn peut_porter(operateur: &str, gadget: &str) -> bool {
-    let attaquant = crate::replays_r6::OPERATEURS.iter().find(|(_, n, _)| *n == operateur).and_then(|(_, _, a)| *a);
-    // Barbelés, caméras, alarmes, C4 : défense ; claymore, brèche, grenade : attaque
-    let camp_ok = match gadget {
-        "barbeles" | "camera" | "alarme" | "c4" => attaquant != Some(true),
-        _ => attaquant != Some(false),
-    };
-    let cle = cle_operateur(operateur);
-    camp_ok && EQUIPEMENT.iter().find(|(o, _)| *o == cle).is_none_or(|(_, g)| g.contains(&gadget))
-}
-
-/// Moment de la pose : le gadget quitte le joueur qui le porte (les objets de l'inventaire naissent collés à lui,
-/// à la position d'attente 0, 0, 0)
-fn moment_pose(points: &[Point], porteur: Option<&Trace>) -> Option<u32> {
-    let reels = || points.iter().filter(|p| p.x.abs() + p.y.abs() + p.z.abs() > 0.05);
-    match porteur {
-        Some(porteur) => reels()
-            .find(|p| {
-                // Position du porteur récente (moins de 2 s) : sinon on ne peut rien conclure
-                etat(&porteur.points, p.tick).is_some_and(|q| p.tick.saturating_sub(q.tick) < 300 && ((p.x - q.x).powi(2) + (p.y - q.y).powi(2) + (p.z - q.z).powi(2)).sqrt() > SEPARATION_GADGET)
-            })
-            .map(|p| p.tick),
-        None => reels().next().map(|p| p.tick),
-    }
-}
-
 /// Gadget posé ou lancé pendant la manche
 #[derive(Serialize, Clone, Debug)]
 pub struct GadgetVu {
@@ -289,67 +189,123 @@ pub struct GadgetVu {
     pub joueur: Option<String>,
 }
 
-/// Gadgets des objets apparus pendant la manche : on parcourt le journal à la recherche des codes connus ;
-/// l'objet cité 8 octets plus loin est le gadget, daté par sa première position
-fn gadgets(f: &Flux, tr: &HashMap<u32, Trace>, m: &crate::replays_r6::Manche, corps: &HashMap<String, u32>) -> Vec<GadgetVu> {
-    let b = f.b;
-    let Some(&(_, fin0)) = f.sections.first() else { return vec![] };
-    let codes: HashMap<u32, (&'static str, &'static str)> = GADGETS.iter().map(|(c, o, n)| (*c, (*o, *n))).collect();
-    let communs: HashMap<u32, (&'static str, &'static str)> = GADGETS_COMMUNS.iter().map(|(c, k, n)| (*c, (*k, *n))).collect();
-    let mut vus: HashMap<u32, (&'static str, &'static str)> = HashMap::new();
-    let mut vus_communs: HashMap<u32, (&'static str, &'static str)> = HashMap::new();
-    let mut i = fin0;
-    while i + 12 <= b.len() {
-        let c = u32::from_le_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]]);
-        if let Some(g) = codes.get(&c) {
-            let o = u32::from_le_bytes([b[i + 8], b[i + 9], b[i + 10], b[i + 11]]);
-            if tr.contains_key(&o) {
-                vus.entry(o).or_insert(*g);
-            }
-        } else if let Some(g) = communs.get(&c) {
-            let o = u32::from_le_bytes([b[i + 8], b[i + 9], b[i + 10], b[i + 11]]);
-            if tr.contains_key(&o) {
-                vus_communs.entry(o).or_insert(*g);
-            }
-        }
-        i += 1;
-    }
-    // Un objet reconnu comme gadget d'opérateur l'emporte sur un code commun
-    vus_communs.retain(|o, _| !vus.contains_key(o));
-    let mut out: Vec<GadgetVu> = vus
-        .into_iter()
-        .filter_map(|(o, (operateur, nom))| {
-            // Personne ne joue cet opérateur : objet du décor ou code partagé, on l'ignore
-            let joueur = m.joueurs.iter().find(|j| j.operateur.as_deref() == Some(operateur)).map(|j| j.pseudo.clone())?;
-            let points = &tr.get(&o)?.points;
-            // Jamais séparé du porteur = pas utilisé
-            let tick = moment_pose(points, corps.get(&joueur).and_then(|c| tr.get(c)))?;
-            Some(GadgetVu { tick, operateur: operateur.to_string(), nom, joueur: Some(joueur) })
-        })
-        .collect();
-    // Gadgets communs : le porteur est le joueur le plus proche à sa première vraie position (2 m au plus),
-    // et son opérateur doit pouvoir emporter ce gadget
-    for (o, (cle, nom)) in vus_communs {
-        let Some(points) = tr.get(&o).map(|t| &t.points) else { continue };
-        let Some(a) = points.iter().find(|p| p.x.abs() + p.y.abs() + p.z.abs() > 0.05) else { continue };
-        let proche = corps
-            .iter()
-            .filter_map(|(nom_j, c)| {
-                let q = etat(&tr.get(c)?.points, a.tick)?;
-                Some((((a.x - q.x).powi(2) + (a.y - q.y).powi(2) + (a.z - q.z).powi(2)).sqrt(), nom_j))
-            })
-            .min_by(|x, y| x.0.total_cmp(&y.0));
-        let Some((dist, joueur)) = proche else { continue };
-        let Some(operateur) = m.joueurs.iter().find(|j| &j.pseudo == joueur).and_then(|j| j.operateur.clone()) else { continue };
-        if dist > 2.0 || !peut_porter(&operateur, cle) {
+const CREATION: &[u8] = &[0x61, 0x73, 0x85, 0xFE];
+/// Présent seulement dans la création d'une charge de brèche normale
+const CHARGE_MOLLE: &[u8] = &[0x56, 0x55, 0x66, 0xC8, 0x64];
+
+/// Création d'un objet : composants, puis numéro du modèle
+struct Creation {
+    objet: u32,
+    composants: Vec<u32>,
+    modele: u64,
+    molle: bool,
+    /// Taille d'un gadget de l'inventaire (les éclats, projectiles et pièces détachées sont plus courts)
+    entiere: bool,
+}
+
+/// Objets créés entre deux positions du flux, dans l'ordre
+fn creations(b: &[u8], debut: usize, fin: usize) -> Vec<Creation> {
+    let mut out = Vec::new();
+    let mut p = trouver(b, CREATION, debut.max(12), fin);
+    while let Some(i) = p {
+        p = trouver(b, CREATION, i + 4, fin);
+        let (Some(objet), Some(rappel), Some(taille), Some(n)) = (u32_a(b, i - 12), u32_a(b, i + 4), u32_a(b, i - 4), u32_a(b, i + 53)) else { continue };
+        if objet != rappel || taille > 4000 || n > 8 {
             continue;
         }
-        let tick = moment_pose(points, corps.get(joueur).and_then(|c| tr.get(c))).unwrap_or(a.tick);
-        out.push(GadgetVu { tick, operateur, nom, joueur: Some(joueur.clone()) });
+        let composants: Vec<u32> = (0..n as usize).filter_map(|k| u32_a(b, i + 57 + 4 * k)).collect();
+        let k = i + 57 + 4 * n as usize;
+        let (Some(bas), Some(haut)) = (u32_a(b, k), u32_a(b, k + 4)) else { continue };
+        let molle = trouver(b, CHARGE_MOLLE, i, i + taille as usize).is_some();
+        out.push(Creation { objet, composants, modele: u64::from(haut) << 32 | u64::from(bas), molle, entiere: taille == 138 + 4 * n });
     }
-    out.sort_by_key(|g| g.tick);
     out
 }
+
+/// Attaquants dans l'ordre de leur équipement, distribué à la fin de la préparation : c'est l'ordre des joueurs de
+/// l'équipe, et donc l'opérateur réellement joué, même après plusieurs changements pendant la préparation. Chaque
+/// attaquant a son propre modèle de drone, toujours présent dans son équipement
+pub fn attaquants(donnees: &[u8]) -> Vec<&'static str> {
+    let Some(f) = Flux::ouvrir(donnees) else { return vec![] };
+    let Some(&(debut, fin)) = f.sections.first() else { return vec![] };
+    let mut out: Vec<&'static str> = Vec::new();
+    for c in creations(f.b, debut, fin) {
+        if let Some((op, crate::gadgets_r6::DRONE)) = crate::gadgets_r6::modele(c.modele) {
+            if !out.contains(&op) {
+                out.push(op);
+            }
+        }
+    }
+    out
+}
+
+/// Gadgets posés ou lancés pendant la manche. Le numéro du modèle donne le gadget et l'opérateur ; un objet de
+/// l'inventaire reste en (0, 0, 0) jusqu'à son utilisation, sa première vraie position est donc le bon moment
+fn gadgets(f: &Flux, tr: &HashMap<u32, Trace>, m: &crate::replays_r6::Manche, corps: &HashMap<String, u32>) -> Vec<GadgetVu> {
+    use crate::gadgets_r6::{composant, deviner, modele, DRONE, GRENADE};
+    let b = f.b;
+    let Some(&(_, fin0)) = f.sections.first() else { return vec![] };
+    let premiere = |o: u32| tr.get(&o)?.points.iter().find(|p| p.x.abs() + p.y.abs() + p.z.abs() > 0.05);
+    let mut vus = HashSet::new();
+    let mut out: Vec<GadgetVu> = Vec::new();
+    let mut inconnus: Vec<(Creation, &Point)> = Vec::new();
+    for c in creations(b, 0, fin0) {
+        if !(c.composants.contains(&composant::POSE) || c.composants.contains(&composant::LANCE)) || !vus.insert(c.objet) {
+            continue;
+        }
+        let Some(p) = premiere(c.objet) else { continue };
+        match modele(c.modele) {
+            Some((_, DRONE)) => {}
+            Some((op, nom)) => {
+                if let Some(j) = m.joueurs.iter().find(|j| j.operateur.as_deref() == Some(op)) {
+                    out.push(GadgetVu { tick: p.tick, operateur: op.to_string(), nom, joueur: Some(j.pseudo.clone()) });
+                }
+            }
+            None if c.entiere => inconnus.push((c, p)),
+            None => {}
+        }
+    }
+    // Modèles absents de la table : codes du journal qui citent l'objet, 8 octets avant son identifiant
+    if !inconnus.is_empty() {
+        let mut codes: HashMap<u32, Vec<u32>> = inconnus.iter().map(|(c, _)| (c.objet, Vec::new())).collect();
+        for i in fin0 + 8..b.len().saturating_sub(3) {
+            let o = u32::from_le_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]]);
+            if let Some(l) = codes.get_mut(&o) {
+                l.push(u32::from_le_bytes([b[i - 8], b[i - 7], b[i - 6], b[i - 5]]));
+            }
+        }
+        for (c, a) in inconnus {
+            let Some(nom) = deviner(&c.composants, c.molle, &codes[&c.objet]) else { continue };
+            // Porteur : le joueur le plus proche à ce moment (2 m au plus)
+            let proche = corps
+                .iter()
+                .filter_map(|(nom_j, o)| {
+                    let q = etat(&tr.get(o)?.points, a.tick)?;
+                    Some((((a.x - q.x).powi(2) + (a.y - q.y).powi(2) + (a.z - q.z).powi(2)).sqrt(), nom_j))
+                })
+                .min_by(|x, y| x.0.total_cmp(&y.0));
+            let Some((dist, joueur)) = proche else { continue };
+            let Some(operateur) = m.joueurs.iter().find(|j| &j.pseudo == joueur).and_then(|j| j.operateur.clone()) else { continue };
+            let defenseur = crate::replays_r6::OPERATEURS.iter().any(|(_, n, a)| *n == operateur && *a == Some(false));
+            if dist > 2.0 || (nom == GRENADE && defenseur) {
+                continue;
+            }
+            out.push(GadgetVu { tick: a.tick, operateur, nom, joueur: Some(joueur.clone()) });
+        }
+    }
+    // Une salve (les 6 billes de Hibana) ne compte qu'une fois
+    out.sort_by_key(|g| g.tick);
+    let mut unique: Vec<GadgetVu> = Vec::new();
+    for g in out {
+        if !unique.iter().rev().take_while(|u| g.tick - u.tick < SALVE).any(|u| u.nom == g.nom && u.joueur == g.joueur) {
+            unique.push(g);
+        }
+    }
+    unique
+}
+
+/// Environ une seconde (les ticks ne sont pas réguliers)
+const SALVE: u32 = 150;
 
 const CHRONO: &[u8] = &[0x1F, 0x07, 0xEF, 0xC9];
 

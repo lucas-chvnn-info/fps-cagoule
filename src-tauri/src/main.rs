@@ -16,6 +16,7 @@ mod edition;
 mod ecrans;
 mod fenetres;
 mod fps;
+mod gadgets_r6;
 mod gpu;
 mod images;
 mod lancement;
