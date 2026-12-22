@@ -1,3 +1,4 @@
+import { creerEcran3d } from './ecran3d.js';
 import { evaluer } from './evaluer.js';
 import { creerVue3d, chargerPlan } from './vue3d.js';
 import { ouvrirRevoir, fermerRevoir } from './revoir3d.js';
@@ -2149,6 +2150,7 @@ async function chargerEcrans() {
               ? `<label class="curseur"><span>Vibrance</span><input type="range" data-champ="vibrance" min="50" max="100" step="1" value="${r.vibrance}"><output>${r.vibrance} %</output></label>`
               : '<p class="discret">Vibrance : disponible seulement sur les écrans branchés à une carte NVIDIA.</p>';
           return `<div class="carte ecran" data-id="${esc(e.id)}">
+            <div class="e3-scene"></div>
             <div class="entete"><h2>${esc(e.nom)}</h2>${e.principal ? '<span class="badge">Principal</span>' : ''}${e.hdr_actif ? '<span class="badge bleu">HDR actif</span>' : e.hdr_supporte ? '<span class="badge">HDR possible</span>' : ''}</div>
             <p class="discret">Actuellement ${e.largeur} × ${e.hauteur} (${formatEcran(e.largeur, e.hauteur)}) à ${e.hz} Hz${e.hz < max ? ` · <span class="alerte">ton écran monte à ${max} Hz</span>` : ''}</p>
             <div class="formats">
@@ -2177,7 +2179,16 @@ async function chargerEcrans() {
     const e = ecransListe.find((x) => x.id === carte.dataset.id);
     carte.dataset.format = formatEcran(e.largeur, e.hauteur);
     remplirAffichage(carte);
+    const i = ecransListe.indexOf(e), n = ecransListe.length, plus = e.modes.reduce((a, m) => (m.largeur * m.hauteur > a.largeur * a.hauteur ? m : a), e);
+    apercusEcrans.set(carte, creerEcran3d(carte.querySelector('.e3-scene'), { natif: plus.largeur / plus.hauteur, cote: n > 1 ? (i < n / 2 ? 20 : -20) : -20 }));
+    apercuEcran(carte);
   });
+}
+const apercusEcrans = new WeakMap();
+/** L'écran en 3D suit ce qui est choisi dans sa carte, avant même « Appliquer » */
+function apercuEcran(carte) {
+  const [largeur, hauteur] = (carte.querySelector('[data-res]').value || '1920x1080').split('x').map(Number);
+  apercusEcrans.get(carte)?.({ couleurs: lireCarteEcran(carte), largeur, hauteur, etire: carte.querySelector('[data-echelle]').value !== '2', hz: Number(carte.querySelector('[data-freq]').value) || 60 });
 }
 
 /** Essaie le mode choisi ; sans « Garder » sous 15 s, l'ancien revient (côté app ET côté interface) */
@@ -2219,10 +2230,12 @@ $('#ecrans').addEventListener('input', (e) => {
   if (i.type !== 'range') return;
   const k = CURSEURS.find((c) => c.champ === i.dataset.champ);
   i.nextElementSibling.textContent = k ? k.aff(Number(i.value)) : `${i.value} %`;
+  apercuEcran(i.closest('.ecran'));
 });
 
 $('#ecrans').addEventListener('change', (e) => {
   if (e.target.matches('[data-res]')) remplirFrequences(e.target.closest('.ecran'));
+  if (e.target.matches('select')) apercuEcran(e.target.closest('.ecran'));
 });
 
 $('#ecrans').addEventListener('click', async (e) => {
@@ -2232,14 +2245,15 @@ $('#ecrans').addEventListener('click', async (e) => {
   const id = carte.dataset.id;
   if (b.dataset.format !== undefined) {
     carte.dataset.format = b.dataset.format;
-    return remplirAffichage(carte);
+    remplirAffichage(carte);
+    return apercuEcran(carte);
   }
   if (b.dataset.action === 'mode') return essayerAffichage(carte, b);
   const r = lireCarteEcran(carte);
   if (b.dataset.action === 'enregistrer') {
     couleurs[id] = r;
     await appel('couleurs_set', { couleurs });
-    toast(reglages.couleurs_en_jeu ? 'Couleurs enregistrées : elles seront appliquées pendant tes parties.' : 'Couleurs enregistrées. Active « Appliquer mes couleurs de jeu pendant les parties » en haut de la page.', 6000);
+    toast(reglages.couleurs_en_jeu ? 'Couleurs enregistrées : elles seront appliquées pendant tes parties.' : 'Couleurs enregistrées. Active « Mes couleurs de jeu pendant les parties » dans les réglages, onglet En jeu.', 6000);
   } else if (b.dataset.action === 'essayer') {
     const erreurs = await appel('couleurs_essayer', { couleurs: { [id]: r } }, b);
     toast(erreurs.length ? erreurs.join(' ; ') : 'Aperçu appliqué. « Rétablir » remet les couleurs d\'avant.', 6000);
