@@ -2,6 +2,7 @@ import { resumerSemaine, dessinerSemaineCarte } from './carte-semaine.js';
 import { creerEcran3d } from './ecran3d.js';
 import { evaluer } from './evaluer.js';
 import { creerPc3d, materiel3d } from './pc3d.js';
+import { remplissage } from './remplissage.js';
 import { nouveautesManquees } from './nouveautes.js';
 import { apresRemise, sautes } from './sautes.js';
 import { ouvrirSceneBoost } from './scene-boost.js';
@@ -3432,6 +3433,15 @@ function ligneSaccades(s) {
     <div class="sac-chiffres"><div><strong>${c.nombre}</strong><small>saccade${c.nombre > 1 ? 's' : ''}</small></div><div><strong>${nf(parMin, 1)}</strong><small>par minute</small></div>${pire ? `<div><strong>${pire} ms</strong><small>la plus longue</small></div>` : ''}</div></div>`;
 }
 
+/** Fréquence de l'écran le plus rapide, d'après la dernière analyse */
+const hzEcran = () => Math.max(0, ...(derniereAnalyse?.gpus || []).map((g) => Number(g.hz) || 0));
+function ligneEcran(s) {
+  const hz = hzEcran(), r = remplissage(s.courbe, hz, s.limite?.genre);
+  if (!r) return '';
+  return `<div class="limite saccades"><div><small title="Avec la fréquence actuelle de ton écran">Ton écran ${hz} Hz</small><strong class="${r.classe}">${r.titre}</strong><p>${r.conseil}</p></div>
+    <div class="sac-chiffres"><div><strong>${r.part} %</strong><small>du temps rempli</small></div>${r.part < 90 ? `<div><strong>${r.manque}</strong><small>FPS manquants</small></div>` : ''}</div></div>`;
+}
+
 /** La connexion pendant la partie : stable, ou d'où venait le lag */
 const CONNEXIONS = {
   stable: ['Stable', '', 'Si ça a lagué, ça ne venait pas de ta connexion.'],
@@ -3470,7 +3480,7 @@ function afficherCourbe(s) {
     lignes.push(`<text class="axe" x="${x(i)}" y="${H - 8}" text-anchor="${t === 0 ? 'start' : 'middle'}">${t === 0 ? '0' : `${Math.round(t / 60)} min`}</text>`);
   }
   const iMin = s.courbe.indexOf(Math.min(...s.courbe));
-  const yMoy = y(s.moyenne);
+  const yMoy = y(s.moyenne), hz = hzEcran();
   carte.innerHTML = `
     <div class="courbe-entete">
       <div><h2>${esc(s.jeu)}</h2><span class="discret">${dateCourte(s.debut)} · ${duree(s.duree_s)}</span></div>
@@ -3487,6 +3497,7 @@ function afficherCourbe(s) {
         <path class="aire" d="M${x(0)},${y(0)} L${points.join(' L')} L${x(n - 1)},${y(0)} Z"/>
         <line class="moyenne" x1="${g}" x2="${L - d}" y1="${yMoy}" y2="${yMoy}"/>
         <text class="etiquette" x="${L - d + 10}" y="${yMoy + 4}">moy. ${Math.round(s.moyenne)}</text>
+        ${hz && hz <= haut ? `<line class="hz" x1="${g}" x2="${L - d}" y1="${y(hz)}" y2="${y(hz)}"/>${Math.abs(y(hz) - yMoy) > 16 ? `<text class="etiquette hz" x="${L - d + 10}" y="${y(hz) + 4}">${hz} Hz</text>` : ''}` : ''}
         <polyline class="trace" points="${points.join(' ')}"/>
         ${(s.saccades?.pires || []).map(([q, d]) => { const i = Math.min(n - 1, q / s.pas_s), t = 6 + Math.min(1, d / 120) * 20; return `<line class="saccade" x1="${x(i).toFixed(1)}" x2="${x(i).toFixed(1)}" y1="${H - b}" y2="${(H - b - t).toFixed(1)}"/>`; }).join('')}
         ${s.connexion && s.connexion.genre !== 'stable' ? (s.connexion.lags || []).map(([q]) => `<circle class="lag" cx="${x(Math.min(n - 1, q / s.pas_s)).toFixed(1)}" cy="${h + 4}" r="3.5"/>`).join('') : ''}
@@ -3496,7 +3507,7 @@ function afficherCourbe(s) {
         <rect class="capteur" x="${g}" y="0" width="${L - g - d}" height="${H}" tabindex="0" aria-label="Parcourir la courbe avec les flèches"/>
       </svg>
       <div class="infobulle-courbe" hidden><strong></strong><span></span></div>
-    </div>${ligneSaccades(s)}${ligneConnexion(s)}${ligneLimite(s.limite, s.fond)}${lignesFond(s)}`;
+    </div>${ligneSaccades(s)}${ligneEcran(s)}${ligneConnexion(s)}${ligneLimite(s.limite, s.fond)}${lignesFond(s)}`;
   const svg = carte.querySelector('svg');
   const survol = svg.querySelector('.survol');
   const bulle = carte.querySelector('.infobulle-courbe');
@@ -4219,6 +4230,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.40.0': [
+    { icone: 'courbe', titre: 'Ton écran est-il bien rempli ?', texte: 'Page Statistiques FPS : combien de temps tes FPS suivent vraiment ton écran, et quoi faire sinon. Marche aussi pour tes anciennes parties.' },
+  ],
   '0.39.0': [
     { icone: 'reglages', titre: 'Plus rien ne saute en silence', texte: 'Quand une mise à jour de Windows ou d\'un pilote annule des optimisations, l\'accueil te le dit et les remet en un clic.' },
     { icone: 'dossier', titre: 'Le nettoyage en 3D', texte: 'Chaque cube est un bout de l\'espace à libérer. Au nettoyage, ils s\'envolent.' },

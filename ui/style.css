@@ -1628,3 +1628,6 @@ nav button.tr-nouveau::before { content: ''; position: absolute; top: 7px; right
 .dem-ligne i { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--accent) calc(var(--part) * 100%), var(--bordure) 0); }
 .dem-ligne b { text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
 @media (max-width: 1000px) { #materiel.duo { grid-template-columns: 1fr; } }
+
+.courbe line.hz { stroke: var(--accent-clair); stroke-width: 1; stroke-dasharray: 3 5; opacity: .8; }
+.courbe .etiquette.hz { fill: var(--accent-clair); }
