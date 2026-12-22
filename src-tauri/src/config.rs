@@ -248,6 +248,9 @@ pub struct Session {
     pub courbe: Vec<u16>,
     #[serde(default)]
     pub pas_s: f32,
+    /// Température de la carte graphique du début à la fin de la partie
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub temps: Vec<u8>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]

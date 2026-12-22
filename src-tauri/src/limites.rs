@@ -13,6 +13,7 @@ pub struct Releve {
     pub chaleur: bool,
     /// Donnée par HWiNFO ou Core Temp s'ils sont ouverts
     pub temp_cpu: Option<i32>,
+    pub temp_gpu: Option<i32>,
 }
 
 #[derive(Clone, Serialize, Deserialize, PartialEq, Debug)]
@@ -32,6 +33,19 @@ pub struct Limite {
 fn moyenne(v: impl Iterator<Item = f64>) -> Option<f64> {
     let (n, s) = v.fold((0u32, 0.0), |(n, s), x| (n + 1, s + x));
     (n > 0).then(|| s / n as f64)
+}
+
+/// Température de la carte graphique au fil de la partie, en `points` valeurs au plus. Vide si trop peu de relevés.
+pub fn temperatures(releves: &[Releve], points: usize) -> Vec<u8> {
+    let l: Vec<i32> = releves.iter().filter_map(|r| r.temp_gpu).filter(|t| (1..=130).contains(t)).collect();
+    if l.len() < 20 || points == 0 {
+        return vec![];
+    }
+    let n = points.min(l.len());
+    (0..n).map(|i| {
+        let t = &l[i * l.len() / n..(i + 1) * l.len() / n];
+        (t.iter().sum::<i32>() as f64 / t.len() as f64).round() as u8
+    }).collect()
 }
 
 /// FPS collés à une même valeur haute pendant plus de la moitié de la partie : limite du jeu, du pilote ou de l'écran
@@ -80,11 +94,22 @@ mod tests {
     use super::*;
 
     fn partie(gpu: u32, chaleur: bool) -> Vec<Releve> {
-        (0..60).map(|i| Releve { gpu: Some(if i < 5 { 20 } else { gpu }), cpu: Some(40.0), vram: Some(50.0 + i as f64 / 10.0), chaleur, temp_cpu: None }).collect()
+        (0..60).map(|i| Releve { temp_gpu: None, gpu: Some(if i < 5 { 20 } else { gpu }), cpu: Some(40.0), vram: Some(50.0 + i as f64 / 10.0), chaleur, temp_cpu: None }).collect()
     }
     /// FPS libres, qui bougent d'une tranche à l'autre
     fn libre() -> Vec<u16> {
         (0..100).map(|i| 180 + (i * 37 % 60) as u16).collect()
+    }
+
+    #[test]
+    fn temperatures_resumees() {
+        let l = |n: i32| (0..n).map(|i| Releve { temp_gpu: Some(50 + i * 20 / n), ..Default::default() }).collect::<Vec<_>>();
+        assert!(temperatures(&l(10), 120).is_empty());
+        assert_eq!(temperatures(&l(50), 120).len(), 50);
+        let t = temperatures(&l(2000), 120);
+        assert_eq!((t.len(), t[0]), (120, 50));
+        assert!(t[119] >= 69 && t.windows(2).all(|p| p[0] <= p[1]));
+        assert!(temperatures(&[Releve::default(); 40], 120).is_empty());
     }
 
     #[test]
