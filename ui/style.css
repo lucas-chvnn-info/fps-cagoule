@@ -1616,3 +1616,15 @@ nav button.tr-nouveau::before { content: ''; position: absolute; top: 7px; right
 .nh-cote .liste-nettoyage label::after { display: none; }
 .nh-cote .liste-nettoyage label:hover { background: var(--accent-fond); box-shadow: none; border-color: var(--bordure); }
 @media (max-width: 1000px) { .nettoyage-hero { grid-template-columns: 1fr; } .nh-scene { min-height: 260px; margin: -20px -20px 0; border-radius: var(--rayon) var(--rayon) 0 0; } }
+
+/* Analyse : démarrage de Windows en bref */
+#materiel.duo { grid-template-columns: minmax(300px, 1fr) minmax(0, 1.8fr); }
+.carte-dem .tb-titre { display: flex; justify-content: space-between; align-items: center; }
+.dem-chiffres { display: flex; flex-wrap: wrap; gap: 10px 34px; margin: 6px 0 14px; }
+.dem-chiffres strong { display: block; font-size: 24px; line-height: 1.15; }
+.dem-chiffres small { color: var(--discret); }
+.dem-ligne { display: grid; grid-template-columns: minmax(90px, 1fr) 1.6fr 64px; gap: 14px; align-items: center; padding: 5px 0; }
+.dem-ligne span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dem-ligne i { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--accent) calc(var(--part) * 100%), var(--bordure) 0); }
+.dem-ligne b { text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
+@media (max-width: 1000px) { #materiel.duo { grid-template-columns: 1fr; } }

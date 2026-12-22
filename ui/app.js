@@ -69,6 +69,7 @@ document.querySelectorAll('button[data-page]').forEach((b) =>
       chargerCartes();
       chargerMemoire();
       chargerBios();
+      lireDemarrage();
     }
     if (b.dataset.page === 'jeux') chargerStatsCarrousel();
     if (b.dataset.page === 'benchmark') chargerBenchmarks();
@@ -412,13 +413,38 @@ function afficherMateriel() {
     `<div class="carte"><h2>Mémoire vive</h2>${ligne('Total', `${Math.round(totalRam / Go)} Go ${typeRam}`)}${ligne('Barrettes', ram.length)}${ligne('Vitesse', ram[0] && `${ram[0].vitesseReelle} MHz (prévue : ${ram[0].vitesse} MHz)`)}${ligne('Libre maintenant', a.os?.ramLibreKo && `${(a.os.ramLibreKo / 1048576).toFixed(1)} Go`)}</div>`,
     `<div class="carte"><h2>Stockage</h2>${(a.disques || []).map((d) => ligne(d.nom, `${d.type} ${d.bus} · ${taille(d.taille)} · ${{ Healthy: 'bon état', Warning: 'à surveiller', Unhealthy: 'en mauvais état' }[d.sante] || d.sante || 'état inconnu'}`)).join('')}${(a.volumes || []).map((v) => ligne(`Lecteur ${v.lettre}`, `${taille(v.libre)} libres sur ${taille(v.taille)}`)).join('')}</div>`,
     `<div class="carte"><h2>Windows</h2>${ligne('Version', `${a.os?.nom} (build ${a.os?.build})`)}${ligne("Plan d'alimentation", a.plan?.nom)}${ligne('Allumé depuis', a.os?.joursAllume != null && `${a.os.joursAllume} jour${a.os.joursAllume > 1 ? 's' : ''}`)}${ligne('Isolation du noyau', Number(a.vbs) === 2 ? 'Active' : 'Inactive')}</div>`,
-    `<div class="carte"><h2>Programmes au démarrage (${(a.demarrage || []).length})</h2>${(a.demarrage || []).map((d) => ligne(d.nom, d.emplacement?.split('\\').pop())).join('') || '<p class="discret">Aucun.</p>'}</div>`,
+    carteDemarrage(a),
   ];
   const en3d = afficherPc3d(a);
   // Avec le PC en 3D, les fiches des composants sont à côté de la scène
   $('#materiel').innerHTML = (en3d ? cartes.slice(-2) : cartes).join('');
+  $('#materiel').classList.toggle('duo', en3d);
   if (en3d && $('#page-analyse').classList.contains('actif')) completerAnalyse();
 }
+
+/** Ce qui se lance avec Windows, en bref : durée du démarrage et programmes les plus lourds */
+function carteDemarrage(a) {
+  const l = (demarrage || a.demarrage || []).filter((p) => p.actif !== false), lourds = l.filter((p) => p.memoire).sort((x, y) => y.memoire - x.memoire);
+  const dernier = dureesDemarrage?.demarrages.at(-1), max = lourds[0]?.memoire || 1, total = lourds.reduce((t, p) => t + p.memoire, 0);
+  return `<div class="carte carte-dem"><div class="tb-titre"><h2>Démarrage de Windows</h2><button class="petit" data-aller-demarrage>Gérer</button></div>
+    <div class="dem-chiffres">${dernier ? `<div><strong>${nf(dernier.total)} s</strong><small>dernier démarrage mesuré</small></div>` : ''}<div><strong>${l.length}</strong><small>programme${l.length > 1 ? 's' : ''} lancé${l.length > 1 ? 's' : ''}</small></div>${total ? `<div><strong>${texteMemoire(total)}</strong><small>de mémoire prise</small></div>` : ''}</div>
+    ${lourds.slice(0, 4).map((p) => `<div class="dem-ligne"><span>${esc(p.nom.replace(/\.lnk$/i, ''))}</span><i style="--part:${(p.memoire / max).toFixed(3)}"></i><b>${texteMemoire(p.memoire)}</b></div>`).join('')}</div>`;
+}
+let demarrageLu = false;
+/** Mesures lues une fois, à la première ouverture de la page Analyse */
+async function lireDemarrage() {
+  if (demarrageLu) return;
+  demarrageLu = true;
+  demarrage ??= await invoke('demarrage_liste').catch(() => null);
+  dureesDemarrage ??= await invoke('demarrage_durees').catch(() => null);
+  const carte = $('#materiel .carte-dem');
+  if (carte) carte.outerHTML = carteDemarrage(derniereAnalyse || {});
+}
+$('#materiel').addEventListener('click', (e) => {
+  if (!e.target.closest('[data-aller-demarrage]')) return;
+  allerA('optimisations');
+  choisirCategorie('demarrage');
+});
 
 /* ---------- PC en 3D ---------- */
 const pc3d = { vue: null, cle: '', piece: 'gpu', direct: null, minuteur: null, histoire: {} };
