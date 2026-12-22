@@ -4706,6 +4706,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.32.3': [
+    { icone: 'clips', titre: 'Encore plus de gadgets', texte: 'Barbelés, caméras pare-balles, alarmes, C4, claymores, charges de brèche et grenades apparaissent aussi dans tes clips R6.' },
+  ],
   '0.32.2': [
     { icone: 'reglages', titre: 'En grand, tout de suite', texte: 'L\'app s\'ouvre agrandie sur tout l\'écran, et le menu de gauche a un survol plus discret.' },
   ],
