@@ -224,7 +224,7 @@ fn verifier(app: &AppHandle) -> bool {
             }
             entretenir_memoire(&etat);
             suivre_temperature(app, &etat);
-            relever_charge(&etat);
+            relever_charge(app, &etat);
             maj_discord(&etat);
             lancer_clips_si_besoin(app, &etat, pid);
             surveiller_clips(app, &etat, pid);
@@ -1321,13 +1321,20 @@ fn suivre_temperature(app: &AppHandle, etat: &Etat) {
 }
 
 /// Seulement quand les FPS sont mesurés : sans eux, il n'y a pas de bilan où l'afficher
-fn relever_charge(etat: &Etat) {
+fn relever_charge(app: &AppHandle, etat: &Etat) {
     if etat.session.lock().unwrap().as_ref().is_none_or(|s| s.capture.is_none()) {
         return;
     }
     let r = crate::mesures::en_jeu();
-    if let Some(s) = etat.session.lock().unwrap().as_mut() {
-        s.releves.push(r);
+    let temp_gpu = match etat.session.lock().unwrap().as_mut() {
+        Some(s) => {
+            s.releves.push(r);
+            s.temp
+        }
+        None => return,
+    };
+    if etat.stock.donnees.lock().unwrap().reglages.overlay_details {
+        crate::fenetres::details_overlay(app, serde_json::json!({ "gpu": r.gpu, "cpu": r.cpu.map(|c| c.round()), "temp_gpu": temp_gpu, "temp_cpu": r.temp_cpu }));
     }
 }
 

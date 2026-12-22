@@ -300,6 +300,11 @@ fn temp_disque(numero: u32) -> Option<i32> {
     }
 }
 
+fn temp_hwinfo() -> Option<f64> {
+    let secondes = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+    memoire_partagee(r"Global\HWiNFO_SENS_SM2", |b| crate::capteurs::hwinfo(b, secondes))
+}
+
 struct Session {
     compteurs: Option<Compteurs>,
     nvml: Option<Nvml>,
@@ -318,8 +323,7 @@ pub fn lire() -> Mesures {
     let s = verrou.get_or_insert_with(|| Session { compteurs: Compteurs::ouvrir(true), nvml: Nvml::ouvrir(), zone: None, disques: vec![], disques_lus: None });
     let mut m = Mesures { gpu: s.nvml.as_ref().map(Nvml::lire).unwrap_or_default(), ..Default::default() };
 
-    let secondes = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
-    if let Some(t) = memoire_partagee(r"Global\HWiNFO_SENS_SM2", |b| crate::capteurs::hwinfo(b, secondes)) {
+    if let Some(t) = temp_hwinfo() {
         (m.cpu.temp, m.cpu.source) = (Some(t), Some("HWiNFO"));
     }
     if let Some((t, w)) = memoire_partagee("CoreTempMappingObjectEx", crate::capteurs::core_temp) {
@@ -388,6 +392,7 @@ pub fn en_jeu() -> crate::limites::Releve {
         r.chaleur = g.bride == Some("chaleur");
     }
     r.gpu = crate::nvidia::utilisation();
+    r.temp_cpu = temp_hwinfo().or_else(|| memoire_partagee("CoreTempMappingObjectEx", crate::capteurs::core_temp).map(|t| t.0)).map(|t| t.round() as i32);
     r
 }
 

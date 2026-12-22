@@ -1600,6 +1600,8 @@ function afficherReglages() {
   $('#boost-max').checked = reglages.boost_max;
   $('#mesure-fps').checked = reglages.mesure_fps;
   $('#overlay').checked = reglages.overlay;
+  $('#overlay-details').checked = reglages.overlay_details;
+  $('#ligne-overlay-details').hidden = !reglages.overlay;
   $('#degats-fin-manche').checked = reglages.degats_fin_manche;
   $('#tableau-r6').checked = reglages.tableau_r6;
   $('#tracker-r6').checked = reglages.tracker_r6;
@@ -1619,10 +1621,11 @@ function afficherReglages() {
     : '<span class="discret">Aucun programme.</span>';
 }
 
-for (const [id, champ] of [['#boost-auto', 'boost_auto'], ['#boost-max', 'boost_max'], ['#mesure-fps', 'mesure_fps'], ['#overlay', 'overlay'], ['#degats-fin-manche', 'degats_fin_manche'], ['#tableau-r6', 'tableau_r6'], ['#tracker-r6', 'tracker_r6'], ['#maj-auto', 'maj_auto'], ['#couleurs-en-jeu', 'couleurs_en_jeu'], ['#priorite-basse', 'priorite_basse'], ['#discord', 'discord'], ['#clips-auto', 'clips_auto']]) {
+for (const [id, champ] of [['#boost-auto', 'boost_auto'], ['#boost-max', 'boost_max'], ['#mesure-fps', 'mesure_fps'], ['#overlay', 'overlay'], ['#overlay-details', 'overlay_details'], ['#degats-fin-manche', 'degats_fin_manche'], ['#tableau-r6', 'tableau_r6'], ['#tracker-r6', 'tracker_r6'], ['#maj-auto', 'maj_auto'], ['#couleurs-en-jeu', 'couleurs_en_jeu'], ['#priorite-basse', 'priorite_basse'], ['#discord', 'discord'], ['#clips-auto', 'clips_auto']]) {
   $(id).addEventListener('change', (e) => {
     reglages[champ] = e.target.checked;
     sauverReglages();
+    if (champ === 'overlay') $('#ligne-overlay-details').hidden = !e.target.checked;
   });
 }
 

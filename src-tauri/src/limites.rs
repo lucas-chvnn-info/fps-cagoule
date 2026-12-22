@@ -11,6 +11,8 @@ pub struct Releve {
     pub vram: Option<f64>,
     /// La carte graphique baisse sa fréquence parce qu'elle est trop chaude
     pub chaleur: bool,
+    /// Donnée par HWiNFO ou Core Temp s'ils sont ouverts
+    pub temp_cpu: Option<i32>,
 }
 
 #[derive(Clone, Serialize, Deserialize, PartialEq, Debug)]
@@ -78,7 +80,7 @@ mod tests {
     use super::*;
 
     fn partie(gpu: u32, chaleur: bool) -> Vec<Releve> {
-        (0..60).map(|i| Releve { gpu: Some(if i < 5 { 20 } else { gpu }), cpu: Some(40.0), vram: Some(50.0 + i as f64 / 10.0), chaleur }).collect()
+        (0..60).map(|i| Releve { gpu: Some(if i < 5 { 20 } else { gpu }), cpu: Some(40.0), vram: Some(50.0 + i as f64 / 10.0), chaleur, temp_cpu: None }).collect()
     }
     /// FPS libres, qui bougent d'une tranche à l'autre
     fn libre() -> Vec<u16> {

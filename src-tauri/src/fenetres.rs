@@ -5,7 +5,7 @@ use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::webview::PageLoadEvent;
 use tauri::window::Color;
-use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 
 const ICONE: &str = "principale";
 
@@ -47,7 +47,7 @@ pub fn ouvrir_overlay(app: &AppHandle) {
     let _ = app.run_on_main_thread(move || {
         let f = WebviewWindowBuilder::new(&app2, "overlay", WebviewUrl::App("overlay.html".into()))
             .title("FPS Cagoule – compteur")
-            .inner_size(132.0, 44.0)
+            .inner_size(390.0, 48.0)
             .position(12.0, 12.0)
             .decorations(false)
             .transparent(true)
@@ -188,6 +188,13 @@ fn touches_navigation(app: &AppHandle, prendre: bool) {
     let etat = app.state::<std::sync::Arc<crate::jeux::Etat>>();
     for (r, vk) in etat.touches_navigation.lock().unwrap().iter() {
         r.changer(0, if prendre { *vk } else { 0 });
+    }
+}
+
+/// Température et charge, envoyées au compteur seulement s'il est affiché
+pub fn details_overlay(app: &AppHandle, details: serde_json::Value) {
+    if app.get_webview_window("overlay").is_some() {
+        let _ = app.emit_to("overlay", "charge", details);
     }
 }
 
