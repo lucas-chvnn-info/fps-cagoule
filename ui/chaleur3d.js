@@ -129,5 +129,5 @@ export async function creerChaleur(boite, { map, points, surChoix }) {
     if (oui) v3.viser([milieu[0], milieu[1], milieu[2] + (v3.etages.length - 1) * 4.5], 95 + v3.etages.length * 9);
     else v3.recentrer();
   }
-  return { etages: v3.etages, groupes, etage: v3.etage, ecarter, recentrer: v3.recentrer, choisir, detruire: v3.detruire, sansPlan: !plan };
+  return { etages: v3.etages, groupes, etage: v3.etage, ecarter, recentrer: v3.recentrer, viser: (g) => v3.viser(metres(g.centre), 48), choisir, detruire: v3.detruire, sansPlan: !plan };
 }

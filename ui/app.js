@@ -1,3 +1,4 @@
+import { conseils } from './coach.js';
 import { creerEcran3d } from './ecran3d.js';
 import { evaluer } from './evaluer.js';
 import { creerVue3d, chargerPlan } from './vue3d.js';
@@ -5577,11 +5578,45 @@ async function revoirPartie(partie, titre, bouton) {
   ouvrirRevoir({ titre, manches, premiere: manches[0], charger: (manche) => invoke('r6_vue', { partie, manche }), icone });
 }
 
+// Conseils du coach : un clic mène à la map concernée dans la carte de chaleur
+let coachListe = [];
+function afficherCoach(bilan, manches) {
+  coachListe = conseils(bilan, manches);
+  const zone = $('#r6-coach');
+  zone.hidden = !coachListe.length;
+  zone.innerHTML = coachListe.map((c, i) => {
+    const lien = c.map && manches.some((m) => m.map === c.map);
+    const image = c.operateur ? icone(c.operateur) : `<svg class="coach-icone" viewBox="0 0 24 24" aria-hidden="true">${COACH_ICONES[c.genre]}</svg>`;
+    return `<${lien ? 'button' : 'div'} class="coach-conseil ${c.genre}" data-i="${i}" style="--i:${i}"${lien ? ' title="Voir sur la map en 3D"' : ''}>${image}<span><strong>${esc(c.titre)}</strong><small>${esc(c.detail)}</small></span></${lien ? 'button' : 'div'}>`;
+  }).join('');
+}
+const COACH_ICONES = {
+  ban: '<circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/>',
+  map: '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>',
+  mort: '<path d="M12 21s-7-6.3-7-11.5a7 7 0 0 1 14 0C19 14.700 12 21 12 21z"/><path d="M9.800 7.500l4.400 4.400M14.200 7.500l-4.400 4.400"/>',
+  camp: '<path d="M4 19V11M10 19V5M16 19v-6M21 19H3"/>',
+};
+$('#r6-coach').addEventListener('click', async (e) => {
+  const c = coachListe[e.target.closest('button[data-i]')?.dataset.i];
+  if (!c) return;
+  Object.assign(chaleur, { map: c.map, camp: '', genre: c.genre === 'mort' ? 'mort' : '' });
+  $('#r6-chaleur').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  await dessinerChaleur();
+  if (!c.centre || !chaleur.scene) return;
+  const loin = (g) => Math.hypot(...g.centre.map((v, k) => v - c.centre[k]));
+  const g = chaleur.scene.groupes.filter((x) => !x.kill).sort((a, b) => loin(a) - loin(b))[0];
+  if (!g) return;
+  chaleur.scene.choisir(g);
+  chaleur.scene.viser(g);
+});
+
 // Tes maps, tes opérateurs, attaque et défense : d'après les parties suivies par l'app
 async function afficherBilanR6(c, demande) {
   const zone = $('#r6-bilan');
   const b = c.moi ? await invoke('r6_bilan', { profil: c.profil }).catch(() => null) : null;
   if (demande !== r6.demande) return;
+  r6.bilan = b;
+  afficherCoach(b, c.moi ? chaleur.manches : []);
   zone.hidden = !b || !b.maps.length;
   if (zone.hidden) return;
   const pc = (l) => (l.connues ? Math.round((100 * l.gagnees) / l.connues) : null);
@@ -5616,6 +5651,7 @@ async function afficherChaleurR6(c, demande) {
   const pareil = chaleur.scene && chaleur.profil === c.profil && chaleur.manches.length === manches.length;
   chaleur.manches = manches;
   $('#r6-chaleur').hidden = !manches.length;
+  afficherCoach(c.moi ? r6.bilan : null, manches);
   if (!manches.length) fermerChaleur();
   else if (!pareil) {
     if (chaleur.profil !== c.profil) chaleur.map = '';
