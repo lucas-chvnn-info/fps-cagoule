@@ -1571,7 +1571,7 @@ nav button[data-page].actif:hover svg { filter: drop-shadow(0 0 6px rgba(111, 15
 .rv-reperes button { position: absolute; top: 1px; width: 11px; height: 11px; padding: 0; translate: -50% 0; border: 0; border-radius: 50% 50% 50% 0; rotate: -45deg; background: var(--rouge); box-shadow: none; }
 .rv-reperes button::after { content: ''; position: absolute; inset: -5px; }
 .rv-reperes button.allie { background: var(--accent-clair); } .rv-reperes button.moi { background: #fff; }
-.rv-reperes button:hover { scale: 1.35; }
+.rv-reperes button:hover { outline: 2px solid rgba(255, 255, 255, .55); outline-offset: 1px; }
 .rv-reperes .pose { position: absolute; top: 17px; width: 3px; height: 15px; translate: -50% 0; border-radius: 2px; background: var(--orange); }
 .rv-attente { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #131418; }
 .rv-attente p { margin: 0; color: var(--discret); max-width: 380px; text-align: center; }
@@ -1924,3 +1924,11 @@ nav button.tr-nouveau::before { content: ''; position: absolute; top: 7px; right
 .im-duel i { flex: 1; height: 7px; border-radius: 4px; background: linear-gradient(to right, var(--accent-clair) calc(var(--p) - 1px), var(--carte) calc(var(--p) - 1px) calc(var(--p) + 1px), var(--rouge) calc(var(--p) + 1px)); }
 .im-conseil { margin: 14px 0 0; padding: 10px 14px; border-radius: 10px; background: var(--accent-fond); }
 .im-carte .ch-tete { padding: 0 0 14px; }
+
+/* Manche en 3D : moments clés */
+.rv-moments { position: absolute; left: 70px; right: 70px; bottom: 84px; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; pointer-events: none; }
+.revoir .rv-moments button { display: flex; align-items: center; gap: 8px; max-width: 250px; padding: 7px 12px; border: 0; border-radius: 9px; background: rgba(27, 28, 31, .88); color: var(--texte); font-size: 12.5px; font-weight: 600; box-shadow: none; pointer-events: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.revoir .rv-moments button:hover { background: #33353a; }
+.revoir .rv-moments button.actif { background: var(--accent); color: #fff; }
+.rv-moments i { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--accent-clair); }
+.rv-moments .mort i { background: var(--rouge); } .rv-moments .pose i { background: var(--orange); } .rv-moments .clutch i, .rv-moments .multi i { background: #fff; }

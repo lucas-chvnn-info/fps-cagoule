@@ -1,5 +1,6 @@
 // Revoir une manche en 3D : plein écran façon spectateur (joueurs des deux camps, chrono, barre de temps, étages)
 import { creerVue3d, chargerPlan, chronoA } from './vue3d.js';
+import { momentsCles } from './moments.js';
 
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const VITESSES = [1, 2, 4, 0.5];
@@ -31,6 +32,7 @@ export async function ouvrirRevoir({ titre, manches, charger, premiere, debut, i
     <div class="rv-equipe rv-nous"></div><div class="rv-equipe rv-eux"></div>
     <div class="rv-feed" aria-hidden="true"></div>
     <div class="rv-etages"></div>
+    <div class="rv-moments" aria-label="Moments clés"></div>
     <div class="rv-bas">
       <button class="rv-bouton rv-lire" title="Lecture (Espace)" aria-label="Lecture">${S.lire}</button>
       <button class="rv-bouton rv-vitesse" title="Vitesse">1×</button>
@@ -62,6 +64,7 @@ export async function ouvrirRevoir({ titre, manches, charger, premiere, debut, i
       if (z.dataset.n !== String(k)) { z.dataset.n = k; z.innerHTML = '<i></i>'.repeat(k); }
     });
     const feed = v.morts.filter((m) => m.t <= t && t - m.t < 7).map((m) => `<div><span class="${campDe(m.tueur)}">${esc(m.tueur)}</span>${m.headshot ? '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></svg>'}<span class="${campDe(m.victime)}">${esc(m.victime)}</span></div>`).join('');
+    boite.querySelectorAll('.rv-moments button').forEach((b) => b.classList.toggle('actif', t >= b.dataset.moment - 4 && t < Number(b.dataset.moment) + 3));
     const f = $('.rv-feed');
     if (f.dataset.h !== feed) { f.dataset.h = feed; f.innerHTML = feed; }
   }
@@ -93,6 +96,7 @@ export async function ouvrirRevoir({ titre, manches, charger, premiere, debut, i
       $('.rv-eux').innerHTML = eux.map(carte).join('');
       $('.rv-reperes').innerHTML = vue.morts.map((m) => `<button class="${campDe(m.tueur)}" style="left:${(m.t / vue.duree) * 100}%" data-t="${m.t}" title="${esc(m.tueur)} tue ${esc(m.victime)}${m.headshot ? ' (tête)' : ''}" aria-label="${esc(m.tueur)} tue ${esc(m.victime)}"></button>`).join('')
         + vue.chrono.slice(2).map(([t]) => `<i class="pose" style="left:${(t / vue.duree) * 100}%" title="Désamorceur posé"></i>`).join('');
+      $('.rv-moments').innerHTML = momentsCles(vue).map((m) => `<button class="${m.genre}" data-moment="${m.t}" data-qui="${esc(m.joueur || '')}" title="Voir ce moment"><i></i>${esc(m.titre)}</button>`).join('');
       const scene = $('.rv-scene');
       const v3 = creerVue3d(scene, { vue, plan, icone, surTemps: temps, surLecture: (oui) => { const b = $('.rv-lire'); b.innerHTML = oui ? S.pause : S.lire; b.title = oui ? 'Pause (Espace)' : 'Lecture (Espace)'; }, debutA: n === premiere && debut != null ? debut : action });
       etat.vue3d = v3;
@@ -124,7 +128,11 @@ export async function ouvrirRevoir({ titre, manches, charger, premiere, debut, i
       b.textContent = `${String(VITESSES[etat.vitesse]).replace('.', ',')}×`;
       v.vitesse(VITESSES[etat.vitesse]);
     } else if (b.classList.contains('rv-joueur')) v.suivre(b.dataset.joueur);
-    else if (b.dataset.t) v.aller(Number(b.dataset.t) - 3);
+    else if (b.dataset.moment) {
+      if (b.dataset.qui && !boite.querySelector(`.rv-joueur.suivi[data-joueur="${CSS.escape(b.dataset.qui)}"]`)) v.suivre(b.dataset.qui);
+      v.aller(Number(b.dataset.moment) - 4);
+      v.lire(true);
+    } else if (b.dataset.t) v.aller(Number(b.dataset.t) - 3);
     else if (b.dataset.etage) {
       const actif = b.classList.toggle('actif');
       boite.querySelectorAll('[data-etage]').forEach((x) => x !== b && x.classList.remove('actif'));
