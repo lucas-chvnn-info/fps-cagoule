@@ -1693,3 +1693,8 @@ nav button.tr-nouveau::before { content: ''; position: absolute; top: 7px; right
 .charge-phases { display: grid; grid-template-columns: 16% 40% 40%; column-gap: 2%; margin-top: 10px; }
 .charge-phases small { color: var(--discret); font-size: 12px; } .charge-phases strong { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
 .charge-phases strong small { margin-left: 10px; font-weight: 400; } .charge-phases .en-cours > small { color: #6f9bff; }
+
+/* Quelle pièce changer en premier */
+.achat { display: flex; justify-content: space-between; align-items: flex-end; gap: 28px; } .achat > div:first-child > strong { font-size: 24px; color: #6f9bff; } .achat > div:first-child > strong.gratuit { color: var(--vert); }
+.achat p { margin: 4px 0 0; color: var(--discret); } .achat-part { flex: none; text-align: right; } .achat-part strong { display: block; font-size: 24px; } .achat-part span { color: var(--discret); font-weight: 400; font-size: 17px; } .achat-part small { color: var(--discret); }
+.achat-jeux { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; } .achat-jeux span { padding: 7px 12px; border: 1px solid var(--bordure); border-radius: 9px; background: rgba(0, 0, 0, .16); font-size: 13px; color: var(--discret); } .achat-jeux b { margin-right: 8px; color: var(--texte); } .achat-jeux .ok { color: var(--vert); }

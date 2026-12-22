@@ -9,6 +9,7 @@ import { ouvrirSceneBoost } from './scene-boost.js';
 import { fichesPc } from './composants.js';
 import { CHOIX, COULEURS, configurer, phraseDetection } from './monpc.js';
 import { adversaires, comparerParties, differences, etirer } from './comparer.js';
+import { conseilAchat } from './achat.js';
 import { jugerCharge } from './charge.js';
 import { dessinerConfig, resumerConfig } from './carte-config.js';
 import { baisse } from './baisse.js';
@@ -76,6 +77,7 @@ document.querySelectorAll('button[data-page]').forEach((b) =>
       chargerMemoire();
       chargerBios();
       lireDemarrage();
+      afficherAchat();
     }
     if (b.dataset.page === 'jeux') chargerStatsCarrousel();
     if (b.dataset.page === 'benchmark') chargerBenchmarks();
@@ -452,6 +454,33 @@ $('#materiel').addEventListener('click', (e) => {
   allerA('optimisations');
   choisirCategorie('demarrage');
 });
+
+/* Quelle pièce changer en premier, d'après les vraies parties */
+const ACHATS = {
+  rien: ['Aucune', 'Tes jeux remplissent déjà ton écran. Garde ton argent.'],
+  equilibre: ['Aucune en particulier', 'Ton processeur et ta carte graphique se valent : changer l\'un des deux ne ferait pas grand-chose.'],
+  plafond: ['Aucune : enlève la limite de FPS', 'Une limite bloque tes FPS. Regarde dans le jeu et dans le pilote, c\'est gratuit.'],
+  chaleur: ['Aucune : refroidis ta carte graphique', 'Elle ralentit parce qu\'elle chauffe. Nettoie la poussière et ajoute de l\'air avant d\'acheter.'],
+  gpu: ['Ta carte graphique', 'C\'est elle qui limite. Avant d\'acheter, essaie de baisser les graphismes.'],
+  vram: ['Ta carte graphique', 'Sa mémoire est pleine : prends-en une avec plus de mémoire vidéo. En attendant, baisse les textures.'],
+  cpu: ['Ton processeur', 'C\'est lui qui limite. Une nouvelle carte graphique ne changerait presque rien.'],
+  ram: ['Ta mémoire', 'Tu n\'as qu\'une barrette. Une deuxième identique aide ton processeur et coûte bien moins cher que le changer.'],
+};
+const FREINS = { rien: 'écran rempli', gpu: 'carte graphique', cpu: 'processeur', chaleur: 'chaleur', plafond: 'limite de FPS' };
+async function afficherAchat() {
+  const carte = $('#carte-achat'), sessions = await invoke('sessions').catch(() => []);
+  const r = conseilAchat(sessions, { hz: hzEcran(), barrettes: derniereAnalyse?.ram?.length || 0 });
+  carte.hidden = !derniereAnalyse || !sessions.length;
+  if (carte.hidden) return;
+  if (r.genre === 'attente') {
+    carte.innerHTML = `<h2>Quelle pièce changer en premier ?</h2><p class="discret">Encore ${r.reste} partie${r.reste > 1 ? 's' : ''} de plus de 5 minutes pour te répondre.</p>`;
+    return;
+  }
+  const [titre, texte] = ACHATS[r.genre];
+  carte.innerHTML = `<div class="achat"><div><h2>Quelle pièce changer en premier ?</h2><strong class="${r.gratuit ? 'gratuit' : ''}">${titre}</strong><p>${texte}</p></div>
+    <div class="achat-part" title="Tes ${r.sur} dernières parties mesurées"><strong>${r.n}<span> / ${r.sur}</span></strong><small>parties concernées</small></div></div>
+    <div class="achat-jeux">${r.jeux.map((j) => `<span class="${j.genre === 'rien' ? 'ok' : ''}"><b>${esc(j.jeu)}</b>${FREINS[j.genre] || ''}</span>`).join('')}</div>`;
+}
 
 /* ---------- PC en 3D ---------- */
 const pc3d = { vue: null, cle: '', piece: 'gpu', direct: null, minuteur: null, histoire: {} };
@@ -4462,6 +4491,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.45.0': [
+    { icone: 'recherche', titre: 'Quelle pièce changer ?', texte: 'Page Analyse : d\'après tes vraies parties, la pièce à changer en premier. Ou aucune, si ton PC suffit déjà.' },
+  ],
   '0.44.0': [
     { icone: 'courbe', titre: 'Ton ping quand ça télécharge', texte: 'Page Analyse : 15 secondes pour savoir si tu lagues dès que quelqu\'un télécharge ou envoie chez toi, et quoi faire.' },
   ],
@@ -4816,7 +4848,7 @@ const MOTS_PAGES = {
   optimisations: 'tweaks reglages windows boost',
   nettoyage: 'nettoyer fichiers temporaires desinstaller programmes espace disque',
   pilotes: 'drivers nvidia amd mise a jour',
-  analyse: 'tests ping souris memoire ram bios dns lag telechargement debit bufferbloat',
+  analyse: 'tests ping souris memoire ram bios dns lag telechargement debit bufferbloat acheter piece upgrade changer',
   benchmark: 'performances score cpu gpu disque',
   ecrans: 'resolution hz frequence ecran couleurs vibrance gamma 4:3 etire',
   oc: 'overclocking overclock carte graphique gpu frequence memoire',
