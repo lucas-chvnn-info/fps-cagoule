@@ -93,8 +93,12 @@ fn place_overlay(app: &AppHandle, coin: &str) -> (f64, f64) {
     }
 }
 
-/// Réglages changés pendant une partie : le compteur suit tout de suite
-pub fn regler_overlay(app: &AppHandle, r: &crate::config::Reglages, en_partie: bool) {
+/// Réglages changés pendant une partie : le compteur suit tout de suite. À appeler hors du fil principal.
+pub fn regler_overlay(app: &AppHandle) {
+    let etat = app.state::<std::sync::Arc<crate::jeux::Etat>>();
+    let en_partie = etat.session.lock().unwrap().is_some();
+    let reglages = etat.stock.donnees.lock().unwrap().reglages.clone();
+    let r = &reglages;
     let Some(f) = app.get_webview_window("overlay") else {
         if en_partie && r.overlay && r.mesure_fps {
             ouvrir_overlay(app, r);
