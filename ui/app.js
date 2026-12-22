@@ -3268,6 +3268,21 @@ $('#courbe-partie').addEventListener('click', (e) => {
   toast(`${nomProgramme(nom)} passera après le jeu dans tes parties boostées. À changer dans Réglages, En jeu.`);
 });
 
+/** À-coups ressentis : combien, et ce que ça veut dire */
+function ligneSaccades(s) {
+  const c = s.saccades;
+  if (!c) return '';
+  const parMin = c.nombre / Math.max(1, (s.courbe.length * s.pas_s) / 60), pire = Math.max(0, ...c.pires.map((p) => p[1]));
+  const [titre, classe] = parMin < 0.5 ? ['Très fluide', ''] : parMin < 2 ? ['Quelques à-coups', ''] : ['Saccadé', 'alerte'];
+  const texte = !c.nombre ? 'Aucune image n\'a traîné pendant la partie.'
+    : c.rythme ? `Les saccades reviennent toutes les ${nf(c.rythme, c.rythme < 10 ? 1 : 0)} s environ : c'est souvent un programme de fond. Ferme-les un par un pour trouver lequel.`
+    : parMin < 2 ? 'Les traits orange sur la courbe montrent où.'
+    : s.limite?.vram >= 97 ? 'Ta mémoire vidéo était pleine : baisse la qualité des textures.'
+    : 'Souvent des shaders qui se préparent (après une mise à jour du jeu ou du pilote) : regarde si ça se calme après quelques parties.';
+  return `<div class="limite saccades"><div><small title="Une image qui dure au moins 2,5 fois plus longtemps que les autres">Fluidité</small><strong class="${classe}">${titre}</strong><p>${texte}</p></div>
+    <div class="sac-chiffres"><div><strong>${c.nombre}</strong><small>saccade${c.nombre > 1 ? 's' : ''}</small></div><div><strong>${nf(parMin, 1)}</strong><small>par minute</small></div>${pire ? `<div><strong>${pire} ms</strong><small>la plus longue</small></div>` : ''}</div></div>`;
+}
+
 /** Courbe d'une partie : FPS moyen par tranche de temps, moyenne de la partie et creux le plus bas */
 function afficherCourbe(s) {
   const carte = $('#courbe-partie');
@@ -3310,13 +3325,14 @@ function afficherCourbe(s) {
         <line class="moyenne" x1="${g}" x2="${L - d}" y1="${yMoy}" y2="${yMoy}"/>
         <text class="etiquette" x="${L - d + 10}" y="${yMoy + 4}">moy. ${Math.round(s.moyenne)}</text>
         <polyline class="trace" points="${points.join(' ')}"/>
+        ${(s.saccades?.pires || []).map(([q, d]) => { const i = Math.min(n - 1, q / s.pas_s), t = 6 + Math.min(1, d / 120) * 20; return `<line class="saccade" x1="${x(i).toFixed(1)}" x2="${x(i).toFixed(1)}" y1="${H - b}" y2="${(H - b - t).toFixed(1)}"/>`; }).join('')}
         <circle class="creux" cx="${x(iMin)}" cy="${y(s.courbe[iMin])}" r="4.5"/>
         <text class="etiquette" x="${Math.min(Math.max(x(iMin), g + 40), L - d - 40)}" y="${Math.min(y(s.courbe[iMin]) + 18, H - b - 4)}" text-anchor="middle">creux ${s.courbe[iMin]}</text>
         <g class="survol" hidden><line class="viseur" y1="${h}" y2="${H - b}"/><circle class="point" r="5"/></g>
         <rect class="capteur" x="${g}" y="0" width="${L - g - d}" height="${H}" tabindex="0" aria-label="Parcourir la courbe avec les flèches"/>
       </svg>
       <div class="infobulle-courbe" hidden><strong></strong><span></span></div>
-    </div>${ligneLimite(s.limite, s.fond)}${lignesFond(s)}`;
+    </div>${ligneSaccades(s)}${ligneLimite(s.limite, s.fond)}${lignesFond(s)}`;
   const svg = carte.querySelector('svg');
   const survol = svg.querySelector('.survol');
   const bulle = carte.querySelector('.infobulle-courbe');
@@ -3330,7 +3346,8 @@ function afficherCourbe(s) {
     survol.querySelector('.point').setAttribute('cy', y(s.courbe[courant]));
     bulle.hidden = false;
     bulle.querySelector('strong').textContent = `${s.courbe[courant]} FPS`;
-    bulle.querySelector('span').textContent = `à ${minutes(courant * s.pas_s)}`;
+    const sac = (s.saccades?.pires || []).filter(([q]) => Math.abs(q / s.pas_s - courant) <= 0.5).map((p) => p[1]);
+    bulle.querySelector('span').textContent = `à ${minutes(courant * s.pas_s)}${sac.length ? ` · saccade de ${Math.max(...sac)} ms` : ''}`;
     const r = svg.getBoundingClientRect();
     const px = (x(courant) / L) * r.width;
     bulle.style.left = `${Math.min(Math.max(px, 50), r.width - 50)}px`;
@@ -4039,7 +4056,7 @@ const ICONES_NOUVEAUTES = {
 const NOUVEAUTES = {
   '0.38.0': [
     { icone: 'jouer', titre: 'Deux apps, chacune son métier', texte: 'FPS Cagoule se concentre sur ton PC et tes FPS. Les clips et Rainbow Six ont maintenant leur app : R6 Cagoule. Elle reprend tes clips, tes comptes et ton historique toute seule.' },
-    { icone: 'courbe', titre: 'Qui mange tes FPS', texte: 'Page Statistiques FPS, après chaque partie : les programmes qui ont pris du processeur, à faire passer après le jeu en un clic. Et l\'effet réel de chaque pilote ou optimisation sur tes FPS.' },
+    { icone: 'courbe', titre: 'Qui mange tes FPS', texte: 'Page Statistiques FPS, après chaque partie : les saccades sur la courbe, les programmes de fond qui ont pris du processeur, et l\'effet réel de chaque pilote ou optimisation.' },
     { icone: 'trophee', titre: 'Trophées en 3D', texte: 'Heures de jeu, FPS, score du PC, optimisations : 8 médailles à faire monter de Bronze à Diamant.' },
     { icone: 'reglages', titre: 'Pilotes, plus clair', texte: 'Ta carte graphique en 3D, le pilote installé et le nouveau côte à côte.' },
   ],

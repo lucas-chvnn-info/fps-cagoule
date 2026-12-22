@@ -1537,3 +1537,11 @@ nav button.tr-nouveau::before { content: ''; position: absolute; top: 7px; right
 .ef-fps svg { width: 16px; height: 16px; align-self: center; fill: none; stroke: var(--discret); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .ef-attente { grid-column: 3 / -1; }
 @media (max-width: 1000px) { .fond-ligne { grid-template-columns: 120px 1fr 50px 140px; gap: 10px; } .ef-ligne { grid-template-columns: 14px minmax(0, 1fr) auto; } .ef-ligne > p { grid-column: 2 / -1; text-align: left; } }
+
+/* Saccades : traits sur la courbe et chiffres */
+.courbe .saccade { stroke: var(--orange); stroke-width: 2; stroke-linecap: round; opacity: .85; }
+.limite.saccades strong.alerte { color: var(--orange); }
+.sac-chiffres { display: flex; gap: 34px; justify-content: flex-end; }
+.sac-chiffres div { text-align: right; }
+.limite .sac-chiffres strong { color: var(--texte); font-variant-numeric: tabular-nums; }
+@media (max-width: 1000px) { .sac-chiffres { justify-content: flex-start; } .sac-chiffres div { text-align: left; } }

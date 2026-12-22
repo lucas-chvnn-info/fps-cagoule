@@ -232,6 +232,9 @@ pub struct Session {
     /// Programmes de fond qui ont pris du processeur pendant la partie
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fond: Vec<crate::gourmands::Fond>,
+    /// À-coups ressentis pendant la partie
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub saccades: Option<Saccades>,
     /// Version du pilote graphique
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pilote: Option<String>,
@@ -246,6 +249,15 @@ pub struct Session {
 pub struct AlerteTemp {
     pub jeu: String,
     pub temp: i32,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Saccades {
+    pub nombre: u32,
+    /// Les plus longues : (seconde de la partie, durée en ms)
+    pub pires: Vec<(u32, u16)>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rythme: Option<f32>,
 }
 
 /// Réglages changés à un moment donné : l'effet se lit dans les parties d'avant et d'après

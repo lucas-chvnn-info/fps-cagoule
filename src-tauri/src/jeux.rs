@@ -324,6 +324,7 @@ pub fn terminer(app: &AppHandle, etat: &Etat) {
         let acc = capture.terminer();
         if let Some(st) = stats::calculer(acc.principale()) {
             let (courbe, pas_s) = stats::courbe(acc.principale(), 300);
+            let sac = stats::saccades(acc.principale());
             let coeurs = thread::available_parallelism().map_or(1, |n| n.get());
             let fond = s.fond.bilan(&s.exe, s.debut.elapsed().as_secs_f64(), coeurs, systeme::est_protege);
             etat.stock.ajouter_session(Session {
@@ -338,6 +339,7 @@ pub fn terminer(app: &AppHandle, etat: &Etat) {
                 temp_gpu: s.temp_max,
                 limite: crate::limites::evaluer(&s.releves, &courbe),
                 fond,
+                saccades: Some(crate::config::Saccades { nombre: sac.nombre, pires: sac.pires, rythme: sac.rythme }),
                 pilote: systeme::pilote_graphique(),
                 courbe,
                 pas_s,
