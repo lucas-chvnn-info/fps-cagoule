@@ -2022,3 +2022,7 @@ body.menu-reduit nav button { padding: 13px 0; } body.menu-reduit nav svg { widt
 /* Accueil : deux bandeaux à la fois au plus, le suivant arrive quand on en ferme un */
 .tableau-bord > .tb-r6c:nth-child(n + 3 of .tb-r6c:not([hidden])) { display: none; }
 .probleme p { margin: 6px 0 0; font-size: 13px; line-height: 1.5; }
+/* « Jouer » suit la hauteur de « À corriger » : les images remplissent la carte au lieu de laisser un vide */
+.tb-rang > .carte:has(> .tb-jeux) { display: flex; flex-direction: column; }
+.tb-rang .tb-jeux { flex: 1; grid-auto-rows: minmax(84px, 1fr); }
+.tb-rang .tb-jeu { height: auto; min-height: 84px; max-height: 190px; }
