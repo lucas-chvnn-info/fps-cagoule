@@ -169,7 +169,7 @@
       <div class="carte p3-carte" id="carte-pc3d" hidden>
         <div class="p3-scene" id="pc3d"></div>
         <aside class="p3-fiche" id="pc3d-fiche"></aside>
-        <div class="p3-actions"><button class="petit" id="pc3d-eclater" aria-pressed="false">Vue éclatée</button><button class="petit" id="pc3d-perso" aria-pressed="false" title="Boîtier, ventilateurs, watercooling, couleur">Personnaliser</button><button class="petit" id="pc3d-partager" title="Ta config en image, à coller dans Discord">Partager</button></div>
+        <div class="p3-actions"><button class="petit" id="pc3d-eclater" aria-pressed="false">Vue éclatée</button><button class="petit" id="pc3d-perso" aria-pressed="false" title="Boîtier, ventilateurs, watercooling, couleur">Personnaliser</button><button class="petit" id="pc3d-partager" title="Ta config en image, à coller dans Discord">Partager</button><button class="petit" id="pc3d-duel" title="Ton PC contre celui d'un pote">Duel</button></div>
       </div>
       <div class="carte" id="carte-achat" hidden></div>
       <div id="materiel" class="grille-materiel"><p class="discret">Lance une analyse depuis l'accueil.</p></div>
@@ -784,6 +784,20 @@
       <p class="discret" id="tel-adresse"></p>
       <div class="boutons"><button id="tel-fermer" class="principal">C'est bon</button><button id="tel-changer" class="discret-btn" title="L'ancien QR code ne marchera plus">Nouvelle adresse</button></div>
     </div>
+  </div>
+  <div id="duel" role="dialog" aria-modal="true" aria-labelledby="du-titre" hidden>
+    <button id="du-fermer" class="discret-btn" aria-label="Fermer" title="Fermer (Échap)">✕</button>
+    <div class="du-cote a"><div class="du-pc" id="du-pc-a"></div><input id="du-nom" maxlength="20" placeholder="Ton pseudo" aria-label="Ton pseudo" spellcheck="false" autocomplete="off"><ul id="du-lignes-a"></ul></div>
+    <div class="du-centre">
+      <h2 id="du-titre">Duel de PC</h2>
+      <div class="du-attente">
+        <div class="du-vs" aria-hidden="true">VS</div>
+        <ol><li><button class="principal" id="du-copier">Copier mon code</button></li><li><textarea id="du-code" class="code" rows="3" placeholder="Colle ici le code de ton pote" aria-label="Code de ton pote" spellcheck="false"></textarea></li></ol>
+        <p class="discret" id="du-conseil" hidden>Lance le benchmark avant pour comparer aussi vos scores.</p>
+      </div>
+      <div class="du-jeu"><p id="du-score" class="gros-chiffre" aria-live="polite"></p><ul id="du-manches"></ul><button id="du-autre" class="petit">Un autre pote</button></div>
+    </div>
+    <div class="du-cote b"><div class="du-pc" id="du-pc-b"></div><strong id="du-nom-b">Ton pote</strong><ul id="du-lignes-b"></ul></div>
   </div>
   <div id="place" role="dialog" aria-modal="true" aria-label="Ce qui prend la place" hidden>
     <div id="pl-scene"></div>
