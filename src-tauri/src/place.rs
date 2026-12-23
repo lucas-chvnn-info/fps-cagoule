@@ -180,12 +180,36 @@ mod tests {
         let (p, debut) = (nouveau(), std::time::Instant::now());
         let r = par_index(Path::new(r"C:\"), &p).expect("index du disque illisible");
         println!("place : {} Go en {} fichiers, {:.1} s ; {:?}", r.octets >> 30, p.fichiers.load(Relaxed), debut.elapsed().as_secs_f32(), r.dedans.iter().take(6).map(|n| (&n.nom, n.octets >> 30)).collect::<Vec<_>>());
-        // Le même dossier, mesuré des deux façons
+        // Contre l'espace occupé annoncé par Windows
+        let (mut total, mut libre) = (0u64, 0u64);
+        let c: Vec<u16> = "C:\\\0".encode_utf16().collect();
+        assert!(unsafe { windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW(c.as_ptr(), std::ptr::null_mut(), &mut total, &mut libre) } != 0);
+        let occupe = total - libre;
+        println!("place : {} Mo par l'index, {} Mo occupés selon Windows", r.octets / MO, occupe / MO);
+        // Et le même dossier, fichier par fichier : taille annoncée, puis taille réelle sur le disque
+        fn reelle(d: &Path) -> (u64, u64) {
+            use std::os::windows::ffi::OsStrExt;
+            let mut t = (0, 0);
+            for e in std::fs::read_dir(d).into_iter().flatten().flatten() {
+                let g = e.file_type().unwrap();
+                if g.is_dir() {
+                    let s = reelle(&e.path());
+                    t = (t.0 + s.0, t.1 + s.1);
+                } else if g.is_file() {
+                    let n: Vec<u16> = e.path().as_os_str().encode_wide().chain([0]).collect();
+                    let mut haut = 0u32;
+                    let bas = unsafe { windows_sys::Win32::Storage::FileSystem::GetCompressedFileSizeW(n.as_ptr(), &mut haut) };
+                    t = (t.0 + e.metadata().map_or(0, |m| m.len()), t.1 + ((haut as u64) << 32 | bas as u64));
+                }
+            }
+            t
+        }
         let par_nom = |l: &[Noeud], n: &str| l.iter().position(|e| e.nom == n);
         let pf = &r.dedans[par_nom(&r.dedans, "Program Files").unwrap()];
         let dotnet = &pf.dedans[par_nom(&pf.dedans, "dotnet").unwrap()];
-        let (vrai, _) = mesurer(Path::new(r"C:\Program Files\dotnet"), &nouveau());
-        println!("place, dotnet : {} Mo par l'index, {} Mo par les dossiers", dotnet.octets / MO, vrai / MO);
-        assert!((0.9..1.25).contains(&(dotnet.octets as f64 / vrai as f64)));
+        let (annoncee, vraie) = reelle(Path::new(r"C:\Program Files\dotnet"));
+        println!("place, dotnet : {} Mo par l'index, {} Mo annoncés, {} Mo sur le disque", dotnet.octets / MO, annoncee / MO, vraie / MO);
+        assert!((0.9..1.1).contains(&(r.octets as f64 / occupe as f64)), "total");
+        assert!((0.9..1.15).contains(&(dotnet.octets as f64 / vraie as f64)), "dotnet");
     }
 }
