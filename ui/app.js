@@ -1,7 +1,7 @@
 import { lignesSuivi, rediger, suivi } from './diagnostic.js';
 import { resumerSemaine, dessinerSemaineCarte } from './carte-semaine.js';
 import { creerEcran3d } from './ecran3d.js';
-import { evaluer, cableLent, jeuxLents, barEteint, carteBar, microcodeManquant } from './evaluer.js';
+import { evaluer, cableLent, jeuxLents, barEteint, carteBar, microcodeManquant, trierMasques } from './evaluer.js';
 import { creerPc3d, materiel3d } from './pc3d.js';
 import { remplissage } from './remplissage.js';
 import { nouveautesManquees, trierNouveautes } from './nouveautes.js';
@@ -295,11 +295,16 @@ $('#btn-sautes-ignorer').addEventListener('click', () => {
   afficherSautes();
 });
 
+/** Conseils que l'utilisateur ne veut plus voir : { id: gravité } */
+const conseilsMasques = () => {
+  try { return JSON.parse(localStorage.getItem('conseilsMasques')) || {}; } catch { return {}; }
+};
 function afficherScore() {
   afficherSautes();
   if (!derniereAnalyse) return;
   const info = demarrage ? { ...derniereAnalyse, demarrage: demarrage.filter((p) => p.actif) } : derniereAnalyse;
-  const { score, problemes } = evaluer(info, { planPerso: [etat.plan_perso, etat.plan_max], extra: calculerExtra() });
+  const { score, problemes: tous } = evaluer(info, { planPerso: [etat.plan_perso, etat.plan_max], extra: calculerExtra() });
+  const { visibles: problemes, caches } = trierMasques(tous, conseilsMasques());
   animerScore(score);
   const anneau = $('#anneau');
   anneau.style.strokeDashoffset = 326.7 * (1 - score / 100);
@@ -322,12 +327,14 @@ function afficherScore() {
     ? problemes
         .map((p, i) => {
           const bouton = boutonCorrectif(p.correctif);
+          const croix = `<button class="masquer" data-masquer="${esc(p.id)}" data-gravite="${p.gravite}" title="Masquer ce conseil" aria-label="Masquer : ${esc(p.titre)}">×</button>`;
           // Rien à cliquer : la marche à suivre se déplie
-          if (!bouton && p.detail) return `<li class="probleme" style="animation-delay:${i * 40}ms"><span class="point ${p.gravite}"></span><div><strong>${esc(p.titre)}</strong><p class="discret" hidden>${esc(p.detail)}</p></div><button class="petit" data-expliquer aria-expanded="false">Comment faire ?</button></li>`;
-          return `<li class="probleme" style="animation-delay:${i * 40}ms" title="${esc(p.detail)}"><span class="point ${p.gravite}"></span><div><strong>${esc(p.titre)}</strong></div>${bouton}</li>`;
+          if (!bouton && p.detail) return `<li class="probleme" style="animation-delay:${i * 40}ms"><span class="point ${p.gravite}"></span><div><strong>${esc(p.titre)}</strong><p class="discret" hidden>${esc(p.detail)}</p></div><button class="petit" data-expliquer aria-expanded="false">Comment faire ?</button>${croix}</li>`;
+          return `<li class="probleme" style="animation-delay:${i * 40}ms" title="${esc(p.detail)}"><span class="point ${p.gravite}"></span><div><strong>${esc(p.titre)}</strong></div>${bouton || '<i></i>'}${croix}</li>`;
         })
         .join('')
-    : '<li class="ok">Rien à corriger</li>';
+    : `<li class="ok">${caches.length ? 'Rien d\'autre à corriger' : 'Rien à corriger'}</li>`;
+  if (caches.length) $('#problemes').insertAdjacentHTML('beforeend', `<li class="caches" title="${esc(caches.map((p) => p.titre).join('\n'))}">${caches.length} conseil${caches.length > 1 ? 's' : ''} masqué${caches.length > 1 ? 's' : ''}<button class="petit discret-btn" data-reafficher>Réafficher</button></li>`);
   $('#btn-tout-corriger').hidden = !correctifsAuto(problemes).length;
   afficherMateriel();
 }
@@ -396,6 +403,11 @@ async function cliquerCorrectif(e) {
   afficherScore();
 }
 $('#problemes').addEventListener('click', (e) => {
+  const m = e.target.closest('[data-masquer]');
+  if (m || e.target.closest('[data-reafficher]')) {
+    try { localStorage.setItem('conseilsMasques', JSON.stringify(m ? { ...conseilsMasques(), [m.dataset.masquer]: m.dataset.gravite } : {})); } catch { /* plein */ }
+    return afficherScore();
+  }
   const b = e.target.closest('[data-expliquer]');
   if (!b) return cliquerCorrectif(e);
   const p = b.closest('li').querySelector('p');
@@ -511,7 +523,7 @@ $('#dep-contenu').addEventListener('click', async (e) => {
 
 $('#btn-tout-corriger').addEventListener('click', async (e) => {
   const info = demarrage ? { ...derniereAnalyse, demarrage: demarrage.filter((p) => p.actif) } : derniereAnalyse;
-  const liste = correctifsAuto(evaluer(info, { planPerso: [etat.plan_perso, etat.plan_max], extra: extraAnalyse }).problemes);
+  const liste = correctifsAuto(trierMasques(evaluer(info, { planPerso: [etat.plan_perso, etat.plan_max], extra: extraAnalyse }).problemes, conseilsMasques()).visibles);
   const ok = await confirmer(
     'Tout corriger',
     `<p>FPS Cagoule va corriger :</p><ul>${liste.map((p) => `<li>${esc(p.titre)}</li>`).join('')}</ul><p>Tout reste annulable depuis la page Optimisations (sauf les fichiers nettoyés).</p>`,
@@ -5223,6 +5235,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.96.0': [
+    { icone: 'recherche', titre: 'Masque un conseil', texte: 'Tu ne veux pas suivre un point de « À corriger » ? La croix le cache. Il revient seulement si ça s\'aggrave, ou quand tu cliques sur « Réafficher ».' },
+  ],
   '0.95.0': [
     { icone: 'ecrans', titre: 'Ton écran est-il bien branché ?', texte: 'L\'analyse te prévient si ton écran passe par la carte mère au lieu de ta carte graphique, si la carte est dans le mauvais emplacement, si un écran n\'est pas à sa vraie fréquence ou si le BIOS freine tes FPS.' },
     { icone: 'courbe', titre: 'La bonne limite de FPS', texte: 'Pour chaque jeu, une limite que ton PC tient tout le temps. Avec une carte NVIDIA, tu la poses d\'un clic. Statistiques, en bas de la partie.' },

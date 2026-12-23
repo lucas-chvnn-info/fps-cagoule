@@ -243,3 +243,10 @@ export function evaluer(info, { planPerso = null, maintenant = new Date(), extra
   pb.sort((a, b) => ordre[a.gravite] - ordre[b.gravite]);
   return { score, problemes: pb };
 }
+
+const RANG = { info: 0, moyenne: 1, haute: 2 };
+/** Sépare les conseils masqués ({ id: gravité au moment du clic }). Un problème devenu plus grave revient */
+export function trierMasques(problemes, masques) {
+  const cache = (p) => p.id in masques && (RANG[p.gravite] ?? 0) <= (RANG[masques[p.id]] ?? 0);
+  return { visibles: problemes.filter((p) => !cache(p)), caches: problemes.filter(cache) };
+}

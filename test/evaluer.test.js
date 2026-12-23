@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { evaluer, cableLent, jeuxLents, ecranLent, ecranMalBranche, genreCarte, barEteint, microcodeManquant } from '../ui/evaluer.js';
+import { evaluer, cableLent, jeuxLents, ecranLent, ecranMalBranche, genreCarte, barEteint, microcodeManquant, trierMasques } from '../ui/evaluer.js';
 
 const Go = 1024 ** 3;
 const pcSain = {
@@ -151,4 +151,12 @@ test('points du BIOS qui remontent à l\'accueil', () => {
   assert.deepEqual(ids({ ...b, barMo: 12288, cpu: 'Intel(R) Core(TM) i7-13700K' }), ['bios-intel']);
   assert.equal(microcodeManquant({ cpu: 'Intel(R) Core(TM) i7-13700K', biosDate: '2025-02-01' }), false);
   assert.equal(microcodeManquant({ cpu: 'Intel(R) Core(TM) i5-12600K', biosDate: '2022-02-01' }), false);
+});
+
+test('conseils masqués', () => {
+  const l = [{ id: 'a', gravite: 'haute' }, { id: 'b', gravite: 'info' }, { id: 'c', gravite: 'moyenne' }];
+  const r = trierMasques(l, { a: 'moyenne', b: 'info', parti: 'haute' });
+  assert.deepEqual(r.visibles.map((p) => p.id), ['a', 'c'], 'a est devenu plus grave : il revient');
+  assert.deepEqual(r.caches.map((p) => p.id), ['b']);
+  assert.equal(trierMasques(l, {}).caches.length, 0);
 });
