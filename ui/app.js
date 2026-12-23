@@ -5239,6 +5239,7 @@ const ICONES_NOUVEAUTES = {
 const NOUVEAUTES = {
   '0.97.0': [
     { icone: 'analyse', titre: 'Ta mémoire vive est-elle pleine ?', texte: 'Trop de programmes ouverts, et ton jeu saccade. L\'app suit maintenant la mémoire pendant tes parties et te dit quand elle déborde.' },
+    { icone: 'eclair', titre: 'Analyse deux fois plus rapide', texte: 'L\'analyse du PC et la page Optimisations attendent beaucoup moins Windows.' },
   ],
   '0.96.0': [
     { icone: 'recherche', titre: 'Masque un conseil', texte: 'Tu ne veux pas suivre un point de « À corriger » ? La croix le cache. Il revient seulement si ça s\'aggrave, ou quand tu cliques sur « Réafficher ».' },
