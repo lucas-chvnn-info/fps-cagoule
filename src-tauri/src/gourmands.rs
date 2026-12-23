@@ -77,9 +77,35 @@ impl Suivi {
     }
 }
 
+/// Ce que l'app lance pour elle-même. Un jeu ou Steam ouvert depuis l'app n'en fait pas partie : lui peut vraiment gêner
+const OUTILS: [&str; 4] = ["powershell.exe", "conhost.exe", "msedgewebview2.exe", "PresentMon.exe"];
+
+/// L'app et ses outils, d'après la liste (numéro, parent, nom) : elle ne s'accuse pas elle-même
+pub fn a_nous(app: u32, procs: &[(u32, u32, &str)]) -> std::collections::HashSet<u32> {
+    let mut miens = std::collections::HashSet::from([app]);
+    loop {
+        let avant = miens.len();
+        let suite: Vec<u32> = procs.iter().filter(|(_, parent, nom)| miens.contains(parent) && OUTILS.iter().any(|o| o.eq_ignore_ascii_case(nom))).map(|p| p.0).collect();
+        miens.extend(suite);
+        if miens.len() == avant {
+            return miens;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn l_app_ne_s_accuse_pas() {
+        let procs = [(30, 20, "msedgewebview2.exe"), (20, 10, "msedgewebview2.exe"), (10, 1, "fps-cagoule.exe"), (40, 1, "powershell.exe"), (50, 10, "steam.exe"), (60, 50, "msedgewebview2.exe"), (70, 10, "PowerShell.exe")];
+        let mut l: Vec<u32> = a_nous(10, &procs).into_iter().collect();
+        l.sort_unstable();
+        // Ni le PowerShell d'un autre programme, ni Steam ouvert depuis l'app, ni ses propres fenêtres
+        assert_eq!(l, [10, 20, 30, 70]);
+    }
+
     const S: u64 = 10_000_000;
 
     fn p(pid: u32, nom: &str, s: u64) -> (u32, String, u64) {

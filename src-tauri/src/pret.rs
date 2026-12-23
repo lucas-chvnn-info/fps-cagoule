@@ -42,7 +42,9 @@ fn redemarrage_attendu() -> bool {
 }
 
 fn temps_des_programmes(suivi: &mut gourmands::Suivi) {
-    suivi.relever(systeme::processus().into_iter().filter_map(|p| systeme::temps_cpu(p.pid).map(|t| (p.pid, p.nom, t))));
+    let procs = systeme::processus();
+    let miens = gourmands::a_nous(std::process::id(), &procs.iter().map(|p| (p.pid, p.parent, p.nom.as_str())).collect::<Vec<_>>());
+    suivi.relever(procs.into_iter().filter(|p| !miens.contains(&p.pid)).filter_map(|p| systeme::temps_cpu(p.pid).map(|t| (p.pid, p.nom, t))));
 }
 
 pub fn relever() -> Releve {
