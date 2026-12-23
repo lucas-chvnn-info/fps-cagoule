@@ -96,7 +96,7 @@ fn verifier(app: &AppHandle) -> bool {
         Some(pid) => {
             if !procs.iter().any(|p| p.pid == pid) {
                 if let Some((partie, habitude)) = terminer(app, &etat) {
-                    if partie.duree_s >= 300 && etat.stock.donnees.lock().unwrap().reglages.bilan_partie {
+                    if (partie.duree_s >= 300 || partie.plantage.is_some()) && etat.stock.donnees.lock().unwrap().reglages.bilan_partie {
                         crate::fenetres::ouvrir_bilan(app, serde_json::json!({ "partie": partie, "habitude": habitude }));
                     }
                     crate::fenetres::maj_menu(app);
@@ -372,6 +372,7 @@ pub fn terminer(app: &AppHandle, etat: &Etat) -> Option<(Session, Option<f64>)> 
                 pilote: systeme::pilote_graphique(),
                 latence: s.latence.as_ref().and_then(fps::ReleveLatence::bilan),
                 temps: crate::limites::temperatures(&s.releves, 120),
+                plantage: systeme::plantage_du_jeu(s.debut.elapsed().as_secs() + 5, &s.exe),
                 courbe,
                 pas_s,
             };

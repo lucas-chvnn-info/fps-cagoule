@@ -24,6 +24,12 @@ const MODULES = [
   [/^(easyanticheat|beclient|battleye|vgk|vgc|ricochet|faceit)/i, 'L\'anti-triche est en cause : répare le jeu, et ferme les logiciels de réglage du PC.', null],
 ];
 
+/** Quoi faire, d'après le fichier où l'erreur s'est produite : { texte, page } */
+export function expliquerModule(module = '', jeu = true) {
+  const connu = MODULES.find(([m]) => m.test(module));
+  return { texte: connu ? connu[1] : jeu ? 'Fais vérifier ses fichiers par Steam, Epic ou son lanceur.' : 'Mets-le à jour, ou réinstalle-le.', page: connu?.[2] };
+}
+
 const fois = (n) => (n > 1 ? `${n} fois` : 'une fois');
 function quand(date, maintenant) {
   const j = Math.floor(new Date(maintenant * 1000).setHours(0, 0, 0, 0) / 1000 / JOUR - new Date(date * 1000).setHours(0, 0, 0, 0) / 1000 / JOUR + 0.5);
@@ -72,9 +78,8 @@ export function jugerPlantages(evenements, { jeux = [], nomProgramme = (n) => n,
     .sort((a, b) => !!b.jeu - !!a.jeu || b.l.length - a.l.length);
   for (const { l, jeu, nom } of programmes.slice(0, 4)) {
     const fautes = l.filter((e) => e.genre === 'programme'), module = dominant(fautes.map((e) => e.module.toLowerCase())) || '';
-    const connu = MODULES.find(([m]) => m.test(module));
-    const texte = connu ? connu[1] : jeu ? 'Fais vérifier ses fichiers par Steam, Epic ou son lanceur.' : 'Mets-le à jour, ou réinstalle-le.';
-    ajoute(!!jeu, `${jeu || nom} ${fautes.length ? 's\'est fermé tout seul' : 's\'est figé'} ${fois(l.length)}`, dernier(l) + texte, connu?.[2]);
+    const { texte, page } = expliquerModule(module, !!jeu);
+    ajoute(!!jeu, `${jeu || nom} ${fautes.length ? 's\'est fermé tout seul' : 's\'est figé'} ${fois(l.length)}`, dernier(l) + texte, page);
   }
   return causes;
 }

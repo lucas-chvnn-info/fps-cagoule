@@ -1,6 +1,7 @@
 // Bilan d'une partie : l'essentiel en une phrase, pour la petite fenêtre qui s'ouvre quand on quitte un jeu.
 
 import { nomProgramme } from './noms.js';
+import { expliquerModule } from './plantages.js';
 
 /** Saccades par minute et mot qui va avec */
 export function fluidite(s) {
@@ -17,6 +18,7 @@ export function resumerPartie(partie, habitude = null) {
   const f = partie.saccades && partie.courbe?.length && partie.pas_s ? fluidite(partie) : null, l = partie.limite || {};
   const ecart = habitude > 0 ? Math.round((partie.moyenne / habitude - 1) * 100) : null;
   const gros = partie.fond?.find((x) => !x.fixe && x.cpu >= 3);
+  if (partie.plantage) return { fps: Math.round(partie.moyenne), ecart, mot: partie.plantage.fige ? 'S\'est figé' : 'A planté', alerte: true, plante: true, conseil: expliquerModule(partie.plantage.module).texte };
   const conseil = l.genre === 'chaleur' ? 'Ta carte graphique a ralenti à cause de la chaleur.'
     : l.vram >= 97 ? 'Mémoire vidéo pleine : baisse la qualité des textures.'
     : partie.connexion?.genre === 'maison' ? 'Du lag entre ton PC et ta box : essaie un câble.'

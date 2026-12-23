@@ -616,7 +616,46 @@ fn requete_pilote(ms: u64) -> String {
 fn requete_jeu(ms: u64, exe: &str) -> String {
     // Le nom de l'exe vient de la liste des jeux : on retire les apostrophes pour ne pas casser la requête
     let exe = exe.replace('\'', "");
-    format!("*[System[Provider[@Name='Application Error'] and (EventID=1000) and TimeCreated[timediff(@SystemTime) <= {ms}]] and EventData[Data[@Name='AppName']='{exe}']]")
+    // Sans le nom du champ : Windows 10 ne l'écrit pas dans son journal
+    format!("*[System[((Provider[@Name='Application Error'] and EventID=1000) or (Provider[@Name='Application Hang'] and EventID=1002)) and TimeCreated[timediff(@SystemTime) <= {ms}]] and EventData[Data='{exe}']]")
+}
+
+/// Dernier plantage du jeu depuis `secondes` : a-t-il figé, et dans quel fichier s'est produite l'erreur
+pub fn plantage_du_jeu(secondes: u64, exe: &str) -> Option<crate::config::Plantage> {
+    let xml = evenement_xml("Application", &requete_jeu(secondes.saturating_mul(1000).max(1000), exe))?;
+    Some(lire_plantage(&xml))
+}
+
+fn lire_plantage(xml: &str) -> crate::config::Plantage {
+    let fige = xml.contains("Application Hang");
+    // <Data Name='ModuleName'>nvwgf2umx.dll</Data>, ou <Data>nvwgf2umx.dll</Data> sur Windows 10 : le 4e champ
+    let module = xml.split("<Data").filter(|d| d.starts_with([' ', '>'])).nth(3).and_then(|d| Some(d.split_once('>')?.1.split('<').next()?.trim().to_string()));
+    crate::config::Plantage { fige, module: module.filter(|_| !fige).unwrap_or_default() }
+}
+
+/// Texte complet du dernier événement qui répond à la requête
+fn evenement_xml(journal: &str, requete: &str) -> Option<String> {
+    use windows_sys::Win32::System::EventLog::{EvtClose, EvtNext, EvtQuery, EvtQueryChannelPath, EvtQueryReverseDirection, EvtRender, EvtRenderEventXml};
+    let j: Vec<u16> = journal.encode_utf16().chain([0]).collect();
+    let r: Vec<u16> = requete.encode_utf16().chain([0]).collect();
+    unsafe {
+        let h = EvtQuery(0, j.as_ptr(), r.as_ptr(), EvtQueryChannelPath | EvtQueryReverseDirection);
+        if h == 0 {
+            return None;
+        }
+        let (mut ev, mut n) = ([0isize; 1], 0u32);
+        let mut texte = None;
+        if EvtNext(h, 1, ev.as_mut_ptr(), 1000, 0, &mut n) != 0 && n > 0 {
+            let mut place = vec![0u16; 32768];
+            let (mut pris, mut champs) = (0u32, 0u32);
+            if EvtRender(0, ev[0], EvtRenderEventXml, (place.len() * 2) as u32, place.as_mut_ptr().cast(), &mut pris, &mut champs) != 0 {
+                texte = Some(String::from_utf16_lossy(&place[..(pris as usize / 2).min(place.len())]).trim_end_matches('\0').to_string());
+            }
+            EvtClose(ev[0]);
+        }
+        EvtClose(h);
+        texte
+    }
 }
 
 fn evenement_present(journal: &str, requete: &str) -> bool {
@@ -657,6 +696,15 @@ pub fn plantage_depuis_test() -> bool {
 #[cfg(test)]
 mod tests_fond {
     use super::*;
+
+    #[test]
+    fn plantage_avec_ou_sans_noms_de_champs() {
+        let l = |d: &str| lire_plantage(&format!("<Event><System><Provider Name='Application Error'/></System><EventData>{d}</EventData></Event>"));
+        assert_eq!(l("<Data Name='AppName'>jeu.exe</Data><Data Name='AppVersion'>1</Data><Data Name='AppTimeStamp'>5f</Data><Data Name='ModuleName'>nvwgf2umx.dll</Data>").module, "nvwgf2umx.dll");
+        assert_eq!(l("<Data>jeu.exe</Data><Data>1</Data><Data>5f</Data><Data>d3d11.dll</Data>").module, "d3d11.dll");
+        let f = lire_plantage("<Provider Name='Application Hang'/><EventData><Data>jeu.exe</Data><Data>1</Data><Data>2</Data><Data>3</Data>");
+        assert!(f.fige && f.module.is_empty());
+    }
 
     #[test]
     fn temps_de_processeur_des_programmes() {

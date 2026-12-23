@@ -39,8 +39,8 @@ Lire-Journal 'System' 'Microsoft-Windows-WER-SystemErrorReporting' 1001 'bleu' {
 Lire-Journal 'System' 'Microsoft-Windows-Kernel-Power' 41 'coupure' { param($o, $p)
   if ([long]$p[0] -ne 0) { $o.genre = 'bleu'; $o.code = '0x{0:x8}' -f [long]$p[0] } elseif ($p.Count -gt 6 -and $p[6] -match '^\d+$' -and $p[6] -ne '0') { $o.genre = 'force' } }
 Lire-Journal 'System' 'Display' 4101 'pilote' { param($o, $p) $o.nom = $p[0] }
-Lire-Journal 'System' 'nvlddmkm' @(13, 14, 153) 'pilote' { param($o, $p) $o.nom = 'nvlddmkm' }
-Lire-Journal 'System' 'Microsoft-Windows-WHEA-Logger' @(17, 18, 19, 20, 47) 'materiel' { param($o, $p) }
+Lire-Journal 'System' 'nvlddmkm' 153 'pilote' { param($o, $p) $o.nom = 'nvlddmkm' }
+Lire-Journal 'System' 'Microsoft-Windows-WHEA-Logger' @(18, 19, 20, 47) 'materiel' { param($o, $p) }
 Lire-Journal 'System' 'disk' 7 'disque' { param($o, $p) $o.nom = $p[0] }
 ConvertTo-Json -Compress -Depth 3 -InputObject @($tout.ToArray())
 "#;
@@ -90,6 +90,8 @@ mod tests {
         std::thread::sleep(std::time::Duration::from_secs(4));
         let debut = std::time::Instant::now();
         let l = lire().unwrap();
+        assert_eq!(crate::systeme::plantage_du_jeu(120, "powershell.exe"), Some(crate::config::Plantage { fige: false, module: "unknown".into() }));
+        assert_eq!(crate::systeme::plantage_du_jeu(120, "jamais-plante.exe"), None);
         println!("plantages lus en {} ms : {l:?}", debut.elapsed().as_millis());
         assert!(l.windows(2).all(|p| p[0].date <= p[1].date));
         assert!(debut.elapsed().as_secs() < 40);
