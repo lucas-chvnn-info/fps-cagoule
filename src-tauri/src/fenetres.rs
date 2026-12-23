@@ -42,6 +42,8 @@ pub fn ouvrir_sur(app: &AppHandle, page: Option<&'static str>) {
         // Cachée et sur fond sombre jusqu'au chargement de la page : pas d'éclair blanc avant l'écran de démarrage
         let _ = fenetre(&app2, "main", WebviewUrl::App("index.html".into()))
             .title("FPS Cagoule")
+            // Barre de titre sombre, même si Windows est en thème clair
+            .theme(Some(tauri::Theme::Dark))
             .initialization_script(format!("window.PAGE_VOULUE = {};", serde_json::json!(page)))
             .inner_size(1120.0, 740.0)
             .min_inner_size(920.0, 620.0)
