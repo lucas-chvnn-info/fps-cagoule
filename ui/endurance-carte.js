@@ -60,7 +60,7 @@ export function monterEndurance({ jeuOuvert, signaler, occuper }) {
           }).catch(() => {}).finally(() => { ici.lecture = false; });
         }
         return !ici.stop && !tropChaud(ici.releves);
-      }, 28);
+      });
     } catch (e) { erreur = e; }
     invoke('endurance_arreter').catch(() => {});
     occuper(false);

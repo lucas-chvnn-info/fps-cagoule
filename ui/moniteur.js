@@ -1,5 +1,7 @@
 // Tableau de bord du deuxième écran : ce qu'il montre, d'après les mesures d'une seconde.
 
+import { resumerPartie } from './bilan.js';
+
 export const POINTS = 180;
 const go = (o) => `${(o / 2 ** 30).toFixed(1).replace('.', ',')} Go`;
 const chaleur = (t) => (t >= 90 ? 'brulant' : t >= 83 ? 'chaud' : '');
@@ -17,13 +19,16 @@ export function lire(m, h) {
   const { jeu, pc = {} } = m, d = pc.detail || {}, g = d.gpu || {}, c = d.cpu || {}, plein = Math.max(60, Math.ceil(h.max / 60) * 60);
   const lignes = (l) => l.filter((x) => x && x[1] != null && x[1] !== '');
   const recents = h.fps.slice(-60), creux = recents.length >= 20 ? Math.round(Math.min(...recents)) : null;
-  const min = jeu ? Math.floor(jeu.depuis_s / 60) : 0;
+  // Partie qui vient de finir : son résultat reste affiché un quart d'heure
+  const partie = !jeu && m.bilan?.partie, r = partie ? resumerPartie(partie, m.bilan.habitude) : null;
+  const min = Math.floor((jeu ? jeu.depuis_s : partie ? partie.duree_s : 0) / 60);
   return {
-    jeu: jeu?.nom ?? null,
-    duree: !jeu ? '' : min >= 60 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}` : `${min} min`,
-    fps: jeu?.fps > 0 ? Math.round(jeu.fps) : null,
-    part: jeu?.fps > 0 ? Math.min(1, jeu.fps / plein) : 0,
-    creux: creux == null || !(jeu?.fps > 0) ? '' : `au plus bas ${creux}`,
+    fin: r && { mot: r.mot ?? '', conseil: r.conseil, alerte: r.alerte, courbe: partie.courbe || [] },
+    jeu: jeu?.nom ?? partie?.jeu ?? null,
+    duree: !jeu && !partie ? '' : min >= 60 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}` : `${min} min`,
+    fps: jeu?.fps > 0 ? Math.round(jeu.fps) : r ? r.fps : null,
+    part: jeu?.fps > 0 ? Math.min(1, jeu.fps / plein) : r ? Math.min(1, r.fps / Math.max(60, ...(partie.courbe || []), r.fps)) : 0,
+    creux: r ? (r.ecart == null ? '' : r.ecart ? `${r.ecart > 0 ? '+' : ''}${r.ecart} % par rapport à d'habitude` : 'comme d\'habitude') : creux == null || !(jeu?.fps > 0) ? '' : `au plus bas ${creux}`,
     gpu: {
       temp: pc.temp_gpu ?? null, classe: chaleur(pc.temp_gpu), charge: (pc.charge_gpu ?? 0) / 100,
       lignes: lignes([['Charge', pc.charge_gpu == null ? null : `${pc.charge_gpu} %`], ['Fréquence', g.mhz && `${g.mhz} MHz`], ['Consommation', g.watts && `${Math.round(g.watts)} W`],
@@ -37,6 +42,9 @@ export function lire(m, h) {
     },
   };
 }
+
+/** Courbe d'une partie entière ramenée à `POINTS` valeurs, pour prendre toute la largeur */
+export const etaler = (l) => (l.length < 2 ? [] : Array.from({ length: POINTS }, (_, i) => l[Math.round((i / (POINTS - 1)) * (l.length - 1))]));
 
 /** Courbe des derniers FPS dans un cadre de 1000 × 100, la plus récente à droite. `plein` : hauteur maximale */
 export function tracer(fps, plein) {

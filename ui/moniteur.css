@@ -20,3 +20,13 @@ circle { fill: none; stroke-width: 13; stroke-linecap: round; } .repos { stroke:
 footer { position: relative; } #courbe { width: 100%; height: 100%; display: block; } #trait { fill: none; stroke: #6f9dff; stroke-width: 3; stroke-linejoin: round; } .axe { position: absolute; right: 3vw; top: 0; font-size: 1.8vh; }
 @media (max-aspect-ratio: 1/1) { body { font-size: 1.4vh; grid-template-rows: auto 1fr 18vh; } header strong, time { font-size: 2.3vh; } header small { font-size: 1.6vh; } .axe { font-size: 1.4vh; } .cote { padding: 2vh 3vw; align-self: start; } .temp b { font-size: 6vh; } main { grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: center; } .centre { grid-column: 1 / -1; grid-row: 1; width: 70vw; height: 70vw; margin: 0 auto; } .fps b { font-size: 22vw; } .repose .fps b { font-size: 15vw; } }
 @media (prefers-reduced-motion: reduce) { .jauge i, #arc { transition: none; } }
+/* Téléphone : encoche et barre du bas laissées libres */
+#fermer[hidden] { display: none; }
+.telephone { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); touch-action: manipulation; }
+.perdu main, .perdu footer { opacity: .25; }
+dd { white-space: nowrap; }
+@media (max-aspect-ratio: 1/1) { h2 { font-size: 1.65vh; white-space: nowrap; } }
+/* Partie finie : son résultat à la place du direct */
+#fin { display: none; position: absolute; left: 3vw; right: 3vw; bottom: calc(100% + .6vh); } .finie #fin { display: block; } #fin strong { font-size: 3vh; color: #6f9dff; } #fin.alerte strong { color: #ffb547; } #fin p { margin: .4vh 0 0; font-size: 2.1vh; }
+.finie .fps span { font-size: 2.2vh; }
+@media (max-aspect-ratio: 1/1) { #fin strong { font-size: 2.3vh; } #fin p { font-size: 1.7vh; } .finie .axe { display: none; } }

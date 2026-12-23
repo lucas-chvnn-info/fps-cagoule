@@ -145,6 +145,18 @@ try {
   await jusqua('Arrêt du test d\'endurance', () => p.evaluate(() => document.querySelector('#endurance').classList.contains('fini')), 40000);
   mesures.endurance = await p.evaluate(() => ({ titre: document.querySelector('#en-titre').textContent, cpu: document.querySelector('#en-v-cpu').getAttribute('d')?.slice(0, 80) }));
   await p.evaluate(() => document.querySelector('#en-stop').click());
+  // Téléphone : activé par l'interrupteur, page et mesures lues comme le ferait un téléphone, puis coupé
+  await p.evaluate(() => { document.querySelector('button[data-page="reglages"]').click(); document.querySelector('#telephone-actif').click(); });
+  await jusqua('QR code du téléphone', () => p.evaluate(() => !document.querySelector('#telephone').hidden), 20000);
+  await pause(1500);
+  await p.screenshot({ path: `${sortie}/89-telephone.png` });
+  const adresse = await p.evaluate(() => document.querySelector('#tel-adresse').textContent), voir = (u) => fetch(u, { signal: AbortSignal.timeout(8000) }).then(async (r) => [r.status, await r.text()], (e) => [0, String(e.cause || e)]);
+  const [page, lu, sansCle] = [await voir(adresse), await voir(`${adresse}etat`), await voir(new URL('/etat', adresse))];
+  mesures.telephone = { page: [page[0], page[1].length], lu: [lu[0], lu[1].slice(0, 160)], sansCle };
+  await p.evaluate(() => { document.querySelector('#tel-fermer').click(); document.querySelector('#telephone-actif').click(); });
+  await pause(3000);
+  mesures.telephone.coupe = (await voir(adresse))[0] === 0;
+  if (page[0] !== 200 || lu[0] !== 200 || sansCle[0] !== 404 || !mesures.telephone.coupe) throw new Error(`Téléphone : ${JSON.stringify(mesures.telephone)}`);
   // Tableau de bord du deuxième écran, ici par-dessus l'app
   await p.evaluate(() => window.__TAURI__.core.invoke('moniteur_ouvrir'));
   const m = await jusqua('Deuxième écran', trouver('moniteur.html'), 20000);

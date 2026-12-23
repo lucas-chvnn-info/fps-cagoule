@@ -33,6 +33,8 @@ mod nvidia;
 mod pilotes;
 mod place;
 mod raccourci;
+mod reparer;
+mod telephone;
 mod maj;
 mod plantages;
 mod pret;
@@ -721,6 +723,101 @@ fn moniteur_fermer(app: AppHandle) {
     fenetres::fermer_moniteur(&app);
 }
 
+/// Vérifie et répare les fichiers de Windows, en tâche de fond
+#[tauri::command(async)]
+fn reparer_lancer(app: AppHandle) -> Res<()> {
+    if etat(&app).session.lock().unwrap().is_some() {
+        return Err("Attends la fin de ta partie : la vérification ferait baisser tes FPS".into());
+    }
+    reparer::lancer();
+    Ok(())
+}
+
+#[tauri::command(async)]
+fn reparer_etat() -> reparer::Etat {
+    reparer::etat()
+}
+
+static TELEPHONE: Mutex<Option<telephone::Serveur>> = Mutex::new(None);
+
+fn fichier_telephone(nom: &str) -> Option<(&'static str, &'static [u8])> {
+    Some(match nom {
+        "" => ("text/html", include_bytes!("../../ui/moniteur.html")),
+        "moniteur.css" => ("text/css", include_bytes!("../../ui/moniteur.css")),
+        "moniteur.js" => ("text/javascript", include_bytes!("../../ui/moniteur.js")),
+        "moniteur-fenetre.js" => ("text/javascript", include_bytes!("../../ui/moniteur-fenetre.js")),
+        "bilan.js" => ("text/javascript", include_bytes!("../../ui/bilan.js")),
+        "noms.js" => ("text/javascript", include_bytes!("../../ui/noms.js")),
+        "plantages.js" => ("text/javascript", include_bytes!("../../ui/plantages.js")),
+        "icone.png" => ("image/png", include_bytes!("../icons/128x128@2x.png")),
+        _ => return None,
+    })
+}
+
+fn lancer_telephone(app: &AppHandle, cle: &str) -> Res<()> {
+    let app = app.clone();
+    let contenu = telephone::Contenu {
+        fichier: fichier_telephone,
+        etat: Box::new(move || serde_json::to_string(&moniteur_lire(app.clone())).unwrap_or_default()),
+        // La vue 3D du PC, si elle est affichée, rouvre les mesures toute seule
+        silence: Box::new(mesures::fermer),
+    };
+    let mut t = TELEPHONE.lock().unwrap();
+    // L'ancien d'abord : il rend son port
+    *t = None;
+    *t = Some(telephone::Serveur::lancer(telephone::PORT, cle, contenu)?);
+    Ok(())
+}
+
+/// Pare-feu de Windows : les appareils du réseau local seulement, vers cette app seulement. `ouvrir` faux : règle retirée.
+fn parefeu_telephone(ouvrir: bool) -> Res<()> {
+    use std::os::windows::process::CommandExt;
+    let regle = |args: &[String]| std::process::Command::new("netsh").args(["advfirewall", "firewall"]).args(args).creation_flags(systeme::CREATE_NO_WINDOW).output();
+    let nom = "name=FPS Cagoule telephone".to_string();
+    let _ = regle(&["delete".into(), "rule".into(), nom.clone()]);
+    if !ouvrir {
+        return Ok(());
+    }
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let ports = format!("localport={}-{}", telephone::PORT, telephone::PORT + telephone::PORTS - 1);
+    let r = regle(&["add".into(), "rule".into(), nom, "dir=in".into(), "action=allow".into(), "protocol=TCP".into(), ports, "remoteip=localsubnet".into(), format!("program={}", exe.display())]);
+    if r.is_ok_and(|s| s.status.success()) { Ok(()) } else { Err("Le pare-feu de Windows a refusé : ouvre l'app en administrateur.".into()) }
+}
+
+/// Adresse à ouvrir sur le téléphone, ou rien si ce n'est pas activé
+#[tauri::command(async)]
+fn telephone_adresse(app: AppHandle) -> Res<Option<String>> {
+    let Some(cle) = etat(&app).stock.donnees.lock().unwrap().telephone.clone() else { return Ok(None) };
+    let port = TELEPHONE.lock().unwrap().as_ref().map(|s| s.port).ok_or("Le tableau de bord du téléphone n'a pas pu démarrer")?;
+    let ip = telephone::adresse_locale().ok_or("Ce PC n'est pas connecté à un réseau")?;
+    Ok(Some(format!("http://{ip}:{port}/{cle}/")))
+}
+
+#[tauri::command(async)]
+fn telephone_activer(app: AppHandle, cle: String) -> Res<Option<String>> {
+    if !telephone::cle_valide(&cle) {
+        return Err("Clé invalide".into());
+    }
+    // La règle d'abord : sinon Windows pose lui-même la question
+    parefeu_telephone(true)?;
+    lancer_telephone(&app, &cle)?;
+    let e = etat(&app);
+    e.stock.donnees.lock().unwrap().telephone = Some(cle);
+    e.stock.sauver();
+    telephone_adresse(app)
+}
+
+#[tauri::command(async)]
+fn telephone_couper(app: AppHandle) -> Res<()> {
+    let e = etat(&app);
+    if e.stock.donnees.lock().unwrap().telephone.take().is_none() {
+        return Ok(());
+    }
+    e.stock.sauver();
+    *TELEPHONE.lock().unwrap() = None;
+    parefeu_telephone(false)
+}
+
 /// Test d'un écran (fréquence réelle, traînées, pixels morts) en plein écran sur celui-ci
 #[tauri::command(async)]
 fn essai_ecran_ouvrir(app: AppHandle, id: String, nom: String, hz: u32, max: u32) -> bool {
@@ -743,6 +840,8 @@ struct Moniteur {
     jeu: Option<jeux::InfoJeu>,
     pc: PcDirect,
     ping: Option<u32>,
+    /// Partie qui vient de finir, quand aucun jeu ne tourne
+    bilan: Option<serde_json::Value>,
 }
 
 /// Une seconde de mesures pour le deuxième écran. Un ping toutes les 3 lectures suffit.
@@ -757,7 +856,9 @@ fn moniteur_lire(app: AppHandle) -> Moniteur {
         p.0 = p.0.wrapping_add(1);
         p.1
     };
-    Moniteur { jeu: etat(&app).info_jeu(), pc: pc_direct(), ping }
+    let jeu = etat(&app).info_jeu();
+    let bilan = if jeu.is_none() { jeux::bilan_recent() } else { None };
+    Moniteur { jeu, pc: pc_direct(), ping, bilan }
 }
 
 #[derive(Serialize)]
@@ -999,6 +1100,10 @@ fn main() {
                 fenetres::ouvrir_principale(app.handle());
             }
             jeux::lancer(app.handle().clone());
+            let cle = app.state::<Arc<Etat>>().stock.donnees.lock().unwrap().telephone.clone();
+            if let Some(cle) = cle {
+                let _ = lancer_telephone(app.handle(), &cle);
+            }
             // Essai de la CI (jamais dans une version publiée) : bilan d'une partie inventée
             #[cfg(debug_assertions)]
             if let Some(b) = std::env::var("FPS_CAGOULE_ESSAI_BILAN").ok().and_then(|j| serde_json::from_str(&j).ok()) {
@@ -1120,6 +1225,11 @@ fn main() {
             moniteur_ouvrir,
             moniteur_fermer,
             moniteur_lire,
+            reparer_lancer,
+            reparer_etat,
+            telephone_adresse,
+            telephone_activer,
+            telephone_couper,
             essai_ecran_ouvrir,
             essai_ecran_fermer,
         ])

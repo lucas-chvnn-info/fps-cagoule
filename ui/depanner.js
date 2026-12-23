@@ -103,6 +103,8 @@ export function depanner(symptome, { sessions = [], problemes = [], tweaks = [],
   }
   if (symptome === 'plante' && plantages) causes.push(...jugerPlantages(plantages.evenements, { jeux: plantages.jeux, nomProgramme }));
 
+  if (['plante', 'lent'].includes(symptome)) ajoute(false, 'Vérifie les fichiers de Windows', 'Des fichiers abîmés font planter ou ralentir sans raison. L\'app les cherche et les répare.', { genre: 'page', page: 'nettoyage', cible: '#reparer' });
+
   for (const id of PROBLEMES[symptome] || []) {
     const p = problemes.find((x) => x.id === id);
     if (p) ajoute(p.gravite !== 'info', p.titre, p.detail, p.correctif ? { genre: 'probleme', correctif: p.correctif } : null);

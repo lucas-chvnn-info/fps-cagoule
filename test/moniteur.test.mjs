@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { POINTS, lire, retenir, tracer } from '../ui/moniteur.js';
+import { POINTS, etaler, lire, retenir, tracer } from '../ui/moniteur.js';
 
 const jeu = (fps, nom = 'R6') => ({ nom, fps, depuis_s: 4000 });
 test('garde les dernières minutes, repart de zéro à chaque jeu', () => {
@@ -28,4 +28,14 @@ test('sans jeu ni mesure, rien ne casse', () => {
   assert.deepEqual([x.jeu, x.fps, x.gpu.temp, x.cpu.temp, x.gpu.lignes, x.cpu.lignes], [null, null, null, null, [], []]);
   assert.deepEqual(tracer([], 60), { trait: '', fond: '' });
   assert.match(tracer([60, 120], 120).trait, /L1000\.0,10\.0$/);
+});
+
+test('partie finie : le résultat remplace le direct, jamais pendant un jeu', () => {
+  const partie = { jeu: 'R6', duree_s: 2520, moyenne: 231.4, courbe: [220, 240, 250], pas_s: 60, saccades: { nombre: 0, pires: [] }, limite: { genre: 'gpu' } };
+  const vide = retenir(null, null), x = lire({ jeu: null, pc: {}, bilan: { partie, habitude: 220 } }, vide);
+  assert.deepEqual([x.jeu, x.duree, x.fps, x.creux, x.fin.mot, x.fin.alerte], ['R6', '42 min', 231, '+5 % par rapport à d\'habitude', 'Très fluide', false]);
+  assert.ok(x.part > 0.9 && x.part < 0.93);
+  assert.equal(lire({ jeu: { nom: 'X', depuis_s: 60, fps: 100 }, pc: {}, bilan: { partie } }, vide).fin, null);
+  assert.equal(lire({ jeu: null, pc: {} }, vide).fin, null);
+  assert.deepEqual([etaler([1, 2]).length, etaler([1, 2]).at(-1), etaler([5]).length], [180, 2, 0]);
 });

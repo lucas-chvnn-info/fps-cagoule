@@ -16,6 +16,8 @@ import { comparerPilotes } from './pilotes-fps.js';
 import { plusChaud } from './poussiere.js';
 import { monterEndurance } from './endurance-carte.js';
 import { monterPlace } from './place-fenetre.js';
+import { monterTelephone } from './telephone.js';
+import { monterReparer } from './reparer.js';
 import { creerNeige } from './neige.js';
 import { visiter } from './visite.js';
 import { classer } from './recherche.js';
@@ -401,10 +403,11 @@ async function montrerCauses(symptome) {
   depannage.causes = causes;
   const bouton = (a, i) => !a ? '' : a.genre === 'probleme' ? boutonCorrectif(a.correctif)
     : `<button class="petit ${a.genre === 'page' ? '' : 'principal'}" data-cause="${i}">${{ tweaks: 'Activer', fond: 'Passer après le jeu', reglage: a.eteindre ? 'Éteindre' : 'Activer', page: 'Voir' }[a.genre]}</button>`;
-  $('#dep-contenu').innerHTML = causes.length
-    ? `<ul class="dep-causes">${causes.map((c, i) => `<li class="${c.sur ? 'sur' : ''}" style="animation-delay:${i * 60}ms"><div><strong>${esc(c.titre)}</strong><p>${esc(c.texte)}</p></div>${bouton(c.action, i)}</li>`).join('')}</ul>${parties ? `<p class="discret dep-base">D'après ${parties > 1 ? `tes ${parties} dernières parties` : 'ta dernière partie'} et l'état de ton PC.</p>` : ''}`
-    : !plantages ? '<p class="discret dep-rien">Les journaux de Windows n\'ont pas pu être lus.</p>'
+  const rien = !plantages ? '<p class="discret dep-rien">Les journaux de Windows n\'ont pas pu être lus.</p>'
     : `<p class="ok dep-rien">${symptome === 'plante' ? 'Windows n\'a noté aucun plantage en 30 jours.' : 'Rien d\'anormal dans tes mesures.'}</p>`;
+  $('#dep-contenu').innerHTML = causes.length
+    ? `${symptome === 'plante' && !causes.some((c) => c.sur) ? rien : ''}<ul class="dep-causes">${causes.map((c, i) => `<li class="${c.sur ? 'sur' : ''}" style="animation-delay:${i * 60}ms"><div><strong>${esc(c.titre)}</strong><p>${esc(c.texte)}</p></div>${bouton(c.action, i)}</li>`).join('')}</ul>${parties ? `<p class="discret dep-base">D'après ${parties > 1 ? `tes ${parties} dernières parties` : 'ta dernière partie'} et l'état de ton PC.</p>` : ''}`
+    : rien;
 }
 
 /* Prêt à jouer ? */
@@ -4572,6 +4575,8 @@ $('#alertes').addEventListener('click', (e) => {
 // Page demandée par le bilan de fin de partie ou le menu près de l'horloge
 listen('aller', (e) => allerA(e.payload));
 $('#btn-stats-jeux').addEventListener('click', () => allerA('jeux'));
+const telephone = monterTelephone({ $, invoke, toast });
+monterReparer({ $, invoke, toast });
 $('#btn-moniteur').addEventListener('click', async (e) => {
   if (!(await appel('moniteur_ouvrir', {}, e.target))) toast('Un seul écran trouvé : branche le deuxième, puis réessaie.');
 });
@@ -4739,6 +4744,8 @@ $('#btn-tout-remettre').addEventListener('click', async (e) => {
     const oc = await invoke('oc_etat').catch(() => null);
     if (oc?.enregistre || oc?.coeur?.actuel || oc?.memoire?.actuel) await invoke('oc_defaut').catch((err) => erreurs.push(String(err)));
     await invoke('dns_restaurer').catch((err) => erreurs.push(String(err)));
+    // Retire aussi la règle du pare-feu
+    await invoke('telephone_couper').then(() => { $('#telephone-actif').checked = false; $('#btn-telephone').hidden = true; }, (err) => erreurs.push(String(err)));
     for (const j of await invoke('jeux_configs').catch(() => [])) {
       if (j.sauvegarde && !j.en_cours) await invoke('jeux_config_restaurer', { id: j.id }).catch((err) => erreurs.push(`${j.nom} : ${err}`));
     }
@@ -5009,6 +5016,19 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.83.0': [
+    { icone: 'courbe', titre: 'Le bilan sur ton téléphone', texte: 'Quand la partie finit, il affiche tes FPS, la fluidité et le conseil du moment.' },
+    { icone: 'eclair', titre: 'Benchmark plus juste', texte: 'Seules les images vraiment finies comptent. Ton score graphique peut un peu bouger : relance-le une fois.' },
+  ],
+  '0.82.0': [
+    { icone: 'dossier', titre: 'Tes gros fichiers oubliés', texte: 'Nettoyage, Voir ce qui prend la place : vieilles vidéos, archives et installateurs, du plus lourd au plus léger.' },
+  ],
+  '0.81.0': [
+    { icone: 'recherche', titre: 'Windows est-il abîmé ?', texte: 'Nettoyage : l\'app vérifie les fichiers de Windows et les répare, avec les outils de Microsoft.' },
+  ],
+  '0.80.0': [
+    { icone: 'reglages', grande: true, titre: 'Ton téléphone en tableau de bord', texte: 'Réglages : scanne le QR code, et ton téléphone affiche FPS, températures et ping pendant que tu joues.' },
+  ],
   '0.79.0': [
     { icone: 'courbe', titre: 'Pourquoi tes FPS ont baissé', texte: 'L\'alerte montre tout ce qui a changé juste avant : jeu, Windows, pilote, programmes installés.' },
   ],
@@ -5531,6 +5551,8 @@ const ACTIONS = [
   { titre: 'Tester mon clavier', mots: 'touches double frappe ghosting', icone: 'tests', page: 'tests', cible: '#clavier-carte' },
   { titre: 'Tester ma connexion', mots: 'ping internet lag box wifi', icone: 'tests', faire: () => { allerA('tests'); bancs.montrer('connexion'); $('#btn-ping').click(); $('#btn-ping').scrollIntoView({ block: 'center' }); } },
   { titre: 'Tableau de bord sur mon deuxième écran', mots: 'moniteur fps temperatures', icone: 'ecrans', faire: () => $('#btn-moniteur').click() },
+  { titre: 'Tableau de bord sur mon téléphone', mots: 'iphone android qr code fps temperatures', icone: 'ecrans', faire: () => { allerA('reglages'); telephone.ouvrir(); } },
+  { titre: 'Vérifier et réparer Windows', mots: 'sfc dism scannow fichiers abimes corrompus plante ecran bleu', icone: 'nettoyage', page: 'nettoyage', cible: '#reparer' },
   { titre: 'Chercher une mise à jour', mots: 'version nouveau', icone: 'reglages', faire: () => { allerA('reglages'); $('#btn-maj').click(); } },
 ];
 async function testerEcranPrincipal() {

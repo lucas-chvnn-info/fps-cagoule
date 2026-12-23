@@ -39,6 +39,6 @@ test('le plus grave d\'abord, et relié à « J\'ai un problème »', () => {
   const plantages = [ev('coupure', 6), ev('pilote', 5, { nom: 'nvlddmkm' }), ev('materiel', 4), ev('disque', 3), ev('force', 2)];
   const l = juger(plantages);
   assert.deepEqual(l.map((c) => c.titre.split(' ').slice(0, 3).join(' ')), ['Un disque a', 'Ton matériel signale', 'Le pilote graphique', 'Ton PC s\'est']);
-  assert.equal(depanner('plante', { plantages: { evenements: plantages, jeux: [] } }).causes.length, 4);
-  assert.deepEqual(depanner('plante', {}).causes, []);
+  assert.equal(depanner('plante', { plantages: { evenements: plantages, jeux: [] } }).causes.length, 5);
+  assert.deepEqual(depanner('plante', {}).causes.map((c) => c.action.cible), ['#reparer']);
 });

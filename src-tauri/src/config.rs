@@ -169,6 +169,8 @@ pub struct Donnees {
     pub nettoyage_auto: Option<NettoyageAuto>,
     /// Serveurs DNS d'origine des cartes réseau changées par l'app
     pub dns_avant: Vec<DnsAvant>,
+    /// Tableau de bord sur le téléphone : clé de son adresse, s'il est activé. Gardée hors des réglages, qui se partagent.
+    pub telephone: Option<String>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -217,6 +219,7 @@ impl Default for Donnees {
             alerte_temp: None,
             nettoyage_auto: None,
             dns_avant: Vec::new(),
+            telephone: None,
         }
     }
 }
