@@ -1,6 +1,6 @@
 [package]
 name = "fps-cagoule"
-version = "0.87.0"
+version = "0.88.0"
 description = "Analyse, optimisation et boost par jeu pour Windows 11"
 authors = ["Lucas Chavanne"]
 license = "MIT"
@@ -12,6 +12,7 @@ tauri-build = { version = "2.7", features = [] }
 [dependencies]
 tauri = { version = "2.12", features = ["tray-icon", "image-png", "protocol-asset"] }
 tauri-plugin-single-instance = "2.5"
+tokio = { version = "1", default-features = false, features = ["rt-multi-thread"] }
 tauri-plugin-updater = { version = "2.14", default-features = false, features = ["native-tls", "system-proxy", "zip"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

@@ -5099,6 +5099,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.88.0': [
+    { icone: 'eclair', titre: 'Pages plus rapides', texte: 'Au démarrage, ce qui est prêt s\'affiche sans attendre les lectures lentes de Windows.' },
+  ],
   '0.87.0': [
     { grande: true, icone: 'duo', titre: 'Duel de PC', texte: 'Ton PC contre celui d\'un pote, en 3D : scores et FPS sur vos jeux communs. Mon PC, Duel.' },
   ],
