@@ -1287,7 +1287,7 @@ function afficherProfils() {
   profils.forEach((p, i) => (jeuVisible(p) ? visibles : absents).push([p, i]));
   $('#grille-jeux').innerHTML =
     visibles.map(([p, i]) => tuileJeu(p, i)).join('') +
-    `<button class="tuile-ajout" data-ajout><span>+</span>Détecter mes jeux</button>`;
+    `<button class="tuile-ajout" data-ajout><span>+</span>Ajouter un jeu</button>`;
   afficherCarrousel(visibles);
   const zone = $('#jeux-absents');
   zone.hidden = !absents.length;
@@ -1452,7 +1452,7 @@ function placerCarrousel() {
   zone.querySelector('.cr-fond').style.backgroundImage = v?.image && v.genre !== 'icone' ? `url('${v.image}')` : '';
   zone.querySelectorAll('[data-pas]').forEach((b) => { b.disabled = n < 2; });
   zone.querySelector('.cr-pied').innerHTML = `<div class="cr-infos"><h2>${esc(p.nom)}</h2><p class="discret">${[t?.s && `${duree(t.s)} ces 30 derniers jours`, t?.fps && `${t.fps} FPS en moyenne`, opti ? 'Optimisé' : 'Pas encore optimisé'].filter(Boolean).join(' · ')}</p></div>
-    <div class="boutons">${v?.jouable ? `<button class="principal" data-jouer="${i}">Jouer</button>` : ''}<button data-eclair="${i}">${opti ? 'Réoptimiser' : 'Optimiser'}</button><button data-reglages="${i}">Réglages</button></div>`;
+    <div class="boutons">${v?.jouable ? `<button class="principal" data-jouer="${i}">Jouer</button>` : ''}<button data-eclair="${i}">${opti ? 'Réoptimiser' : 'Optimiser'}</button>${t ? '<button data-stats-jeu>Statistiques</button>' : ''}<button data-reglages="${i}">Réglages</button></div>`;
 }
 function tournerCarrousel(pas) { carrousel.i += pas; placerCarrousel(); }
 async function chargerStatsCarrousel() {
@@ -1465,6 +1465,7 @@ async function chargerStatsCarrousel() {
   afficherProfils();
 }
 $('#carrousel').addEventListener('click', (e) => {
+  if (e.target.closest('[data-stats-jeu]')) { stats.jeu = carrousel.jeux[carrousel.i][0].nom; return allerA('fps'); }
   const f = e.target.closest('[data-pas]'), j = e.target.closest('.cr-jeu');
   if (f) tournerCarrousel(Number(f.dataset.pas));
   else if (j) { carrousel.i = Number(j.dataset.k); placerCarrousel(); }
@@ -1481,7 +1482,7 @@ document.addEventListener('click', (e) => {
   if (b.dataset.eclair !== undefined) optimiserJeu(Number(b.dataset.eclair));
   else if (b.dataset.jouer !== undefined) jouer(Number(b.dataset.jouer));
   else if (b.dataset.reglages !== undefined) ouvrirFenetreJeu(Number(b.dataset.reglages));
-  else if (b.hasAttribute('data-ajout')) $('#btn-jeux-detecter').click();
+  else if (b.hasAttribute('data-ajout')) $('#btn-jeux-ajouter').click();
 });
 
 /** Choix du compte Steam : résout avec le SteamID64 choisi, ou undefined si annulé */
@@ -3913,9 +3914,21 @@ function bulleRelief(i, x, y) {
   b.style.top = `${y}px`;
 }
 
+// Jeu choisi en haut des statistiques (null : tous) : toute la page suit
+const stats = { toutes: [], journal: [], jeu: null };
 async function chargerSessions() {
-  const [sessions, journal] = await Promise.all([appel('sessions'), invoke('changements').catch(() => [])]);
-  afficherEffets(sessions, journal);
+  [stats.toutes, stats.journal] = await Promise.all([appel('sessions'), invoke('changements').catch(() => [])]);
+  afficherStats();
+}
+function afficherStats() {
+  const nb = {};
+  for (const s of stats.toutes) nb[s.jeu] = (nb[s.jeu] || 0) + 1;
+  if (!nb[stats.jeu]) stats.jeu = null;
+  const jeux = Object.keys(nb).sort((a, b) => nb[b] - nb[a]), zone = $('#stats-jeux');
+  zone.hidden = jeux.length < 2;
+  zone.innerHTML = [null, ...jeux].map((j) => `<button aria-pressed="${j === stats.jeu}" data-jeu="${esc(j ?? '')}">${esc(j ?? 'Tous les jeux')} <span>${j ? nb[j] : stats.toutes.length}</span></button>`).join('');
+  const sessions = stats.toutes.filter((s) => !stats.jeu || s.jeu === stats.jeu);
+  afficherEffets(sessions, stats.journal);
   sessions.reverse();
   sessionsFps = sessions;
   $('#sessions tbody').innerHTML = sessions.length
@@ -3945,6 +3958,12 @@ async function chargerSessions() {
     .join('');
 }
 
+$('#stats-jeux').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-jeu]');
+  if (!b) return;
+  stats.jeu = b.dataset.jeu || null;
+  afficherStats();
+});
 $('#sessions').addEventListener('click', (e) => {
   const s = sessionsFps[e.target.closest('tr[data-s]')?.dataset.s];
   if (s?.courbe?.length) {
