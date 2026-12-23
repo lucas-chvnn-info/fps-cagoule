@@ -12,6 +12,7 @@ import { monterMicro } from './micro-carte.js';
 import { monterManette } from './manette-carte.js';
 import { monterBancs } from './bancs.js';
 import { dormeurs } from './dormeurs.js';
+import { visiter } from './visite.js';
 import { classer } from './recherche.js';
 import { ouvrirDecollage } from './decollage.js';
 import { REGIONS, classerRegions, depart } from './regions.js';
@@ -4938,6 +4939,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.70.0': [
+    { icone: 'recherche', grande: true, titre: 'Visite guidée', texte: 'Le tour de l\'app en sept étapes. Ici, ou plus tard avec Ctrl+K puis « visite ».' },
+  ],
   '0.69.0': [
     { icone: 'jouer', titre: 'Prêt à jouer : deux surprises en moins', texte: 'La vérification regarde aussi la batterie de ton casque, ta souris ou ta manette Bluetooth, et si Windows attend un redémarrage.' },
   ],
@@ -5101,6 +5105,10 @@ $('#nouveautes-suivant').addEventListener('click', () => {
   afficherNouveautes();
 });
 $('#nouveautes-passer').addEventListener('click', () => ($('#nouveautes').hidden = true));
+$('#nouveautes-visite').addEventListener('click', () => {
+  $('#nouveautes').hidden = true;
+  visiter(allerA);
+});
 
 // Icône du menu devant le titre de chaque page
 document.querySelectorAll('button[data-page]').forEach((b) => {
@@ -5414,6 +5422,7 @@ const ACTIONS = [
   { titre: 'Prêt à jouer ?', mots: 'verifier avant partie', icone: 'accueil', debut: true, faire: () => $('#btn-pret').click() },
   { titre: 'Analyser mon PC', mots: 'score scan verifier', icone: 'accueil', debut: true, faire: () => { allerA('accueil'); $('#btn-analyser').click(); } },
   { titre: 'J\'ai un problème', mots: 'aide depannage saccades lag fps bas chauffe lent plante crash ecran bleu', icone: 'accueil', debut: true, faire: () => $('#btn-probleme').click() },
+  { titre: 'Visite guidée', mots: 'aide tour ou trouver comprendre debut menu', icone: 'accueil', faire: () => visiter(allerA) },
   { titre: 'Remonter le temps', mots: 'annuler revenir historique changements avant defaire', icone: 'optimisations', faire: () => { allerA('optimisations'); remonterTemps(); } },
   { titre: 'M\'échauffer à la visée', mots: 'aim trainer cibles reflexes entrainement', icone: 'tests', debut: true, page: 'tests', cible: '#visee-carte' },
   { titre: 'Tester mon écran', mots: 'hz frequence pixels morts trainees ghosting noirs', icone: 'ecrans', debut: true, faire: testerEcranPrincipal },

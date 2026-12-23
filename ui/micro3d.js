@@ -24,13 +24,15 @@ export function creerMicro3d(zone, { surEchec } = {}) {
   const gl = toile.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: true });
   if (!gl) { toile.remove(); throw new Error('3D indisponible'); }
   const prog = programmeGl(gl, VS, FS, []), image = gl.createTexture(), vide = gl.createVertexArray(), ligne = new Uint8Array(BANDES);
+  // Au repos : une houle lente, déjà là à l'ouverture (et immobile si Windows coupe les animations)
+  const houle = (i, t) => 74 + 58 * Math.sin(i * 0.16 + t * 1.3) * Math.sin(i * 0.06 - t * 0.8);
   gl.bindTexture(gl.TEXTURE_2D, image); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, BANDES, LIGNES, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array(BANDES * LIGNES));
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, BANDES, LIGNES, 0, gl.RED, gl.UNSIGNED_BYTE, Uint8Array.from({ length: BANDES * LIGNES }, (_, k) => houle(k % BANDES, performance.now() / 1000 - (LIGNES - Math.floor(k / BANDES)) / 30)));
   for (const f of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, f, gl.NEAREST);
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
   const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const e = { actif: false, tete: 0, cumul: 0, avant: 0, demande: 0, visible: true, fini: false, bandes: null };
+  const e = { actif: false, tete: LIGNES - 1, cumul: 0, avant: 0, demande: 0, visible: true, fini: false, bandes: null };
   function dessiner(ms) {
     e.demande = 0;
     if (e.fini || !e.visible || document.hidden) return;
@@ -44,8 +46,7 @@ export function creerMicro3d(zone, { surEchec } = {}) {
     // 30 lignes par seconde, quelle que soit la fréquence de l'écran
     for (e.cumul += dt * 30; e.cumul >= 1; e.cumul--) {
       const b = e.actif ? e.bandes?.() : null, t = ms / 1000;
-      // Au repos, une houle très basse montre à quoi sert la scène
-      for (let i = 0; i < BANDES; i++) ligne[i] = b ? b[i] : calme ? 40 : 74 + 58 * Math.sin(i * 0.16 + t * 1.3) * Math.sin(i * 0.06 - t * 0.8);
+      for (let i = 0; i < BANDES; i++) ligne[i] = b ? b[i] : houle(i, t);
       e.tete = (e.tete + 1) % LIGNES;
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, e.tete, BANDES, 1, gl.RED, gl.UNSIGNED_BYTE, ligne);
     }
