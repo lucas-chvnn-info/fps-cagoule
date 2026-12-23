@@ -59,6 +59,8 @@ pub struct Disque {
     pub jeux: Vec<Element>,
     /// Lecture arrêtée avant la fin : les tailles sont des minimums
     pub partiel: bool,
+    /// Disque dur à plateaux ; rien si Windows ne le dit pas
+    pub rotatif: Option<bool>,
 }
 
 /// Taille d'un dossier, sans suivre les liens (un raccourci de dossier serait compté deux fois). `None` après `fin`.
@@ -99,22 +101,51 @@ pub fn sans_imbriques(mut jeux: Vec<(String, String)>) -> Vec<(String, String)> 
     gardes
 }
 
+/// Disque dur à plateaux ou SSD, d'après le disque lui-même
 #[cfg(windows)]
-pub fn disques(jeux: Vec<(String, String)>) -> Vec<Disque> {
+fn rotatif(lettre: &str) -> Option<bool> {
+    use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::Storage::FileSystem::{CreateFileW, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING};
+    use windows_sys::Win32::System::Ioctl::{StorageDeviceSeekPenaltyProperty, IOCTL_STORAGE_QUERY_PROPERTY, STORAGE_PROPERTY_QUERY};
+    use windows_sys::Win32::System::IO::DeviceIoControl;
+    let nom: Vec<u16> = format!(r"\\.\{lettre}").encode_utf16().chain([0]).collect();
+    unsafe {
+        let h = CreateFileW(nom.as_ptr(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE, std::ptr::null(), OPEN_EXISTING, 0, std::ptr::null_mut());
+        if h == INVALID_HANDLE_VALUE {
+            return None;
+        }
+        let mut q: STORAGE_PROPERTY_QUERY = std::mem::zeroed();
+        q.PropertyId = StorageDeviceSeekPenaltyProperty;
+        // Version, taille, puis un octet : vrai si la tête de lecture doit se déplacer
+        let (mut d, mut ecrits) = ([0u32; 3], 0u32);
+        let ok = DeviceIoControl(h, IOCTL_STORAGE_QUERY_PROPERTY, &q as *const _ as _, std::mem::size_of_val(&q) as u32, d.as_mut_ptr().cast(), 12, &mut ecrits, std::ptr::null_mut());
+        CloseHandle(h);
+        (ok != 0 && ecrits >= 9).then_some(d[2] & 0xff != 0)
+    }
+}
+
+/// Disques du PC et leur place libre, sans mesurer les jeux : immédiat
+#[cfg(windows)]
+pub fn volumes() -> Vec<Disque> {
     use windows_sys::Win32::Storage::FileSystem::{GetDiskFreeSpaceExW, GetDriveTypeW, GetLogicalDrives};
     const FIXE: u32 = 3;
-    let fin = Instant::now() + Duration::from_secs(25);
     let masque = unsafe { GetLogicalDrives() };
-    let mut liste: Vec<Disque> = (0..26)
+    (0..26)
         .filter(|i| masque & (1 << i) != 0)
         .filter_map(|i| {
             let lettre = format!("{}:", (b'A' + i as u8) as char);
             let racine: Vec<u16> = format!("{lettre}\\").encode_utf16().chain([0]).collect();
             let (mut libre, mut total, mut x) = (0, 0, 0);
             unsafe { GetDriveTypeW(racine.as_ptr()) == FIXE && GetDiskFreeSpaceExW(racine.as_ptr(), &mut libre, &mut total, &mut x) != 0 && total > 0 }
-                .then_some(Disque { lettre, total, libre, jeux: vec![], partiel: false })
+                .then(|| Disque { rotatif: rotatif(&lettre), lettre, total, libre, jeux: vec![], partiel: false })
         })
-        .collect();
+        .collect()
+}
+
+#[cfg(windows)]
+pub fn disques(jeux: Vec<(String, String)>) -> Vec<Disque> {
+    let fin = Instant::now() + Duration::from_secs(25);
+    let mut liste = volumes();
     for (nom, dossier) in sans_imbriques(jeux) {
         let Some(d) = lettre(&dossier).and_then(|l| liste.iter_mut().find(|d| d.lettre == l)) else { continue };
         let (octets, fini) = taille(Path::new(&dossier), fin);

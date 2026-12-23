@@ -10,6 +10,16 @@ const GO = 1024 ** 3;
 
 // Liste des problèmes détectés : gravite 'haute' | 'moyenne' | 'info'.
 // `correctif` renvoie à une optimisation que l'app peut appliquer elle-même.
+/** Jeux sur un disque à plateaux alors qu'un SSD a de la place : { noms, ssd, libre }, ou null. `disques` : voir espace.rs */
+export function jeuxLents(disques) {
+  const ssd = (disques || []).filter((d) => d.rotatif === false && d.libre > 60 * 1024 ** 3).sort((a, b) => b.libre - a.libre)[0];
+  const noms = (disques || []).filter((d) => d.rotatif === true).flatMap((d) => d.jeux.map((j) => j.nom));
+  return ssd && noms.length ? { noms, ssd: ssd.lettre, libre: ssd.libre } : null;
+}
+
+/** Câble réseau à 10 ou 100 Mb/s : un fil abîmé, un vieux câble ou une vieille prise */
+export const cableLent = (c) => !c.wifi && /^10{1,2}(\.0)? ?Mbps$/i.test(String(c.vitesse || '').trim());
+
 // `extra` : ce que l'analyse complète a trouvé en plus du matériel (tout est facultatif)
 //   poussiere ({ jeu, avant, apres, mois }), nettoyable (octets), recommandeesInactives (nombre), applis (nombre), jeux (noms), attente (nombre)
 export function evaluer(info, { planPerso = null, maintenant = new Date(), extra = {} } = {}) {
@@ -171,6 +181,11 @@ export function evaluer(info, { planPerso = null, maintenant = new Date(), extra
   if (extra.applis > 0) {
     ajoute('applis', 'info', `${extra.applis} appli${extra.applis > 1 ? 's' : ''} préinstallée${extra.applis > 1 ? 's' : ''} inutile${extra.applis > 1 ? 's' : ''}`,
       'Installées d\'office par Windows (Candy Crush, TikTok, Clipchamp…).', 'applis');
+  }
+  if (extra.jeuxLents) {
+    const { noms, ssd, libre } = extra.jeuxLents, un = noms.length === 1;
+    ajoute('jeux-lents', 'moyenne', un ? `${noms[0]} est sur un disque dur` : `${noms.length} jeux sont sur un disque dur`,
+      `${un ? '' : `${noms.slice(0, 4).join(', ')}${noms.length > 4 ? '…' : ''}. `}Sur ton SSD ${ssd} (${Math.round(libre / GO)} Go libres), les chargements seraient bien plus courts et les saccades plus rares. Steam : clic droit sur le jeu, Propriétés, Fichiers installés, Déplacer.`);
   }
   if (extra.jeux?.length) {
     ajoute('jeux', 'info', `Réglages pas optimisés dans ${extra.jeux.join(', ')}`,

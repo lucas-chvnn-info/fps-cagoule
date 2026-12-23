@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { evaluer } from '../ui/evaluer.js';
+import { evaluer, cableLent, jeuxLents } from '../ui/evaluer.js';
 
 const Go = 1024 ** 3;
 const pcSain = {
@@ -86,4 +86,20 @@ test('carte graphique plus chaude qu\'il y a trois mois', () => {
   const { problemes } = evaluer(pcSain, { maintenant, extra: { poussiere: { jeu: 'R6', avant: 70, apres: 78, mois: 3 } } });
   assert.deepEqual(problemes.map((p) => p.id), ['poussiere']);
   assert.match(problemes[0].detail, /78 °C sur R6, contre 70 °C il y a 3 mois/);
+});
+
+test('jeux sur un disque dur alors qu\'un SSD a de la place', () => {
+  const G = 1024 ** 3, d = (lettre, rotatif, libre, ...noms) => ({ lettre, rotatif, libre: libre * G, jeux: noms.map((nom) => ({ nom })) });
+  const lents = jeuxLents([d('C:', false, 200, 'Valorant'), d('D:', true, 900, 'GTA V', 'Rust')]);
+  assert.deepEqual([lents.noms, lents.ssd], [['GTA V', 'Rust'], 'C:']);
+  assert.equal(jeuxLents([d('C:', false, 20, 'Valorant'), d('D:', true, 900, 'GTA V')]), null, 'SSD plein : rien à proposer');
+  assert.equal(jeuxLents([d('C:', null, 200), d('D:', null, 900, 'GTA V')]), null, 'type inconnu : on se tait');
+  assert.equal(jeuxLents(null), null);
+  const { problemes } = evaluer(pcSain, { maintenant, extra: { jeuxLents: { ...lents, noms: ['GTA V'] } } });
+  assert.deepEqual([problemes[0].id, problemes[0].titre], ['jeux-lents', 'GTA V est sur un disque dur']);
+});
+
+test('câble réseau bridé', () => {
+  assert.deepEqual(['100 Mbps', '10 Mbps', '1 Gbps', '2.5 Gbps', '1000 Mbps', '', undefined].map((vitesse) => cableLent({ wifi: false, vitesse })), [true, true, false, false, false, false, false]);
+  assert.equal(cableLent({ wifi: true, vitesse: '100 Mbps' }), false);
 });

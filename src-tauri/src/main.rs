@@ -331,6 +331,18 @@ fn espace_disques(app: AppHandle) -> Vec<espace::Disque> {
     place_des_jeux(&profils, &stock.sessions())
 }
 
+/// Disques et jeux installés dessus, sans leur taille : immédiat
+#[tauri::command(async)]
+fn disques_rapides() -> Vec<espace::Disque> {
+    let mut l = espace::volumes();
+    for j in bibliotheques::sources(false) {
+        if let Some(d) = espace::lettre(&j.dossier).and_then(|x| l.iter_mut().find(|d| d.lettre == x)) {
+            d.jeux.push(espace::Element { nom: j.nom, dossier: j.dossier, source: j.source.into(), ..Default::default() });
+        }
+    }
+    l
+}
+
 #[derive(Serialize)]
 struct Place {
     /// Octets occupés d'après Windows
@@ -1212,6 +1224,7 @@ fn main() {
             changements,
             image_enregistrer,
             espace_disques,
+            disques_rapides,
             place_analyser,
             place_avancement,
             place_annuler,
@@ -1499,6 +1512,14 @@ mod tests_windows {
         assert!(j["min"].as_str().unwrap_or("").contains("Graphics") && j["nom"] == "Cyberpunk 2077", "{j}");
         // Aucun résultat : une liste vide, pas une erreur ni un objet
         assert_eq!(boutique::chercher("zzqqxxjeuinexistant'\"").expect("recherche vide"), serde_json::json!([]));
+    }
+
+    #[test]
+    fn disques_lus_vite() {
+        let debut = std::time::Instant::now();
+        let l = disques_rapides();
+        println!("disques : {l:?} en {:?}", debut.elapsed());
+        assert!(l.iter().any(|d| d.lettre == "C:" && d.total > 0) && debut.elapsed().as_secs() < 5);
     }
 
     #[test]

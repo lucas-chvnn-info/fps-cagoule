@@ -1,7 +1,7 @@
 import { lignesSuivi, rediger, suivi } from './diagnostic.js';
 import { resumerSemaine, dessinerSemaineCarte } from './carte-semaine.js';
 import { creerEcran3d } from './ecran3d.js';
-import { evaluer } from './evaluer.js';
+import { evaluer, cableLent, jeuxLents } from './evaluer.js';
 import { creerPc3d, materiel3d } from './pc3d.js';
 import { remplissage } from './remplissage.js';
 import { nouveautesManquees, trierNouveautes } from './nouveautes.js';
@@ -544,6 +544,7 @@ async function analyserTout() {
   etapes.hidden = false;
   etapes.innerHTML = ETAPES.map(([, nom]) => `<li><span class="icone"></span>${nom}</li>`).join('');
   const lignes = etapes.querySelectorAll('li');
+  const disques = invoke('disques_rapides').catch(() => null);
   try {
     const [info, t, n, d, a, j] = await Promise.all(
       ETAPES.map(([cmd], i) =>
@@ -564,6 +565,7 @@ async function analyserTout() {
     if (n) nettoyageAnalyse = n;
     if (a) applis = a;
     if (j) jeuxAnalyse = j;
+    extraAnalyse.jeuxLents = jeuxLents(await disques);
     await new Promise((r) => setTimeout(r, 400));
   } finally {
     analyseEnCours = false;
@@ -2592,7 +2594,7 @@ $('#pc3d-duel').addEventListener('click', duel.ouvrir);
 const tourne = monterTourne({
   invoke, signaler: (t) => toast(t, 5000),
   // Le disque le plus libre : c'est là qu'un nouveau jeu irait
-  moi: async () => ({ analyse: derniereAnalyse, libreGo: await invoke('espace_disques').then((l) => (l.length ? Math.max(...l.map((d) => d.libre)) / 1e9 : null)).catch(() => null) }),
+  moi: async () => ({ analyse: derniereAnalyse, libreGo: await invoke('disques_rapides').then((l) => (l.length ? Math.max(...l.map((d) => d.libre)) / 1e9 : null)).catch(() => null) }),
 });
 $('#btn-tourne').addEventListener('click', tourne.ouvrir);
 const extinction = monterExtinction({ invoke, listen, signaler: (t) => toast(t, 5000) });
@@ -2797,6 +2799,7 @@ async function chargerCartes() {
         .map(
           (c) =>
             `${ligne(c.nom, `${c.wifi ? 'Wi-Fi' : 'Câble'} · ${c.vitesse}`)}<p class="discret">${esc(c.description)}</p>${
+              cableLent(c) ? `<p class="alerte">Ton câble est bridé à ${esc(c.vitesse)} : change-le, ou essaie une autre prise de ta box.</p>` : ''}${
               c.wifi ? '<p class="alerte">Tu joues en Wi-Fi : un câble Ethernet supprime la plupart des pics de ping, plus que n\'importe quel réglage.</p>' : ''
             }`
         )
@@ -5137,6 +5140,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.94.0': [
+    { icone: 'dossier', titre: 'Tes jeux sur le bon disque', texte: 'L\'analyse te prévient si un jeu est sur un vieux disque dur alors que ton SSD a de la place, et si ton câble réseau est bridé.' },
+  ],
   '0.93.0': [
     { grande: true, icone: 'eclair', titre: 'Ton PC en 3D sur le deuxième écran', texte: 'Sans jeu, le tableau de bord montre ton PC, l\'heure et tes températures. Pour le garder affiché : Réglages, Tableau de bord sur mon deuxième écran.' },
   ],
