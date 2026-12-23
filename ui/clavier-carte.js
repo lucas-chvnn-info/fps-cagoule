@@ -5,7 +5,7 @@ import { creerClavier3d } from './clavier3d.js';
 
 const $ = (q) => document.querySelector(q);
 
-export function monterClavier() {
+export function monterClavier({ noter } = {}) {
   const zone = $('#clavier-zone'), bouton = $('#btn-clavier');
   let vue = null, disposition = null, releve = creerReleve(), actif = false;
   const nom = (code) => nomTouche(code, disposition);
@@ -33,6 +33,7 @@ export function monterClavier() {
     vue?.montrer(releve);
     vue?.activer(false);
     zone.classList.remove('actif');
+    if (releve.testees.size) { const { alerte } = avisClavier(releve, nom); noter?.(alerte ? 'Tape deux fois' : `${releve.testees.size} touche${releve.testees.size > 1 ? 's' : ''}`, !!alerte); }
   }
 
   // Avant tous les raccourcis de l'app : ici, Échap et Tab sont des touches comme les autres

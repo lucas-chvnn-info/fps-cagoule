@@ -9,6 +9,7 @@ import { monterVisee } from './visee-carte.js';
 import { monterClavier } from './clavier-carte.js';
 import { monterEcoute } from './ecoute-carte.js';
 import { monterManette } from './manette-carte.js';
+import { monterBancs } from './bancs.js';
 import { classer } from './recherche.js';
 import { ouvrirDecollage } from './decollage.js';
 import { REGIONS, classerRegions, depart } from './regions.js';
@@ -141,7 +142,7 @@ document.querySelectorAll('button[data-page]').forEach((b) =>
     if (b.dataset.page === 'pilotes') chargerPilotes();
     if (b.dataset.page === 'fps') chargerSessions();
     if (b.dataset.page === 'trophees') chargerTrophees(); else fermerTrophees();
-    if (b.dataset.page === 'tests') { ouvrirGlobe(); visee.ouvrir(); clavier.ouvrir(); ecoute.ouvrir(); manette.ouvrir(); } else { fermerGlobe(); visee.fermer(); clavier.fermer(); ecoute.fermer(); manette.fermer(); }
+    if (b.dataset.page === 'tests') bancs.ouvrir(); else bancs.fermer();
     if (b.dataset.page === 'reglages') chargerOngletReglages();
     if (b.dataset.page === 'jeux') {
       chargerChoixFermer();
@@ -447,6 +448,7 @@ $('#dep-contenu').addEventListener('click', async (e) => {
     const a = depannage.causes[b.dataset.cause].action;
     if (a.genre === 'page') {
       allerA(a.page);
+      bancs.pour($(a.cible));
       return void (a.cible && setTimeout(() => $(a.cible)?.scrollIntoView({ behavior: calme() ? 'auto' : 'smooth', block: 'center' }), 200));
     }
     if (a.genre === 'tweaks') await appliquerTweaks(a.ids, b).catch(() => {});
@@ -2714,6 +2716,7 @@ function afficherGlobe() {
   if (l) {
     const ok = l.filter((r) => r.ms != null), pire = Math.max(...ok.map((r) => r.ms), 1);
     $('#globe-resume').textContent = ok.length ? `Le plus proche : ${ok[0].nom}, ${nf(ok[0].ms)} ms.` : 'Aucune région ne répond : vérifie ta connexion.';
+    bancs.noter('connexion', ok.length ? `${nf(ok[0].ms)} ms` : 'Pas de réponse', !ok.length);
     $('#globe-liste').innerHTML = l.map((r, i) => `<li class="${r.classe}" data-i="${i}" tabindex="0" title="${esc(r.mot)}" style="--p:${r.ms == null ? 0 : Math.max(3, (r.ms / pire) * 100)}%"><span>${esc(r.nom)}</span><i></i><strong>${r.ms == null ? '–' : `${nf(r.ms)} ms`}</strong></li>`).join('');
   }
   if (!globe.ouvert) return;
@@ -2740,7 +2743,7 @@ async function mesurerRegions() {
   afficherGlobe();
 }
 // Rempli plus bas, avec la sensibilité
-let visee = { ouvrir() {}, fermer() {} }, clavier = visee, ecoute = visee, manette = visee;
+let bancs = { ouvrir() {}, fermer() {}, pour() {}, montrer() {}, noter() {} };
 function ouvrirGlobe() {
   globe.ouvert = true;
   afficherGlobe();
@@ -2830,6 +2833,7 @@ $('#btn-ping').addEventListener('click', async (e) => {
     $('#souris-hz').textContent = `${nf(r.hz)} Hz`;
     $('#souris-avis').textContent = avis.texte;
     $('#souris-avis').className = avis.classe;
+    bancs.noter('souris', `${nf(r.hz)} Hz`, avis.classe === 'alerte');
   };
   zone.addEventListener('pointerenter', () => {
     const { width, height } = zone.getBoundingClientRect();
@@ -2876,16 +2880,21 @@ $('#btn-ping').addEventListener('click', async (e) => {
   champs.sensi.addEventListener('input', calculer);
   champs.dpi.addEventListener('input', calculer);
   calculer();
-  clavier = monterClavier();
-  ecoute = monterEcoute();
-  manette = monterManette();
-  visee = monterVisee({
+  const noter = (id) => (texte, alerte) => bancs.noter(id, texte, alerte);
+  const visee = monterVisee({
+    afficherResultat: noter('visee'),
     signaler: toast,
     lirePas: () => {
       const [sensi, dpi] = [champs.sensi, champs.dpi].map((el) => Number(el.value.trim().replace(',', '.')));
       return sensi > 0 && dpi > 0 ? JEUX_SENSI[champs.jeu.value][1] * sensi : null;
     },
   });
+  const vide = { ouvrir() {}, fermer() {} };
+  bancs = monterBancs({
+    connexion: { ouvrir: ouvrirGlobe, fermer: fermerGlobe }, souris: vide, visee,
+    casque: monterEcoute({ noter: noter('casque') }), clavier: monterClavier({ noter: noter('clavier') }), manette: monterManette({ noter: noter('manette') }),
+  });
+  visee.noterRecord();
 }
 
 /* ---------- Écrans ---------- */
@@ -4899,6 +4908,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.65.0': [
+    { icone: 'reglages', titre: 'Tes tests rangés', texte: 'Connexion, souris, visée, casque, clavier, manette : une tuile chacun, avec ton dernier résultat.' },
+  ],
   '0.64.0': [
     { icone: 'jouer', grande: true, titre: 'Ta manette en 3D', texte: 'Elle bouge à l\'écran comme dans tes mains. L\'app trouve le stick qui dérive et te donne la zone morte à mettre. Dans Mon PC, Tests.' },
   ],
@@ -5366,7 +5378,7 @@ const ACTIONS = [
   { titre: 'Tester mon casque', mots: 'son audio pas gauche droite ecouteurs', icone: 'tests', page: 'tests', cible: '#ecoute-carte' },
   { titre: 'Tester ma manette', mots: 'gamepad joystick stick drift derive zone morte xbox dualsense vibration', icone: 'tests', page: 'tests', cible: '#manette-carte' },
   { titre: 'Tester mon clavier', mots: 'touches double frappe ghosting', icone: 'tests', page: 'tests', cible: '#clavier-carte' },
-  { titre: 'Tester ma connexion', mots: 'ping internet lag box wifi', icone: 'tests', faire: () => { allerA('tests'); $('#btn-ping').click(); $('#btn-ping').scrollIntoView({ block: 'center' }); } },
+  { titre: 'Tester ma connexion', mots: 'ping internet lag box wifi', icone: 'tests', faire: () => { allerA('tests'); bancs.montrer('connexion'); $('#btn-ping').click(); $('#btn-ping').scrollIntoView({ block: 'center' }); } },
   { titre: 'Tableau de bord sur mon deuxième écran', mots: 'moniteur fps temperatures', icone: 'ecrans', faire: () => $('#btn-moniteur').click() },
   { titre: 'Chercher une mise à jour', mots: 'version nouveau', icone: 'reglages', faire: () => { allerA('reglages'); $('#btn-maj').click(); } },
 ];
@@ -5459,6 +5471,7 @@ async function allerAuResultat(r) {
     if (plie) plie.open = true;
   }
   if (!el) return;
+  bancs.pour(el);
   const onglet = el.closest('.reglages-panneau')?.dataset.panneau;
   if (onglet) ouvrirReglages(onglet);
   requestAnimationFrame(() => {

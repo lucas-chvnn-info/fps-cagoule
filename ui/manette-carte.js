@@ -5,7 +5,7 @@ import { creerManette3d } from './manette3d.js';
 
 const $ = (q) => document.querySelector(q);
 
-export function monterManette() {
+export function monterManette({ noter } = {}) {
   const zone = $('#manette-zone'), cadrans = [...document.querySelectorAll('.manette-cadran')];
   let vue = null, releve = creerReleve(), marque = null, index = null, ouverte = false, demande = 0, dernier = '', guet = null;
 
@@ -17,6 +17,10 @@ export function monterManette() {
     $('#manette-titre').textContent = a.titre;
     $('#manette-titre').classList.toggle('alerte', !!a.alerte);
     $('#manette-texte').textContent = a.texte;
+    if (index === null || releve.phase === 'repos') return;
+    const pire = Math.max(...releve.derive);
+    if (a.alerte) noter?.(pire >= 0.08 ? `Dérive ${Math.round(pire * 100)} %` : 'À vérifier', true);
+    else if (releve.vus.size) noter?.('Aucune dérive');
   }
   const manette = () => navigator.getGamepads?.()[index] ?? null;
 

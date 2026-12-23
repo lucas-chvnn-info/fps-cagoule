@@ -182,7 +182,16 @@
     <!-- Tests -->
     <section id="page-tests" class="page">
       <header><h1>Tests</h1></header>
-      <h2 class="section">Connexion</h2>
+      <div id="bancs" class="bancs" role="tablist" aria-label="Tests">
+        <button role="tab" data-banc="connexion" aria-controls="banc-connexion"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9a14 14 0 0 1 19 0M6 12.7a9 9 0 0 1 12 0M9.3 16.3a4.2 4.2 0 0 1 5.4 0M12 19.6v.01"/></svg><span>Connexion<small></small></span></button>
+        <button role="tab" data-banc="souris" aria-controls="banc-souris"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0-6 6v6a6 6 0 0 0 12 0V9a6 6 0 0 0-6-6zM12 7v4"/></svg><span>Souris<small></small></span></button>
+        <button role="tab" data-banc="visee" aria-controls="banc-visee"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 1.500v5M12 17.500v5M1.500 12h5M17.500 12h5"/></svg><span>Visée<small></small></span></button>
+        <button role="tab" data-banc="casque" aria-controls="banc-casque"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H5.500A1.500 1.500 0 0 1 4 18.500zM20 14h-3v6h1.500a1.500 1.500 0 0 0 1.500-1.500z"/></svg><span>Casque<small></small></span></button>
+        <button role="tab" data-banc="clavier" aria-controls="banc-clavier"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M18 10h.01M8 14h8"/></svg><span>Clavier<small></small></span></button>
+        <button role="tab" data-banc="manette" aria-controls="banc-manette"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10a5 5 0 0 1 4.900 4.200l.6 4a2.700 2.700 0 0 1-4.900 1.900L16 15H8l-1.600 2.100a2.700 2.700 0 0 1-4.900-1.900l.6-4A5 5 0 0 1 7 7zM8 9.500v3M6.500 11h3M16 10.500v.01M18 12v.01"/></svg><span>Manette<small></small></span></button>
+      </div>
+      <div class="banc" id="banc-connexion" role="tabpanel" hidden>
+        <h2 class="section">Connexion</h2>
       <div class="carte" id="carte-globe">
         <div class="globe-zone"><div id="globe"></div><span id="globe-toi" class="globe-nom" hidden>Toi</span><span id="globe-la" class="globe-nom" hidden></span></div>
         <div class="globe-cote">
@@ -206,7 +215,9 @@
         <div class="entete-diagnostic"><h2>Ton ping quand ça télécharge</h2><button class="petit principal" id="btn-charge" title="Dure 15 secondes. Remplit ta connexion exprès : jusqu'à quelques Go sur une fibre rapide, à éviter en partage de connexion.">Lancer le test</button></div>
         <div id="charge-resultat"></div>
       </div>
-      <h2 class="section">Souris</h2>
+      </div>
+      <div class="banc" id="banc-souris" role="tabpanel" hidden>
+        <h2 class="section">Souris</h2>
       <div class="grille-2">
         <div class="carte">
           <h2>Ta souris</h2>
@@ -226,6 +237,9 @@
           <ul id="sensi-liste" class="sensi-liste"></ul>
         </div>
       </div>
+      </div>
+      <div class="banc" id="banc-visee" role="tabpanel" hidden>
+        <h2 class="section">Visée</h2>
       <div class="carte" id="visee-carte">
         <div id="visee-place"><div id="visee-zone">
           <span id="visee-viseur" aria-hidden="true"></span>
@@ -241,7 +255,9 @@
           </div>
         </div>
       </div>
-      <h2 class="section">Casque</h2>
+      </div>
+      <div class="banc" id="banc-casque" role="tabpanel" hidden>
+        <h2 class="section">Casque</h2>
       <div class="carte" id="ecoute-carte">
         <div id="ecoute-zone" tabindex="-1" role="application" aria-label="Radar : flèches pour tourner, Entrée pour répondre, Espace pour réécouter"></div>
         <div class="ecoute-cote">
@@ -249,7 +265,9 @@
           <div class="boutons"><button id="btn-ecoute" class="principal">Commencer</button><button id="btn-ecoute-encore" hidden>Réécouter</button></div>
         </div>
       </div>
-      <h2 class="section">Clavier</h2>
+      </div>
+      <div class="banc" id="banc-clavier" role="tabpanel" hidden>
+        <h2 class="section">Clavier</h2>
       <div class="carte" id="clavier-carte">
         <div id="clavier-zone" tabindex="-1" role="application" aria-label="Test du clavier"></div>
         <div class="clavier-pied">
@@ -257,7 +275,9 @@
           <button id="btn-clavier" class="principal">Commencer</button>
         </div>
       </div>
-      <h2 class="section">Manette</h2>
+      </div>
+      <div class="banc" id="banc-manette" role="tabpanel" hidden>
+        <h2 class="section">Manette</h2>
       <div class="carte" id="manette-carte">
         <div id="manette-zone"></div>
         <figure class="manette-cadran gauche"><canvas aria-hidden="true"></canvas><figcaption>Dérive <b>–</b></figcaption></figure>
@@ -267,6 +287,7 @@
           <div aria-live="polite"><strong id="manette-titre">Branche ta manette</strong><p id="manette-texte" class="discret">Puis appuie sur un de ses boutons.</p><i id="manette-jauge" aria-hidden="true"></i></div>
           <div class="boutons"><button id="btn-manette-vibrer">Vibrer</button><button id="btn-manette" class="principal">Recommencer</button></div>
         </div>
+      </div>
       </div>
     </section>
 

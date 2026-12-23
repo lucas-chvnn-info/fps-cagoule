@@ -6,7 +6,7 @@ import { creerPas } from './pas-son.js';
 
 const $ = (q) => document.querySelector(q);
 
-export function monterEcoute() {
+export function monterEcoute({ noter } = {}) {
   const zone = $('#ecoute-zone'), bouton = $('#btn-ecoute'), encore = $('#btn-ecoute-encore');
   let vue = null, son = null, partie = null, attente = null, choix = 0;
 
@@ -48,7 +48,8 @@ export function monterEcoute() {
     attente = setTimeout(partie.reponses.length === TOURS ? finir : suivant, juste ? 900 : 1700);
   }
   function finir() {
-    const b = bilan(partie.reponses);
+    const b = bilan(partie.reponses), justes = partie.reponses.filter((r) => Math.abs(ecart(r.dit, r.vrai)) <= MARGE).length;
+    noter?.(`${justes} sur ${TOURS}`, !!b.alerte);
     arreter();
     ecrire(b.titre, b.texte, b.alerte);
   }
