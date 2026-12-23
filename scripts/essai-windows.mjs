@@ -67,6 +67,17 @@ try {
     mesures.pages[nom] = await p.evaluate((n) => { const z = document.querySelector(`#page-${n}`); return { visible: !!z && z.offsetHeight > 0, deborde: document.documentElement.scrollWidth > innerWidth + 1 }; }, nom);
     if (!mesures.pages[nom].visible) erreurs.push(`page ${nom} invisible`);
   }
+  // Échauffement : WebView2 laisse-t-il prendre la souris sans l'accélération de Windows ?
+  await p.evaluate(() => { document.querySelector('button[data-page="tests"]').click(); document.querySelector('#visee-carte').scrollIntoView({ block: 'center' }); });
+  await pause(2500);
+  await p.screenshot({ path: `${sortie}/80-echauffement.png` });
+  await p.bringToFront();
+  await p.click('[data-visee="cibles"]');
+  await pause(4000);
+  await p.screenshot({ path: `${sortie}/81-echauffement-partie.png` });
+  mesures.visee = await p.evaluate(() => ({ souris: document.pointerLockElement?.id ?? null, plein: !document.querySelector('#visee-plein').hidden, temps: document.querySelector('#visee-temps').textContent, ecran: devicePixelRatio, focus: document.hasFocus() }));
+  await p.keyboard.press('Escape');
+  await pause(500);
   // Tableau de bord du deuxième écran, ici par-dessus l'app
   await p.evaluate(() => window.__TAURI__.core.invoke('moniteur_ouvrir'));
   const m = await jusqua('Deuxième écran', trouver('moniteur.html'), 20000);

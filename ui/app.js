@@ -5,6 +5,7 @@ import { creerPc3d, materiel3d } from './pc3d.js';
 import { remplissage } from './remplissage.js';
 import { nouveautesManquees, trierNouveautes } from './nouveautes.js';
 import { creerGlobe3d } from './globe3d.js';
+import { monterVisee } from './visee-carte.js';
 import { REGIONS, classerRegions, depart } from './regions.js';
 import { jugerLatence } from './latence.js';
 import { apresRemise, sautes } from './sautes.js';
@@ -131,7 +132,7 @@ document.querySelectorAll('button[data-page]').forEach((b) =>
     if (b.dataset.page === 'pilotes') chargerPilotes();
     if (b.dataset.page === 'fps') chargerSessions();
     if (b.dataset.page === 'trophees') chargerTrophees(); else fermerTrophees();
-    if (b.dataset.page === 'tests') ouvrirGlobe(); else fermerGlobe();
+    if (b.dataset.page === 'tests') { ouvrirGlobe(); visee.ouvrir(); } else { fermerGlobe(); visee.fermer(); }
     if (b.dataset.page === 'reglages') chargerOngletReglages();
     if (b.dataset.page === 'jeux') {
       chargerChoixFermer();
@@ -2622,6 +2623,8 @@ async function mesurerRegions() {
   }
   afficherGlobe();
 }
+// Rempli plus bas, avec la sensibilité
+let visee = { ouvrir() {}, fermer() {} };
 function ouvrirGlobe() {
   globe.ouvert = true;
   afficherGlobe();
@@ -2757,6 +2760,13 @@ $('#btn-ping').addEventListener('click', async (e) => {
   champs.sensi.addEventListener('input', calculer);
   champs.dpi.addEventListener('input', calculer);
   calculer();
+  visee = monterVisee({
+    signaler: toast,
+    lirePas: () => {
+      const [sensi, dpi] = [champs.sensi, champs.dpi].map((el) => Number(el.value.trim().replace(',', '.')));
+      return sensi > 0 && dpi > 0 ? JEUX_SENSI[champs.jeu.value][1] * sensi : null;
+    },
+  });
 }
 
 /* ---------- Écrans ---------- */
@@ -4762,6 +4772,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.54.0': [
+    { icone: 'jouer', grande: true, titre: 'Échauffement à la visée', texte: 'Des cibles en 3D avec la même visée que dans ton jeu, et l\'app te dit si ta sensibilité te va. Dans Mon PC, onglet Tests.' },
+  ],
   '0.53.0': [
     { icone: 'courbe', grande: true, titre: 'Ton deuxième écran', texte: 'FPS, températures, charge et ping en grand sur ton autre écran pendant que tu joues. À activer dans les réglages.' },
   ],
@@ -5163,7 +5176,7 @@ const MOTS_PAGES = {
   nettoyage: 'nettoyer fichiers temporaires desinstaller programmes espace disque',
   pilotes: 'drivers nvidia amd mise a jour',
   analyse: 'analyse memoire ram bios processeur carte graphique acheter piece upgrade changer 3d',
-  tests: 'analyse ping connexion internet souris dns lag telechargement debit bufferbloat sensibilite dpi edpi convertir',
+  tests: 'analyse ping connexion internet souris dns lag telechargement debit bufferbloat sensibilite dpi edpi convertir echauffement visee aim trainer cibles reflexes reaction',
   benchmark: 'performances score cpu gpu disque',
   ecrans: 'resolution hz frequence ecran couleurs vibrance gamma 4:3 etire',
   oc: 'overclocking overclock carte graphique gpu frequence memoire',

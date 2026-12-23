@@ -221,6 +221,21 @@
           <ul id="sensi-liste" class="sensi-liste"></ul>
         </div>
       </div>
+      <div class="carte" id="visee-carte">
+        <div id="visee-place"><div id="visee-zone">
+          <span id="visee-viseur" aria-hidden="true"></span>
+          <strong id="visee-temps"></strong>
+          <p id="visee-message" aria-live="polite"></p>
+        </div></div>
+        <div class="visee-cote">
+          <h2>Échauffement</h2>
+          <p class="discret">Avec la même visée que dans ton jeu.</p>
+          <div class="visee-modes">
+            <button class="principal" data-visee="cibles" title="Touche le plus de cibles possible en 30 secondes. À la fin, l'app te dit si ta sensibilité te va.">Cibles<small id="visee-record-cibles"></small></button>
+            <button data-visee="reflexes" title="Clique dès que la cible apparaît, 5 fois. Le temps compte aussi le retard de ta souris et de ton écran.">Réflexes<small id="visee-record-reflexes"></small></button>
+          </div>
+        </div>
+      </div>
     </section>
 
     <!-- Benchmark -->
@@ -597,6 +612,16 @@
       </div>
     </section>
   </main>
+  <div id="visee-plein" hidden>
+    <div id="visee-bilan" hidden role="dialog" aria-label="Résultat de l'échauffement">
+      <span id="visee-nouveau" class="visee-nouveau" hidden>Nouveau record</span>
+      <div class="visee-score"><strong id="visee-score"></strong> <span id="visee-unite"></span></div>
+      <dl id="visee-lignes"></dl>
+      <svg id="visee-courbe" viewBox="0 0 300 56" role="img" aria-label="Tes derniers scores"></svg>
+      <p id="visee-conseil"></p>
+      <div class="visee-actions"><button class="principal" id="visee-encore">Rejouer</button><button id="visee-fermer">Fermer</button></div>
+    </div>
+  </div>
 
   <div id="assistant" class="fenetre assistant" hidden>
     <div class="boite" role="dialog" aria-modal="true" aria-labelledby="assistant-titre">
