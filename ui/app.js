@@ -4573,6 +4573,7 @@ const ICONES_NOUVEAUTES = {
 const NOUVEAUTES = {
   '0.47.0': [
     { icone: 'dossier', titre: 'Tout est regroupé', texte: 'Quatre parties au lieu de onze pages : Accueil, Mes jeux, Optimiser et Mon PC. Le reste est en onglets, en haut.' },
+    { icone: 'reglages', titre: 'Une seule page de réglages', texte: 'La roue dentée ouvre tout d\'un coup. Et sur l\'accueil, ce qu\'il faut corriger est juste sous ton PC.' },
   ],
   '0.46.0': [
     { icone: 'reglages', titre: 'Ta visée, la même partout', texte: 'Mon PC, onglet Tests : donne ta sensibilité dans un jeu, l\'app te donne celle des autres.' },
@@ -5084,61 +5085,21 @@ document.addEventListener('keydown', (e) => {
 });
 
 
-/* ---------- Page Réglages : tout au même endroit, en onglets ---------- */
-const NOMS_ONGLETS_REGLAGES = { general: 'Général', parties: 'En jeu', sauvegarde: 'Sauvegarde' };
-let ongletReglages = 'general';
-try {
-  if (NOMS_ONGLETS_REGLAGES[localStorage.getItem('ongletReglages')]) ongletReglages = localStorage.getItem('ongletReglages');
-} catch {}
+/* ---------- Page Réglages : tout sur une seule page ---------- */
+const NOMS_ONGLETS_REGLAGES = { general: "L'app", parties: 'Pendant les parties', sauvegarde: 'Sauvegarde' };
 
-function montrerOngletReglages() {
-  document.querySelectorAll('[data-onglet-reglages]').forEach((b) => {
-    const actif = b.dataset.ongletReglages === ongletReglages;
-    b.classList.toggle('actif', actif);
-    b.setAttribute('aria-selected', String(actif));
-  });
-  document.querySelectorAll('.reglages-panneau').forEach((p) => (p.hidden = p.dataset.panneau !== ongletReglages));
-}
-montrerOngletReglages();
-
-/** Ce que chaque onglet doit charger quand il s'affiche */
+/** Ce que la page doit charger quand elle s'affiche */
 function chargerOngletReglages() {
-  if (ongletReglages === 'parties') chargerChoixFermer().catch(() => {});
-  if (ongletReglages === 'sauvegarde') afficherReglages();
+  chargerChoixFermer().catch(() => {});
+  afficherReglages();
 }
 
-function choisirOngletReglages(onglet) {
-  ongletReglages = onglet;
-  memoriserLocal('ongletReglages', onglet);
-  montrerOngletReglages();
-  chargerOngletReglages();
-}
-
-/** Ouvre la page Réglages sur un onglet (boutons « Réglages » des pages) */
-function ouvrirReglages(onglet) {
-  ongletReglages = onglet;
-  memoriserLocal('ongletReglages', onglet);
-  montrerOngletReglages();
+/** Ouvre la page Réglages sur une partie (boutons « Réglages » des pages, recherche) */
+function ouvrirReglages(partie) {
   if (!$('#page-reglages').classList.contains('actif')) allerA('reglages');
-  else chargerOngletReglages();
+  document.querySelector(`.reglages-panneau[data-panneau="${partie}"]`)?.scrollIntoView({ block: 'nearest' });
 }
 
-document.querySelectorAll('[data-onglet-reglages]').forEach((b) => b.addEventListener('click', () => choisirOngletReglages(b.dataset.ongletReglages)));
-// La roue dentée ouvre l'onglet de la page où l'on est (Mes jeux, Écrans)
-const ONGLET_DE_PAGE = { jeux: 'parties', ecrans: 'parties' };
-document.addEventListener(
-  'click',
-  (e) => {
-    if (!e.target.closest('#btn-coin-reglages')) return;
-    const page = document.querySelector('.page.actif')?.id.replace('page-', '');
-    if (ONGLET_DE_PAGE[page]) {
-      ongletReglages = ONGLET_DE_PAGE[page];
-      memoriserLocal('ongletReglages', ongletReglages);
-      montrerOngletReglages();
-    }
-  },
-  true
-);
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-vers-reglages]');
   if (b) ouvrirReglages(b.dataset.versReglages);

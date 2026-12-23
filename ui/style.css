@@ -1142,9 +1142,9 @@ kbd { font: 600 12px/1 inherit; padding: 3px 7px; border-radius: 6px; background
 .assistant-restaurer { margin-top: 14px; }
 
 /* Page Réglages en onglets, et boutons « Réglages » des pages */
-.onglets-reglages { display: flex; flex-wrap: wrap; align-self: flex-start; }
 .reglages-panneau { display: flex; flex-direction: column; gap: 18px; animation: fondu .2s ease; }
-.reglages-panneau[hidden] { display: none; }
+.reglages-bas { align-items: start; } .reglages-panneau > h2.section { margin-bottom: -6px; }
+.reglages-lignes { display: flex; flex-direction: column; } .reglages-lignes > * + * { border-top: 1px solid var(--bordure); margin-top: 16px; padding-top: 16px; }
 .btn-vers-reglages { display: inline-flex; align-items: center; gap: 8px; }
 .btn-vers-reglages svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform .4s; }
 .btn-vers-reglages:hover svg { transform: rotate(60deg); }
@@ -1726,3 +1726,8 @@ body.menu-reduit nav button { padding: 13px 0; } body.menu-reduit nav svg { widt
 .tete-section { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: -6px; } .tete-section h2.section { margin-bottom: 0; }
 #disques-resultat:empty { display: none; } .net-programmes { align-items: start; }
 .oc-note { margin: -4px 2px 0; font-size: 13.5px; color: var(--discret); } .oc-note strong { color: var(--texte); }
+/* Réglages en jeu : interrupteurs sur deux colonnes, le placement du compteur sur toute la largeur */
+@media (min-width: 1000px) {
+  .reglages-panneau > .carte.interrupteurs { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 24px; }
+  .reglages-panneau > .carte.interrupteurs > .compteur-reglage { grid-column: 1 / -1; order: 1; }
+}
