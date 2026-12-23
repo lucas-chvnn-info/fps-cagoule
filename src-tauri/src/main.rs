@@ -1200,6 +1200,39 @@ mod tests_windows {
     }
 
     #[test]
+    fn jeu_ajoute_a_la_main() {
+        let d = std::env::temp_dir().join("fps-cagoule-test-defender");
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        // Un programme de Windows : jamais annoncé comme une menace
+        let sain = d.join("bloc-notes.exe");
+        std::fs::copy(r"C:\Windows\System32\notepad.exe", &sain).unwrap();
+        let r = lancement::analyser_exe(&sain.to_string_lossy()).expect("analyse Defender");
+        println!("bloc-notes : {r}");
+        assert_ne!(r, "menace");
+        // Fichier d'essai standard des antivirus (EICAR, inoffensif) à côté du jeu : jamais annoncé sain
+        let essai = ["X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-", "STANDARD-ANTIVIRUS-TEST", "-FILE!$H+H*"].concat();
+        if std::fs::write(d.join("crack.exe"), essai).is_ok() && r == "sain" {
+            let r = lancement::analyser_exe(&sain.to_string_lossy()).expect("analyse Defender");
+            println!("avec le fichier d'essai : {r}");
+            assert_ne!(r, "sain");
+        }
+        let _ = std::fs::remove_dir_all(&d);
+        assert!(lancement::analyser_exe(r"C:\nexiste\pas.exe").is_err());
+    }
+
+    #[test]
+    fn mesures_en_direct() {
+        let _ = pc_direct();
+        std::thread::sleep(std::time::Duration::from_millis(1200));
+        let m = serde_json::to_value(pc_direct()).unwrap();
+        println!("mesures : {m}");
+        let disques = serde_json::to_value(espace_disques()).unwrap();
+        println!("disques : {disques}");
+        assert!(disques.as_array().is_some_and(|l| !l.is_empty()));
+    }
+
+    #[test]
     fn lecture_des_optimisations() {
         let dossier = std::env::temp_dir().join("fps-cagoule-test");
         let stock = Stockage::ouvrir(dossier);
