@@ -2028,3 +2028,7 @@ body.menu-reduit nav button { padding: 13px 0; } body.menu-reduit nav svg { widt
 .tb-rang .tb-jeu { height: auto; min-height: 84px; max-height: 190px; }
 /* Mémoire : « Fermer » et « Windows » prennent la même place, les barres restent alignées */
 #ram-liste li > :last-child { flex: 0 0 72px; width: 72px; margin: 0; text-align: center; align-self: center; }
+#problemes .probleme { grid-template-columns: 10px 1fr auto 22px; }
+#problemes .masquer { width: 22px; height: 22px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--discret); font-size: 16px; line-height: 1; opacity: .45; }
+#problemes .masquer:hover, #problemes .masquer:focus-visible { opacity: 1; background: none; }
+#problemes .caches { display: flex; align-items: center; gap: 10px; padding-top: 10px; border-top: 1px solid var(--bordure); font-size: 12px; color: var(--discret); }
