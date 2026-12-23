@@ -31,6 +31,7 @@ mod jeux_config;
 mod nettoyage;
 mod nvidia;
 mod pilotes;
+mod place;
 mod maj;
 mod plantages;
 mod pret;
@@ -318,6 +319,44 @@ fn espace_disques(app: AppHandle) -> Vec<espace::Disque> {
     let stock = &etat(&app).stock;
     let profils = stock.donnees.lock().unwrap().profils.clone();
     place_des_jeux(&profils, &stock.sessions())
+}
+
+#[derive(Serialize)]
+struct Place {
+    /// Octets occupés d'après Windows
+    utilise: u64,
+    #[serde(flatten)]
+    contenu: place::Noeud,
+}
+
+/// Ce qui remplit un disque ; rien si l'analyse a été annulée
+#[tauri::command(async)]
+fn place_analyser(lettre: String) -> Result<Option<Place>, String> {
+    let racine = place::racine(&lettre).ok_or("disque inconnu")?;
+    let utilise = espace::disques(vec![]).into_iter().find(|d| racine.starts_with(&d.lettre)).map(|d| d.total - d.libre).ok_or("disque introuvable")?;
+    Ok(place::analyser(std::path::Path::new(&racine), utilise).map(|contenu| Place { utilise, contenu }))
+}
+
+#[tauri::command(async)]
+fn place_avancement() -> (u64, u64) {
+    place::avancement()
+}
+
+#[tauri::command(async)]
+fn place_annuler() {
+    place::annuler();
+}
+
+/// Montre un dossier ou un fichier dans l'Explorateur
+#[tauri::command(async)]
+fn place_ouvrir(chemin: String) -> Result<(), String> {
+    let p = std::path::Path::new(&chemin);
+    if !p.is_absolute() || chemin.contains('"') || !p.exists() {
+        return Err("Cet élément n'existe plus.".into());
+    }
+    // Un dossier s'ouvre ; un fichier est seulement montré, jamais lancé
+    let _ = if p.is_dir() { systeme::executer("explorer", &[&chemin]) } else { systeme::executer("explorer", &["/select,", &chemin]) };
+    Ok(())
 }
 
 fn place_des_jeux(profils: &[config::Profil], parties: &[config::Session]) -> Vec<espace::Disque> {
@@ -978,6 +1017,10 @@ fn main() {
             changements,
             image_enregistrer,
             espace_disques,
+            place_analyser,
+            place_avancement,
+            place_annuler,
+            place_ouvrir,
             nettoyage_analyser,
             reparer_msconfig,
             nettoyage_nettoyer,

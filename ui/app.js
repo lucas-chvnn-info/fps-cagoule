@@ -15,6 +15,7 @@ import { dormeurs } from './dormeurs.js';
 import { comparerPilotes } from './pilotes-fps.js';
 import { plusChaud } from './poussiere.js';
 import { monterEndurance } from './endurance-carte.js';
+import { monterPlace } from './place-fenetre.js';
 import { visiter } from './visite.js';
 import { classer } from './recherche.js';
 import { ouvrirDecollage } from './decollage.js';
@@ -1156,6 +1157,8 @@ const formatOctets = (o) => (o >= 1073741824 ? `${(o / 1073741824).toFixed(1).re
 
 /** Chaque disque en 3D : ce que prennent les jeux et le reste */
 let espaceLu = false;
+const place = monterPlace({ octets: formatOctets, signaler: toast });
+$('#espace').addEventListener('click', (e) => { const b = e.target.closest('[data-place]'); if (b) place.ouvrir(b.dataset.place, Number(b.dataset.utilise)); });
 async function afficherEspace() {
   espaceLu = true;
   const zone = $('#espace');
@@ -1178,7 +1181,7 @@ async function afficherEspace() {
     return `<div class="carte es-disque" style="--k:${k}">
       <div class="es-scene"><div class="es-plateau"><svg class="es-tranche" viewBox="-110 -110 220 220" aria-hidden="true"><path d="M0,-100A100,100 0 1 1 -0.01,-100L-0.01,-52A52,52 0 1 0 0,-52Z"/></svg><svg class="es-dessus" viewBox="-110 -110 220 220" role="img" aria-label="Disque ${esc(d.lettre)}, ${formatOctets(d.libre)} libres sur ${formatOctets(d.total)}">${arcs}</svg></div></div>
       <div class="es-infos"><h2>Disque ${esc(d.lettre)}</h2><p class="${plein ? 'alerte' : 'discret'}">${formatOctets(d.libre)} libres sur ${formatOctets(d.total)}${plein ? ' : presque plein' : ''}</p>
-        <ul class="es-legende">${parts.map(([id, nom, o]) => `<li><i class="${id}"></i>${nom}<b>${formatOctets(o)}</b></li>`).join('')}</ul></div>
+        <ul class="es-legende">${parts.map(([id, nom, o]) => `<li><i class="${id}"></i>${nom}<b>${formatOctets(o)}</b></li>`).join('')}</ul><button class="petit" data-place="${esc(d.lettre)}" data-utilise="${pris}">Voir ce qui prend la place</button></div>
       ${d.jeux.length ? `<ul class="es-jeux"><li class="discret">Jeux les plus lourds</li>${d.jeux.slice(0, 6).map((j) => `<li title="${esc(j.dossier)}"><span>${esc(j.nom)}</span><div class="barre"><div style="width:${((j.octets / max) * 100).toFixed(1)}%"></div></div><b>${formatOctets(j.octets)}</b></li>`).join('')}</ul>` : ''}
       ${d.partiel ? '<p class="discret es-partiel">Lecture arrêtée après 25 secondes : ces tailles sont des minimums.</p>' : ''}
     </div>`;
@@ -4957,6 +4960,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.75.0': [
+    { icone: 'dossier', grande: true, titre: 'Ce qui remplit ton disque', texte: 'Tes dossiers en blocs 3D : plus c\'est gros, plus ça prend de place. Clique pour entrer dedans. Page Nettoyage, sur chaque disque.' },
+  ],
   '0.74.0': [
     { icone: 'chaud', grande: true, titre: 'Test d\'endurance', texte: 'Cinq minutes à fond, et l\'app te dit si ton PC tient ou s\'il ralentit en chauffant. Dans Mon PC, onglet Benchmark.' },
   ],

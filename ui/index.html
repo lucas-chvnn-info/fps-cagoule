@@ -756,6 +756,16 @@
       </div>
     </div>
   </div>
+  <div id="place" role="dialog" aria-modal="true" aria-label="Ce qui prend la place" hidden>
+    <div id="pl-scene"></div>
+    <div class="pl-attente"><b id="pl-avance">0 %</b><div class="barre"><div id="pl-barre"></div></div><p class="discret" id="pl-compte"></p></div>
+    <aside class="pl-cote">
+      <div class="pl-tete"><nav id="pl-chemin" aria-label="Dossier"></nav><button id="pl-refaire" class="petit" title="Relire le disque">Actualiser</button><button id="pl-fermer" class="discret-btn" aria-label="Fermer" title="Fermer (Échap)">✕</button></div>
+      <div class="gros-chiffre" id="pl-total"></div>
+      <ul id="pl-liste"></ul>
+      <p class="discret" id="pl-conseil" aria-live="polite"></p>
+    </aside>
+  </div>
   <div id="endurance" role="dialog" aria-modal="true" aria-labelledby="en-titre" hidden>
     <div id="en-scene" aria-hidden="true"></div>
     <div class="en-pied">
