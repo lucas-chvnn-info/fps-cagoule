@@ -199,6 +199,40 @@ pub fn fermer_moniteur(app: &AppHandle) {
     }
 }
 
+/// Test de l'écran `id` (nom Windows, comme dans `ecrans`), par-dessus tout. Renvoie faux si l'écran n'est plus là.
+pub fn ouvrir_essai_ecran(app: &AppHandle, id: &str, donnees: serde_json::Value) -> bool {
+    let Some(m) = app.available_monitors().ok().and_then(|l| l.into_iter().find(|m| m.name().is_some_and(|n| n == id))) else { return false };
+    fermer_essai_ecran(app);
+    let app2 = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        let (e, p, t) = (m.scale_factor(), *m.position(), *m.size());
+        let f = fenetre(&app2, "essai-ecran", WebviewUrl::App("essai-ecran.html".into()))
+            .title("FPS Cagoule – test de l'écran")
+            .initialization_script(format!("window.ECRAN = {donnees};"))
+            .position(p.x as f64 / e, p.y as f64 / e)
+            .inner_size(t.width as f64 / e, t.height as f64 / e)
+            .decorations(false)
+            .shadow(false)
+            .resizable(false)
+            .skip_taskbar(true)
+            .always_on_top(true)
+            .background_color(Color(16, 17, 20, 255))
+            .build();
+        if let Ok(f) = f {
+            let _ = f.set_position(p);
+            let _ = f.set_size(t);
+            let _ = f.set_focus();
+        }
+    });
+    true
+}
+
+pub fn fermer_essai_ecran(app: &AppHandle) {
+    if let Some(f) = app.get_webview_window("essai-ecran") {
+        let _ = f.destroy();
+    }
+}
+
 /// Bilan de fin de partie : petite fenêtre au-dessus de la barre des tâches, qui ne prend pas le clavier et se ferme seule
 const BILAN: (f64, f64) = (392.0, 214.0);
 

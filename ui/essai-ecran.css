@@ -1,0 +1,22 @@
+/* Test de l'écran, en plein écran : l'image d'abord, les textes s'effacent quand la souris ne bouge plus */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #101114; color: #f1f2f4; font: 16px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; user-select: none; }
+canvas, #couleur, #niveaux, #couloirs { position: fixed; inset: 0; width: 100%; height: 100%; }
+#couleur, #niveaux, #couloirs { display: none; }
+[data-test="pixels"] #couleur { display: block; }
+[data-test="niveaux"] #niveaux { display: grid; grid-template-rows: 1fr 1fr; }
+[data-test="fluidite"] #couloirs { display: grid; grid-template-rows: repeat(3, 1fr); }
+[data-test="pixels"] canvas, [data-test="niveaux"] canvas { display: none; }
+#couloirs span { align-self: end; justify-self: end; padding: 0 34px 20px; font-size: 26px; font-weight: 650; font-variant-numeric: tabular-nums; color: #aeb3bd; }
+#couloirs span:first-child { color: #8fb4ff; }
+#niveaux > div { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2vw; align-items: center; padding: 0 4vw; }
+#niveaux .noirs { background: #000; align-items: end; padding-bottom: 60px; } #niveaux .blancs { background: #fff; color: #000; }
+#niveaux i { display: grid; place-items: end center; aspect-ratio: 1; font-style: normal; font-size: 14px; } #niveaux i span { transform: translateY(30px); color: #7d828c; }
+#fiche { position: fixed; left: 34px; top: 30px; width: min(430px, calc(100vw - 68px)); padding: 20px 24px; border-radius: 16px; background: rgba(28, 30, 35, .92); border: 1px solid rgba(255, 255, 255, .09); transition: opacity .3s; }
+#fiche small { color: #9aa0ab; } #fiche strong { display: block; margin: 2px 0 6px; font-size: 26px; line-height: 1.2; font-weight: 650; } #fiche p { margin: 0; color: #c9cdd5; }
+#fiche.bien strong { color: #8fb4ff; } #fiche.alerte strong { color: #ffb648; }
+#barre { position: fixed; left: 50%; bottom: 30px; display: flex; gap: 6px; padding: 7px; transform: translateX(-50%); border-radius: 14px; background: rgba(28, 30, 35, .94); border: 1px solid rgba(255, 255, 255, .09); transition: opacity .3s; white-space: nowrap; }
+#barre button { padding: 11px 18px; border: 0; border-radius: 9px; background: none; color: #c9cdd5; font: inherit; font-weight: 600; cursor: pointer; }
+#barre button:hover { color: #fff; } #barre button.actif { background: #2f6fed; color: #fff; } #barre button:focus-visible { outline: 2px solid #8fb4ff; outline-offset: 2px; }
+.calme { cursor: none; } .calme #barre, .calme:not([data-test="fluidite"]) #fiche { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { #fiche, #barre { transition: none; } }

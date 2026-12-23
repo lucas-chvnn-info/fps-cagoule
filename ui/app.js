@@ -2919,7 +2919,10 @@ async function chargerEcrans() {
               <label>Résolution<select data-res></select></label>
               <label>Fréquence<select data-freq></select></label>
               <label>Mise à l'échelle<select data-echelle>${ECHELLES.map(([v, n]) => `<option value="${v}" ${v === e.mise_echelle ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-              <button class="principal" data-action="mode">Appliquer</button>
+              <div class="boutons">
+                <button class="principal" data-action="mode">Appliquer</button>
+                <button data-action="tester" title="Fréquence réelle, traînées, pixels morts, noirs et blancs, en plein écran">Tester l'écran</button>
+              </div>
             </div>
             <h2 style="margin-top:14px">Couleurs en jeu</h2>
             ${curseurs}${vibrance}
@@ -3007,6 +3010,11 @@ $('#ecrans').addEventListener('click', async (e) => {
     return apercuEcran(carte);
   }
   if (b.dataset.action === 'mode') return essayerAffichage(carte, b);
+  if (b.dataset.action === 'tester') {
+    const x = ecransListe.find((y) => y.id === id);
+    if (!(await appel('essai_ecran_ouvrir', { id, nom: x.nom, hz: x.hz, max: Math.max(...x.frequences, x.hz) }, b))) toast('Cet écran n\'est plus branché.');
+    return;
+  }
   const r = lireCarteEcran(carte);
   if (b.dataset.action === 'enregistrer') {
     couleurs[id] = r;
@@ -4840,6 +4848,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.57.0': [
+    { icone: 'recherche', grande: true, titre: 'Teste ton écran', texte: 'Fréquence réelle, traînées, pixels morts, cases sombres : en plein écran, avec des vaisseaux en 3D. Dans Mon PC, onglet Écrans.' },
+  ],
   '0.56.0': [
     { icone: 'trophee', grande: true, titre: 'Ton année de jeu en ville 3D', texte: 'Une tour par jour joué, tes chiffres un par un, et une image à partager. Sur l\'accueil, jusqu\'à fin janvier.' },
     { icone: 'reglages', titre: 'Pages en pleine largeur', texte: 'Plus de bande vide à droite sur les grands écrans.' },
