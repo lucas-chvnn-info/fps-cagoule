@@ -1,6 +1,7 @@
 // FPS Cagoule : analyse, optimisation et boost par jeu pour Windows 11.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod accessoires;
 mod amd;
 mod benchmark;
 mod bibliotheques;
