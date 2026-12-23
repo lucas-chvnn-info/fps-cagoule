@@ -14,6 +14,7 @@ pub struct EnCours {
     pub profil: String,
     pub exe: String,
     pub pid: u32,
+    temoin: Option<systeme::Temoin>,
     /// Date du programme du jeu, lue au lancement
     maj_jeu: Option<u64>,
     debut: Instant,
@@ -100,10 +101,11 @@ pub fn bilan_recent() -> Option<serde_json::Value> {
 fn verifier(app: &AppHandle) -> bool {
     let etat = app.state::<Arc<Etat>>();
     let procs = systeme::processus();
-    let pid_en_cours = etat.session.lock().unwrap().as_ref().map(|s| s.pid);
+    // Un jeu dont on tient la poignée pourrait rester dans la liste après sa fin : son code tranche
+    let pid_en_cours = etat.session.lock().unwrap().as_ref().map(|s| (s.pid, s.temoin.as_ref().is_some_and(|t| t.code().is_some())));
     match pid_en_cours {
-        Some(pid) => {
-            if !procs.iter().any(|p| p.pid == pid) {
+        Some((pid, fini)) => {
+            if fini || !procs.iter().any(|p| p.pid == pid) {
                 if let Some((partie, habitude)) = terminer(app, &etat) {
                     if partie.duree_s >= 300 || partie.plantage.is_some() {
                         let bilan = serde_json::json!({ "partie": partie, "habitude": habitude });
@@ -257,6 +259,7 @@ fn demarrer(app: &AppHandle, etat: &Etat, profil: &crate::config::Profil, pid: u
         profil: profil.nom.clone(),
         exe: exe.to_string(),
         pid,
+        temoin: systeme::Temoin::ouvrir(pid),
         maj_jeu: systeme::date_exe(pid),
         debut: Instant::now(),
         debut_unix: SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs()),
@@ -370,6 +373,8 @@ pub fn terminer(app: &AppHandle, etat: &Etat) -> Option<(Session, Option<f64>)> 
     if let Some(capture) = s.capture {
         let acc = capture.terminer();
         if let Some(st) = stats::calculer(acc.principale()) {
+            let duree_s = s.debut.elapsed().as_secs();
+            let plantage = systeme::plantage_de_la_partie(duree_s + 5, &s.exe, s.temoin.as_ref().and_then(systeme::Temoin::code));
             let (courbe, pas_s) = stats::courbe(acc.principale(), 300);
             let sac = stats::saccades(acc.principale());
             let coeurs = thread::available_parallelism().map_or(1, |n| n.get());
@@ -377,7 +382,7 @@ pub fn terminer(app: &AppHandle, etat: &Etat) -> Option<(Session, Option<f64>)> 
             let partie = Session {
                 jeu: s.profil.clone(),
                 debut: s.debut_unix,
-                duree_s: s.debut.elapsed().as_secs(),
+                duree_s,
                 boost: s.boost,
                 images: st.images,
                 moyenne: st.moyenne,
@@ -393,7 +398,7 @@ pub fn terminer(app: &AppHandle, etat: &Etat) -> Option<(Session, Option<f64>)> 
                 maj_jeu: s.maj_jeu,
                 latence: s.latence.as_ref().and_then(fps::ReleveLatence::bilan),
                 temps: crate::limites::temperatures(&s.releves, 120),
-                plantage: systeme::plantage_du_jeu(s.debut.elapsed().as_secs() + 5, &s.exe),
+                plantage,
                 courbe,
                 pas_s,
             };

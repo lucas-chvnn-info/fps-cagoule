@@ -19,6 +19,9 @@ import { plusChaud } from './poussiere.js';
 import { monterEndurance } from './endurance-carte.js';
 import { monterPlace } from './place-fenetre.js';
 import { monterTelephone } from './telephone.js';
+import { fpsParJeu } from './duel.js';
+import { monterExtinction } from './extinction.js';
+import { monterDuel } from './duel-fenetre.js';
 import { monterReparer } from './reparer.js';
 import { creerNeige } from './neige.js';
 import { visiter } from './visite.js';
@@ -2568,6 +2571,17 @@ $('#pc3d-partager').addEventListener('click', async () => {
   await dessinerConfig($('#ps-toile'), resumerConfig(derniereAnalyse, { bench: bancs.at(-1), sessions }), pc3d.vue?.photo(1000, 800));
   ouvrirPartage(`Ma config ${jourFichier(Date.now() / 1000)}`, $('#pc3d-partager'));
 });
+const duel = monterDuel({
+  signaler: (t) => toast(t, 6000),
+  occuper: (oui) => pc3d.vue?.figer(oui),
+  async moi() {
+    if (!derniereAnalyse) return null;
+    const [tous, sessions] = await Promise.all([invoke('benchmarks').catch(() => []), invoke('sessions').catch(() => [])]);
+    return { nom: '', lignes: resumerConfig(derniereAnalyse).lignes, bench: tous.at(-1) || null, fps: fpsParJeu(sessions), materiel: materielPc(derniereAnalyse) };
+  },
+});
+$('#pc3d-duel').addEventListener('click', duel.ouvrir);
+const extinction = monterExtinction({ invoke, listen, signaler: (t) => toast(t, 5000) });
 const imageSemaine = () => new Promise((ok, non) => $('#ps-toile').toBlob((b) => (b ? ok(b) : non(new Error('image vide'))), 'image/png'));
 const fermerSemaine = () => { $('#partage-semaine').hidden = true; partage.retour?.focus(); };
 $('#ps-fermer').addEventListener('click', fermerSemaine);
@@ -5087,6 +5101,16 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.89.0': [
+    { icone: 'recherche', titre: 'Pourquoi ton jeu a planté', texte: 'Le bilan ratait souvent la raison du plantage. Il la trouve maintenant.' },
+    { grande: true, icone: 'chaud', titre: 'Extinction toute seule', texte: 'Ton PC s\'éteint quand le jeu est téléchargé, quand tu quittes ta partie, ou dans une heure. Bouton en bas du menu.' },
+  ],
+  '0.88.0': [
+    { icone: 'eclair', titre: 'Pages plus rapides', texte: 'Au démarrage, ce qui est prêt s\'affiche sans attendre les lectures lentes de Windows.' },
+  ],
+  '0.87.0': [
+    { grande: true, icone: 'duo', titre: 'Duel de PC', texte: 'Ton PC contre celui d\'un pote, en 3D : scores et FPS sur vos jeux communs. Mon PC, Duel.' },
+  ],
   '0.86.0': [
     { icone: 'sauvegarde', titre: 'Un jeu a perdu tes réglages ?', texte: 'L\'accueil te prévient, et tu les remets en un clic.' },
   ],
@@ -5633,6 +5657,8 @@ const ACTIONS = [
   { titre: 'Tableau de bord sur mon deuxième écran', mots: 'moniteur fps temperatures', icone: 'ecrans', faire: () => $('#btn-moniteur').click() },
   { titre: 'Tableau de bord sur mon téléphone', mots: 'iphone android qr code fps temperatures', icone: 'ecrans', faire: () => { allerA('reglages'); telephone.ouvrir(); } },
   { titre: 'Vérifier et réparer Windows', mots: 'sfc dism scannow fichiers abimes corrompus plante ecran bleu', icone: 'nettoyage', page: 'nettoyage', cible: '#reparer' },
+  { titre: 'Éteindre le PC tout seul', mots: 'extinction arrêt veille téléchargement fini dormir minuterie', icone: 'reglages', faire: () => extinction.ouvrir() },
+  { titre: 'Duel de PC avec un pote', mots: 'comparer ami copain versus vs code', icone: 'analyse', faire: () => { allerA('analyse'); duel.ouvrir(); } },
   { titre: 'Copier le diagnostic', mots: 'bug erreur marche pas probleme app rapport', icone: 'reglages', faire: () => $('#btn-diagnostic').click() },
   { titre: 'Chercher une mise à jour', mots: 'version nouveau', icone: 'reglages', faire: () => { allerA('reglages'); $('#btn-maj').click(); } },
 ];

@@ -2,6 +2,7 @@
 // node scripts/essai-windows.mjs <exe> <dossier des captures>
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
 
@@ -182,6 +183,64 @@ try {
     await t.evaluate(() => { document.querySelector('#fermer').click(); });
     await jusqua('Fermeture du test de l\'écran', async () => !(await trouver('essai-ecran.html')()), 10000);
   } else mesures.essai_ecran = 'écran introuvable';
+  // Une vraie partie : un faux jeu est détecté, mesuré, puis plante. Ctrl + Maj + F9 affiche et cache le compteur
+  const jeu = `${tmpdir()}\\FauxJeu.exe`;
+  execFileSync('rustc', ['-O', '--edition', '2021', fileURLToPath(new URL('./faux-jeu.rs', import.meta.url)), '-o', jeu], { stdio: 'inherit' });
+  // Sans la fenêtre « le programme a cessé de fonctionner », qui attendrait un clic
+  ps(`New-Item -Force 'HKCU:\\Software\\Microsoft\\Windows\\Windows Error Reporting' | Set-ItemProperty -Name DontShowUI -Value 1`);
+  const plan = () => ps('powercfg /getactivescheme'), planAvant = plan();
+  const touche = () => ps(`Add-Type -Name T -Namespace E -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte a, byte b, uint c, UIntPtr d);'
+foreach ($e in 0, 2) { foreach ($k in 0x11, 0x10, 0x78) { [E.T]::keybd_event($k, 0, $e, [UIntPtr]::Zero) }; Start-Sleep -Milliseconds 80 }`);
+  await p.evaluate(async () => { const c = window.__TAURI__.core; await c.invoke('profils_set', { profils: [...await c.invoke('profils_get'), { nom: 'Faux jeu', exes: ['FauxJeu.exe'], actif: true, boost: true, priorite_haute: true, gpu_perf: false, resolution: null, oc: false, compte_steam: null, chemin: null }] }); });
+  const enJeu = () => p.evaluate(async () => (await window.__TAURI__.core.invoke('etat_app')).jeu);
+  const lance = spawn(jeu, ['50'], { stdio: 'inherit' });
+  mesures.partie = { detecte: await jusqua('Jeu détecté', enJeu, 20000), planAvant };
+  mesures.partie.fps = await jusqua('FPS en direct', async () => (await enJeu())?.fps, 20000);
+  mesures.partie.plan = plan();
+  touche();
+  const compteur = await jusqua('Compteur affiché par Ctrl + Maj + F9', trouver('overlay.html'), 10000);
+  suivre(compteur, 'compteur');
+  await pause(5000);
+  mesures.partie.compteur = await compteur.evaluate(() => document.body.innerText.trim());
+  ecran('92-compteur-en-jeu');
+  touche();
+  await jusqua('Compteur caché par Ctrl + Maj + F9', async () => !(await trouver('overlay.html')()), 10000);
+  const vrai = await jusqua('Bilan après le plantage', trouver('bilan.html'), 70000);
+  suivre(vrai, 'vrai bilan');
+  await pause(2500);
+  ecran('93-bilan-plantage');
+  mesures.partie.bilan = await vrai.evaluate(() => document.body.innerText.trim().replace(/\s*\n\s*/g, ' | '));
+  mesures.partie.code = lance.exitCode;
+  const { courbe, ...session } = await p.evaluate(async () => (await window.__TAURI__.core.invoke('sessions')).at(-1));
+  Object.assign(mesures.partie, { session, points: courbe?.length, planApres: plan() });
+  if (session.jeu !== 'Faux jeu' || !(session.moyenne > 30) || !session.plantage || mesures.partie.planApres !== planAvant) erreurs.push('partie mal mesurée ou plan d\'alimentation pas remis (voir mesures.partie)');
+  await p.evaluate(async () => { const c = window.__TAURI__.core; await c.invoke('profils_set', { profils: (await c.invoke('profils_get')).filter((x) => x.nom !== 'Faux jeu') }); });
+  // Quand Windows note-t-il le plantage, avec et sans ses rapports d'erreurs ?
+  const note = (coupes) => ps(`$c = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\Windows Error Reporting'; Set-ItemProperty $c -Name Disabled -Value ${coupes}
+$d = Get-Date; Start-Process -Wait '${jeu}' -ArgumentList 1; $f = Get-Date
+for ($i = 0; $i -lt 24; $i++) { $e = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error'; StartTime = $d } -ErrorAction SilentlyContinue | Select-Object -First 1; if ($e) { break }; Start-Sleep -Milliseconds 500 }
+if ($e) { 'noté, lu ' + [math]::Round(((Get-Date) - $f).TotalSeconds, 1) + ' s après la fin' } else { 'jamais noté' }`);
+  mesures.partie.journal = { normal: note(0), rapportsCoupes: note(1) };
+  ps(`Remove-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\Windows Error Reporting' -Name Disabled`);
+  // Extinction : un vrai téléchargement mesuré, puis le compte à rebours annulé, puis « Éteindre maintenant » (simulé en essai)
+  const ext = (nom, args) => p.evaluate((n, a) => window.__TAURI__.core.invoke(n, a), nom, args);
+  await ext('extinction_programmer', { quand: 'telechargement', minutes: 0 });
+  ps(`$ProgressPreference = 'SilentlyContinue'; $t = [Diagnostics.Stopwatch]::StartNew(); while ($t.Elapsed.TotalSeconds -lt 26) { Invoke-WebRequest -UseBasicParsing 'https://nodejs.org/dist/v20.18.0/node-v20.18.0-x64.msi' -OutFile "$env:TEMP\\essai.msi" }`);
+  mesures.extinction = { telechargement: await ext('extinction_etat') };
+  await ext('extinction_programmer', { quand: 'minutes', minutes: 1 });
+  await jusqua('Compte à rebours', () => p.evaluate(() => document.querySelector('#extinction').classList.contains('compte') && !document.querySelector('#extinction').hidden), 15000);
+  await pause(2500);
+  await p.screenshot({ path: `${sortie}/94-extinction.png` });
+  await p.evaluate(() => document.querySelector('#ex-annuler').click());
+  await pause(1500);
+  mesures.extinction.annulee = (await ext('extinction_etat')) === null;
+  await p.evaluate(() => window.__TAURI__.event.listen('extinction_essai', () => { window.eteint = true; }));
+  await ext('extinction_programmer', { quand: 'minutes', minutes: 1 });
+  await pause(3000);
+  await ext('extinction_maintenant');
+  mesures.extinction.eteint = !!await jusqua('Extinction', () => p.evaluate(() => window.eteint), 10000);
+  await p.evaluate(() => document.querySelector('#ex-fermer').click());
+  if (!mesures.extinction.annulee || !mesures.extinction.telechargement?.recu) erreurs.push(`extinction : ${JSON.stringify(mesures.extinction)}`);
   mesures.messages = await p.evaluate(() => [...document.querySelectorAll('.toast, #toast')].map((t) => t.textContent.trim()).filter(Boolean));
   await jusqua('Fermeture du bilan', async () => !(await trouver('bilan.html')()), 30000);
   ecran('99-ecran');

@@ -16,6 +16,7 @@ mod demarrage;
 mod discord;
 mod dns;
 mod edition;
+mod extinction;
 mod diagnostic;
 mod endurance;
 mod entretien;
@@ -52,6 +53,7 @@ mod stats;
 mod steam_comptes;
 mod systeme;
 mod tweaks;
+mod veilleur;
 
 use config::{Profil, Reglages, Session, Stockage};
 use jeux::{Etat, InfoJeu};
@@ -605,6 +607,30 @@ fn profils_set(app: AppHandle, profils: Vec<Profil>) {
 }
 
 #[tauri::command]
+fn extinction_etat() -> Option<veilleur::Vue> {
+    veilleur::etat()
+}
+
+#[tauri::command]
+fn extinction_programmer(app: AppHandle, quand: String, minutes: u32) -> Res<()> {
+    veilleur::programmer(app, quand, minutes)
+}
+
+#[tauri::command]
+fn extinction_annuler(app: AppHandle) {
+    veilleur::annuler(&app);
+}
+
+/// « Éteindre maintenant », pendant le compte à rebours seulement
+#[tauri::command(async)]
+fn extinction_maintenant(app: AppHandle) {
+    if veilleur::etat().is_some() {
+        veilleur::annuler(&app);
+        veilleur::eteindre(&app);
+    }
+}
+
+#[tauri::command]
 fn profils_defaut() -> Vec<Profil> {
     config::profils_par_defaut()
 }
@@ -1089,7 +1115,18 @@ fn r6_cagoule_installee() -> bool {
     RegKey::predef(HKEY_CURRENT_USER).open_subkey(r"Software\Microsoft\Windows\CurrentVersion\Uninstall\R6 Cagoule").is_ok()
 }
 
+/// Les commandes lentes (lectures de Windows) occupent chacune un fil jusqu'au bout. Par défaut il n'y en a qu'un par cœur :
+/// au démarrage, les commandes rapides attendaient derrière. Un fil qui dort ne coûte presque rien.
+fn preparer_commandes() {
+    static FILS: std::sync::OnceLock<tokio::runtime::Runtime> = std::sync::OnceLock::new();
+    let n = std::thread::available_parallelism().map_or(1, |n| n.get()).max(16);
+    if let Ok(r) = tokio::runtime::Builder::new_multi_thread().worker_threads(n).thread_name("commandes").enable_all().build() {
+        tauri::async_runtime::set(FILS.get_or_init(|| r).handle().clone());
+    }
+}
+
 fn main() {
+    preparer_commandes();
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _dossier| fenetres::ouvrir_principale(app)))
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -1205,6 +1242,10 @@ fn main() {
             applis_windows_supprimer,
             programme_desinstaller,
             redemarrer_pc,
+            extinction_etat,
+            extinction_programmer,
+            extinction_annuler,
+            extinction_maintenant,
             demarrage_liste,
             demarrage_durees,
             plantages_lire,
