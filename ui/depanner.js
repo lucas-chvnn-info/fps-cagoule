@@ -1,6 +1,7 @@
 // « J'ai un problème » : à partir d'un symptôme, les causes trouvées dans les mesures du PC et des parties,
 // de la plus sûre à la moins sûre, avec un bouton pour chacune. Rien n'est inventé : sans mesure, on propose de mesurer.
 
+import { fautif, nomReseau } from './debits.js';
 import { jugerLatence } from './latence.js';
 import { jugerPlantages } from './plantages.js';
 
@@ -73,6 +74,8 @@ export function depanner(symptome, { sessions = [], problemes = [], tweaks = [],
     if (reglages.priorite_basse === false) ajoute(false, 'Les programmes de fond ne sont pas ralentis', 'Ils passent en même temps que le jeu au lieu d\'après.', { genre: 'reglage', id: 'priorite-basse' });
   } else if (symptome === 'lag') {
     const c = l.filter((s) => s.connexion), g = (x) => c.filter((s) => s.connexion.genre === x).length;
+    const coupable = c.map((s) => fautif(s.connexion)).findLast(Boolean);
+    if (coupable) ajoute(true, `${nomReseau(coupable.nom)} ${coupable.envoie ? 'envoyait des fichiers' : 'téléchargeait'} pendant ta partie`, 'Le lag tombait en même temps. Mets-le en pause avant de jouer.', { genre: 'page', page: 'tests', cible: '#carte-qui' });
     if (g('maison') && g('maison') >= g('internet')) ajoute(true, 'Le lag vient d\'entre ton PC et ta box', 'C\'est souvent le Wi-Fi : essaie un câble, ou rapproche-toi de la box.');
     else if (g('internet')) ajoute(true, 'Le lag vient d\'Internet, pas de chez toi', 'Quelqu\'un téléchargeait peut-être. Sinon, c\'est ton opérateur.');
     else if (c.length) ajoute(true, 'Ta connexion était stable pendant tes parties', 'Le lag venait sans doute du serveur du jeu.');

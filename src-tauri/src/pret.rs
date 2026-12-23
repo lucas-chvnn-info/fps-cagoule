@@ -71,7 +71,7 @@ pub fn relever() -> Releve {
         qui.passe();
         std::thread::sleep((PAS * i).saturating_sub(debut.elapsed()));
     }
-    let reseau = qui.bilan();
+    let reseau = qui.relever();
     let apres = interface.and_then(charge::compteurs);
     let secondes = debut.elapsed().as_secs_f64();
     temps_des_programmes(&mut suivi);

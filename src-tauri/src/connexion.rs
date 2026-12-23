@@ -22,6 +22,47 @@ pub struct Connexion {
     /// Coups de lag, dans l'ordre : (seconde, vient de chez soi)
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lags: Vec<(u32, bool)>,
+    /// Programme qui prenait la connexion pendant la partie
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub telecharge: Option<Telecharge>,
+}
+
+#[derive(Clone, Serialize, Deserialize, PartialEq, Debug)]
+pub struct Telecharge {
+    pub nom: String,
+    pub secondes: u32,
+    /// Moyenne, en Mb/s
+    pub mbps: f32,
+    pub envoie: bool,
+    /// Coups de lag tombés pendant ce temps
+    pub lags: u32,
+}
+
+/// Trois secondes où la connexion était chargée : le programme qui en prenait le plus
+#[derive(Clone)]
+pub struct Charge {
+    pub seconde: u32,
+    pub duree: u32,
+    pub nom: String,
+    pub mbps: f64,
+    pub envoie: bool,
+}
+
+/// Le programme qui a chargé la connexion le plus longtemps, s'il l'a fait au moins vingt secondes
+pub fn coupable(charges: &[Charge], lags: &[(u32, bool)]) -> Option<Telecharge> {
+    let total = |nom: &str| charges.iter().filter(|c| c.nom == nom).map(|c| c.duree).sum::<u32>();
+    let nom = &charges.iter().max_by_key(|c| total(&c.nom))?.nom;
+    let siennes: Vec<&Charge> = charges.iter().filter(|c| &c.nom == nom).collect();
+    let secondes = total(nom);
+    // Le ping se dégrade juste après le début, et met un instant à revenir
+    let pendant = |s: u32| siennes.iter().any(|c| s + 6 >= c.seconde && s <= c.seconde + c.duree + 3);
+    (secondes >= 20).then(|| Telecharge {
+        nom: nom.clone(),
+        secondes,
+        mbps: (siennes.iter().map(|c| c.mbps * c.duree as f64).sum::<f64>() / secondes as f64).round() as f32,
+        envoie: siennes.iter().filter(|c| c.envoie).count() * 2 > siennes.len(),
+        lags: lags.iter().filter(|l| pendant(l.0)).count() as u32,
+    })
 }
 
 const MAX_LAGS: usize = 80;
@@ -66,7 +107,7 @@ pub fn analyser(l: &[Releve]) -> Option<Connexion> {
         "internet"
     };
     lags.truncate(MAX_LAGS);
-    Some(Connexion { ping, pertes: ((l.len() - recus) as f32 / l.len() as f32 * 1000.0).round() / 10.0, genre: genre.into(), lags })
+    Some(Connexion { ping, pertes: ((l.len() - recus) as f32 / l.len() as f32 * 1000.0).round() / 10.0, genre: genre.into(), lags, telecharge: None })
 }
 
 #[cfg(test)]
@@ -88,6 +129,17 @@ mod tests {
         assert_eq!((c.genre.as_str(), c.lags.len(), c.lags[1], c.ping), ("maison", 10, (60, true), 12));
         let c = analyser(&partie(200, |i| (Some(1), (i % 20 > 0).then_some(12)))).unwrap();
         assert_eq!((c.genre.as_str(), c.pertes), ("internet", 5.0));
+    }
+
+    #[test]
+    fn qui_telechargeait() {
+        let c = |seconde, nom: &str, mbps| Charge { seconde, duree: 3, nom: nom.into(), mbps, envoie: false };
+        let l: Vec<Charge> = (0..20).map(|i| c(60 + i * 3, "steam.exe", 200.0)).chain((0..3).map(|i| c(300 + i * 3, "chrome.exe", 40.0))).collect();
+        let t = coupable(&l, &[(20, false), (63, false), (90, false), (301, false)]).unwrap();
+        assert_eq!((t.nom.as_str(), t.secondes, t.mbps, t.lags, t.envoie), ("steam.exe", 60, 200.0, 2, false));
+        // Quelques secondes ne comptent pas
+        assert_eq!(coupable(&l[20..], &[]), None);
+        assert_eq!(coupable(&[], &[]), None);
     }
 
     #[test]

@@ -44,6 +44,7 @@ import { SYMPTOMES, depanner } from './depanner.js';
 import { fluidite } from './bilan.js';
 import { expliquerModule } from './plantages.js';
 import { nomProgramme } from './noms.js';
+import { fautif, nomReseau, phraseTelecharge } from './debits.js';
 import { creerTemps } from './temps-fenetre.js';
 import { jugerPret } from './pret.js';
 import { anneeARaconter } from './annee.js';
@@ -2841,7 +2842,7 @@ $('#btn-qui').addEventListener('click', async () => {
       const l = await invoke('reseau_programmes');
       const max = Math.max(...l.map((d) => Math.max(d.recu, d.envoye)), 10), debit = (v) => `${nf(v, v < 10 ? 1 : 0)} Mb/s`;
       liste.innerHTML = l.length
-        ? l.map((d) => { const envoie = d.envoye > d.recu, v = envoie ? d.envoye : d.recu; return `<li><span>${esc(/^svchost\.exe$/i.test(d.nom) ? 'Windows (mises à jour, services)' : nomProgramme(d.nom))}</span><span class="mini-barre"><div style="width:${(v / max) * 100}%"></div></span><span class="mo">${debit(v)}</span><span class="discret petit-texte">${envoie ? 'envoie' : 'télécharge'}</span></li>`; }).join('')
+        ? l.map((d) => { const envoie = d.envoye > d.recu, v = envoie ? d.envoye : d.recu; return `<li><span>${esc(/^svchost\.exe$/i.test(d.nom) ? 'Windows (mises à jour, services)' : nomReseau(d.nom))}</span><span class="mini-barre"><div style="width:${(v / max) * 100}%"></div></span><span class="mo">${debit(v)}</span><span class="discret petit-texte">${envoie ? 'envoie' : 'télécharge'}</span></li>`; }).join('')
         : '<li class="discret">Rien ne télécharge en ce moment.</li>';
     }
   } catch (e) { liste.innerHTML = `<li class="discret">${esc(String(e))}</li>`; }
@@ -4147,7 +4148,7 @@ function aRetenir(s) {
     s.plantage && ['Fin', s.plantage.fige ? 'Le jeu s\'est figé' : 'Le jeu a planté', 'alerte'],
     f && ['Fluidité', f.titre, f.classe],
     LIMITES[s.limite?.genre] && ['Limité par', LIMITES[s.limite.genre][0].replace(/^(Ton|Ta) (.)/, (_, d, c) => `${d.toLowerCase()} ${c}`), s.limite.genre === 'chaleur' ? 'alerte' : ''],
-    s.connexion && s.connexion.genre !== 'stable' && ['Connexion', s.connexion.genre === 'maison' ? 'lag vers ta box' : 'lag Internet', 'alerte'],
+    s.connexion && s.connexion.genre !== 'stable' && ['Connexion', fautif(s.connexion) ? `lag pendant que ${nomReseau(fautif(s.connexion).nom)} ${fautif(s.connexion).envoie ? 'envoyait' : 'téléchargeait'}` : s.connexion.genre === 'maison' ? 'lag vers ta box' : 'lag Internet', 'alerte'],
     gros && ['En fond', `${nomProgramme(gros.nom)} · ${nf(gros.cpu, 1)} %`, gros.cpu >= 5 ? 'alerte' : ''],
   ].filter(Boolean);
   return l.length ? `<button class="tb-retenir" id="tb-retenir" title="Ouvrir le détail de la partie">${l.map(([t, v, c]) => `<span><small>${t}</small><b class="${c}">${esc(v)}</b></span>`).join('')}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>` : '';
@@ -4193,8 +4194,9 @@ const CONNEXIONS = {
 function ligneConnexion(s) {
   const c = s.connexion;
   if (!CONNEXIONS[c?.genre]) return '';
-  const [titre, classe, conseil] = CONNEXIONS[c.genre], n = (c.lags || []).length;
-  return `<div class="limite saccades"><div><small title="Mesurée vers 1.1.1.1 : le serveur du jeu, lui, peut avoir ses propres problèmes">Connexion</small><strong class="${classe}">${titre}</strong><p>${conseil}${n && c.genre !== 'stable' ? ' Les points rouges sur la courbe montrent quand.' : ''}</p></div>
+  const f = fautif(c), n = (c.lags || []).length, [titre, classe, base] = f ? [`Lag pendant que ${nomReseau(f.nom)} ${f.envoie ? 'envoyait' : 'téléchargeait'}`, 'alerte', 'Mets-le en pause avant de jouer.'] : CONNEXIONS[c.genre];
+  const conseil = c.telecharge ? `${esc(phraseTelecharge(c))} ${base}` : base;
+  return `<div class="limite saccades"><div><small title="Mesurée vers 1.1.1.1 : le serveur du jeu, lui, peut avoir ses propres problèmes">Connexion</small><strong class="${classe}">${esc(titre)}</strong><p>${conseil}${n && c.genre !== 'stable' ? ' Les points rouges sur la courbe montrent quand.' : ''}</p></div>
     <div class="sac-chiffres"><div><strong>${c.ping} ms</strong><small>ping habituel</small></div><div><strong>${n}</strong><small>coup${n > 1 ? 's' : ''} de lag</small></div><div><strong>${nf(c.pertes, 1)} %</strong><small>pertes</small></div></div></div>`;
 }
 
@@ -5128,6 +5130,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.92.0': [
+    { grande: true, icone: 'courbe', titre: 'Le coupable du lag', texte: 'Un programme télécharge pendant ta partie ? Le bilan de fin te dit lequel, et si le lag venait de là.' },
+  ],
   '0.91.0': [
     { grande: true, icone: 'recherche', titre: 'Qui prend ta connexion ?', texte: 'Un téléchargement te fait laguer ? L\'app te dit quel programme c\'est. Dans « Prêt à jouer ? » et Mon PC, Tests.' },
   ],

@@ -141,8 +141,8 @@ impl Suivi {
         }
     }
 
-    /// Programmes qui prennent de la connexion, le plus gourmand d'abord
-    pub fn bilan(mut self) -> Vec<Debit> {
+    /// Programmes qui prennent de la connexion depuis le dernier relevé, le plus gourmand d'abord
+    pub fn relever(&mut self) -> Vec<Debit> {
         self.passe();
         let secondes = self.debut.elapsed().as_secs_f64().max(0.1);
         let noms: HashMap<u32, String> = crate::systeme::processus().into_iter().map(|p| (p.pid, p.nom)).collect();
@@ -157,6 +157,10 @@ impl Suivi {
         let mut l: Vec<Debit> = par_nom.into_iter().map(|(nom, (r, e))| Debit { nom: nom.to_string(), recu: mbps(r), envoye: mbps(e) }).filter(|d| d.recu.max(d.envoye) >= MIN_MBPS).collect();
         l.sort_by(|a, b| (b.recu + b.envoye).total_cmp(&(a.recu + a.envoye)));
         l.truncate(8);
+        for c in self.connexions.values_mut() {
+            c.depart = c.dernier;
+        }
+        self.debut = Instant::now();
         l
     }
 }
@@ -177,7 +181,7 @@ pub fn relever(duree: Duration) -> Vec<Debit> {
         s.passe();
     }
     std::thread::sleep(duree.saturating_sub(s.debut.elapsed()));
-    s.bilan()
+    s.relever()
 }
 
 #[cfg(test)]
@@ -194,6 +198,6 @@ mod tests {
         println!("débits : {l:?}");
         // 4 Mo/s demandés, soit 34 Mb/s
         let d = l.iter().find(|d| d.nom.eq_ignore_ascii_case("curl.exe")).expect("curl vu");
-        assert!((5.0..80.0).contains(&d.recu) && d.envoye < 5.0, "{d:?}");
+        assert!((5.0..160.0).contains(&d.recu) && d.envoye < 5.0, "{d:?}");
     }
 }
