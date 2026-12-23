@@ -178,6 +178,14 @@
     <section id="page-tests" class="page">
       <header><h1>Tests</h1></header>
       <h2 class="section">Connexion</h2>
+      <div class="carte" id="carte-globe">
+        <div class="globe-zone"><div id="globe"></div><span id="globe-toi" class="globe-nom" hidden>Toi</span><span id="globe-la" class="globe-nom" hidden></span></div>
+        <div class="globe-cote">
+          <div class="entete-diagnostic"><h2 title="Mesuré vers les centres de données d'Amazon, où beaucoup de jeux ont leurs serveurs. En jeu, le ping peut être un peu différent.">Ton ping dans le monde</h2><button class="petit" id="btn-globe">Remesurer</button></div>
+          <p id="globe-resume" class="discret" aria-live="polite">Mesure en cours…</p>
+          <ul id="globe-liste" class="globe-liste"></ul>
+        </div>
+      </div>
       <div class="grille-2">
         <div class="carte">
           <div class="entete-diagnostic"><h2>Ta connexion</h2><button id="btn-ping" class="petit principal">Tester le ping</button></div>

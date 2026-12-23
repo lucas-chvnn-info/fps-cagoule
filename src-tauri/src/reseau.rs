@@ -106,6 +106,35 @@ pub fn tester() -> Vec<ResultatPing> {
         .collect()
 }
 
+#[derive(Serialize)]
+pub struct PingRegion {
+    pub id: String,
+    pub ms: Option<f64>,
+}
+
+/// Temps d'un aller-retour vers chaque région de serveurs, toutes en même temps (2 secondes au plus en général) :
+/// durée d'ouverture d'une connexion, sans rien envoyer.
+pub fn regions(ids: Vec<String>) -> Vec<PingRegion> {
+    let valide = |i: &String| i.len() < 24 && i.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-');
+    let fils: Vec<_> = ids.into_iter().filter(valide).take(24).map(|id| thread::spawn(move || PingRegion { ms: ouverture(&format!("dynamodb.{id}.amazonaws.com")), id })).collect();
+    fils.into_iter().filter_map(|f| f.join().ok()).collect()
+}
+
+/// Meilleur de quatre essais, le plus proche du vrai temps de trajet
+fn ouverture(hote: &str) -> Option<f64> {
+    use std::net::{TcpStream, ToSocketAddrs};
+    let adresse = (hote, 443).to_socket_addrs().ok()?.find(|a| a.is_ipv4())?;
+    let mut meilleur: Option<f64> = None;
+    for _ in 0..4 {
+        let debut = Instant::now();
+        // Une région muette n'est pas réessayée
+        TcpStream::connect_timeout(&adresse, Duration::from_millis(1500)).ok()?;
+        let ms = debut.elapsed().as_secs_f64() * 1000.0;
+        meilleur = Some(meilleur.map_or(ms, |m| m.min(ms)));
+    }
+    meilleur
+}
+
 /// Un ping, ou None sans réponse en une seconde
 fn ping(h: windows_sys::Win32::Foundation::HANDLE, ip: Ipv4Addr) -> Option<u32> {
     let donnees = *b"fps-cagoule-ping";

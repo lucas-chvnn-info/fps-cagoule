@@ -747,6 +747,11 @@ fn reseau_charge(app: AppHandle) -> Res<charge::Resultat> {
 }
 
 #[tauri::command(async)]
+fn reseau_regions(ids: Vec<String>) -> Vec<reseau::PingRegion> {
+    reseau::regions(ids)
+}
+
+#[tauri::command(async)]
 fn reseau_cartes() -> Res<serde_json::Value> {
     reseau::cartes()
 }
@@ -946,6 +951,7 @@ fn main() {
             couleurs_retablir,
             reseau_ping,
             reseau_charge,
+            reseau_regions,
             reseau_cartes,
             peripheriques,
             pilote_chercher_web,
@@ -1011,6 +1017,9 @@ mod tests_windows {
         let ping = reseau::tester();
         assert!(!ping.is_empty());
         assert!(reseau::cartes().is_ok());
+        let r = reseau::regions(vec!["us-east-1".into(), "eu-west-3".into(), "pas valide/".into()]);
+        println!("régions : {:?}", r.iter().map(|r| (&r.id, r.ms)).collect::<Vec<_>>());
+        assert!(r.len() == 2 && r.iter().any(|r| r.ms.is_some_and(|m| m > 0.0 && m < 1500.0)));
     }
 
     #[test]
