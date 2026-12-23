@@ -182,6 +182,11 @@ pub fn ouvrir_moniteur(app: &AppHandle) -> bool {
 
 /// Le plus grand écran autre que le principal
 fn second_ecran(app: &AppHandle) -> Option<tauri::Monitor> {
+    // L'essai de la CI n'a qu'un écran
+    #[cfg(debug_assertions)]
+    if std::env::var("FPS_CAGOULE_ESSAI_PORT").is_ok() {
+        return app.primary_monitor().ok()?;
+    }
     let principal = *app.primary_monitor().ok()??.position();
     app.available_monitors().ok()?.into_iter().filter(|m| *m.position() != principal).max_by_key(|m| m.size().width as u64 * m.size().height as u64)
 }
