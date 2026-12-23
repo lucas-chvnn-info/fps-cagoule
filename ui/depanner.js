@@ -2,6 +2,7 @@
 // de la plus sûre à la moins sûre, avec un bouton pour chacune. Rien n'est inventé : sans mesure, on propose de mesurer.
 
 import { jugerLatence } from './latence.js';
+import { jugerPlantages } from './plantages.js';
 
 export const SYMPTOMES = [
   { id: 'fps', titre: 'Mes FPS sont trop bas', icone: 'M3 17l5.5-5.5 4 3.5L20 7M15 7h5v5' },
@@ -10,6 +11,7 @@ export const SYMPTOMES = [
   { id: 'souris', titre: 'Ma visée est bizarre', icone: 'M12 3a6 6 0 0 0-6 6v6a6 6 0 0 0 12 0V9a6 6 0 0 0-6-6zM12 7v4' },
   { id: 'chaleur', titre: 'Mon PC chauffe', icone: 'M12 3a2 2 0 0 0-2 2v9.5a4 4 0 1 0 4 0V5a2 2 0 0 0-2-2zM12 9v8' },
   { id: 'lent', titre: 'Windows est lent', icone: 'M12 3a9 9 0 1 0 9 9M12 7v5l3 2M16 3.5l4.5 1.3-1.3 4.4' },
+  { id: 'plante', titre: 'Ça plante', icone: 'M12 4l9 15.500H3zM12 10v4.500M12 17v.01' },
 ];
 
 /** Problèmes de l'analyse (evaluer.js) qui expliquent chaque symptôme */
@@ -32,11 +34,11 @@ const moitie = (l, f) => l.length > 0 && l.filter(f).length * 2 >= l.length;
 const moy = (l) => (l.length ? l.reduce((t, x) => t + x, 0) / l.length : 0);
 
 /**
- * `pc` : { sessions (de la plus ancienne à la plus récente), problemes, tweaks, reglages, baisse, nomProgramme, tempCpu }.
+ * `pc` : { sessions (de la plus ancienne à la plus récente), problemes, tweaks, reglages, baisse, nomProgramme, tempCpu, plantages: { evenements, jeux } }.
  * Renvoie { parties (nombre de parties regardées), causes: [{ sur, titre, texte, action }] }.
  * action : { genre: 'probleme', correctif } | { genre: 'tweaks', ids } | { genre: 'fond', nom } | { genre: 'reglage', id } | { genre: 'page', page, cible } | null
  */
-export function depanner(symptome, { sessions = [], problemes = [], tweaks = [], reglages = {}, baisse = null, nomProgramme = (n) => n, tempCpu = null } = {}) {
+export function depanner(symptome, { sessions = [], problemes = [], tweaks = [], reglages = {}, baisse = null, nomProgramme = (n) => n, tempCpu = null, plantages = null } = {}) {
   const l = sessions.filter((s) => s.duree_s >= 300 && s.courbe?.length).slice(-5), causes = [];
   const ajoute = (sur, titre, texte, action = null) => causes.push({ sur, titre, texte, action });
   const mesurer = (champ, id, quoi) => !reglages[champ] && ajoute(false, 'Pas encore de mesure', quoi, { genre: 'reglage', id });
@@ -90,6 +92,8 @@ export function depanner(symptome, { sessions = [], problemes = [], tweaks = [],
     if (reglages.boost_max) ajoute(true, 'Le Boost max fait chauffer un peu plus', 'Le Boost normal donne presque les mêmes FPS.', { genre: 'reglage', id: 'boost-max', eteindre: true });
     ajoute(false, 'Surveille les températures en direct', 'Clique sur chaque pièce de ton PC.', { genre: 'page', page: 'analyse' });
   }
+
+  if (symptome === 'plante' && plantages) causes.push(...jugerPlantages(plantages.evenements, { jeux: plantages.jeux, nomProgramme }));
 
   for (const id of PROBLEMES[symptome] || []) {
     const p = problemes.find((x) => x.id === id);

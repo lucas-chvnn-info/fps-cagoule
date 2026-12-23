@@ -30,6 +30,7 @@ mod nettoyage;
 mod nvidia;
 mod pilotes;
 mod maj;
+mod plantages;
 mod pret;
 mod programmes;
 mod ps;
@@ -490,6 +491,12 @@ fn demarrage_liste() -> Vec<demarrage::Programme> {
 }
 
 /// Durée des derniers démarrages de Windows et programmes qui les ont ralentis
+/// Plantages des 30 derniers jours, d'après les journaux de Windows
+#[tauri::command(async)]
+fn plantages_lire() -> Res<Vec<plantages::Evenement>> {
+    plantages::lire()
+}
+
 #[tauri::command(async)]
 fn demarrage_durees() -> Res<demarrage::Durees> {
     demarrage::durees()
@@ -980,6 +987,7 @@ fn main() {
             redemarrer_pc,
             demarrage_liste,
             demarrage_durees,
+            plantages_lire,
             demarrage_changer,
             profils_get,
             profils_set,

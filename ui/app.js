@@ -374,16 +374,17 @@ async function montrerCauses(symptome) {
   $('#dep-titre').textContent = SYMPTOMES.find((x) => x.id === symptome).titre;
   $('#dep-retour').hidden = false;
   if (!$('#dep-contenu .dep-causes')) $('#dep-contenu').innerHTML = '<div class="dep-scan"><i></i><p class="discret">Je regarde ton PC et tes dernières parties…</p></div>';
-  const [sessions, journal, direct] = await Promise.all([invoke('sessions').catch(() => []), invoke('changements').catch(() => []), symptome === 'chaleur' ? invoke('pc_direct').catch(() => null) : null, tweaks.length ? null : invoke('tweaks_liste').then((t) => { tweaks = t; }).catch(() => {})]);
+  const [plantages, sessions, journal, direct] = await Promise.all([symptome === 'plante' ? invoke('plantages_lire').catch(() => null) : [], invoke('sessions').catch(() => []), invoke('changements').catch(() => []), symptome === 'chaleur' ? invoke('pc_direct').catch(() => null) : null, tweaks.length ? null : invoke('tweaks_liste').then((t) => { tweaks = t; }).catch(() => {})]);
   const problemes = derniereAnalyse ? evaluer(demarrage ? { ...derniereAnalyse, demarrage: demarrage.filter((p) => p.actif) } : derniereAnalyse, { extra: calculerExtra() }).problemes : [];
   if (depannage.symptome !== symptome) return;
-  const { parties, causes } = depanner(symptome, { sessions, problemes, tweaks, reglages, baisse: baisse(sessions, journal), nomProgramme, tempCpu: direct?.detail?.cpu?.temp });
+  const { parties, causes } = depanner(symptome, { sessions, problemes, tweaks, reglages, baisse: baisse(sessions, journal), nomProgramme, tempCpu: direct?.detail?.cpu?.temp, plantages: { evenements: plantages || [], jeux: profils } });
   depannage.causes = causes;
   const bouton = (a, i) => !a ? '' : a.genre === 'probleme' ? boutonCorrectif(a.correctif)
     : `<button class="petit ${a.genre === 'page' ? '' : 'principal'}" data-cause="${i}">${{ tweaks: 'Activer', fond: 'Passer après le jeu', reglage: a.eteindre ? 'Éteindre' : 'Activer', page: 'Voir' }[a.genre]}</button>`;
   $('#dep-contenu').innerHTML = causes.length
     ? `<ul class="dep-causes">${causes.map((c, i) => `<li class="${c.sur ? 'sur' : ''}" style="animation-delay:${i * 60}ms"><div><strong>${esc(c.titre)}</strong><p>${esc(c.texte)}</p></div>${bouton(c.action, i)}</li>`).join('')}</ul>${parties ? `<p class="discret dep-base">D'après ${parties > 1 ? `tes ${parties} dernières parties` : 'ta dernière partie'} et l'état de ton PC.</p>` : ''}`
-    : '<p class="ok dep-rien">Rien d\'anormal dans tes mesures.</p>';
+    : !plantages ? '<p class="discret dep-rien">Les journaux de Windows n\'ont pas pu être lus.</p>'
+    : `<p class="ok dep-rien">${symptome === 'plante' ? 'Windows n\'a noté aucun plantage en 30 jours.' : 'Rien d\'anormal dans tes mesures.'}</p>`;
 }
 
 /* Prêt à jouer ? */
@@ -4863,6 +4864,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.62.0': [
+    { icone: 'recherche', grande: true, titre: 'Ça plante ? L\'app sait pourquoi', texte: 'Jeux fermés tout seuls, écrans bleus, extinctions : elle lit les journaux de Windows et te dit quoi faire. Dans « J\'ai un problème ».' },
+  ],
   '0.61.0': [
     { icone: 'jouer', grande: true, titre: 'Décollage', texte: 'Quand tu lances un jeu depuis l\'app, sa jaquette file dans un tunnel de lumière jusqu\'à ce qu\'il s\'ouvre.' },
   ],
@@ -5314,7 +5318,7 @@ function nomPage(id) {
 const ACTIONS = [
   { titre: 'Prêt à jouer ?', mots: 'verifier avant partie', icone: 'accueil', debut: true, faire: () => $('#btn-pret').click() },
   { titre: 'Analyser mon PC', mots: 'score scan verifier', icone: 'accueil', debut: true, faire: () => { allerA('accueil'); $('#btn-analyser').click(); } },
-  { titre: 'J\'ai un problème', mots: 'aide depannage saccades lag fps bas chauffe lent', icone: 'accueil', debut: true, faire: () => $('#btn-probleme').click() },
+  { titre: 'J\'ai un problème', mots: 'aide depannage saccades lag fps bas chauffe lent plante crash ecran bleu', icone: 'accueil', debut: true, faire: () => $('#btn-probleme').click() },
   { titre: 'M\'échauffer à la visée', mots: 'aim trainer cibles reflexes entrainement', icone: 'tests', debut: true, page: 'tests', cible: '#visee-carte' },
   { titre: 'Tester mon écran', mots: 'hz frequence pixels morts trainees ghosting noirs', icone: 'ecrans', debut: true, faire: testerEcranPrincipal },
   { titre: 'Tester mon casque', mots: 'son audio pas gauche droite ecouteurs', icone: 'tests', page: 'tests', cible: '#ecoute-carte' },
