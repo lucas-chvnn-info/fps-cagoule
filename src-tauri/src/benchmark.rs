@@ -290,7 +290,7 @@ fn fichier(stock: &crate::config::Stockage) -> std::path::PathBuf {
 }
 
 pub fn historique(stock: &crate::config::Stockage) -> Vec<Resultat> {
-    std::fs::read_to_string(fichier(stock)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+    crate::secours::lire_json(&fichier(stock))
 }
 
 pub fn enregistrer(stock: &crate::config::Stockage, mut r: Resultat) -> Vec<Resultat> {
@@ -300,8 +300,6 @@ pub fn enregistrer(stock: &crate::config::Stockage, mut r: Resultat) -> Vec<Resu
     if liste.len() > 100 {
         liste.drain(..liste.len() - 100);
     }
-    if let Ok(t) = serde_json::to_string_pretty(&liste) {
-        let _ = std::fs::write(fichier(stock), t);
-    }
+    crate::secours::ecrire_json(&fichier(stock), &liste);
     liste
 }

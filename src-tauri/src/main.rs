@@ -50,6 +50,7 @@ mod limites;
 mod mesures;
 mod mft;
 mod reseau;
+mod secours;
 mod serveur;
 mod stats;
 mod steam_comptes;
