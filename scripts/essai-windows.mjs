@@ -81,7 +81,7 @@ try {
   await p.screenshot({ path: `${sortie}/70-pret.png` });
   await p.evaluate(() => document.querySelector('#pret-fermer').click());
   // Échauffement : WebView2 laisse-t-il prendre la souris sans l'accélération de Windows ?
-  await p.evaluate(() => { document.querySelector('button[data-page="tests"]').click(); document.querySelector('#visee-carte').scrollIntoView({ block: 'center' }); });
+  await p.evaluate(() => { document.querySelector('button[data-page="tests"]').click(); document.querySelector('[data-banc=visee]').click(); document.querySelector('#visee-carte').scrollIntoView({ block: 'center' }); });
   await pause(2500);
   await p.screenshot({ path: `${sortie}/80-echauffement.png` });
   await p.bringToFront();
@@ -92,7 +92,7 @@ try {
   await p.keyboard.press('Escape');
   await pause(500);
   // Clavier : vraies touches, avec les noms de la disposition de Windows
-  await p.evaluate(() => document.querySelector('#clavier-carte').scrollIntoView({ block: 'center' }));
+  await p.evaluate(() => { document.querySelector('[data-banc=clavier]').click(); document.querySelector('#clavier-carte').scrollIntoView({ block: 'center' }); });
   await pause(2500);
   await p.click('#btn-clavier');
   for (const t of ['Escape', 'KeyW', 'KeyA', 'Space']) await p.keyboard.down(t);
@@ -102,7 +102,7 @@ try {
   mesures.clavier = await p.evaluate(async () => ({ titre: document.querySelector('#clavier-titre').textContent, disposition: (await navigator.keyboard?.getLayoutMap?.())?.size ?? null }));
   // Manette : une fausse, la machine de la CI n'en a pas
   await p.evaluate(() => {
-    document.querySelector('#manette-carte').scrollIntoView({ block: 'center' });
+    document.querySelector('[data-banc=manette]').click(); document.querySelector('#manette-carte').scrollIntoView({ block: 'center' });
     const m = { id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', index: 0, connected: true, axes: [0.12, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ value: 0, pressed: false })) };
     Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [m] });
     dispatchEvent(Object.assign(new Event('gamepadconnected'), { gamepad: m }));
@@ -112,7 +112,7 @@ try {
   mesures.manette = await p.evaluate(() => ({ titre: document.querySelector('#manette-titre').textContent, texte: document.querySelector('#manette-texte').textContent, vue: !!document.querySelector('#manette-zone canvas') }));
   await p.evaluate(() => Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [] }));
   // Casque : une réponse
-  await p.evaluate(() => document.querySelector('#ecoute-carte').scrollIntoView({ block: 'center' }));
+  await p.evaluate(() => { document.querySelector('[data-banc=casque]').click(); document.querySelector('#ecoute-carte').scrollIntoView({ block: 'center' }); });
   await p.click('#btn-ecoute');
   await pause(4000);
   await p.screenshot({ path: `${sortie}/83-casque.png` });

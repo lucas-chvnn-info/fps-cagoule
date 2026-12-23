@@ -6,7 +6,7 @@ import { creerSalle3d } from './visee3d.js';
 const $ = (q) => document.querySelector(q);
 
 /** `lirePas()` : degrés tournés par point de souris, d'après la sensibilité choisie ; null si elle manque */
-export function monterVisee({ lirePas, signaler }) {
+export function monterVisee({ lirePas, signaler, afficherResultat }) {
   const zone = $('#visee-zone'), carte = $('#visee-carte'), plein = $('#visee-plein');
   let salle = null, partie = null, pas = 0, debut = 0, ouverte = false, compte = null, seconde = null;
   let histoire = {};
@@ -19,6 +19,8 @@ export function monterVisee({ lirePas, signaler }) {
       const l = histoire[mode] || [];
       $(`#visee-record-${mode}`).textContent = l.length ? `Record : ${meilleur[mode](...l)}${mode === 'reflexes' ? ' ms' : ''}` : '';
     }
+    const [c, x] = [histoire.cibles || [], histoire.reflexes || []];
+    if (c.length || x.length) afficherResultat?.(c.length ? `Record : ${Math.max(...c)}` : `${Math.min(...x)} ms`);
   }
 
   function ouvrirSalle() {
@@ -171,5 +173,5 @@ export function monterVisee({ lirePas, signaler }) {
     salle?.detruire();
     salle = null;
   }
-  return { ouvrir() { ouverte = true; ouvrirSalle(); }, fermer };
+  return { ouvrir() { ouverte = true; ouvrirSalle(); }, fermer, noterRecord: afficherRecords };
 }
