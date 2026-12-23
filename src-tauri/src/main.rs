@@ -30,6 +30,7 @@ mod nettoyage;
 mod nvidia;
 mod pilotes;
 mod maj;
+mod pret;
 mod programmes;
 mod ps;
 mod rampe;
@@ -629,6 +630,12 @@ fn moniteur_fermer(app: AppHandle) {
     mesures::fermer();
 }
 
+/// « Prêt à jouer ? » : relevé de 2 à 3 secondes
+#[tauri::command(async)]
+fn pret_a_jouer() -> pret::Releve {
+    pret::relever()
+}
+
 #[derive(Serialize)]
 struct Moniteur {
     jeu: Option<jeux::InfoJeu>,
@@ -999,6 +1006,7 @@ fn main() {
             ouvrir_lien,
             r6_cagoule_a_installer,
             bilan_fermer,
+            pret_a_jouer,
             moniteur_ouvrir,
             moniteur_fermer,
             moniteur_lire,

@@ -55,6 +55,11 @@ impl Suivi {
         if self.passages < 2 || secondes < 60.0 {
             return vec![];
         }
+        self.classer(jeu, secondes, coeurs, protege)
+    }
+
+    /// Le même classement, quelle que soit la durée du suivi
+    pub fn classer(self, jeu: &str, secondes: f64, coeurs: usize, protege: impl Fn(&str) -> bool) -> Vec<Fond> {
         let mut par_nom = self.finis;
         for (nom, depart, fin) in self.vus.into_values() {
             *par_nom.entry(nom).or_default() += fin - depart;

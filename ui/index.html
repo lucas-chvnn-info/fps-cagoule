@@ -117,7 +117,7 @@
         <ul id="problemes" class="problemes"><li class="discret">Pas encore d'analyse.</li></ul>
       </div>
         <div class="carte tb-jouer" id="carte-jouer">
-          <div class="tb-titre"><h2>Jouer</h2><button id="tb-jeux-tout" class="petit discret-btn">Mes jeux</button></div>
+          <div class="tb-titre"><h2>Jouer</h2><div class="boutons"><button id="btn-pret" class="petit principal" title="Vérifie en 3 secondes ce qui pourrait gêner ta partie maintenant">Prêt à jouer ?</button><button id="tb-jeux-tout" class="petit discret-btn">Mes jeux</button></div></div>
           <div class="tb-jeux" id="tb-jeux"></div>
         </div>
         </div>
@@ -219,6 +219,21 @@
           </div>
           <p id="sensi-tour" class="discret" aria-live="polite"></p>
           <ul id="sensi-liste" class="sensi-liste"></ul>
+        </div>
+      </div>
+      <div class="carte" id="visee-carte">
+        <div id="visee-place"><div id="visee-zone">
+          <span id="visee-viseur" aria-hidden="true"></span>
+          <strong id="visee-temps"></strong>
+          <p id="visee-message" aria-live="polite"></p>
+        </div></div>
+        <div class="visee-cote">
+          <h2>Échauffement</h2>
+          <p class="discret">Avec la même visée que dans ton jeu.</p>
+          <div class="visee-modes">
+            <button class="principal" data-visee="cibles" title="Touche le plus de cibles possible en 30 secondes. À la fin, l'app te dit si ta sensibilité te va.">Cibles<small id="visee-record-cibles"></small></button>
+            <button data-visee="reflexes" title="Clique dès que la cible apparaît, 5 fois. Le temps compte aussi le retard de ta souris et de ton écran.">Réflexes<small id="visee-record-reflexes"></small></button>
+          </div>
         </div>
       </div>
     </section>
@@ -597,6 +612,16 @@
       </div>
     </section>
   </main>
+  <div id="visee-plein" hidden>
+    <div id="visee-bilan" hidden role="dialog" aria-label="Résultat de l'échauffement">
+      <span id="visee-nouveau" class="visee-nouveau" hidden>Nouveau record</span>
+      <div class="visee-score"><strong id="visee-score"></strong> <span id="visee-unite"></span></div>
+      <dl id="visee-lignes"></dl>
+      <svg id="visee-courbe" viewBox="0 0 300 56" role="img" aria-label="Tes derniers scores"></svg>
+      <p id="visee-conseil"></p>
+      <div class="visee-actions"><button class="principal" id="visee-encore">Rejouer</button><button id="visee-fermer">Fermer</button></div>
+    </div>
+  </div>
 
   <div id="assistant" class="fenetre assistant" hidden>
     <div class="boite" role="dialog" aria-modal="true" aria-labelledby="assistant-titre">
@@ -661,6 +686,13 @@
       <h2 id="dep-titre"></h2>
       <div id="dep-contenu" aria-live="polite"></div>
       <div class="boutons"><button id="dep-retour" class="discret-btn" hidden>Autre problème</button><button id="dep-fermer">Fermer</button></div>
+    </div>
+  </div>
+  <div id="pret" class="fenetre" hidden>
+    <div class="boite dep-boite" role="dialog" aria-modal="true" aria-labelledby="pret-titre">
+      <h2 id="pret-titre" aria-live="polite">Prêt à jouer ?</h2>
+      <ul id="pret-liste" class="pret-liste"></ul>
+      <div class="boutons"><button id="pret-encore" disabled>Revérifier</button><button id="pret-fermer" class="principal">Fermer</button></div>
     </div>
   </div>
   <div id="fenetre" class="fenetre" hidden>

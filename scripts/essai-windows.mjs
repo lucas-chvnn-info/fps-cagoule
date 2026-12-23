@@ -67,6 +67,25 @@ try {
     mesures.pages[nom] = await p.evaluate((n) => { const z = document.querySelector(`#page-${n}`); return { visible: !!z && z.offsetHeight > 0, deborde: document.documentElement.scrollWidth > innerWidth + 1 }; }, nom);
     if (!mesures.pages[nom].visible) erreurs.push(`page ${nom} invisible`);
   }
+  // Prêt à jouer ? : du clic au verdict, avec les vraies mesures
+  await p.evaluate(() => { document.querySelector('button[data-page="accueil"]').click(); document.querySelector('#btn-pret').click(); });
+  const avantPret = Date.now();
+  await jusqua('Prêt à jouer', () => p.evaluate(() => !document.querySelector('#pret-encore').disabled), 30000);
+  mesures.pret = { ms: Date.now() - avantPret, ...(await p.evaluate(() => ({ titre: document.querySelector('#pret-titre').textContent, points: [...document.querySelectorAll('#pret-liste li')].map((x) => x.className + ' ' + x.innerText.replace(/\s+/g, ' ')) }))) };
+  await pause(900);
+  await p.screenshot({ path: `${sortie}/70-pret.png` });
+  await p.evaluate(() => document.querySelector('#pret-fermer').click());
+  // Échauffement : WebView2 laisse-t-il prendre la souris sans l'accélération de Windows ?
+  await p.evaluate(() => { document.querySelector('button[data-page="tests"]').click(); document.querySelector('#visee-carte').scrollIntoView({ block: 'center' }); });
+  await pause(2500);
+  await p.screenshot({ path: `${sortie}/80-echauffement.png` });
+  await p.bringToFront();
+  await p.click('[data-visee="cibles"]');
+  await pause(4000);
+  await p.screenshot({ path: `${sortie}/81-echauffement-partie.png` });
+  mesures.visee = await p.evaluate(() => ({ souris: document.pointerLockElement?.id ?? null, plein: !document.querySelector('#visee-plein').hidden, temps: document.querySelector('#visee-temps').textContent, ecran: devicePixelRatio, focus: document.hasFocus() }));
+  await p.keyboard.press('Escape');
+  await pause(500);
   // Tableau de bord du deuxième écran, ici par-dessus l'app
   await p.evaluate(() => window.__TAURI__.core.invoke('moniteur_ouvrir'));
   const m = await jusqua('Deuxième écran', trouver('moniteur.html'), 20000);
