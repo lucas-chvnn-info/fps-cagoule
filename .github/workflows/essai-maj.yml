@@ -1,0 +1,29 @@
+name: Mise à jour réelle depuis une ancienne version
+
+on:
+  push:
+    branches: [essai-maj]
+
+jobs:
+  maj:
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-save puppeteer-core@23
+      - name: Installe la 0.32.3 puis la met à jour
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          gh release download v0.32.3 -p '*setup.exe' -O "$env:RUNNER_TEMP\ancienne.exe"
+          $v = (gh release view --json tagName -q .tagName).TrimStart('v')
+          node scripts/essai-maj.mjs "$env:RUNNER_TEMP\ancienne.exe" $v captures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures-maj
+          path: captures
