@@ -1099,13 +1099,18 @@ async function analyserNettoyage() {
     $('#nettoyage-categories').innerHTML = nettoyage
       .map((c) => {
         const coche = coches.size ? coches.has(c.id) : c.defaut;
-        return `<li data-id="${esc(c.id)}"><label title="${esc(c.description)}">
+        return `<li data-id="${esc(c.id)}" ${c.octets ? '' : 'hidden'}><label title="${esc(c.description)}">
           <input type="checkbox" value="${c.id}" ${coche ? 'checked' : ''}>
           <span><strong>${esc(c.titre)}</strong></span>
-          <span class="taille ${c.octets ? '' : 'discret'}">${c.octets ? formatOctets(c.octets) : 'Rien à nettoyer'}</span>
+          <span class="taille">${formatOctets(c.octets)}</span>
         </label></li>`;
       })
       .join('');
+    // Les catégories vides ne prennent pas de place : une ligne suffit
+    const propres = nettoyage.filter((c) => !c.octets);
+    $('#nettoyage-propres').hidden = !propres.length || propres.length === nettoyage.length;
+    $('#nettoyage-propres').textContent = `${propres.length} autre${propres.length > 1 ? 's' : ''} déjà propre${propres.length > 1 ? 's' : ''}`;
+    $('#nettoyage-propres').title = propres.map((c) => c.titre).join(', ');
     afficherCubes();
     afficherTotalNettoyage();
   } finally {
@@ -1126,11 +1131,15 @@ listen('nettoyage_auto', () => {
 
 function afficherTotalNettoyage() {
   const ids = new Set([...document.querySelectorAll('#nettoyage-categories input:checked')].map((c) => c.value));
-  const choisies = (nettoyage || []).filter((c) => ids.has(c.id));
+  const choisies = (nettoyage || []).filter((c) => c.octets && ids.has(c.id));
   const octets = choisies.reduce((t, c) => t + c.octets, 0);
   const fichiers = choisies.reduce((t, c) => t + c.fichiers, 0);
   $('#nettoyage-total').textContent = formatOctets(octets);
   $('#nettoyage-detail').textContent = `à libérer · ${fichiers.toLocaleString('fr-CH')} fichier${fichiers > 1 ? 's' : ''} dans ${choisies.length} catégorie${choisies.length > 1 ? 's' : ''} sélectionnée${choisies.length > 1 ? 's' : ''}`;
+  if (nettoyage?.length && nettoyage.every((c) => !c.octets)) {
+    $('#nettoyage-total').textContent = 'Propre';
+    $('#nettoyage-detail').textContent = 'Rien à libérer pour l\'instant.';
+  }
   $('#btn-nettoyer').disabled = !octets;
   cubes.vue?.cocher(ids);
 }
@@ -4084,13 +4093,15 @@ function afficherStats() {
   afficherEffets(sessions, stats.journal);
   sessions.reverse();
   sessionsFps = sessions;
+  $('#stats-vide').hidden = !!sessions.length;
+  $('#sessions').hidden = !sessions.length;
   $('#sessions tbody').innerHTML = sessions.length
     ? sessions
         .map(
           (s, i) => `<tr data-s="${i}" class="${s.courbe?.length ? 'cliquable' : ''}"><td>${new Date(s.debut * 1000).toLocaleString('fr-CH', { dateStyle: 'short', timeStyle: 'short' })}</td><td>${esc(s.jeu)}</td><td>${duree(s.duree_s)}</td><td>${s.boost ? '<span class="badge accent">Oui</span>' : '<span class="badge">Non</span>'}</td><td>${Math.round(s.moyenne)}</td><td>${Math.round(s.low1)}</td><td>${Math.round(s.low01)}</td><td>${s.temp_gpu ? `<span class="${s.temp_gpu >= 85 ? 'perte' : ''}">${s.temp_gpu} °C</span>` : '–'}</td></tr>`
         )
         .join('')
-    : '<tr><td colspan="8" class="discret">Aucune partie mesurée pour l\'instant.</td></tr>';
+    : '';
   afficherCourbe(sessions.find((s) => s.courbe?.length));
 
   // Comparaison avec / sans boost, par jeu (parties d'au moins 5 minutes)
@@ -4315,6 +4326,7 @@ $('#alertes').addEventListener('click', (e) => {
 // Carte graphique trop chaude pendant la partie qui vient de finir
 // Page demandée par le bilan de fin de partie ou le menu près de l'horloge
 listen('aller', (e) => allerA(e.payload));
+$('#btn-stats-jeux').addEventListener('click', () => allerA('jeux'));
 $('#btn-moniteur').addEventListener('click', async (e) => {
   if (!(await appel('moniteur_ouvrir', {}, e.target))) toast('Un seul écran trouvé : branche le deuxième, puis réessaie.');
 });
