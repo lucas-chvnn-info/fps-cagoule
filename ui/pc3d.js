@@ -222,7 +222,7 @@ export function materiel3d(a) {
   };
 }
 
-export function creerPc3d(zone, { materiel, surChoix, arrivee = false, simple = false, seul = null, surEchec = null }) {
+export function creerPc3d(zone, { materiel, surChoix, arrivee = false, simple = false, seul = null, surEchec = null, vitrine = false }) {
   zone.innerHTML = '<canvas class="p3-canvas" aria-hidden="true"></canvas><svg class="p3-traits" aria-hidden="true"></svg><div class="p3-etiquettes"></div>';
   const toile = zone.querySelector('canvas'), etiquettes = zone.querySelector('.p3-etiquettes'), traits = zone.querySelector('.p3-traits');
   const gl = toile.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: false, powerPreference: 'low-power' });
@@ -253,7 +253,8 @@ export function creerPc3d(zone, { materiel, surChoix, arrivee = false, simple = 
 
   const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const e = { tour: seul ? -1.32 : -1.12, pente: seul ? 0.16 : 0.24, balance: 0, ecart: seul ? 0.2 : arrivee ? 1.25 : 0, voulu: seul ? 1 : 0, lent: arrivee, scan: null, eclat: 0, choisi: null, survol: null, visible: true, main: false, temps: 1.5, demande: 0, dernier: 0, detruit: false, allure: { cpu: 0.4, gpu: 0.4, autres: 0.4 } };
-  const anime = () => !calme && e.visible && !document.hidden && document.hasFocus();
+  // Vitrine : le deuxième écran n'a jamais le focus, la scène y tourne quand même, plus lentement
+  const anime = () => !calme && e.visible && !document.hidden && (vitrine || document.hasFocus());
 
   /* ---------- Souris ---------- */
   let prise = null;
@@ -322,8 +323,8 @@ export function creerPc3d(zone, { materiel, surChoix, arrivee = false, simple = 
       e.detruit = true;
       return surEchec?.(x);
     }
-    // 30 images par seconde suffisent ici
-    if (!e.photo && t - e.dernier < 30) return dessiner();
+    // 30 images par seconde suffisent ici, 20 en vitrine
+    if (!e.photo && t - e.dernier < (vitrine ? 48 : 30)) return dessiner();
     const dt = Math.min(0.1, (t - (e.dernier || t)) / 1000), bouge = anime();
     e.dernier = t;
     let encore = bouge;
@@ -340,7 +341,7 @@ export function creerPc3d(zone, { materiel, surChoix, arrivee = false, simple = 
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const fov = 0.6, f = Math.tan(fov / 2), aspect = L / H, cible = seul ? groupes[0].pivot.map((x, i) => x + groupes[0].ecart[i] * e.ecart) : [1 * e.ecart, -3 * e.ecart, 23.5 - e.ecart];
-    const dist = seul ? 13 / f / Math.min(1, aspect / 1.6) : (34 / f / Math.min(1, aspect / 1.15)) * (1 + e.ecart * 0.2), tour = e.tour + Math.sin(e.balance) * 0.22, cp = Math.cos(e.pente);
+    const dist = seul ? 13 / f / Math.min(1, aspect / 1.6) : (34 / f / Math.min(1, aspect / 1.15)) * (1 + e.ecart * 0.2), tour = e.tour + Math.sin(e.balance * (vitrine ? 0.5 : 1)) * (vitrine ? 0.5 : 0.22), cp = Math.cos(e.pente);
     const oeil = [cible[0] + Math.cos(tour) * cp * dist, cible[1] + Math.sin(tour) * cp * dist, cible[2] + Math.sin(e.pente) * dist];
     const vue = regarder(oeil, cible), vp = mul(perspective(fov, aspect, 5, 600), vue);
     camera = { oeil, f, aspect, base: [0, 1, 2].map((i) => [vue[i], vue[4 + i], vue[8 + i]]) };

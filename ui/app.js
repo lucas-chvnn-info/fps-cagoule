@@ -1,7 +1,7 @@
 import { lignesSuivi, rediger, suivi } from './diagnostic.js';
 import { resumerSemaine, dessinerSemaineCarte } from './carte-semaine.js';
 import { creerEcran3d } from './ecran3d.js';
-import { evaluer } from './evaluer.js';
+import { evaluer, cableLent, jeuxLents } from './evaluer.js';
 import { creerPc3d, materiel3d } from './pc3d.js';
 import { remplissage } from './remplissage.js';
 import { nouveautesManquees, trierNouveautes } from './nouveautes.js';
@@ -21,6 +21,7 @@ import { monterPlace } from './place-fenetre.js';
 import { monterTelephone } from './telephone.js';
 import { fpsParJeu } from './duel.js';
 import { monterExtinction } from './extinction.js';
+import { monterTourne } from './tourne-fenetre.js';
 import { monterDuel } from './duel-fenetre.js';
 import { monterReparer } from './reparer.js';
 import { creerNeige } from './neige.js';
@@ -35,6 +36,7 @@ import { fichesPc } from './composants.js';
 import { CHOIX, COULEURS, configurer, phraseDetection } from './monpc.js';
 import { adversaires, comparerParties, differences, etirer } from './comparer.js';
 import { conseilAchat } from './achat.js';
+import { choix as choixPieces, parDefaut, simuler } from './simuler.js';
 import { jugerCharge } from './charge.js';
 import { avisSouris, cmParTour, convertir, frequenceSouris, JEUX_SENSI } from './souris.js';
 import { dessinerConfig, resumerConfig } from './carte-config.js';
@@ -43,6 +45,7 @@ import { SYMPTOMES, depanner } from './depanner.js';
 import { fluidite } from './bilan.js';
 import { expliquerModule } from './plantages.js';
 import { nomProgramme } from './noms.js';
+import { fautif, nomReseau, phraseTelecharge } from './debits.js';
 import { creerTemps } from './temps-fenetre.js';
 import { jugerPret } from './pret.js';
 import { anneeARaconter } from './annee.js';
@@ -542,6 +545,7 @@ async function analyserTout() {
   etapes.hidden = false;
   etapes.innerHTML = ETAPES.map(([, nom]) => `<li><span class="icone"></span>${nom}</li>`).join('');
   const lignes = etapes.querySelectorAll('li');
+  const disques = invoke('disques_rapides').catch(() => null);
   try {
     const [info, t, n, d, a, j] = await Promise.all(
       ETAPES.map(([cmd], i) =>
@@ -562,6 +566,7 @@ async function analyserTout() {
     if (n) nettoyageAnalyse = n;
     if (a) applis = a;
     if (j) jeuxAnalyse = j;
+    extraAnalyse.jeuxLents = jeuxLents(await disques);
     await new Promise((r) => setTimeout(r, 400));
   } finally {
     analyseEnCours = false;
@@ -630,7 +635,7 @@ $('#materiel').addEventListener('click', (e) => {
 /* Quelle pièce changer en premier, d'après les vraies parties */
 const ACHATS = {
   rien: ['Aucune', 'Tes jeux remplissent déjà ton écran. Garde ton argent.'],
-  equilibre: ['Aucune en particulier', 'Ton processeur et ta carte graphique se valent : changer l\'un des deux ne ferait pas grand-chose.'],
+  equilibre: ['Aucune en particulier', 'Selon le jeu, c\'est ton processeur ou ta carte graphique qui limite : changer une seule pièce n\'aiderait que certains jeux.'],
   plafond: ['Aucune : enlève la limite de FPS', 'Une limite bloque tes FPS. Regarde dans le jeu et dans le pilote, c\'est gratuit.'],
   chaleur: ['Aucune : refroidis ta carte graphique', 'Elle ralentit parce qu\'elle chauffe. Nettoie la poussière et ajoute de l\'air avant d\'acheter.'],
   gpu: ['Ta carte graphique', 'C\'est elle qui limite. Avant d\'acheter, essaie de baisser les graphismes.'],
@@ -645,14 +650,40 @@ async function afficherAchat() {
   carte.hidden = !derniereAnalyse || !sessions.length;
   if (carte.hidden) return;
   if (r.genre === 'attente') {
-    carte.innerHTML = `<h2>Quelle pièce changer en premier ?</h2><p class="discret">Encore ${r.reste} partie${r.reste > 1 ? 's' : ''} de plus de 5 minutes pour te répondre.</p>`;
+    carte.innerHTML = `<h2>Quelle pièce changer en premier ?</h2><p class="discret">Encore ${r.reste} partie${r.reste > 1 ? 's' : ''} de plus de 5 minutes pour te répondre.</p>${htmlSimulation(sessions)}`;
     return;
   }
   const [titre, texte] = ACHATS[r.genre];
   carte.innerHTML = `<div class="achat"><div><h2>Quelle pièce changer en premier ?</h2><strong class="${r.gratuit ? 'gratuit' : ''}">${titre}</strong><p>${texte}</p></div>
     <div class="achat-part" title="Tes ${r.sur} dernières parties mesurées"><strong>${r.n}<span> / ${r.sur}</span></strong><small>parties concernées</small></div></div>
-    <div class="achat-jeux">${r.jeux.map((j) => `<span class="${j.genre === 'rien' ? 'ok' : ''}"><b>${esc(j.jeu)}</b>${FREINS[j.genre] || ''}</span>`).join('')}</div>`;
+    <div class="achat-jeux">${r.jeux.map((j) => `<span class="${j.genre === 'rien' ? 'ok' : ''}"><b>${esc(j.jeu)}</b>${FREINS[j.genre] || ''}</span>`).join('')}</div>${htmlSimulation(sessions, r.genre)}`;
 }
+
+/* Et si je changeais de pièce ? Les jeux déjà mesurés, avec une autre carte ou un autre processeur */
+const SANS_EFFET = { cpu: 'ton processeur limite déjà', gpu: 'ta carte graphique limite déjà', plafond: 'une limite de FPS bloque' };
+const simulation = { piece: null, nom: {} };
+function htmlSimulation(sessions, genre) {
+  const pieces = { gpu: choixPieces('gpu', derniereAnalyse), cpu: choixPieces('cpu', derniereAnalyse) }, dispo = ['gpu', 'cpu'].filter((p) => pieces[p]?.length);
+  if (!dispo.length) return '';
+  const piece = dispo.includes(simulation.piece) ? simulation.piece : dispo.includes('cpu') && genre === 'cpu' ? 'cpu' : dispo[0], l = pieces[piece];
+  const choisie = l.find((x) => x.nom === simulation.nom[piece]) || parDefaut(piece, l);
+  const jeux = simuler(sessions, piece, choisie.rapport), max = Math.max(...jeux.map((j) => j.haut), 1), pc = (v) => `${((v / max) * 100).toFixed(1)}%`;
+  if (!jeux.length) return '';
+  return `<div class="simu"><div class="simu-tete"><h3>Et si je changeais ?</h3><div class="choix-duree">${dispo.map((p) => `<button data-simu="${p}" class="${p === piece ? 'actif' : ''}" aria-pressed="${p === piece}">${p === 'gpu' ? 'Carte graphique' : 'Processeur'}</button>`).join('')}</div>
+    <select id="simu-piece" aria-label="Pièce à essayer">${l.map((x) => `<option${x === choisie ? ' selected' : ''}>${esc(x.nom)}</option>`).join('')}</select></div>
+    <ul>${jeux.map((j, k) => `<li style="--k:${k}"><span>${esc(j.jeu)}</span><div class="simu-barre"><i style="width:${pc(j.avant)}"></i><i class="plus" style="left:${pc(j.avant)};width:${pc(j.haut - j.avant)}"></i></div><b>${j.raison ? `${j.avant} FPS` : `${j.avant} → ${j.bas === j.haut ? j.haut : `${j.bas} à ${j.haut}`} FPS`}</b><small>${j.raison ? `Ne change rien : ${SANS_EFFET[j.raison]}` : `Jusqu'à +${Math.round(j.gain * 100)} %`}</small></li>`).join('')}</ul>
+    <p class="discret" title="Calculé avec tes parties mesurées et la puissance moyenne des deux pièces. Les écarts réels changent d'un jeu à l'autre.">Estimation d'après tes parties, pas une promesse.${choisie.carteMere ? ' Ce processeur demande aussi une autre carte mère, et peut-être une autre mémoire.' : ''}</p></div>`;
+}
+$('#carte-achat').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-simu]');
+  if (b) { simulation.piece = b.dataset.simu; afficherAchat(); }
+});
+$('#carte-achat').addEventListener('change', (e) => {
+  if (e.target.id !== 'simu-piece') return;
+  simulation.piece = $('#carte-achat [data-simu].actif').dataset.simu;
+  simulation.nom[simulation.piece] = e.target.value;
+  afficherAchat();
+});
 
 /* ---------- PC en 3D ---------- */
 const pc3d = { vue: null, cle: '', piece: 'gpu', direct: null, minuteur: null, histoire: {} };
@@ -702,6 +733,8 @@ function materielPc(a) {
   const materiel = a ? materiel3d(a) : { barrettes: 2, nvme: 1, sata: 0, gpu: { ventilos: 3 }, portable: false };
   const config = configurer(a, reglages?.pc3d);
   materiel.config = { ...config, couleur: COULEURS[config.lumiere] };
+  // Le deuxième écran montre le même PC
+  if (a) try { localStorage.setItem('materiel3d', JSON.stringify(materiel)); } catch {}
   return materiel;
 }
 
@@ -2147,6 +2180,8 @@ function afficherReglages() {
   $('#veille-connexion').checked = reglages.veille_connexion;
   $('#bilan-partie').checked = reglages.bilan_partie;
   $('#moniteur-auto').checked = reglages.moniteur_auto;
+  $('#moniteur-reste').checked = reglages.moniteur_reste;
+  $('#ligne-moniteur-reste').hidden = !reglages.moniteur_auto;
   $('#ligne-overlay-details').hidden = !reglages.overlay;
   afficherSauvegarde();
   $('#maj-auto').checked = reglages.maj_auto;
@@ -2163,11 +2198,13 @@ function afficherReglages() {
     : '<span class="discret">Aucun programme.</span>';
 }
 
-for (const [id, champ] of [['#boost-auto', 'boost_auto'], ['#boost-max', 'boost_max'], ['#mesure-fps', 'mesure_fps'], ['#overlay', 'overlay'], ['#overlay-details', 'overlay_details'], ['#moniteur-auto', 'moniteur_auto'], ['#overlay-courbe', 'overlay_courbe'], ['#veille-connexion', 'veille_connexion'], ['#bilan-partie', 'bilan_partie'], ['#maj-auto', 'maj_auto'], ['#nettoyage-auto', 'nettoyage_auto'], ['#couleurs-en-jeu', 'couleurs_en_jeu'], ['#priorite-basse', 'priorite_basse'], ['#discord', 'discord']]) {
+for (const [id, champ] of [['#boost-auto', 'boost_auto'], ['#boost-max', 'boost_max'], ['#mesure-fps', 'mesure_fps'], ['#overlay', 'overlay'], ['#overlay-details', 'overlay_details'], ['#moniteur-auto', 'moniteur_auto'], ['#moniteur-reste', 'moniteur_reste'], ['#overlay-courbe', 'overlay_courbe'], ['#veille-connexion', 'veille_connexion'], ['#bilan-partie', 'bilan_partie'], ['#maj-auto', 'maj_auto'], ['#nettoyage-auto', 'nettoyage_auto'], ['#couleurs-en-jeu', 'couleurs_en_jeu'], ['#priorite-basse', 'priorite_basse'], ['#discord', 'discord']]) {
   $(id).addEventListener('change', (e) => {
     reglages[champ] = e.target.checked;
     sauverReglages();
     if (champ === 'overlay') $('#ligne-overlay-details').hidden = !e.target.checked;
+    if (champ === 'moniteur_auto') { $('#ligne-moniteur-reste').hidden = !e.target.checked; if (!e.target.checked && reglages.moniteur_reste) invoke('moniteur_fermer'); }
+    if (champ === 'moniteur_reste') e.target.checked ? moniteurSiPossible() : invoke('moniteur_fermer');
     if (champ.startsWith('overlay')) afficherCompteur();
   });
 }
@@ -2581,6 +2618,12 @@ const duel = monterDuel({
   },
 });
 $('#pc3d-duel').addEventListener('click', duel.ouvrir);
+const tourne = monterTourne({
+  invoke, signaler: (t) => toast(t, 5000),
+  // Le disque le plus libre : c'est là qu'un nouveau jeu irait
+  moi: async () => ({ analyse: derniereAnalyse, libreGo: await invoke('disques_rapides').then((l) => (l.length ? Math.max(...l.map((d) => d.libre)) / 1e9 : null)).catch(() => null) }),
+});
+$('#btn-tourne').addEventListener('click', tourne.ouvrir);
 const extinction = monterExtinction({ invoke, listen, signaler: (t) => toast(t, 5000) });
 const imageSemaine = () => new Promise((ok, non) => $('#ps-toile').toBlob((b) => (b ? ok(b) : non(new Error('image vide'))), 'image/png'));
 const fermerSemaine = () => { $('#partage-semaine').hidden = true; partage.retour?.focus(); };
@@ -2783,6 +2826,7 @@ async function chargerCartes() {
         .map(
           (c) =>
             `${ligne(c.nom, `${c.wifi ? 'Wi-Fi' : 'Câble'} · ${c.vitesse}`)}<p class="discret">${esc(c.description)}</p>${
+              cableLent(c) ? `<p class="alerte">Ton câble est bridé à ${esc(c.vitesse)} : change-le, ou essaie une autre prise de ta box.</p>` : ''}${
               c.wifi ? '<p class="alerte">Tu joues en Wi-Fi : un câble Ethernet supprime la plupart des pics de ping, plus que n\'importe quel réglage.</p>' : ''
             }`
         )
@@ -2820,6 +2864,26 @@ listen('charge_mesure', ({ payload }) => {
   if (!mesuresCharge) return;
   mesuresCharge.push(payload);
   if (!document.hidden && $('#page-tests').classList.contains('actif')) dessinerCharge();
+});
+// Relevé après relevé, tant que la carte est à l'écran
+let quiEnCours = false;
+$('#btn-qui').addEventListener('click', async () => {
+  const b = $('#btn-qui'), liste = $('#qui-liste');
+  if (quiEnCours) { quiEnCours = false; b.textContent = 'Regarder'; return; }
+  quiEnCours = true;
+  b.textContent = 'Arrêter';
+  if (!liste.children.length) liste.innerHTML = '<li class="discret">Mesure en cours…</li>';
+  try {
+    while (quiEnCours && !document.hidden && $('#carte-qui').offsetParent) {
+      const l = await invoke('reseau_programmes');
+      const max = Math.max(...l.map((d) => Math.max(d.recu, d.envoye)), 10), debit = (v) => `${nf(v, v < 10 ? 1 : 0)} Mb/s`;
+      liste.innerHTML = l.length
+        ? l.map((d) => { const envoie = d.envoye > d.recu, v = envoie ? d.envoye : d.recu; return `<li><span>${esc(/^svchost\.exe$/i.test(d.nom) ? 'Windows (mises à jour, services)' : nomReseau(d.nom))}</span><span class="mini-barre"><div style="width:${(v / max) * 100}%"></div></span><span class="mo">${debit(v)}</span><span class="discret petit-texte">${envoie ? 'envoie' : 'télécharge'}</span></li>`; }).join('')
+        : '<li class="discret">Rien ne télécharge en ce moment.</li>';
+    }
+  } catch (e) { liste.innerHTML = `<li class="discret">${esc(String(e))}</li>`; }
+  quiEnCours = false;
+  b.textContent = 'Regarder';
 });
 $('#btn-charge').addEventListener('click', async (e) => {
   const b = e.currentTarget;
@@ -4120,7 +4184,7 @@ function aRetenir(s) {
     s.plantage && ['Fin', s.plantage.fige ? 'Le jeu s\'est figé' : 'Le jeu a planté', 'alerte'],
     f && ['Fluidité', f.titre, f.classe],
     LIMITES[s.limite?.genre] && ['Limité par', LIMITES[s.limite.genre][0].replace(/^(Ton|Ta) (.)/, (_, d, c) => `${d.toLowerCase()} ${c}`), s.limite.genre === 'chaleur' ? 'alerte' : ''],
-    s.connexion && s.connexion.genre !== 'stable' && ['Connexion', s.connexion.genre === 'maison' ? 'lag vers ta box' : 'lag Internet', 'alerte'],
+    s.connexion && s.connexion.genre !== 'stable' && ['Connexion', fautif(s.connexion) ? `lag pendant que ${nomReseau(fautif(s.connexion).nom)} ${fautif(s.connexion).envoie ? 'envoyait' : 'téléchargeait'}` : s.connexion.genre === 'maison' ? 'lag vers ta box' : 'lag Internet', 'alerte'],
     gros && ['En fond', `${nomProgramme(gros.nom)} · ${nf(gros.cpu, 1)} %`, gros.cpu >= 5 ? 'alerte' : ''],
   ].filter(Boolean);
   return l.length ? `<button class="tb-retenir" id="tb-retenir" title="Ouvrir le détail de la partie">${l.map(([t, v, c]) => `<span><small>${t}</small><b class="${c}">${esc(v)}</b></span>`).join('')}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>` : '';
@@ -4166,8 +4230,9 @@ const CONNEXIONS = {
 function ligneConnexion(s) {
   const c = s.connexion;
   if (!CONNEXIONS[c?.genre]) return '';
-  const [titre, classe, conseil] = CONNEXIONS[c.genre], n = (c.lags || []).length;
-  return `<div class="limite saccades"><div><small title="Mesurée vers 1.1.1.1 : le serveur du jeu, lui, peut avoir ses propres problèmes">Connexion</small><strong class="${classe}">${titre}</strong><p>${conseil}${n && c.genre !== 'stable' ? ' Les points rouges sur la courbe montrent quand.' : ''}</p></div>
+  const f = fautif(c), n = (c.lags || []).length, [titre, classe, base] = f ? [`Lag pendant que ${nomReseau(f.nom)} ${f.envoie ? 'envoyait' : 'téléchargeait'}`, 'alerte', 'Mets-le en pause avant de jouer.'] : CONNEXIONS[c.genre];
+  const conseil = c.telecharge ? `${esc(phraseTelecharge(c))} ${base}` : base;
+  return `<div class="limite saccades"><div><small title="Mesurée vers 1.1.1.1 : le serveur du jeu, lui, peut avoir ses propres problèmes">Connexion</small><strong class="${classe}">${esc(titre)}</strong><p>${conseil}${n && c.genre !== 'stable' ? ' Les points rouges sur la courbe montrent quand.' : ''}</p></div>
     <div class="sac-chiffres"><div><strong>${c.ping} ms</strong><small>ping habituel</small></div><div><strong>${n}</strong><small>coup${n > 1 ? 's' : ''} de lag</small></div><div><strong>${nf(c.pertes, 1)} %</strong><small>pertes</small></div></div></div>`;
 }
 
@@ -4628,6 +4693,7 @@ listen('aller', (e) => allerA(e.payload));
 $('#btn-stats-jeux').addEventListener('click', () => allerA('jeux'));
 const telephone = monterTelephone({ $, invoke, toast });
 monterReparer({ $, invoke, toast });
+const moniteurSiPossible = async () => { if (!(await invoke('moniteur_ouvrir'))) toast('Un seul écran trouvé : il s\'ouvrira quand le deuxième sera branché.'); };
 $('#btn-moniteur').addEventListener('click', async (e) => {
   if (!(await appel('moniteur_ouvrir', {}, e.target))) toast('Un seul écran trouvé : branche le deuxième, puis réessaie.');
 });
@@ -5101,6 +5167,22 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.94.0': [
+    { icone: 'analyse', titre: 'Et si je changeais de carte ?', texte: 'Choisis une carte graphique ou un processeur : l\'app estime tes FPS dans les jeux que tu as déjà joués. Mon PC, Composants.' },
+    { icone: 'dossier', titre: 'Tes jeux sur le bon disque', texte: 'L\'analyse te prévient si un jeu est sur un vieux disque dur alors que ton SSD a de la place, et si ton câble réseau est bridé.' },
+  ],
+  '0.93.0': [
+    { grande: true, icone: 'eclair', titre: 'Ton PC en 3D sur le deuxième écran', texte: 'Sans jeu, le tableau de bord montre ton PC, l\'heure et tes températures. Pour le garder affiché : Réglages, Tableau de bord sur mon deuxième écran.' },
+  ],
+  '0.92.0': [
+    { grande: true, icone: 'courbe', titre: 'Le coupable du lag', texte: 'Un programme télécharge pendant ta partie ? Le bilan de fin te dit lequel, et si le lag venait de là.' },
+  ],
+  '0.91.0': [
+    { grande: true, icone: 'recherche', titre: 'Qui prend ta connexion ?', texte: 'Un téléchargement te fait laguer ? L\'app te dit quel programme c\'est. Dans « Prêt à jouer ? » et Mon PC, Tests.' },
+  ],
+  '0.90.0': [
+    { grande: true, icone: 'recherche', titre: 'Ça tourne chez moi ?', texte: 'Un jeu te tente ? L\'app compare sa config demandée à ton PC avant que tu l\'achètes. Dans Mes jeux.' },
+  ],
   '0.89.0': [
     { icone: 'recherche', titre: 'Pourquoi ton jeu a planté', texte: 'Le bilan ratait souvent la raison du plantage. Il la trouve maintenant.' },
     { grande: true, icone: 'chaud', titre: 'Extinction toute seule', texte: 'Ton PC s\'éteint quand le jeu est téléchargé, quand tu quittes ta partie, ou dans une heure. Bouton en bas du menu.' },
@@ -5208,7 +5290,7 @@ const NOUVEAUTES = {
     { icone: 'reglages', titre: 'Pages en pleine largeur', texte: 'Plus de bande vide à droite sur les grands écrans.' },
   ],
   '0.55.0': [
-    { icone: 'jouer', grande: true, titre: 'Prêt à jouer ?', texte: 'Un clic avant ta partie : connexion, téléchargements, programmes gourmands, écran et chaleur vérifiés en 3 secondes. Sur l\'accueil, carte Jouer.' },
+    { icone: 'jouer', grande: true, phare: true, titre: 'Prêt à jouer ?', texte: 'Un clic avant ta partie : connexion, téléchargements, programmes gourmands, écran et chaleur vérifiés en 3 secondes. Sur l\'accueil, carte Jouer.' },
   ],
   '0.54.0': [
     { icone: 'jouer', grande: true, titre: 'Échauffement à la visée', texte: 'Des cibles en 3D avec la même visée que dans ton jeu, et l\'app te dit si ta sensibilité te va. Dans Mon PC, onglet Tests.' },
@@ -5226,15 +5308,15 @@ const NOUVEAUTES = {
     { icone: 'eclair', titre: 'Ce qu\'il reste à activer', texte: 'Dans Optimisations, le filtre « À activer » réunit tout ce qui est encore éteint. Et clique sur une optimisation pour savoir à quoi elle sert.' },
   ],
   '0.49.0': [
-    { icone: 'courbe', grande: true, titre: 'Le bilan de ta partie', texte: 'Quand tu quittes un jeu, une petite fenêtre te dit tes FPS, si c\'était fluide et ce qui a gêné. Elle se ferme seule, et se coupe dans les réglages.' },
+    { icone: 'courbe', grande: true, phare: true, titre: 'Le bilan de ta partie', texte: 'Quand tu quittes un jeu, une petite fenêtre te dit tes FPS, si c\'était fluide et ce qui a gêné. Elle se ferme seule, et se coupe dans les réglages.' },
     { icone: 'jouer', titre: 'Tes jeux près de l\'horloge', texte: 'Clic droit sur l\'icône de FPS Cagoule : tes derniers jeux se lancent de là.' },
   ],
   '0.48.0': [
-    { icone: 'recherche', grande: true, titre: 'J\'ai un problème', texte: 'FPS bas, saccades, lag, chauffe… Sur l\'accueil, choisis ce qui t\'embête : l\'app cherche la cause dans tes mesures et te donne le bouton qui corrige.' },
+    { icone: 'recherche', grande: true, phare: true, titre: 'J\'ai un problème', texte: 'FPS bas, saccades, lag, chauffe… Sur l\'accueil, choisis ce qui t\'embête : l\'app cherche la cause dans tes mesures et te donne le bouton qui corrige.' },
     { icone: 'courbe', titre: 'Statistiques par jeu', texte: 'Choisis un jeu en haut des statistiques, ou ouvre-les directement depuis Mes jeux.' },
   ],
   '0.47.0': [
-    { icone: 'dossier', grande: true, titre: 'Tout est regroupé', texte: 'Quatre parties au lieu de onze pages : Accueil, Mes jeux, Optimiser et Mon PC. Le reste est en onglets, en haut.' },
+    { icone: 'dossier', grande: true, phare: true, titre: 'Tout est regroupé', texte: 'Quatre parties au lieu de onze pages : Accueil, Mes jeux, Optimiser et Mon PC. Le reste est en onglets, en haut.' },
     { icone: 'reglages', titre: 'Une seule page de réglages', texte: 'La roue dentée ouvre tout d\'un coup. Et sur l\'accueil, ce qu\'il faut corriger est juste sous ton PC.' },
   ],
   '0.46.0': [
@@ -5275,6 +5357,9 @@ const NOUVEAUTES = {
     { icone: 'recherche', titre: 'D\'où vient le lag', texte: 'Pendant tes parties, l\'app surveille aussi ta connexion : elle te dit si ça venait de chez toi (box, Wi-Fi) ou d\'Internet. Se coupe dans Réglages, En jeu.' },
     { icone: 'trophee', titre: 'Trophées en 3D', texte: 'Heures de jeu, FPS, score du PC, optimisations : 8 médailles à faire monter de Bronze à Diamant.' },
     { icone: 'reglages', titre: 'Pilotes, plus clair', texte: 'Ta carte graphique en 3D, le pilote installé et le nouveau côte à côte.' },
+  ],
+  '0.34.0': [
+    { icone: 'eclair', grande: true, phare: true, titre: 'Ton PC en 3D', texte: 'Tes vrais composants, éclairés selon leur température. Clique sur une pièce pour tout savoir, et choisis ton boîtier dans Mon PC, Personnaliser.' },
   ],
 };
 
@@ -5657,6 +5742,8 @@ const ACTIONS = [
   { titre: 'Tableau de bord sur mon deuxième écran', mots: 'moniteur fps temperatures', icone: 'ecrans', faire: () => $('#btn-moniteur').click() },
   { titre: 'Tableau de bord sur mon téléphone', mots: 'iphone android qr code fps temperatures', icone: 'ecrans', faire: () => { allerA('reglages'); telephone.ouvrir(); } },
   { titre: 'Vérifier et réparer Windows', mots: 'sfc dism scannow fichiers abimes corrompus plante ecran bleu', icone: 'nettoyage', page: 'nettoyage', cible: '#reparer' },
+  { titre: 'Qui utilise ma connexion', mots: 'telecharge debit internet programme lag steam mise a jour', icone: 'tests', faire: () => { allerA('tests'); bancs.montrer('connexion'); $('#carte-qui').scrollIntoView({ block: 'center' }); if (!quiEnCours) $('#btn-qui').click(); } },
+  { titre: 'Ça tourne chez moi ?', mots: 'config requise minimum recommandé acheter jeu steam compatible', icone: 'jeux', faire: () => { allerA('jeux'); tourne.ouvrir(); } },
   { titre: 'Éteindre le PC tout seul', mots: 'extinction arrêt veille téléchargement fini dormir minuterie', icone: 'reglages', faire: () => extinction.ouvrir() },
   { titre: 'Duel de PC avec un pote', mots: 'comparer ami copain versus vs code', icone: 'analyse', faire: () => { allerA('analyse'); duel.ouvrir(); } },
   { titre: 'Copier le diagnostic', mots: 'bug erreur marche pas probleme app rapport', icone: 'reglages', faire: () => $('#btn-diagnostic').click() },

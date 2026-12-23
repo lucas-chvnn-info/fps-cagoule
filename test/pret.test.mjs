@@ -22,6 +22,11 @@ test('connexion', () => {
 test('téléchargement en cours', () => {
   assert.deepEqual([point({ recu: 180 }, 'debit').etat, point({ recu: 180 }, 'debit').valeur], ['mauvais', '180 Mb/s']);
   assert.match(point({ envoye: 8 }, 'debit').texte, /envoie/);
+  const reseau = [{ nom: 'steam.exe', recu: 170, envoye: 1 }, { nom: 'onedrive.exe', recu: 0.1, envoye: 7 }];
+  assert.equal(point({ recu: 180, reseau }, 'debit').texte, 'steam télécharge : mets-le en pause avant de jouer.');
+  assert.match(point({ recu: 1, envoye: 8, reseau }, 'debit').texte, /^onedrive envoie/);
+  assert.match(point({ recu: 180, reseau: [{ nom: 'svchost.exe', recu: 175, envoye: 0 }] }, 'debit').texte, /mise à jour/);
+  assert.match(point({ recu: 180, reseau: [{ nom: 'discord.exe', recu: 9, envoye: 0 }] }, 'debit').texte, /^Quelque chose/, 'un petit débit n\'accuse personne');
   assert.equal(point({ recu: 6 }, 'debit').etat, 'ok', 'une vidéo ou Discord ne gêne pas');
   assert.equal(point({ recu: null, envoye: null }, 'debit'), undefined);
 });

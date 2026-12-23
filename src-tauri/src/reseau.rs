@@ -35,6 +35,10 @@ fn route() -> Option<MIB_IPFORWARDROW> {
     (unsafe { GetBestRoute(adresse(INTERNET), 0, &mut route) } == 0).then_some(route)
 }
 
+fn interface_internet() -> Option<u32> {
+    route().map(|r| r.dwForwardIfIndex)
+}
+
 /// Adresse de la box (passerelle utilisée pour aller sur Internet).
 fn passerelle() -> Option<Ipv4Addr> {
     route().filter(|r| r.dwForwardNextHop != 0).map(|r| Ipv4Addr::from(r.dwForwardNextHop.to_ne_bytes()))
@@ -49,7 +53,7 @@ pub struct Sonde {
 impl Sonde {
     pub fn ouvrir() -> Option<Self> {
         let poignee = unsafe { IcmpCreateFile() };
-        (poignee != INVALID_HANDLE_VALUE).then(|| Self { poignee, interface: route().map(|r| r.dwForwardIfIndex) })
+        (poignee != INVALID_HANDLE_VALUE).then(|| Self { poignee, interface: interface_internet() })
     }
 
     pub fn ping(&self) -> Option<u32> {
@@ -153,29 +157,69 @@ fn ping(h: windows_sys::Win32::Foundation::HANDLE, ip: Ipv4Addr) -> Option<u32> 
     }
 }
 
+/// Cherche qui télécharge, seulement quand la carte réseau travaille vraiment
+#[derive(Default)]
+struct Surveillance {
+    avant: Option<(Instant, u32, (u32, u32))>,
+    qui: Option<crate::debits::Suivi>,
+}
+
+impl Surveillance {
+    fn passe(&mut self, seconde: u32) -> Option<crate::connexion::Charge> {
+        let interface = interface_internet()?;
+        let (maintenant, c) = (Instant::now(), crate::charge::compteurs(interface)?);
+        let (t, _, a) = self.avant.replace((maintenant, interface, c)).filter(|x| x.1 == interface)?;
+        let s = (maintenant - t).as_secs_f64().max(0.5);
+        let mbps = |f: fn((u32, u32)) -> u32| f(c).wrapping_sub(f(a)) as f64 * 8.0 / 1e6 / s;
+        let (recu, envoye) = (mbps(|x| x.0), mbps(|x| x.1));
+        // Le jeu et un vocal restent loin en dessous
+        if recu < 15.0 && envoye < 5.0 {
+            self.qui = None;
+            return None;
+        }
+        // Le premier relevé pose les compteurs, les suivants désignent le programme
+        let Some(q) = &mut self.qui else {
+            self.qui = Some(crate::debits::Suivi::commencer());
+            return None;
+        };
+        let envoie = recu < 15.0;
+        let prend = |d: &crate::debits::Debit| if envoie { d.envoye } else { d.recu };
+        let d = q.relever().into_iter().max_by(|a, b| prend(a).total_cmp(&prend(b)))?;
+        (prend(&d) >= if envoie { envoye } else { recu } * 0.4).then(|| crate::connexion::Charge { seconde: seconde.saturating_sub(s as u32), duree: s.round() as u32, mbps: prend(&d), nom: d.nom, envoie })
+    }
+}
+
 /// Surveille la connexion pendant une partie : un ping à la box et un à Internet toutes les 3 secondes.
 /// S'arrête tout seul quand il est lâché.
 pub struct Veille {
     arret: Arc<AtomicBool>,
     releves: Arc<Mutex<Vec<crate::connexion::Releve>>>,
+    charges: Arc<Mutex<Vec<crate::connexion::Charge>>>,
 }
 
 impl Veille {
-    pub fn lancer() -> Self {
-        let v = Self { arret: Default::default(), releves: Default::default() };
-        let (arret, releves) = (v.arret.clone(), v.releves.clone());
+    /// `jeu` : son programme, qui a le droit d'utiliser la connexion
+    pub fn lancer(jeu: &str) -> Self {
+        let v = Self { arret: Default::default(), releves: Default::default(), charges: Default::default() };
+        let (arret, releves, charges, jeu) = (v.arret.clone(), v.releves.clone(), v.charges.clone(), jeu.to_string());
         let _ = thread::Builder::new().name("connexion".into()).spawn(move || {
             let h = unsafe { IcmpCreateFile() };
             if h == INVALID_HANDLE_VALUE {
                 return;
             }
             let (debut, mut box_) = (Instant::now(), passerelle());
+            let mut surveillance = Surveillance::default();
             while !arret.load(Ordering::Relaxed) {
                 let seconde = debut.elapsed().as_secs() as u32;
                 let maison = box_.and_then(|ip| ping(h, ip));
                 let internet = ping(h, INTERNET);
                 if let Ok(mut l) = releves.lock() {
                     l.push(crate::connexion::Releve { seconde, maison, internet });
+                }
+                if let Some(c) = surveillance.passe(seconde).filter(|c| !c.nom.eq_ignore_ascii_case(&jeu)) {
+                    if let Ok(mut l) = charges.lock() {
+                        l.push(c);
+                    }
                 }
                 // Changement de réseau (câble branché, autre Wi-Fi) : la box n'est peut-être plus la même
                 if maison.is_none() {
@@ -189,7 +233,9 @@ impl Veille {
     }
 
     pub fn bilan(self) -> Option<crate::connexion::Connexion> {
-        self.releves.lock().ok().and_then(|l| crate::connexion::analyser(&l))
+        let mut c = self.releves.lock().ok().and_then(|l| crate::connexion::analyser(&l))?;
+        c.telecharge = self.charges.lock().ok().and_then(|l| crate::connexion::coupable(&l, &c.lags));
+        Some(c)
     }
 }
 
@@ -213,10 +259,28 @@ pub fn cartes() -> Result<serde_json::Value, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::process::{Command, Stdio};
+
+    #[test]
+    fn telechargement_repere_pendant_une_partie() {
+        let mut c = Command::new("curl.exe").args(["-s", "-o", "NUL", "--max-time", "25", "--limit-rate", "8M", "https://speed.cloudflare.com/__down?bytes=99000000", "https://speed.cloudflare.com/__down?bytes=99000000&n=2"]).stdout(Stdio::null()).spawn().expect("curl");
+        let mut s = Surveillance::default();
+        let mut l = Vec::new();
+        for i in 0..5 {
+            l.push(s.passe(i * 2));
+            thread::sleep(Duration::from_secs(2));
+        }
+        let _ = c.kill();
+        let _ = c.wait();
+        println!("surveillance : {:?}", l.iter().map(|x| x.as_ref().map(|x| (x.nom.clone(), x.mbps.round(), x.duree))).collect::<Vec<_>>());
+        // Le premier passage pose les compteurs de la carte, le deuxième ceux des programmes
+        assert!(l[..2].iter().all(Option::is_none));
+        assert!(l.iter().flatten().any(|x| x.nom.eq_ignore_ascii_case("curl.exe") && x.mbps > 10.0 && !x.envoie));
+    }
 
     #[test]
     fn veille_releve_et_s_arrete() {
-        let v = Veille::lancer();
+        let v = Veille::lancer("jeu.exe");
         thread::sleep(Duration::from_millis(3500));
         let (l, arret) = (v.releves.clone(), v.arret.clone());
         assert!(!l.lock().unwrap().is_empty());

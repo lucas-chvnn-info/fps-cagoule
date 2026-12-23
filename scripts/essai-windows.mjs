@@ -169,7 +169,7 @@ try {
   suivre(m, 'moniteur');
   await pause(4000);
   await m.screenshot({ path: `${sortie}/90-deuxieme-ecran.png` });
-  mesures.moniteur = await m.evaluate(async () => ({ taille: [innerWidth, innerHeight], lu: await window.__TAURI__.core.invoke('moniteur_lire') }));
+  mesures.moniteur = await m.evaluate(async () => ({ taille: [innerWidth, innerHeight], vitrine: document.body.className, toile: !!document.querySelector('#vitrine canvas')?.width, lu: await window.__TAURI__.core.invoke('moniteur_lire') }));
   await m.evaluate(() => { document.querySelector('#fermer').click(); });
   await jusqua('Fermeture du deuxième écran', async () => !(await trouver('moniteur.html')()), 10000);
   // Test de l'écran : ouvert sur l'écran principal par son nom Windows, fréquence mesurée
@@ -205,6 +205,13 @@ foreach ($e in 0, 2) { foreach ($k in 0x11, 0x10, 0x78) { [E.T]::keybd_event($k,
   ecran('92-compteur-en-jeu');
   touche();
   await jusqua('Compteur caché par Ctrl + Maj + F9', async () => !(await trouver('overlay.html')()), 10000);
+  // Une trentaine de clics dans le jeu pendant le relevé de réactivité
+  ps(`Add-Type -Name S -Namespace E -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr i);'
+[void][E.S]::SetCursorPos(460, 310); foreach ($i in 1..36) { [E.S]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 40; [E.S]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 360 }`);
+  // Le même relevé que l'app, brut : dit si la machine de la CI peut mesurer la réactivité
+  const brut = spawnSync(fileURLToPath(new URL('../resources/PresentMon.exe', import.meta.url)), ['--process_name', 'FauxJeu.exe', '--output_stdout', '--no_console_stats', '--session_name', 'FPSCagouleEssai2', '--stop_existing_session', '--terminate_after_timed', '--timed', '4'], { encoding: 'utf8', timeout: 20000 });
+  const lb = (brut.stdout || '').split(/\r?\n/).filter(Boolean);
+  mesures.partie.brut = { code: brut.status, lignes: lb.length, entete: lb[0] ?? null, exemples: lb.slice(-4), erreur: (brut.stderr || '').slice(0, 400) };
   const vrai = await jusqua('Bilan après le plantage', trouver('bilan.html'), 70000);
   suivre(vrai, 'vrai bilan');
   await pause(2500);
@@ -222,6 +229,16 @@ for ($i = 0; $i -lt 24; $i++) { $e = Get-WinEvent -FilterHashtable @{ LogName = 
 if ($e) { 'noté, lu ' + [math]::Round(((Get-Date) - $f).TotalSeconds, 1) + ' s après la fin' } else { 'jamais noté' }`);
   mesures.partie.journal = { normal: note(0), rapportsCoupes: note(1) };
   ps(`Remove-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\Windows Error Reporting' -Name Disabled`);
+  // Qui utilise la connexion : relevé réel pendant que rien de spécial ne tourne, il doit au moins répondre
+  mesures.reseau = await p.evaluate(() => window.__TAURI__.core.invoke('reseau_programmes'));
+  // Ça tourne chez moi ? : vraie recherche Steam, vrai verdict
+  await p.evaluate(() => { document.querySelector('button[data-page="jeux"]').click(); document.querySelector('#btn-tourne').click(); const c = document.querySelector('#to-cherche'); c.value = 'cyberpunk 2077'; c.dispatchEvent(new Event('input')); });
+  await jusqua('Jeux trouvés sur Steam', () => p.evaluate(() => document.querySelector('.to-jeu')), 25000);
+  await p.evaluate(() => document.querySelector('.to-jeu').click());
+  await jusqua('Verdict', () => p.evaluate(() => !document.querySelector('#to-resultat').hidden), 25000);
+  await pause(1500);
+  await p.screenshot({ path: `${sortie}/95-ca-tourne.png` });
+  mesures.tourne = await p.evaluate(() => { const t = document.querySelector('#to-resultat').innerText.replace(/\n+/g, ' | '); document.querySelector('#to-fermer').click(); return t; });
   // Extinction : un vrai téléchargement mesuré, puis le compte à rebours annulé, puis « Éteindre maintenant » (simulé en essai)
   const ext = (nom, args) => p.evaluate((n, a) => window.__TAURI__.core.invoke(n, a), nom, args);
   await ext('extinction_programmer', { quand: 'telechargement', minutes: 0 });

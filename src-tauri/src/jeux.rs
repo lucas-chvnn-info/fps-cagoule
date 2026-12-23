@@ -254,7 +254,7 @@ fn demarrer(app: &AppHandle, etat: &Etat, profil: &crate::config::Profil, pid: u
 
     // Sans mesure des FPS, il n'y a pas de bilan de partie où l'afficher
     let latence = capture.is_some().then(|| fps::ReleveLatence::programmer(&etat.presentmon, exe));
-    let connexion = (capture.is_some() && reglages.veille_connexion).then(crate::reseau::Veille::lancer);
+    let connexion = (capture.is_some() && reglages.veille_connexion).then(|| crate::reseau::Veille::lancer(exe));
     *etat.session.lock().unwrap() = Some(EnCours {
         profil: profil.nom.clone(),
         exe: exe.to_string(),
@@ -365,7 +365,8 @@ pub fn terminer(app: &AppHandle, etat: &Etat) -> Option<(Session, Option<f64>)> 
     }
     *etat.fps_live.lock().unwrap() = None;
     crate::fenetres::fermer_overlay(app);
-    if etat.stock.donnees.lock().unwrap().reglages.moniteur_auto {
+    let (auto, reste) = { let d = etat.stock.donnees.lock().unwrap(); (d.reglages.moniteur_auto, d.reglages.moniteur_reste) };
+    if auto && !reste {
         crate::fenetres::fermer_moniteur(app);
     }
     crate::fenetres::infobulle(app, "FPS Cagoule");

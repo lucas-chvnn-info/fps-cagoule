@@ -1,7 +1,7 @@
 // « Prêt à jouer ? » : un relevé de quelques secondes juste avant de lancer un jeu.
 // Tout est mesuré en même temps ; le jugement se fait dans ui/pret.js.
 
-use crate::{charge, ecrans, gourmands, reseau, systeme};
+use crate::{charge, debits, ecrans, gourmands, reseau, systeme};
 use serde::Serialize;
 use std::time::{Duration, Instant};
 
@@ -15,6 +15,8 @@ pub struct Releve {
     /// Mb/s qui passent déjà par la carte réseau
     pub recu: Option<f64>,
     pub envoye: Option<f64>,
+    /// Programmes qui prennent la connexion en ce moment
+    pub reseau: Vec<debits::Debit>,
     /// Programmes de fond les plus gourmands en ce moment
     pub fond: Vec<gourmands::Fond>,
     pub memoire_libre: u64,
@@ -49,6 +51,7 @@ pub fn relever() -> Releve {
     let sonde = reseau::Sonde::ouvrir();
     let interface = sonde.as_ref().and_then(|s| s.interface);
     temps_des_programmes(&mut suivi);
+    let mut qui = debits::Suivi::commencer();
     let (debut, avant) = (Instant::now(), interface.and_then(charge::compteurs));
     let mut pings = Vec::new();
     let mut bloques = false;
@@ -65,8 +68,10 @@ pub fn relever() -> Releve {
             bloques = true;
             pings.clear();
         }
+        qui.passe();
         std::thread::sleep((PAS * i).saturating_sub(debut.elapsed()));
     }
+    let reseau = qui.relever();
     let apres = interface.and_then(charge::compteurs);
     let secondes = debut.elapsed().as_secs_f64();
     temps_des_programmes(&mut suivi);
@@ -77,6 +82,7 @@ pub fn relever() -> Releve {
         pings,
         recu: debit(|x| x.0),
         envoye: debit(|x| x.1),
+        reseau,
         fond: suivi.classer(&moi, secondes, std::thread::available_parallelism().map_or(1, |n| n.get()), systeme::est_protege),
         memoire_libre: systeme::memoire_libre(),
         memoire_totale: systeme::memoire_totale(),

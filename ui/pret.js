@@ -23,7 +23,13 @@ export function jugerPret(r, nomProgramme = (n) => n) {
   }
   if (r.recu != null) {
     const [sens, v] = r.recu >= r.envoye ? ['télécharge', r.recu] : ['envoie des fichiers', r.envoye];
-    if (r.recu >= 15 || r.envoye >= 5) ajoute('debit', 'Téléchargements', r.recu >= 60 || r.envoye >= 20 ? 'mauvais' : 'moyen', `${nombre(v)} Mb/s`, `Quelque chose ${sens} : regarde Steam, Windows Update et ton navigateur.`);
+    if (r.recu >= 15 || r.envoye >= 5) {
+      const champ = sens === 'télécharge' ? 'recu' : 'envoye', d = [...(r.reseau || [])].sort((a, b) => b[champ] - a[champ])[0];
+      // Un nom seulement s'il explique l'essentiel : le reste passe par des connexions que Windows ne compte pas
+      const qui = d && d[champ] >= v * 0.4 ? d.nom : null, windows = /^svchost\.exe$/i.test(qui || '');
+      const texte = !qui ? `Quelque chose ${sens} : regarde Steam, Windows Update et ton navigateur.` : windows ? `Windows ${sens}, sans doute une mise à jour : attends qu'elle finisse.` : `${nomProgramme(qui)} ${sens} : mets-le en pause avant de jouer.`;
+      ajoute('debit', 'Téléchargements', r.recu >= 60 || r.envoye >= 20 ? 'mauvais' : 'moyen', `${nombre(v)} Mb/s`, texte);
+    }
     else ajoute('debit', 'Téléchargements', 'ok', 'Aucun');
   }
   const gros = r.fond.filter((f) => !f.fixe && f.cpu >= 4)[0], somme = r.fond.reduce((t, f) => t + f.cpu, 0);
