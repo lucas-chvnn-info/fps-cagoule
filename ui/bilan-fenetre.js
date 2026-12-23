@@ -12,6 +12,7 @@ $('#ecart').title = 'Par rapport à tes dernières parties de ce jeu';
 $('#mot').textContent = r.mot ?? '';
 $('#mot').classList.toggle('moins', r.alerte);
 $('#conseil').textContent = r.conseil;
+document.body.classList.toggle('plante', !!r.plante);
 
 // Courbe de la partie, qui se dessine de gauche à droite
 const c = partie.courbe || [], max = Math.max(...c, 1), bas = Math.min(...c, max * 0.6);

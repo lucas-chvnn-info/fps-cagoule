@@ -21,3 +21,12 @@ test('saccades : le mot, et le rythme régulier seulement si ça gêne', () => {
   assert.match(r.conseil, /toutes les 32 s/);
   assert.match(resumerPartie(p({ saccades: { nombre: 3, pires: [], rythme: 32 } })).conseil, /Rien à signaler/);
 });
+
+test('plantage : la cause passe avant tout le reste', () => {
+  const r = resumerPartie(p({ plantage: { fige: false, module: 'nvwgf2umx.dll' }, limite: { genre: 'chaleur' } }));
+  assert.deepEqual([r.mot, r.alerte, r.plante], ['A planté', true, true]);
+  assert.match(r.conseil, /dernier pilote graphique/);
+  const f = resumerPartie(p({ plantage: { fige: true, module: '' } }));
+  assert.equal(f.mot, 'S\'est figé');
+  assert.match(f.conseil, /vérifier ses fichiers/);
+});

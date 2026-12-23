@@ -26,6 +26,7 @@ import { dessinerConfig, resumerConfig } from './carte-config.js';
 import { baisse } from './baisse.js';
 import { SYMPTOMES, depanner } from './depanner.js';
 import { fluidite } from './bilan.js';
+import { expliquerModule } from './plantages.js';
 import { nomProgramme } from './noms.js';
 import { creerTemps } from './temps-fenetre.js';
 import { jugerPret } from './pret.js';
@@ -3969,6 +3970,7 @@ function ralentirEnJeu(nom) {
 function aRetenir(s) {
   const gros = s.fond?.find((f) => !f.fixe && f.cpu >= 2), f = s.saccades && fluidite(s);
   const l = [
+    s.plantage && ['Fin', s.plantage.fige ? 'Le jeu s\'est figé' : 'Le jeu a planté', 'alerte'],
     f && ['Fluidité', f.titre, f.classe],
     LIMITES[s.limite?.genre] && ['Limité par', LIMITES[s.limite.genre][0].replace(/^(Ton|Ta) (.)/, (_, d, c) => `${d.toLowerCase()} ${c}`), s.limite.genre === 'chaleur' ? 'alerte' : ''],
     s.connexion && s.connexion.genre !== 'stable' && ['Connexion', s.connexion.genre === 'maison' ? 'lag vers ta box' : 'lag Internet', 'alerte'],
@@ -4021,6 +4023,9 @@ function ligneConnexion(s) {
   return `<div class="limite saccades"><div><small title="Mesurée vers 1.1.1.1 : le serveur du jeu, lui, peut avoir ses propres problèmes">Connexion</small><strong class="${classe}">${titre}</strong><p>${conseil}${n && c.genre !== 'stable' ? ' Les points rouges sur la courbe montrent quand.' : ''}</p></div>
     <div class="sac-chiffres"><div><strong>${c.ping} ms</strong><small>ping habituel</small></div><div><strong>${n}</strong><small>coup${n > 1 ? 's' : ''} de lag</small></div><div><strong>${nf(c.pertes, 1)} %</strong><small>pertes</small></div></div></div>`;
 }
+
+/** Le jeu s'est fermé tout seul pendant cette partie */
+const lignePlantage = (s) => (!s.plantage ? '' : `<div class="limite saccades"><div><small>Fin de la partie</small><strong class="alerte">${s.plantage.fige ? 'Le jeu s\'est figé' : 'Le jeu s\'est fermé tout seul'}</strong><p>${expliquerModule(s.plantage.module).texte}</p></div></div>`);
 
 /** Liste des autres parties du même jeu, à mettre en face */
 function choixAdversaire(s, autre) {
@@ -4102,7 +4107,7 @@ function afficherCourbe(s, autre = null) {
         <rect class="capteur" x="${g}" y="0" width="${L - g - d}" height="${H}" tabindex="0" aria-label="Parcourir la courbe avec les flèches"/>
       </svg>
       <div class="infobulle-courbe" hidden><strong></strong><span></span></div>
-    </div>${autre ? blocComparaison(s, autre) : ''}${courbeChaleur(s, L, g, d)}${ligneSaccades(s)}${ligneLatence(s)}${ligneEcran(s)}${ligneConnexion(s)}${ligneLimite(s.limite, s.fond)}${lignesFond(s)}`;
+    </div>${autre ? blocComparaison(s, autre) : ''}${courbeChaleur(s, L, g, d)}${lignePlantage(s)}${ligneSaccades(s)}${ligneLatence(s)}${ligneEcran(s)}${ligneConnexion(s)}${ligneLimite(s.limite, s.fond)}${lignesFond(s)}`;
   carte.querySelector('#comparer-a')?.addEventListener('change', (e) => { afficherCourbe(s, sessionsFps.find((x) => String(x.debut) === e.target.value) || null); $('#comparer-a')?.focus(); });
   const svg = carte.querySelector('svg.courbe');
   const survol = svg.querySelector('.survol');
@@ -4908,6 +4913,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.66.0': [
+    { icone: 'recherche', grande: true, titre: 'Ton jeu vient de planter ?', texte: 'Le bilan s\'ouvre tout de suite avec la cause et quoi faire : pilote graphique, affichage par-dessus le jeu, fichier abîmé…' },
+  ],
   '0.65.0': [
     { icone: 'reglages', titre: 'Tes tests rangés', texte: 'Connexion, souris, visée, casque, clavier, manette : une tuile chacun, avec ton dernier résultat.' },
   ],

@@ -267,6 +267,18 @@ pub struct Session {
     /// Température de la carte graphique du début à la fin de la partie
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub temps: Vec<u8>,
+    /// Le jeu s'est fermé tout seul
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plantage: Option<Plantage>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Plantage {
+    /// Il ne répondait plus, au lieu de se fermer d'un coup
+    pub fige: bool,
+    /// Fichier où l'erreur s'est produite
+    #[serde(default)]
+    pub module: String,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
