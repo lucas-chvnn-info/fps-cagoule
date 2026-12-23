@@ -407,6 +407,12 @@ pub fn terminer(app: &AppHandle, etat: &Etat) -> Option<(Session, Option<f64>)> 
         etat.stock.sauver();
         let _ = app.emit("alerte_temp", ());
     }
+    // Le jeu écrit parfois ses réglages juste après s'être fermé
+    let (apres, exe) = (app.clone(), s.exe);
+    thread::spawn(move || {
+        thread::sleep(Duration::from_secs(10));
+        crate::jeux_config::garder_apres(&apres.state::<Arc<Etat>>().stock, &exe);
+    });
     let _ = app.emit("jeu", None::<InfoJeu>);
     bilan
 }

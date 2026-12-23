@@ -10,6 +10,7 @@ mod capteurs;
 mod charge;
 mod config;
 mod connexion;
+mod copies;
 mod cout_demarrage;
 mod demarrage;
 mod discord;
@@ -414,6 +415,11 @@ fn jeux_configs(app: AppHandle) -> Vec<jeux_config::EtatJeu> {
 #[tauri::command(async)]
 fn jeux_config_appliquer(app: AppHandle, id: String) -> Res<usize> {
     jeux_config::appliquer(&etat(&app).stock, &id)
+}
+
+#[tauri::command(async)]
+fn jeux_config_remettre(app: AppHandle, id: String, t: u64) -> Res<usize> {
+    jeux_config::remettre_copie(&etat(&app).stock, &id, t)
 }
 
 #[tauri::command(async)]
@@ -1178,6 +1184,7 @@ fn main() {
             jeux_configs,
             jeux_config_appliquer,
             jeux_config_restaurer,
+            jeux_config_remettre,
             applis_windows,
             applis_windows_supprimer,
             programme_desinstaller,

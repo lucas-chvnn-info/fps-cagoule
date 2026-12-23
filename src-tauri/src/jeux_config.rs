@@ -311,6 +311,8 @@ pub struct EtatJeu {
     pub reglages: Vec<EtatReglage>,
     pub optimise: bool,
     pub sauvegarde: bool,
+    /// États gardés, différents des réglages actuels
+    pub copies: Vec<crate::copies::Copie>,
 }
 
 fn jeu_lance(jeu: &Jeu) -> bool {
@@ -321,11 +323,52 @@ fn lire_fichier(chemin: &Path) -> Result<(String, edition::Encodage), String> {
     std::fs::read(chemin).map(|o| edition::decoder(&o)).map_err(|e| format!("{} : {e}", chemin.display()))
 }
 
+fn dossier_copies(stock: &Stockage, jeu: &Jeu) -> PathBuf {
+    stock.dossier().join("reglages-gardes").join(jeu.id)
+}
+
+fn maintenant() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
+}
+
+/// Fin de partie : garde les réglages du jeu qui vient de se fermer
+pub fn garder_apres(stock: &Stockage, exe: &str) {
+    if let Some(jeu) = JEUX.iter().find(|j| j.exes.iter().any(|e| e.eq_ignore_ascii_case(exe))) {
+        crate::copies::garder(&dossier_copies(stock, jeu), &fichiers(jeu), maintenant());
+    }
+}
+
+/// Un fichier n'est réécrit que s'il est à la place prévue pour ce jeu
+fn est_reglage(jeu: &Jeu, chemin: &Path) -> bool {
+    use std::path::Component;
+    jeu.chemins.iter().any(|(b, motif)| {
+        let Some(reste) = base(*b).and_then(|r| chemin.strip_prefix(r).ok().map(Path::to_path_buf)) else { return false };
+        let morceaux: Vec<_> = reste.components().collect();
+        let attendus: Vec<&str> = motif.split('\\').collect();
+        morceaux.len() == attendus.len() && morceaux.iter().zip(attendus).all(|(m, a)| matches!(m, Component::Normal(n) if a == "*" || n.to_string_lossy().eq_ignore_ascii_case(a)))
+    })
+}
+
+/// Remet les réglages gardés à l'heure `t` ; ceux d'avant sont gardés aussi
+pub fn remettre_copie(stock: &Stockage, id: &str, t: u64) -> Result<usize, String> {
+    let jeu = trouver(id)?;
+    if jeu_lance(jeu) {
+        return Err(format!("Ferme {} d'abord : il réécrit ses réglages en quittant.", jeu.nom));
+    }
+    let dossier = dossier_copies(stock, jeu);
+    crate::copies::garder(&dossier, &fichiers(jeu), maintenant());
+    crate::copies::remettre(&dossier, t, |p| est_reglage(jeu, p), ecrire_fichier)
+}
+
 pub fn liste(stock: &Stockage) -> Vec<EtatJeu> {
     let sauvegardes = stock.donnees.lock().unwrap().configs_jeux.clone();
     JEUX.iter()
         .map(|jeu| {
             let f = fichiers(jeu);
+            let dossier = dossier_copies(stock, jeu);
+            if !f.is_empty() {
+                crate::copies::garder(&dossier, &f, maintenant());
+            }
             let ch = changements(jeu);
             let mut optimise = !f.is_empty();
             let mut reglages = Vec::new();
@@ -354,6 +397,7 @@ pub fn liste(stock: &Stockage) -> Vec<EtatJeu> {
                 optimise: optimise && !reglages.is_empty(),
                 reglages,
                 sauvegarde: sauvegardes.contains_key(jeu.id),
+                copies: crate::copies::liste(&dossier),
             }
         })
         .collect()
@@ -438,4 +482,21 @@ pub fn restaurer(stock: &Stockage, id: &str) -> Result<(), String> {
     stock.donnees.lock().unwrap().configs_jeux.remove(id);
     stock.sauver();
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn seuls_les_fichiers_du_jeu_sont_reecrits() {
+        let r6 = trouver("r6").unwrap();
+        let (b, motif) = r6.chemins[0];
+        let racine = base(b).unwrap();
+        assert!(est_reglage(r6, &racine.join(motif.replace('*', "compte-1"))));
+        assert!(!est_reglage(r6, &racine.join(motif.replace('*', r"compte-1\.."))));
+        assert!(!est_reglage(r6, &racine.join(motif.replace('*', r"a\b"))));
+        assert!(!est_reglage(r6, &racine.join("autre.ini")));
+        assert!(!est_reglage(r6, Path::new(r"C:\Windows\System32\drivers\etc\hosts")));
+    }
 }

@@ -1850,6 +1850,13 @@ function afficherFenetreJeu() {
               .join('')}</ul></details>`
           : '<p class="note">Aucun réglage connu dans ce fichier (version du jeu différente).</p>'
       }
+      ${
+        c.copies?.length
+          ? `<details class="fj-copies"><summary title="Une copie est gardée après chaque partie. Utile si le jeu a tout remis à zéro.">Réglages d'avant (${c.copies.length})</summary><ul>${c.copies
+              .map((x) => `<li><span>${dateCourte(x.t)}</span><span class="discret">${x.differences} différence${x.differences > 1 ? 's' : ''}</span>${c.en_cours ? '' : `<button class="petit" data-config-copie="${Number(x.t)}">Remettre</button>`}</li>`)
+              .join('')}</ul></details>`
+          : ''
+      }
       <p class="note">${esc(c.note)}${c.fichiers > 1 ? ` (${c.fichiers} comptes)` : ''}</p></div>`;
   }
   $('#fenetre-jeu .boite').innerHTML = `
@@ -1913,6 +1920,9 @@ $('#fenetre-jeu').addEventListener('click', async (e) => {
     } else if (b.hasAttribute('data-config-restaurer')) {
       await appel('jeux_config_restaurer', { id: c.id }, b);
       toast('Réglages du jeu remis comme avant.');
+    } else if (b.dataset.configCopie) {
+      await appel('jeux_config_remettre', { id: c.id, t: Number(b.dataset.configCopie) }, b);
+      toast('Réglages remis. Ceux d\'avant sont gardés aussi.');
     } else if (b.hasAttribute('data-image-origine')) {
       await appel('jeu_image_effacer', { nom: p.nom }, b);
       return chargerVignettes(true);
@@ -5016,6 +5026,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.84.0': [
+    { icone: 'sauvegarde', titre: 'Tes réglages de jeu en sécurité', texte: 'Gardés après chaque partie. Un jeu a tout remis à zéro ? Ouvre-le dans Mes jeux, Réglages d\'avant.' },
+  ],
   '0.83.0': [
     { icone: 'courbe', titre: 'Le bilan sur ton téléphone', texte: 'Quand la partie finit, il affiche tes FPS, la fluidité et le conseil du moment.' },
     { icone: 'eclair', titre: 'Benchmark plus juste', texte: 'Seules les images vraiment finies comptent. Ton score graphique peut un peu bouger : relance-le une fois.' },
