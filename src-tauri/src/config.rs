@@ -8,7 +8,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use crate::secours::{ecrire_json, lire_json};
+use crate::secours::{ecrire_json, ecrire_texte, lire_json};
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -332,6 +332,8 @@ const MAX_CHANGEMENTS: usize = 200;
 pub struct Stockage {
     dossier: PathBuf,
     pub donnees: Mutex<Donnees>,
+    /// Une écriture à la fois, dans l'ordre. `donnees` reste libre pendant que le disque travaille
+    ecriture: Mutex<()>,
 }
 
 /// Les clips et Rainbow Six sont partis dans R6 Cagoule (0.38) : leurs réglages disparaîtraient de config.json au
@@ -367,7 +369,7 @@ impl Stockage {
         let _ = fs::create_dir_all(&dossier);
         garder_avant_separation(&dossier);
         let donnees = lire_json(&dossier.join("config.json"));
-        Self { dossier, donnees: Mutex::new(donnees) }
+        Self { dossier, donnees: Mutex::new(donnees), ecriture: Mutex::new(()) }
     }
 
     pub fn dossier(&self) -> &Path {
@@ -375,8 +377,11 @@ impl Stockage {
     }
 
     pub fn sauver(&self) {
-        let d = self.donnees.lock().unwrap();
-        ecrire_json(&self.dossier.join("config.json"), &*d);
+        let _tour = self.ecriture.lock().unwrap();
+        let texte = serde_json::to_string_pretty(&*self.donnees.lock().unwrap());
+        if let Ok(t) = texte {
+            ecrire_texte(&self.dossier.join("config.json"), &t);
+        }
     }
 
     pub fn sessions(&self) -> Vec<Session> {
@@ -392,12 +397,14 @@ impl Stockage {
             return;
         }
         let date = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+        let _tour = self.ecriture.lock().unwrap();
         let mut l = self.changements();
         ajouter_changement(&mut l, date, genre, ids);
         ecrire_json(&self.dossier.join("changements.json"), &l);
     }
 
     pub fn ajouter_session(&self, s: Session) {
+        let _tour = self.ecriture.lock().unwrap();
         let mut liste = self.sessions();
         liste.push(s);
         if liste.len() > MAX_SESSIONS {

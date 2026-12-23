@@ -41,6 +41,7 @@ const suivre = (p, nom) => {
   p.on('console', (m) => { if (m.type() === 'error') erreurs.push(`${nom} (console) : ${m.text()}`); });
 };
 
+let p;
 try {
   const nav = await jusqua('Interface', () => puppeteer.connect({ browserURL: `http://127.0.0.1:${PORT}`, defaultViewport: null }));
   const trouver = (fichier) => async () => (await nav.pages()).find((p) => p.url().includes(fichier));
@@ -53,7 +54,7 @@ try {
   mesures.bilan = await bilan.evaluate(() => ({ jeu: document.querySelector('#jeu').textContent, fps: document.querySelector('#fps').textContent, deborde: document.documentElement.scrollHeight > innerHeight || document.documentElement.scrollWidth > innerWidth }));
 
   // Tauri enlève « index.html » de l'adresse
-  const p = await jusqua('Fenêtre principale', async () => (await nav.pages()).find((x) => /^https?:\/\/tauri\.localhost\/(index\.html)?([?#]|$)/.test(x.url())));
+  p = await jusqua('Fenêtre principale', async () => (await nav.pages()).find((x) => /^https?:\/\/tauri\.localhost\/(index\.html)?([?#]|$)/.test(x.url())));
   suivre(p, 'app');
   await jusqua('Menu', () => p.evaluate(() => !!document.querySelector('button[data-page]') && document.querySelector('#splash')?.classList.contains('fini') !== false));
   mesures.ouverture_ms = Date.now() - debut;
@@ -275,6 +276,8 @@ if ($e) { 'noté, lu ' + [math]::Round(((Get-Date) - $f).TotalSeconds, 1) + ' s 
 } catch (e) {
   erreurs.push(e.message);
   try { ecran('98-echec'); } catch {}
+  // Les commandes lentes ou sans réponse disent où ça bloque
+  mesures.commandes = await Promise.race([pause(5000), p?.evaluate(async () => { const { suivi } = await import('./diagnostic.js'); return { perdues: suivi.perdues(), lentes: suivi.lentes(), erreurs: suivi.erreurs }; })]).catch((x) => String(x)) ?? 'page sans réponse';
 }
 mesures.erreurs = erreurs;
 writeFileSync(`${sortie}/essai.json`, JSON.stringify(mesures, null, 1));

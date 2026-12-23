@@ -52,8 +52,14 @@ pub fn ecrire_sur(chemin: &Path, octets: &[u8]) -> std::io::Result<()> {
 }
 
 pub fn ecrire_json<T: Serialize>(chemin: &Path, valeur: &T) {
+    if let Ok(texte) = serde_json::to_string_pretty(valeur) {
+        ecrire_texte(chemin, &texte);
+    }
+}
+
+/// `texte` : du JSON déjà prêt
+pub fn ecrire_texte(chemin: &Path, texte: &str) {
     let tmp = chemin.with_extension("tmp");
-    let Ok(texte) = serde_json::to_string_pretty(valeur) else { return };
     if ecrire_sur(&tmp, texte.as_bytes()).is_err() {
         return;
     }
