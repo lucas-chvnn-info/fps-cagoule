@@ -564,21 +564,24 @@ async function analyserTout() {
   etapes.hidden = false;
   etapes.innerHTML = ETAPES.map(([, nom]) => `<li><span class="icone"></span>${nom}</li>`).join('');
   const lignes = etapes.querySelectorAll('li');
-  const disques = invoke('disques_rapides').catch(() => null), direct = invoke('pc_direct').catch(() => null);
+  const disques = auPlus(20000, invoke('disques_rapides')).catch(() => null), direct = auPlus(20000, invoke('pc_direct')).catch(() => null), rates = [];
   try {
     const [info, t, n, d, a, j] = await Promise.all(
       ETAPES.map(([cmd], i) =>
-        invoke(cmd)
+        // Une étape muette ne bloque pas les autres : sans réponse en une minute, elle compte comme ratée
+        auPlus(60000, invoke(cmd))
           .then((r) => {
             lignes[i].classList.add('fait');
             return r;
           })
           .catch(() => {
             lignes[i].classList.add('echec');
+            rates.push(ETAPES[i][1]);
             return null;
           })
       )
     );
+    if (rates.length) toast(`Windows n'a pas répondu pour : ${rates.join(', ').toLowerCase()}`, 6000);
     if (info) memoriserAnalyse(info);
     if (t) tweaks = t;
     if (d) demarrage = d;
