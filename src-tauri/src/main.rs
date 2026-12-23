@@ -1262,6 +1262,8 @@ mod tests_windows {
         if std::fs::write(d.join("crack.exe"), essai).is_ok() && r == "sain" {
             let r = lancement::analyser_exe(&sain.to_string_lossy()).expect("analyse Defender");
             println!("avec le fichier d'essai : {r}");
+            // Réponse brute de Defender, pour vérifier comment elle est lue
+            println!("{}", ps::executer(&format!("& (Get-ChildItem \"$env:ProgramData\\Microsoft\\Windows Defender\\Platform\\*\\MpCmdRun.exe\" | Select-Object -Last 1).FullName -Scan -ScanType 3 -File {} -DisableRemediation | Out-String; \"code $LASTEXITCODE\"", ps::chaine(&d.join("crack.exe").to_string_lossy()))).unwrap_or_else(|e| e));
             assert_ne!(r, "sain");
         }
         let _ = std::fs::remove_dir_all(&d);
