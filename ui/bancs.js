@@ -43,6 +43,8 @@ export function monterBancs(bancs) {
 
   return {
     montrer,
+    /** { id: { texte, alerte } } : le dernier résultat de chaque test */
+    resultats: () => resultats,
     /** Affiche le banc qui contient cet élément, avant d'y aller */
     pour(el) { const b = el?.closest?.('.banc'); if (b) montrer(b.id.slice(5)); },
     noter(id, texte, alerte = false) {

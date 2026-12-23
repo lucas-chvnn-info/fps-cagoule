@@ -384,7 +384,7 @@ async function montrerCauses(symptome) {
   const [plantages, sessions, journal, direct] = await Promise.all([symptome === 'plante' ? invoke('plantages_lire').catch(() => null) : [], invoke('sessions').catch(() => []), invoke('changements').catch(() => []), symptome === 'chaleur' ? invoke('pc_direct').catch(() => null) : null, tweaks.length ? null : invoke('tweaks_liste').then((t) => { tweaks = t; }).catch(() => {})]);
   const problemes = derniereAnalyse ? evaluer(demarrage ? { ...derniereAnalyse, demarrage: demarrage.filter((p) => p.actif) } : derniereAnalyse, { extra: calculerExtra() }).problemes : [];
   if (depannage.symptome !== symptome) return;
-  const { parties, causes } = depanner(symptome, { sessions, problemes, tweaks, reglages, baisse: baisse(sessions, journal), nomProgramme, tempCpu: direct?.detail?.cpu?.temp, plantages: { evenements: plantages || [], jeux: profils } });
+  const { parties, causes } = depanner(symptome, { essais: bancs.resultats(), sessions, problemes, tweaks, reglages, baisse: baisse(sessions, journal), nomProgramme, tempCpu: direct?.detail?.cpu?.temp, plantages: { evenements: plantages || [], jeux: profils } });
   depannage.causes = causes;
   const bouton = (a, i) => !a ? '' : a.genre === 'probleme' ? boutonCorrectif(a.correctif)
     : `<button class="petit ${a.genre === 'page' ? '' : 'principal'}" data-cause="${i}">${{ tweaks: 'Activer', fond: 'Passer après le jeu', reglage: a.eteindre ? 'Éteindre' : 'Activer', page: 'Voir' }[a.genre]}</button>`;
@@ -416,7 +416,7 @@ async function verifierPret() {
   // Fenêtre fermée ou relancée entre-temps
   if (tour !== pret.tour) return;
   pret.points = j.points;
-  liste.innerHTML = j.points.map((p, i) => `<li class="${p.etat}" style="--i:${i}"><i></i><div><strong>${p.nom}</strong>${p.texte ? `<p>${esc(p.texte)}</p>` : ''}</div><b>${esc(p.valeur)}</b>${p.action ? `<button class="petit" data-pret="${i}">${p.action.genre === 'fermer' ? 'Fermer' : 'Voir'}</button>` : ''}</li>`).join('');
+  liste.innerHTML = j.points.map((p, i) => `<li class="${p.etat}" style="--i:${i}"><i></i><div><strong>${esc(p.nom)}</strong>${p.texte ? `<p>${esc(p.texte)}</p>` : ''}</div><b>${esc(p.valeur)}</b>${p.action ? `<button class="petit" data-pret="${i}">${p.action.genre === 'fermer' ? 'Fermer' : 'Voir'}</button>` : ''}</li>`).join('');
   const n = j.points.filter((p) => p.etat !== 'ok').length;
   $('#pret-titre').textContent = j.verdict === 'ok' ? 'Tout est bon. Bonne partie !' : `${n} chose${n > 1 ? 's' : ''} à régler avant de jouer`;
   $('#pret-encore').disabled = false;
@@ -2770,7 +2770,7 @@ async function mesurerRegions() {
   afficherGlobe();
 }
 // Rempli plus bas, avec la sensibilité
-let bancs = { ouvrir() {}, fermer() {}, pour() {}, montrer() {}, noter() {} };
+let bancs = { ouvrir() {}, fermer() {}, pour() {}, montrer() {}, noter() {}, resultats: () => ({}) };
 function ouvrirGlobe() {
   globe.ouvert = true;
   afficherGlobe();
@@ -4939,6 +4939,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.71.0': [
+    { icone: 'recherche', titre: '« J\'ai un problème » écoute aussi le son', texte: 'On t\'entend mal, ou tu ne sais pas d\'où viennent les pas : l\'app te guide.' },
+  ],
   '0.70.0': [
     { icone: 'recherche', grande: true, titre: 'Visite guidée', texte: 'Le tour de l\'app en sept étapes. Ici, ou plus tard avec Ctrl+K puis « visite ».' },
   ],
