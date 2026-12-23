@@ -95,15 +95,11 @@
         </div>
       </div>
       <div class="tableau-bord">
-        <div class="carte tb-r6c tb-annee" id="carte-annee" hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V11h4v10M10 21V4h5v17M16 21v-8h3.500v8M12 8h1M12 12h1M12 16h1"/></svg>
-          <div><h2 id="annee-titre"></h2><p class="discret" id="annee-sous"></p></div>
-          <div class="boutons"><button id="btn-annee-fermer" class="petit discret-btn">Plus tard</button><button id="btn-annee" class="principal">Voir</button></div>
-        </div>
-        <div class="carte tb-r6c" id="carte-sautes" hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.700-5.600L20 8.500M20 4v4.500h-4.500M20 12a8 8 0 0 1-13.700 5.600L4 15.500M4 20v-4.500h4.500"/></svg>
-          <div><h2 id="sautes-titre"></h2><p class="discret" id="sautes-liste"></p></div>
-          <div class="boutons"><button id="btn-sautes-ignorer" class="petit discret-btn">Laisser</button><button id="btn-sautes" class="principal">Remettre</button></div>
+        <!-- Deux bandeaux à la fois au plus : l'ordre est celui de leur importance -->
+        <div class="carte tb-r6c" id="carte-r6-cagoule" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+          <div><h2>Installe R6 Cagoule pour continuer à enregistrer tes clips</h2><p class="discret">Les clips et Rainbow Six ont maintenant leur app. Elle reprend tout, rien n'a été effacé.</p></div>
+          <div class="boutons"><button id="btn-r6-cagoule-fermer" class="petit discret-btn">Plus tard</button><button id="btn-r6-cagoule" class="principal">Télécharger R6 Cagoule</button></div>
         </div>
         <div class="carte tb-r6c" id="carte-baisse" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6 6 4-4 8 9M21 11v6h-6"/></svg>
@@ -115,10 +111,15 @@
           <div><h2 id="remise-titre"></h2><p class="discret" id="remise-texte"></p></div>
           <div class="boutons"><button id="btn-remise-ok" class="petit discret-btn" title="Garder les réglages actuels">C'est moi</button><button id="btn-remise" class="principal">Remettre les miens</button></div>
         </div>
-        <div class="carte tb-r6c" id="carte-r6-cagoule" hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
-          <div><h2>Installe R6 Cagoule pour continuer à enregistrer tes clips</h2><p class="discret">Les clips et Rainbow Six ont maintenant leur app. Elle reprend tout, rien n'a été effacé.</p></div>
-          <div class="boutons"><button id="btn-r6-cagoule-fermer" class="petit discret-btn">Plus tard</button><button id="btn-r6-cagoule" class="principal">Télécharger R6 Cagoule</button></div>
+        <div class="carte tb-r6c" id="carte-sautes" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.700-5.600L20 8.500M20 4v4.500h-4.500M20 12a8 8 0 0 1-13.700 5.600L4 15.500M4 20v-4.500h4.500"/></svg>
+          <div><h2 id="sautes-titre"></h2><p class="discret" id="sautes-liste"></p></div>
+          <div class="boutons"><button id="btn-sautes-ignorer" class="petit discret-btn">Laisser</button><button id="btn-sautes" class="principal">Remettre</button></div>
+        </div>
+        <div class="carte tb-r6c tb-annee" id="carte-annee" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V11h4v10M10 21V4h5v17M16 21v-8h3.500v8M12 8h1M12 12h1M12 16h1"/></svg>
+          <div><h2 id="annee-titre"></h2><p class="discret" id="annee-sous"></p></div>
+          <div class="boutons"><button id="btn-annee-fermer" class="petit discret-btn">Plus tard</button><button id="btn-annee" class="principal">Voir</button></div>
         </div>
         <div class="grille-2 tb-rang">
       <div class="carte" id="carte-diagnostic">
