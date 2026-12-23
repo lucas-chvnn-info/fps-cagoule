@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { materiel3d, couleurChaleur } from '../ui/pc3d.js';
+import { materiel3d, couleurChaleur, pieces } from '../ui/pc3d.js';
 
 test('PC en 3D : carte dédiée, puce intégrée ignorée, disques triés', () => {
   const m = materiel3d({
@@ -33,4 +33,45 @@ test('Couleur de la chaleur : du bleu au rouge', () => {
   assert.deepEqual(couleurChaleur(null), couleurChaleur(50));
   assert.ok(couleurChaleur(95)[0] === 1 && couleurChaleur(95)[2] < 0.4);
   assert.ok(couleurChaleur(75)[0] > couleurChaleur(50)[0]);
+});
+
+/* Rien ne se traverse dans le boîtier : chaque ventilateur et chaque tuyau, pour toutes les configurations */
+const triangles = (o) => Array.from({ length: o.length / 30 }, (_, i) => [0, 10, 20].map((k) => [o[i * 30 + k], o[i * 30 + k + 1], o[i * 30 + k + 2]]));
+const volume = ({ m }) => { const p = [[-1.16, -1.16, -0.2], [1.16, 1.16, 0.2]].map(([x, y, z]) => [0, 1, 2].map((k) => m[k] * x + m[4 + k] * y + m[8 + k] * z + m[12 + k])); return [0, 1, 2].flatMap((k) => [Math.min(p[0][k], p[1][k]), Math.max(p[0][k], p[1][k])]); };
+const dedans = (p, v, j) => [0, 1, 2].every((k) => p[k] > v[2 * k] + j && p[k] < v[2 * k + 1] - j);
+/** Boîtes droites d'un maillage : 12 triangles sur deux valeurs par axe */
+function boites(o) {
+  const r = [];
+  for (let i = 0; i + 360 <= o.length;) {
+    const v = [0, 1, 2].map((k) => [...new Set(Array.from({ length: 36 }, (_, j) => Math.round(o[i + j * 10 + k] * 100) / 100))]);
+    if (v.every((x) => x.length === 2)) { r.push(v.flatMap((x) => [Math.min(...x), Math.max(...x)])); i += 360; } else i += 30;
+  }
+  return r;
+}
+function chocs(config) {
+  const g = Object.values(pieces({ barrettes: 4, nvme: 2, sata: 4, gpu: { ventilos: 3 }, config })), r = new Set();
+  const ventilos = g.flatMap((x) => x.ventilos.map((v, i) => ({ id: x.id, nom: `${x.id}#${i}`, v: volume(v) })));
+  ventilos.forEach((a, i) => ventilos.slice(i + 1).forEach((b) => { if ([0, 1, 2].every((k) => Math.min(a.v[2 * k + 1], b.v[2 * k + 1]) - Math.max(a.v[2 * k], b.v[2 * k]) > 0.05)) r.add(`${a.nom} dans ${b.nom}`); }));
+  for (const x of g) for (const [a, b, c] of triangles(x.mesh)) {
+    const autour = ventilos.filter((f) => f.id !== x.id || x.id === 'radiateur').filter((f) => [0, 1, 2].every((k) => Math.min(a[k], b[k], c[k]) < f.v[2 * k + 1] && Math.max(a[k], b[k], c[k]) > f.v[2 * k]));
+    if (!autour.length) continue;
+    const n = Math.min(80, Math.ceil(Math.max(Math.hypot(...a.map((q, k) => q - b[k])), Math.hypot(...a.map((q, k) => q - c[k]))) / 0.4));
+    for (let u = 0; u <= n; u++) for (let w = 0; w <= n - u; w++) { const p = a.map((q, k) => q + ((b[k] - q) * u + (c[k] - q) * w) / n); for (const f of autour) if (dedans(p, f.v, 0.05)) r.add(`${x.id} dans ${f.nom}`); }
+  }
+  const t = g.find((x) => x.id === 'radiateur');
+  if (t) {
+    const pleins = g.filter((x) => x.id !== 'radiateur').flatMap((x) => boites(x.mesh).map((v) => [x.id, v]));
+    for (const [, v] of boites(t.mesh).map((v) => [0, v])) for (const [id, w] of pleins) if ([0, 1, 2].every((k) => Math.min(v[2 * k + 1], w[2 * k + 1]) - Math.max(v[2 * k], w[2 * k]) > 0.05)) r.add(`radiateur dans ${id} ${w}`);
+    for (let i = 0; i < t.mesh.length; i += 10) for (const [id, w] of pleins) if (dedans([t.mesh[i], t.mesh[i + 1], t.mesh[i + 2]], w, 0.02)) r.add(`tuyau dans ${id} ${w}`);
+  }
+  return [...r];
+}
+test('rien ne se traverse, quel que soit le boîtier', () => {
+  const tout = {};
+  for (const [froid, radiateur, place] of [['air'], ['double'], ['origine'], ['aio', 120, 'arriere'], ...[120, 240, 360].flatMap((r) => [['aio', r, 'dessus'], ['aio', r, 'avant']])])
+    for (const avant of [0, 1, 2, 3]) for (const dessus of [0, 1, 2, 3]) for (const arriere of [0, 1]) {
+      if ((place === 'avant' && avant) || (place === 'dessus' && dessus) || (place === 'arriere' && arriere)) continue;
+      for (const c of chocs({ froid, radiateur, place, avant, dessus, arriere })) (tout[c] ||= []).push(`${froid} ${radiateur || ''} ${place || ''} ${avant}${dessus}${arriere}`);
+    }
+  assert.deepEqual(Object.entries(tout).map(([c, l]) => `${c} (${l.length} : ${l[0]})`), []);
 });

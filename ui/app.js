@@ -5237,6 +5237,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.97.1': [
+    { icone: 'montage', titre: 'Ton PC en 3D, plus propre', texte: 'Le ventilateur arrière, la carte mère et les tuyaux du watercooling ne se traversent plus.' },
+  ],
   '0.97.0': [
     { icone: 'analyse', titre: 'Ta mémoire vive est-elle pleine ?', texte: 'Trop de programmes ouverts, et ton jeu saccade. L\'app suit maintenant la mémoire pendant tes parties et te dit quand elle déborde.' },
     { icone: 'eclair', titre: 'Analyse deux fois plus rapide', texte: 'L\'analyse du PC et la page Optimisations attendent beaucoup moins Windows.' },
