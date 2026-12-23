@@ -321,6 +321,11 @@
         <canvas id="bench-gpu" width="1920" height="1080" hidden></canvas>
       </div>
       <div id="bench-resultats" class="grille-bench"></div>
+      <div class="carte tb-r6c" id="endurance-carte">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a2 2 0 0 0-2 2v9.500a4 4 0 1 0 4 0V5a2 2 0 0 0-2-2zM12 9v8"/></svg>
+        <div><h2>Test d'endurance</h2><p class="discret">Cinq minutes à fond : ton PC tient, ou il ralentit en chauffant ?</p><p class="discret petit-texte" id="en-dernier"></p></div>
+        <div class="boutons"><button id="btn-endurance" class="principal">Lancer</button></div>
+      </div>
       <table class="tableau" id="bench-historique">
         <thead><tr><th>Date</th><th>Optimisations</th><th>Total</th><th>CPU 1 cœur</th><th>CPU multi</th><th>Mémoire</th><th>Disque</th><th>Carte graphique</th></tr></thead>
         <tbody></tbody>
@@ -748,6 +753,16 @@
         <button id="nouveautes-passer" class="discret-btn">Passer</button>
         <button id="nouveautes-visite">Visite guidée</button>
         <button id="nouveautes-suivant" class="principal">Suivant</button>
+      </div>
+    </div>
+  </div>
+  <div id="endurance" role="dialog" aria-modal="true" aria-labelledby="en-titre" hidden>
+    <div id="en-scene" aria-hidden="true"></div>
+    <div class="en-pied">
+      <div class="en-tete"><div aria-live="polite"><strong id="en-titre"></strong><p id="en-texte" class="discret"></p></div><b id="en-reste">5:00</b><button id="en-stop">Arrêter</button></div>
+      <div class="en-courbes">
+        <figure><figcaption>Température<span class="en-cle gpu">Carte graphique <b id="en-gpu">–</b></span><span class="en-cle cpu">Processeur <b id="en-cpu">–</b></span></figcaption><svg viewBox="0 0 600 120" preserveAspectRatio="none" aria-hidden="true"><path class="grille" d="M0,34.300H600M0,68.600H600M0,102.900H600"/><path id="en-c-gpu" class="gpu"/><path id="en-c-cpu" class="cpu"/></svg></figure>
+        <figure><figcaption>Vitesse par rapport au début</figcaption><svg viewBox="0 0 600 120" preserveAspectRatio="none" aria-hidden="true"><path class="grille cent" d="M0,20H600"/><path id="en-v-gpu" class="gpu"/><path id="en-v-cpu" class="cpu"/></svg></figure>
       </div>
     </div>
   </div>

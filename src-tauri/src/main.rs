@@ -15,6 +15,7 @@ mod demarrage;
 mod discord;
 mod dns;
 mod edition;
+mod endurance;
 mod entretien;
 mod ecrans;
 mod espace;
@@ -639,6 +640,29 @@ fn pc_direct() -> PcDirect {
     }
 }
 
+#[derive(Serialize)]
+struct Endurance {
+    pc: PcDirect,
+    travail: Option<f64>,
+}
+
+#[tauri::command(async)]
+fn endurance_demarrer() {
+    endurance::demarrer();
+}
+
+/// À lire chaque seconde : sans lecture, le test s'arrête
+#[tauri::command(async)]
+fn endurance_lire() -> Endurance {
+    Endurance { travail: endurance::travail(), pc: pc_direct() }
+}
+
+#[tauri::command(async)]
+fn endurance_arreter() {
+    endurance::arreter();
+    mesures::fermer();
+}
+
 /// Le PC en 3D n'est plus affiché : compteurs et bibliothèques de mesure refermés
 #[tauri::command(async)]
 fn pc_direct_fin() {
@@ -996,6 +1020,9 @@ fn main() {
             benchmark_cpu,
             benchmark_ram,
             benchmark_disque,
+            endurance_demarrer,
+            endurance_lire,
+            endurance_arreter,
             benchmark_enregistrer,
             benchmarks,
             jeux_configs,

@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 /// Une unité de travail : un carré de fractale de Mandelbrot (calcul flottant, branches)
 /// et un crible de nombres premiers (entiers, mémoire cache).
-fn unite(graine: u64) -> u64 {
+pub fn unite(graine: u64) -> u64 {
     let mut total = 0u64;
     let dx = (graine % 7) as f64 * 0.001;
     for y in 0..24 {

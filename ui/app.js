@@ -14,6 +14,7 @@ import { monterBancs } from './bancs.js';
 import { dormeurs } from './dormeurs.js';
 import { comparerPilotes } from './pilotes-fps.js';
 import { plusChaud } from './poussiere.js';
+import { monterEndurance } from './endurance-carte.js';
 import { visiter } from './visite.js';
 import { classer } from './recherche.js';
 import { ouvrirDecollage } from './decollage.js';
@@ -3438,6 +3439,8 @@ async function chargerBenchmarks() {
   afficherBenchmark();
 }
 
+monterEndurance({ jeuOuvert: () => !!etat.jeu || benchEnCours, signaler: toast, occuper: (oui) => { benchEnCours = oui; pc3d.vue?.figer(oui); } });
+
 async function lancerBenchmark() {
   if (benchEnCours) return;
   if (etat.jeu) return toast('Ferme ton jeu avant de lancer le benchmark.');
@@ -4954,6 +4957,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.74.0': [
+    { icone: 'chaud', grande: true, titre: 'Test d\'endurance', texte: 'Cinq minutes à fond, et l\'app te dit si ton PC tient ou s\'il ralentit en chauffant. Dans Mon PC, onglet Benchmark.' },
+  ],
   '0.73.0': [
     { icone: 'chaud', titre: 'La poussière, repérée', texte: 'Si ta carte graphique chauffe nettement plus qu\'il y a quelques mois sur le même jeu, l\'accueil te le dit.' },
   ],
@@ -5447,6 +5453,7 @@ const ACTIONS = [
   { titre: 'Analyser mon PC', mots: 'score scan verifier', icone: 'accueil', debut: true, faire: () => { allerA('accueil'); $('#btn-analyser').click(); } },
   { titre: 'J\'ai un problème', mots: 'aide depannage saccades lag fps bas chauffe lent plante crash ecran bleu', icone: 'accueil', debut: true, faire: () => $('#btn-probleme').click() },
   { titre: 'Visite guidée', mots: 'aide tour ou trouver comprendre debut menu', icone: 'accueil', faire: () => visiter(allerA) },
+  { titre: 'Test d\'endurance', mots: 'stress stabilite chauffe temperature ventilateur tenir', icone: 'benchmark', page: 'benchmark', cible: '#endurance-carte' },
   { titre: 'Remonter le temps', mots: 'annuler revenir historique changements avant defaire', icone: 'optimisations', faire: () => { allerA('optimisations'); remonterTemps(); } },
   { titre: 'M\'échauffer à la visée', mots: 'aim trainer cibles reflexes entrainement', icone: 'tests', debut: true, page: 'tests', cible: '#visee-carte' },
   { titre: 'Tester mon écran', mots: 'hz frequence pixels morts trainees ghosting noirs', icone: 'ecrans', debut: true, faire: testerEcranPrincipal },
