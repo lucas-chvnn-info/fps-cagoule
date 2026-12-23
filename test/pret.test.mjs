@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { jugerPret } from '../ui/pret.js';
+
+const G = 2 ** 30;
+const bien = { pings: [12, 13, 12, 14, 12, 13, 12, 12, 13, 12, 15, 12], recu: 0.4, envoye: 0.1, fond: [{ nom: 'discord.exe', cpu: 1.2 }], memoire_libre: 18 * G, memoire_totale: 32 * G, temp_gpu: 41, charge_gpu: 3, hz: 239, hz_max: 240, sur_batterie: false, economiseur: false };
+const point = (r, id) => jugerPret({ ...bien, ...r }, (n) => n.replace('.exe', '')).points.find((p) => p.id === id);
+
+test('tout va bien', () => {
+  const j = jugerPret(bien);
+  assert.equal(j.verdict, 'ok');
+  assert.deepEqual(j.points.map((p) => p.valeur), ['12 ms', 'Aucun', 'Calmes', '18 Go', '239 Hz', '41 °C']);
+  assert.ok(j.points.every((p) => !p.texte && !p.action), 'rien à lire quand tout va bien');
+});
+test('connexion', () => {
+  assert.equal(point({ pings: Array(12).fill(null) }, 'ping').valeur, 'Pas de réponse');
+  assert.equal(point({ pings: [...bien.pings.slice(2), null, null] }, 'ping').etat, 'mauvais');
+  assert.equal(point({ pings: [...bien.pings.slice(1), null] }, 'ping').etat, 'ok', 'un seul perdu arrive à tout le monde');
+  assert.match(point({ pings: [...bien.pings.slice(1), 130] }, 'ping').texte, /130 ms/);
+  assert.equal(point({ pings: [] }, 'ping'), undefined);
+});
+test('téléchargement en cours', () => {
+  assert.deepEqual([point({ recu: 180 }, 'debit').etat, point({ recu: 180 }, 'debit').valeur], ['mauvais', '180 Mb/s']);
+  assert.match(point({ envoye: 8 }, 'debit').texte, /envoie/);
+  assert.equal(point({ recu: 6 }, 'debit').etat, 'ok', 'une vidéo ou Discord ne gêne pas');
+  assert.equal(point({ recu: null, envoye: null }, 'debit'), undefined);
+});
+test('programmes', () => {
+  const p = point({ fond: [{ nom: 'steam.exe', cpu: 9, fixe: true }, { nom: 'chrome.exe', cpu: 6.4 }] }, 'fond');
+  assert.deepEqual([p.etat, p.valeur, p.action.programme, p.action.nom], ['moyen', '6,4 %', 'chrome.exe', 'chrome'], 'jamais proposer de fermer un programme fixe');
+  const w = point({ fond: [{ nom: 'tiworker.exe', cpu: 24, fixe: true }] }, 'fond');
+  assert.deepEqual([w.etat, w.action], ['moyen', null]);
+});
+test('écran, mémoire, chaleur, batterie', () => {
+  assert.match(point({ hz: 60 }, 'ecran').texte, /240 Hz/);
+  assert.equal(point({ hz: null, hz_max: null }, 'ecran'), undefined);
+  assert.deepEqual([point({ memoire_libre: 2 * G }, 'memoire').etat, point({ memoire_libre: 4 * G }, 'memoire').etat], ['mauvais', 'moyen']);
+  assert.match(point({ temp_gpu: 74 }, 'chaleur').texte, /ventilateurs/);
+  assert.match(point({ temp_gpu: 74, charge_gpu: 96 }, 'chaleur').texte, /travaille déjà/);
+  assert.equal(point({ temp_gpu: null }, 'chaleur'), undefined);
+  assert.equal(jugerPret({ ...bien, sur_batterie: true }).verdict, 'mauvais');
+});

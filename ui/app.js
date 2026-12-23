@@ -21,6 +21,7 @@ import { baisse } from './baisse.js';
 import { SYMPTOMES, depanner } from './depanner.js';
 import { fluidite } from './bilan.js';
 import { nomProgramme } from './noms.js';
+import { jugerPret } from './pret.js';
 import { comparables, ecart as ecartFps, effets } from './effet.js';
 import { NIVEAUX, calculer, comparer } from './trophees.js';
 import { creerCubes3d } from './cubes3d.js';
@@ -378,6 +379,50 @@ async function montrerCauses(symptome) {
     ? `<ul class="dep-causes">${causes.map((c, i) => `<li class="${c.sur ? 'sur' : ''}" style="animation-delay:${i * 60}ms"><div><strong>${esc(c.titre)}</strong><p>${esc(c.texte)}</p></div>${bouton(c.action, i)}</li>`).join('')}</ul>${parties ? `<p class="discret dep-base">D'après ${parties > 1 ? `tes ${parties} dernières parties` : 'ta dernière partie'} et l'état de ton PC.</p>` : ''}`
     : '<p class="ok dep-rien">Rien d\'anormal dans tes mesures.</p>';
 }
+
+/* Prêt à jouer ? */
+const PRET_ATTENTE = ['Connexion', 'Téléchargements', 'Programmes ouverts', 'Mémoire libre', 'Écran', 'Carte graphique'];
+const pret = { points: [], tour: 0 };
+async function verifierPret() {
+  const tour = ++pret.tour, liste = $('#pret-liste');
+  $('#pret').hidden = false;
+  $('#pret-titre').textContent = 'Vérification…';
+  $('#pret-encore').disabled = true;
+  liste.innerHTML = PRET_ATTENTE.map((n) => `<li class="attente"><i></i><div><strong>${n}</strong></div></li>`).join('');
+  let j;
+  try {
+    j = jugerPret(await invoke('pret_a_jouer'), nomProgramme);
+  } catch (err) {
+    if (tour !== pret.tour) return;
+    $('#pret-titre').textContent = 'La vérification n\'a pas marché';
+    liste.innerHTML = `<li class="mauvais"><i></i><div><p>${esc(String(err))}</p></div></li>`;
+    $('#pret-encore').disabled = false;
+    return;
+  }
+  // Fenêtre fermée ou relancée entre-temps
+  if (tour !== pret.tour) return;
+  pret.points = j.points;
+  liste.innerHTML = j.points.map((p, i) => `<li class="${p.etat}" style="--i:${i}"><i></i><div><strong>${p.nom}</strong>${p.texte ? `<p>${esc(p.texte)}</p>` : ''}</div><b>${esc(p.valeur)}</b>${p.action ? `<button class="petit" data-pret="${i}">${p.action.genre === 'fermer' ? 'Fermer' : 'Voir'}</button>` : ''}</li>`).join('');
+  const n = j.points.filter((p) => p.etat !== 'ok').length;
+  $('#pret-titre').textContent = j.verdict === 'ok' ? 'Tout est bon. Bonne partie !' : `${n} chose${n > 1 ? 's' : ''} à régler avant de jouer`;
+  $('#pret-encore').disabled = false;
+}
+const fermerPret = () => { pret.tour++; $('#pret').hidden = true; $('#btn-pret').focus(); };
+$('#btn-pret').addEventListener('click', verifierPret);
+$('#pret-encore').addEventListener('click', verifierPret);
+$('#pret-fermer').addEventListener('click', fermerPret);
+$('#pret').addEventListener('click', (e) => e.target.id === 'pret' && fermerPret());
+document.addEventListener('keydown', (e) => e.key === 'Escape' && !$('#pret').hidden && $('#fenetre').hidden && fermerPret());
+$('#pret-liste').addEventListener('click', async (e) => {
+  const a = pret.points[e.target.closest('[data-pret]')?.dataset.pret]?.action;
+  if (!a) return;
+  if (a.genre === 'page') { fermerPret(); return allerA(a.page); }
+  if (!(await confirmer(`Fermer ${a.nom}`, `<p>Toutes les fenêtres de ${esc(a.nom)} vont être fermées. Enregistre ce qui doit l'être avant.</p>`, 'Fermer'))) return;
+  try {
+    await appel('fermer_programme', { nom: a.programme }, e.target);
+    verifierPret();
+  } catch { /* « appel » a déjà affiché l'erreur */ }
+});
 $('#btn-probleme').addEventListener('click', ouvrirDepannage);
 $('#dep-retour').addEventListener('click', ouvrirDepannage);
 const fermerDepannage = () => { $('#depannage').hidden = true; $('#btn-probleme').focus(); };
@@ -4772,6 +4817,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.55.0': [
+    { icone: 'jouer', grande: true, titre: 'Prêt à jouer ?', texte: 'Un clic avant ta partie : connexion, téléchargements, programmes gourmands, écran et chaleur vérifiés en 3 secondes. Sur l\'accueil, carte Jouer.' },
+  ],
   '0.54.0': [
     { icone: 'jouer', grande: true, titre: 'Échauffement à la visée', texte: 'Des cibles en 3D avec la même visée que dans ton jeu, et l\'app te dit si ta sensibilité te va. Dans Mon PC, onglet Tests.' },
   ],

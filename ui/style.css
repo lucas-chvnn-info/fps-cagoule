@@ -1804,3 +1804,13 @@ body.menu-reduit nav button { padding: 13px 0; } body.menu-reduit nav svg { widt
 #visee-conseil { margin: 14px 0 20px; } .visee-actions { display: flex; justify-content: center; gap: 10px; }
 @media (max-width: 1080px) { #visee-carte { grid-template-columns: 1fr; } }
 #visee-plein:has(#visee-bilan:not([hidden])) #visee-viseur { display: none; }
+
+/* Prêt à jouer ? Les voyants s'allument l'un après l'autre, comme des feux de départ */
+.pret-liste { list-style: none; margin: 14px 0 20px; padding: 0 !important; } .pret-liste li { display: flex; align-items: center; gap: 16px; min-height: 52px; padding: 9px 0; } .pret-liste li + li { border-top: 1px solid var(--bordure); }
+.pret-liste li > div { flex: 1; min-width: 0; } .pret-liste p { margin: 3px 0 0; font-size: 13px; color: var(--discret); } .pret-liste b { font-variant-numeric: tabular-nums; white-space: nowrap; } .pret-liste button { flex: none; }
+.pret-liste i { --c: #6f9dff; flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--c); box-shadow: 0 0 14px var(--c), inset 0 0 4px rgba(255, 255, 255, .7); animation: pret-allume .35s ease-out calc(var(--i, 0) * 90ms) backwards; }
+.pret-liste .moyen i { --c: #ffb547; } .pret-liste .mauvais i { --c: #ff6b6b; } .pret-liste .moyen b { color: #ffb547; } .pret-liste .mauvais b { color: #ff6b6b; }
+.pret-liste .attente i { background: #33363d; box-shadow: none; animation: pret-attend 1s ease-in-out infinite alternate; } .pret-liste .attente:nth-child(2n) i { animation-delay: .3s; } .pret-liste .attente:nth-child(3n) i { animation-delay: .6s; }
+@keyframes pret-allume { from { background: #33363d; box-shadow: none; } } @keyframes pret-attend { to { background: #4a5f92; } }
+@media (prefers-reduced-motion: reduce) { .pret-liste i { animation: none !important; } }
+.pret-liste li { color: var(--texte, #f2f3f5); }

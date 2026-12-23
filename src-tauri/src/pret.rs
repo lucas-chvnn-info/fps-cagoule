@@ -1,0 +1,81 @@
+// « Prêt à jouer ? » : un relevé de quelques secondes juste avant de lancer un jeu.
+// Tout est mesuré en même temps ; le jugement se fait dans ui/pret.js.
+
+use crate::{charge, ecrans, gourmands, reseau, systeme};
+use serde::Serialize;
+use std::time::{Duration, Instant};
+
+const PASSES: u32 = 12;
+const PAS: Duration = Duration::from_millis(200);
+
+#[derive(Serialize)]
+pub struct Releve {
+    /// Un ping toutes les 200 ms ; `null` : sans réponse
+    pub pings: Vec<Option<u32>>,
+    /// Mb/s qui passent déjà par la carte réseau
+    pub recu: Option<f64>,
+    pub envoye: Option<f64>,
+    /// Programmes de fond les plus gourmands en ce moment
+    pub fond: Vec<gourmands::Fond>,
+    pub memoire_libre: u64,
+    pub memoire_totale: u64,
+    pub temp_gpu: Option<i32>,
+    pub charge_gpu: Option<u32>,
+    /// Écran principal : fréquence actuelle et la plus haute à cette résolution
+    pub hz: Option<u32>,
+    pub hz_max: Option<u32>,
+    pub sur_batterie: bool,
+    pub economiseur: bool,
+}
+
+fn temps_des_programmes(suivi: &mut gourmands::Suivi) {
+    suivi.relever(systeme::processus().into_iter().filter_map(|p| systeme::temps_cpu(p.pid).map(|t| (p.pid, p.nom, t))));
+}
+
+pub fn relever() -> Releve {
+    let ecran = std::thread::spawn(|| ecrans::liste().into_iter().find(|e| e.principal));
+    let mut suivi = gourmands::Suivi::default();
+    let sonde = reseau::Sonde::ouvrir();
+    let interface = sonde.as_ref().and_then(|s| s.interface);
+    temps_des_programmes(&mut suivi);
+    let (debut, avant) = (Instant::now(), interface.and_then(charge::compteurs));
+    let mut pings = Vec::new();
+    for i in 1..=PASSES {
+        if let Some(s) = &sonde {
+            pings.push(s.ping());
+        }
+        std::thread::sleep((PAS * i).saturating_sub(debut.elapsed()));
+    }
+    let apres = interface.and_then(charge::compteurs);
+    let secondes = debut.elapsed().as_secs_f64();
+    temps_des_programmes(&mut suivi);
+    let debit = |f: fn((u32, u32)) -> u32| avant.zip(apres).map(|(a, b)| f(b).wrapping_sub(f(a)) as f64 * 8.0 / 1e6 / secondes);
+    let moi = std::env::current_exe().ok().and_then(|c| c.file_name().map(|n| n.to_string_lossy().into_owned())).unwrap_or_default();
+    let (a, e) = (systeme::alimentation(), ecran.join().ok().flatten());
+    Releve {
+        pings,
+        recu: debit(|x| x.0),
+        envoye: debit(|x| x.1),
+        fond: suivi.classer(&moi, secondes, std::thread::available_parallelism().map_or(1, |n| n.get()), systeme::est_protege),
+        memoire_libre: systeme::memoire_libre(),
+        memoire_totale: systeme::memoire_totale(),
+        temp_gpu: crate::temperature_gpu(),
+        charge_gpu: crate::nvidia::utilisation(),
+        hz: e.as_ref().map(|e| e.hz),
+        hz_max: e.as_ref().and_then(|e| e.frequences.iter().copied().max()),
+        sur_batterie: a.sur_batterie,
+        economiseur: a.economiseur,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn releve_complet() {
+        let d = std::time::Instant::now();
+        let r = super::relever();
+        println!("prêt à jouer ({} ms) : {}", d.elapsed().as_millis(), serde_json::to_string(&r).unwrap());
+        assert!(d.elapsed().as_secs() < 15);
+        assert!(r.memoire_totale > r.memoire_libre && r.recu.is_some());
+    }
+}

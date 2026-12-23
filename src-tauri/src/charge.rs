@@ -39,7 +39,7 @@ pub struct Resultat {
 }
 
 /// Octets reçus et envoyés par la carte réseau (compteurs 32 bits qui repassent par zéro)
-fn compteurs(interface: u32) -> Option<(u32, u32)> {
+pub fn compteurs(interface: u32) -> Option<(u32, u32)> {
     let mut l: MIB_IFROW = unsafe { std::mem::zeroed() };
     l.dwIndex = interface;
     (unsafe { GetIfEntry(&mut l) } == 0).then_some((l.dwInOctets, l.dwOutOctets))

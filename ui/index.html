@@ -117,7 +117,7 @@
         <ul id="problemes" class="problemes"><li class="discret">Pas encore d'analyse.</li></ul>
       </div>
         <div class="carte tb-jouer" id="carte-jouer">
-          <div class="tb-titre"><h2>Jouer</h2><button id="tb-jeux-tout" class="petit discret-btn">Mes jeux</button></div>
+          <div class="tb-titre"><h2>Jouer</h2><div class="boutons"><button id="btn-pret" class="petit principal" title="Vérifie en 3 secondes ce qui pourrait gêner ta partie maintenant">Prêt à jouer ?</button><button id="tb-jeux-tout" class="petit discret-btn">Mes jeux</button></div></div>
           <div class="tb-jeux" id="tb-jeux"></div>
         </div>
         </div>
@@ -686,6 +686,13 @@
       <h2 id="dep-titre"></h2>
       <div id="dep-contenu" aria-live="polite"></div>
       <div class="boutons"><button id="dep-retour" class="discret-btn" hidden>Autre problème</button><button id="dep-fermer">Fermer</button></div>
+    </div>
+  </div>
+  <div id="pret" class="fenetre" hidden>
+    <div class="boite dep-boite" role="dialog" aria-modal="true" aria-labelledby="pret-titre">
+      <h2 id="pret-titre" aria-live="polite">Prêt à jouer ?</h2>
+      <ul id="pret-liste" class="pret-liste"></ul>
+      <div class="boutons"><button id="pret-encore" disabled>Revérifier</button><button id="pret-fermer" class="principal">Fermer</button></div>
     </div>
   </div>
   <div id="fenetre" class="fenetre" hidden>
