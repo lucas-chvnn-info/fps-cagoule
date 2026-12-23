@@ -1884,8 +1884,11 @@ body.menu-reduit nav button { padding: 13px 0; } body.menu-reduit nav svg { widt
 @media (max-width: 1000px) { .manette-cadran { width: 90px; } }
 
 /* Bancs d'essai de la page Tests */
-.bancs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; } .bancs button { display: flex; align-items: center; gap: 14px; min-width: 0; min-height: 68px; padding: 14px 16px; border-radius: 14px; background: var(--carte); text-align: left; font-weight: 600; }
+.bancs { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; } .bancs button { display: flex; align-items: center; gap: 14px; min-width: 0; min-height: 68px; padding: 14px 16px; border-radius: 14px; background: var(--carte); text-align: left; font-weight: 600; }
 .bancs svg { flex: none; width: 28px; height: 28px; fill: none; stroke: var(--discret); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; transition: stroke .2s; } .bancs span { min-width: 0; } .bancs small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--discret); font-weight: 400; font-variant-numeric: tabular-nums; } .bancs small.alerte { color: #ffb454; } .bancs small:empty { display: none; }
 .bancs [aria-selected="true"] { border-color: var(--accent); background: var(--accent-fond); } .bancs [aria-selected="true"] svg { stroke: var(--accent-clair); }
 .banc > h2.section { display: none; } .banc { display: flex; flex-direction: column; gap: 18px; animation: fondu .25s ease; } .banc[hidden] { display: none; }
-@media (max-width: 1150px) { .bancs { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 1300px) { .bancs { grid-template-columns: repeat(4, 1fr); } }
+#micro-zone { position: relative; height: 340px; margin: -20px -20px 16px; overflow: hidden; } #micro-zone canvas { display: block; width: 100%; height: 100%; }
+#micro-jauge { position: absolute; left: 0; bottom: 0; width: 100%; height: 2px; background: var(--accent-clair); transform: scaleX(0); transform-origin: left; }
+#micro-titre.alerte { color: var(--orange); }

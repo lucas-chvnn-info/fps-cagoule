@@ -187,6 +187,7 @@
         <button role="tab" data-banc="souris" aria-controls="banc-souris"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0-6 6v6a6 6 0 0 0 12 0V9a6 6 0 0 0-6-6zM12 7v4"/></svg><span>Souris<small></small></span></button>
         <button role="tab" data-banc="visee" aria-controls="banc-visee"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 1.500v5M12 17.500v5M1.500 12h5M17.500 12h5"/></svg><span>Visée<small></small></span></button>
         <button role="tab" data-banc="casque" aria-controls="banc-casque"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H5.500A1.500 1.500 0 0 1 4 18.500zM20 14h-3v6h1.500a1.500 1.500 0 0 0 1.500-1.500z"/></svg><span>Casque<small></small></span></button>
+        <button role="tab" data-banc="micro" aria-controls="banc-micro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.500 11a6.500 6.500 0 0 0 13 0M12 17.500V21M8.500 21h7"/></svg><span>Micro<small></small></span></button>
         <button role="tab" data-banc="clavier" aria-controls="banc-clavier"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M18 10h.01M8 14h8"/></svg><span>Clavier<small></small></span></button>
         <button role="tab" data-banc="manette" aria-controls="banc-manette"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10a5 5 0 0 1 4.900 4.200l.6 4a2.700 2.700 0 0 1-4.900 1.900L16 15H8l-1.600 2.100a2.700 2.700 0 0 1-4.900-1.900l.6-4A5 5 0 0 1 7 7zM8 9.500v3M6.500 11h3M16 10.500v.01M18 12v.01"/></svg><span>Manette<small></small></span></button>
       </div>
@@ -263,6 +264,16 @@
         <div class="ecoute-cote">
           <div aria-live="polite"><strong id="ecoute-titre">Entends-tu d'où viennent les pas ?</strong><p id="ecoute-texte" class="discret">Huit bruits de pas autour de toi, au casque.</p></div>
           <div class="boutons"><button id="btn-ecoute" class="principal">Commencer</button><button id="btn-ecoute-encore" hidden>Réécouter</button></div>
+        </div>
+      </div>
+      </div>
+      <div class="banc" id="banc-micro" role="tabpanel" hidden>
+        <h2 class="section">Micro</h2>
+      <div class="carte" id="micro-carte">
+        <div id="micro-zone"><i id="micro-jauge"></i></div>
+        <div class="clavier-pied">
+          <div aria-live="polite"><strong id="micro-titre">Comment t'entendent les autres ?</strong><p id="micro-texte" class="discret">Deux secondes de silence, puis tu parles.</p></div>
+          <div class="boutons"><button id="btn-micro-encore" hidden>Réécouter</button><button id="btn-micro" class="principal" title="Rien n'est gardé ni envoyé">Commencer</button></div>
         </div>
       </div>
       </div>
