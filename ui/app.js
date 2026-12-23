@@ -43,7 +43,7 @@ import { avisSouris, cmParTour, convertir, frequenceSouris, JEUX_SENSI } from '.
 import { dessinerConfig, resumerConfig } from './carte-config.js';
 import { baisse, installes } from './baisse.js';
 import { SYMPTOMES, depanner } from './depanner.js';
-import { fluidite } from './bilan.js';
+import { fluidite, ramPleine } from './bilan.js';
 import { expliquerModule } from './plantages.js';
 import { nomProgramme } from './noms.js';
 import { fautif, nomReseau, phraseTelecharge } from './debits.js';
@@ -683,6 +683,7 @@ const ACHATS = {
   gpu: ['Ta carte graphique', 'C\'est elle qui limite. Avant d\'acheter, essaie de baisser les graphismes.'],
   vram: ['Ta carte graphique', 'Sa mémoire est pleine : prends-en une avec plus de mémoire vidéo. En attendant, baisse les textures.'],
   cpu: ['Ton processeur', 'C\'est lui qui limite. Une nouvelle carte graphique ne changerait presque rien.'],
+  'ram-pleine': ['Ta mémoire vive', 'Elle est pleine pendant tes parties, et ça fait saccader. Essaie d\'abord de fermer ton navigateur. Sinon, ajoute de la mémoire.'],
   ram: ['Ta mémoire', 'Tu n\'as qu\'une barrette. Une deuxième identique aide ton processeur et coûte bien moins cher que le changer.'],
 };
 const FREINS = { rien: 'écran rempli', gpu: 'carte graphique', cpu: 'processeur', chaleur: 'chaleur', plafond: 'limite de FPS' };
@@ -4191,8 +4192,8 @@ function ligneLimite(l, fond) {
   if (gros) conseil = `Ta carte graphique attend après lui, et ${esc(nomProgramme(gros.nom))} en prenait ${nf(gros.cpu, 1)} % à lui seul : ferme-le ou fais-le passer après le jeu.`;
   const jauge = (titre, v, aide) => (v == null ? '' : `<div class="li-jauge" title="${aide}"><span>${titre}</span><div class="barre"><div style="width:${Math.min(100, v)}%"></div></div><b>${v} %</b></div>`);
   return `<div class="limite">
-    <div><small>Ce qui limite tes FPS</small><strong>${nom}${l.plafond ? ` (${l.plafond})` : ''}</strong><p>${conseil}</p>${l.vram >= 97 ? '<p class="alerte">La mémoire vidéo était pleine : baisse la qualité des textures pour éviter les saccades.</p>' : ''}</div>
-    <div class="li-jauges">${jauge('Carte graphique', l.gpu, 'Charge moyenne pendant la partie')}${jauge('Processeur', l.cpu, 'Moyenne de tous les cœurs : un jeu n\'en utilise souvent que quelques-uns, elle peut donc rester basse même quand il est à la limite')}${jauge('Mémoire vidéo', l.vram, 'Maximum atteint pendant la partie')}</div>
+    <div><small>Ce qui limite tes FPS</small><strong>${nom}${l.plafond ? ` (${l.plafond})` : ''}</strong><p>${conseil}</p>${l.vram >= 97 ? '<p class="alerte">La mémoire vidéo était pleine : baisse la qualité des textures pour éviter les saccades.</p>' : ''}${ramPleine(l) ? '<p class="alerte">La mémoire vive était pleine : ferme ton navigateur et tes autres programmes avant de jouer.</p>' : ''}</div>
+    <div class="li-jauges">${jauge('Carte graphique', l.gpu, 'Charge moyenne pendant la partie')}${jauge('Processeur', l.cpu, 'Moyenne de tous les cœurs : un jeu n\'en utilise souvent que quelques-uns, elle peut donc rester basse même quand il est à la limite')}${jauge('Mémoire vidéo', l.vram, 'Maximum atteint pendant la partie')}${jauge('Mémoire vive', l.ram, 'Niveau tenu pendant au moins un quart de la partie')}</div>
   </div>`;
 }
 
@@ -4244,6 +4245,7 @@ function ligneSaccades(s) {
     : c.rythme ? `Les saccades reviennent toutes les ${nf(c.rythme, c.rythme < 10 ? 1 : 0)} s environ : c'est souvent un programme de fond. Ferme-les un par un pour trouver lequel.`
     : parMin < 2 ? 'Les traits orange sur la courbe montrent où.'
     : s.limite?.vram >= 97 ? 'Ta mémoire vidéo était pleine : baisse la qualité des textures.'
+    : ramPleine(s.limite) ? 'Ta mémoire vive était pleine : ferme ton navigateur et tes autres programmes avant de jouer.'
     : 'Souvent des shaders qui se préparent (après une mise à jour du jeu ou du pilote) : regarde si ça se calme après quelques parties.';
   return `<div class="limite saccades"><div><small title="Une image qui dure au moins 2,5 fois plus longtemps que les autres">Fluidité</small><strong class="${classe}">${titre}</strong><p>${texte}</p></div>
     <div class="sac-chiffres"><div><strong>${c.nombre}</strong><small>saccade${c.nombre > 1 ? 's' : ''}</small></div><div><strong>${nf(parMin, 1)}</strong><small>par minute</small></div>${pire ? `<div><strong>${pire} ms</strong><small>la plus longue</small></div>` : ''}</div></div>`;
@@ -5235,6 +5237,10 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.97.0': [
+    { icone: 'analyse', titre: 'Ta mémoire vive est-elle pleine ?', texte: 'Trop de programmes ouverts, et ton jeu saccade. L\'app suit maintenant la mémoire pendant tes parties et te dit quand elle déborde.' },
+    { icone: 'eclair', titre: 'Analyse deux fois plus rapide', texte: 'L\'analyse du PC et la page Optimisations attendent beaucoup moins Windows.' },
+  ],
   '0.96.0': [
     { icone: 'recherche', titre: 'Masque un conseil', texte: 'Tu ne veux pas suivre un point de « À corriger » ? La croix le cache. Il revient seulement si ça s\'aggrave, ou quand tu cliques sur « Réafficher ».' },
   ],

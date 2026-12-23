@@ -9,6 +9,8 @@ pub struct Releve {
     pub gpu: Option<u32>,
     pub cpu: Option<f64>,
     pub vram: Option<f64>,
+    /// Mémoire vive occupée
+    pub ram: Option<f64>,
     /// La carte graphique baisse sa fréquence parce qu'elle est trop chaude
     pub chaleur: bool,
     /// Donnée par HWiNFO ou Core Temp s'ils sont ouverts
@@ -25,6 +27,9 @@ pub struct Limite {
     pub cpu: Option<u32>,
     #[serde(default)]
     pub vram: Option<u32>,
+    /// Mémoire vive : niveau atteint ou dépassé pendant au moins un quart de la partie
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ram: Option<u32>,
     /// FPS auxquels la partie est restée bloquée
     #[serde(default)]
     pub plafond: Option<u16>,
@@ -46,6 +51,13 @@ pub fn temperatures(releves: &[Releve], points: usize) -> Vec<u8> {
         let t = &l[i * l.len() / n..(i + 1) * l.len() / n];
         (t.iter().sum::<i32>() as f64 / t.len() as f64).round() as u8
     }).collect()
+}
+
+/// Niveau atteint ou dépassé pendant au moins un quart des relevés : un pic d'une seconde ne compte pas
+fn tenu(v: impl Iterator<Item = f64>) -> Option<f64> {
+    let mut l: Vec<f64> = v.collect();
+    l.sort_unstable_by(f64::total_cmp);
+    (!l.is_empty()).then(|| l[l.len() * 3 / 4])
 }
 
 /// FPS collés à une même valeur haute pendant plus de la moitié de la partie : limite du jeu, du pilote ou de l'écran
@@ -85,6 +97,7 @@ pub fn evaluer(releves: &[Releve], courbe: &[u16]) -> Option<Limite> {
         gpu: moyenne(gpus.iter().map(|g| *g as f64))?.round() as u32,
         cpu: moyenne(releves.iter().filter_map(|r| r.cpu)).map(|v| v.round() as u32),
         vram: releves.iter().filter_map(|r| r.vram).fold(None, |a: Option<f64>, v| Some(a.map_or(v, |a| a.max(v)))).map(|v| v.round() as u32),
+        ram: tenu(releves.iter().filter_map(|r| r.ram)).map(|v| v.round() as u32),
         plafond: if genre == "plafond" { plafond } else { None },
     })
 }
@@ -94,7 +107,7 @@ mod tests {
     use super::*;
 
     fn partie(gpu: u32, chaleur: bool) -> Vec<Releve> {
-        (0..60).map(|i| Releve { temp_gpu: None, gpu: Some(if i < 5 { 20 } else { gpu }), cpu: Some(40.0), vram: Some(50.0 + i as f64 / 10.0), chaleur, temp_cpu: None }).collect()
+        (0..60).map(|i| Releve { temp_gpu: None, gpu: Some(if i < 5 { 20 } else { gpu }), cpu: Some(40.0), vram: Some(50.0 + i as f64 / 10.0), ram: Some(if i < 40 { 60.0 } else { 95.0 }), chaleur, temp_cpu: None }).collect()
     }
     /// FPS libres, qui bougent d'une tranche à l'autre
     fn libre() -> Vec<u16> {
@@ -110,6 +123,18 @@ mod tests {
         assert_eq!((t.len(), t[0]), (120, 50));
         assert!(t[119] >= 69 && t.windows(2).all(|p| p[0] <= p[1]));
         assert!(temperatures(&[Releve::default(); 40], 120).is_empty());
+    }
+
+    #[test]
+    fn memoire_vive_tenue() {
+        assert_eq!(evaluer(&partie(99, false), &libre()).unwrap().ram, Some(95), "pleine un tiers de la partie");
+        let mut l = partie(99, false);
+        l.iter_mut().enumerate().for_each(|(i, r)| r.ram = Some(if i == 30 { 99.0 } else { 60.0 }));
+        assert_eq!(evaluer(&l, &libre()).unwrap().ram, Some(60), "un seul pic");
+        l.iter_mut().for_each(|r| r.ram = None);
+        assert_eq!(evaluer(&l, &libre()).unwrap().ram, None);
+        // Une partie d'avant, sans cette mesure, se relit
+        assert_eq!(serde_json::from_str::<Limite>(r#"{"genre":"gpu","gpu":97}"#).unwrap().ram, None);
     }
 
     #[test]

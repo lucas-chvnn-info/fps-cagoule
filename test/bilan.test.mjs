@@ -30,3 +30,9 @@ test('plantage : la cause passe avant tout le reste', () => {
   assert.equal(f.mot, 'S\'est figé');
   assert.match(f.conseil, /vérifier ses fichiers/);
 });
+
+test('mémoire vive pleine pendant la partie', () => {
+  assert.match(resumerPartie(p({ limite: { genre: 'gpu', vram: 60, ram: 96 } })).conseil, /Mémoire vive pleine/);
+  assert.doesNotMatch(resumerPartie(p({ limite: { genre: 'gpu', vram: 60, ram: 80 } })).conseil, /Mémoire vive/);
+  assert.match(resumerPartie(p({ limite: { genre: 'gpu', vram: 99, ram: 96 } })).conseil, /textures/, 'la mémoire vidéo d\'abord');
+});

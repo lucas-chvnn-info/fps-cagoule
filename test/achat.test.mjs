@@ -35,3 +35,10 @@ test('résumé par jeu', () => {
   const r = conseilAchat([...n(6, 'gpu'), ...n(2, 'cpu', 120, { s: { jeu: 'CS2' } })], { hz: 240 });
   assert.deepEqual(r.jeux, [{ jeu: 'R6', genre: 'gpu', n: 6 }, { jeu: 'CS2', genre: 'cpu', n: 2 }]);
 });
+
+test('mémoire vive pleine : avant une carte ou un processeur', () => {
+  const r = conseilAchat([...n(4, 'gpu', 120, { limite: { ram: 96 } }), ...n(2, 'gpu')], { hz: 240 });
+  assert.deepEqual([r.genre, r.n, r.sur, r.gratuit], ['ram-pleine', 4, 6, false]);
+  assert.equal(conseilAchat([...n(2, 'gpu', 120, { limite: { ram: 96 } }), ...n(4, 'gpu')], { hz: 240 }).genre, 'gpu');
+  assert.equal(conseilAchat(n(6, 'cpu', 240, { limite: { ram: 96 } }), { hz: 240 }).genre, 'rien', 'écran déjà rempli');
+});

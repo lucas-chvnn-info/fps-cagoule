@@ -216,10 +216,12 @@ fn lire_taches_reserve(taches: &[String]) -> (std::collections::HashMap<String, 
     let liste = taches.iter().map(|t| ps::chaine(t)).collect::<Vec<_>>().join(",");
     let script = format!(
         r#"$t = @{{}}
+# Le planificateur lu directement : Get-ScheduledTask met bien plus longtemps, et il fallait l'appeler pour chaque tâche
+$s = New-Object -ComObject Schedule.Service; $s.Connect()
 foreach ($p in @({liste})) {{
   $i = $p.LastIndexOf('\')
-  $x = Get-ScheduledTask -TaskPath $p.Substring(0, $i + 1) -TaskName $p.Substring($i + 1) -ErrorAction SilentlyContinue
-  if ($x) {{ $t[$p] = ([string]$x.State -ne 'Disabled') }}
+  # État 1 : désactivée. Une tâche absente lève une erreur
+  try {{ $t[$p] = ($s.GetFolder($p.Substring(0, [Math]::Max($i, 1))).GetTask($p.Substring($i + 1)).State -ne 1) }} catch {{}}
 }}
 $r = $null
 try {{ $r = ([string](Get-WindowsReservedStorageState -ErrorAction Stop).ReservedStorageState) -eq 'Enabled' }} catch {{}}
@@ -927,6 +929,46 @@ Register-ScheduledTask -TaskName {} -Action $a -Trigger $t -Settings $s -Princip
 
 pub fn demarrage_auto_actif() -> bool {
     systeme::executer("schtasks", &["/Query", "/TN", TACHE]).is_ok_and(|s| s.status.success())
+}
+
+#[cfg(test)]
+mod tests_lectures {
+    use super::*;
+    use std::time::Instant;
+
+    fn chrono<T>(nom: &str, f: impl FnOnce() -> T) -> T {
+        let d = Instant::now();
+        let r = f();
+        println!("LECTURE {nom} : {} ms", d.elapsed().as_millis());
+        r
+    }
+
+    #[test]
+    fn taches_lues_comme_get_scheduledtask_et_durees() {
+        let mots: Vec<String> = definitions().iter().flat_map(|t| t.mots_cles.clone()).collect();
+        let mut taches: Vec<String> = definitions().iter().flat_map(|t| t.taches.clone()).collect();
+        taches.push(r"\Tache-Qui-N-Existe-Pas".into());
+        let (etat, _) = chrono("taches + reserve", || lire_taches_reserve(&taches));
+        chrono("reserve seule", || ps::executer("[string](Get-WindowsReservedStorageState -ErrorAction SilentlyContinue).ReservedStorageState").ok());
+        chrono("cartes", || lire_cartes(&mots).len());
+        chrono("defender", || lire_defender().is_ok());
+        chrono("bcd", || lire_bcd_tout().is_some());
+        chrono("plans", || plans_alimentation(&[None, None]).len());
+        let a = chrono("analyse du matériel", || ps::json(include_str!("analyse.ps1"))).unwrap();
+        assert!(a["cpu"]["nom"].as_str().is_some_and(|n| !n.is_empty()) && a["cpu"]["threads"].as_u64() > Some(0) && a["cpu"]["mhz"].as_u64() > Some(0), "{}", a["cpu"]);
+        chrono("processeur, tout", || ps::executer("(Get-CimInstance Win32_Processor).Name").ok());
+        chrono("processeur, le nécessaire", || ps::executer("(Get-CimInstance Win32_Processor -Property Name).Name").ok());
+        chrono("bios", || crate::bios::infos().is_ok());
+        chrono("powershell vide", || ps::executer("1").ok());
+        let liste = taches.iter().map(|t| ps::chaine(t)).collect::<Vec<_>>().join(",");
+        let v = chrono("taches, ancienne facon", || ps::json(&format!(
+            r"$t = @{{}}; foreach ($p in @({liste})) {{ $i = $p.LastIndexOf('\'); $x = Get-ScheduledTask -TaskPath $p.Substring(0, $i + 1) -TaskName $p.Substring($i + 1) -ErrorAction SilentlyContinue; if ($x) {{ $t[$p] = ([string]$x.State -ne 'Disabled') }} }}; $t | ConvertTo-Json -Compress"
+        ))).unwrap();
+        let avant: std::collections::HashMap<String, bool> = v.as_object().unwrap().iter().map(|(k, b)| (k.clone(), b.as_bool().unwrap())).collect();
+        println!("LECTURE {} taches trouvees sur {}", avant.len(), taches.len());
+        assert!(!avant.is_empty(), "rien à comparer");
+        assert_eq!(etat, avant);
+    }
 }
 
 #[cfg(test)]

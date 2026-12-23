@@ -401,6 +401,8 @@ pub fn en_jeu() -> crate::limites::Releve {
         r.vram = g.vram_utilisee.zip(g.vram_totale).map(|(u, t)| u as f64 / t as f64 * 100.0);
         r.chaleur = g.bride == Some("chaleur");
     }
+    let totale = crate::systeme::memoire_totale();
+    r.ram = (totale > 0).then(|| 100.0 - crate::systeme::memoire_libre() as f64 / totale as f64 * 100.0);
     r.gpu = crate::nvidia::utilisation();
     r.temp_cpu = temp_hwinfo().or_else(|| memoire_partagee("CoreTempMappingObjectEx", crate::capteurs::core_temp).map(|t| t.0)).map(|t| t.round() as i32);
     r
