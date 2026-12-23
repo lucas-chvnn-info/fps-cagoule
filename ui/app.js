@@ -25,6 +25,7 @@ import { baisse } from './baisse.js';
 import { SYMPTOMES, depanner } from './depanner.js';
 import { fluidite } from './bilan.js';
 import { nomProgramme } from './noms.js';
+import { creerTemps } from './temps-fenetre.js';
 import { jugerPret } from './pret.js';
 import { anneeARaconter } from './annee.js';
 import { dessinerAnnee, monterAnnee } from './annee-fenetre.js';
@@ -1094,6 +1095,38 @@ $('#btn-tout-annuler').addEventListener('click', async (e) => {
   toast(echecs.length ? `${echecs.length} réglage(s) n'ont pas pu être annulés : ${echecs.map((x) => x.erreur).join(' ; ')}` : 'Ton PC est revenu à ses réglages d\'origine.', 7000);
   chargerTweaks();
 });
+
+/* Machine à remonter le temps */
+let machineTemps = null;
+function remonterTemps() {
+  machineTemps ||= creerTemps({
+    donnees: async () => {
+      const [journal, sessions, liste] = await Promise.all([invoke('changements'), invoke('sessions').catch(() => []), invoke('tweaks_liste')]);
+      tweaks = liste;
+      return { journal, sessions, tweaks };
+    },
+    revenir: async (r, nom, bouton) => {
+      const titres = (ids) => ids.map((id) => esc(tweaks.find((t) => t.id === id)?.titre || id)).join(', ');
+      const ok = await confirmer(nom === 'Avant tout ça' ? 'Revenir avant tout ça' : `Revenir au ${nom}`, [
+        r.annuler.length && `<p><strong>À annuler :</strong> ${titres(r.annuler)}.</p>`,
+        r.remettre.length && `<p><strong>À remettre :</strong> ${titres(r.remettre)}.</p>`,
+        r.risquees.length && `<p class="discret">Zone risquée, à remettre toi-même si tu veux : ${titres(r.risquees)}.</p>`,
+        r.oc && '<p class="discret">L\'overclocking ne change pas : il se règle dans sa page.</p>',
+      ].filter(Boolean).join(''), 'Revenir');
+      if (!ok) return false;
+      const redemarrage = tweaks.some((t) => t.redemarrage && [...r.annuler, ...r.remettre].includes(t.id));
+      const faits = [];
+      if (r.annuler.length) faits.push(...(await appel('tweaks_annuler', { ids: r.annuler }, bouton)));
+      if (r.remettre.length) faits.push(...(await appel('tweaks_appliquer', { ids: r.remettre, restauration: $('#restauration').checked }, bouton))[1]);
+      const echecs = faits.filter((x) => !x.ok);
+      toast(echecs.length ? `${echecs.length} réglage(s) n'ont pas pu changer : ${echecs.map((x) => x.erreur).join(' ; ')}` : `C'est fait.${redemarrage ? ' Redémarre ton PC pour terminer.' : ''}`, 7000);
+      chargerTweaks();
+      return true;
+    },
+  });
+  machineTemps.ouvrir().catch((err) => toast(String(err)));
+}
+$('#btn-temps').addEventListener('click', remonterTemps);
 
 /* ---------- Nettoyage ---------- */
 
@@ -4864,6 +4897,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.63.0': [
+    { icone: 'sauvegarde', grande: true, titre: 'Remonte le temps', texte: 'Ce que l\'app a changé, jour par jour, avec tes FPS de l\'époque. Un clic, et tes optimisations reviennent comme ce jour-là.' },
+  ],
   '0.62.0': [
     { icone: 'recherche', grande: true, titre: 'Ça plante ? L\'app sait pourquoi', texte: 'Jeux fermés tout seuls, écrans bleus, extinctions : elle lit les journaux de Windows et te dit quoi faire. Dans « J\'ai un problème ».' },
   ],
@@ -5319,6 +5355,7 @@ const ACTIONS = [
   { titre: 'Prêt à jouer ?', mots: 'verifier avant partie', icone: 'accueil', debut: true, faire: () => $('#btn-pret').click() },
   { titre: 'Analyser mon PC', mots: 'score scan verifier', icone: 'accueil', debut: true, faire: () => { allerA('accueil'); $('#btn-analyser').click(); } },
   { titre: 'J\'ai un problème', mots: 'aide depannage saccades lag fps bas chauffe lent plante crash ecran bleu', icone: 'accueil', debut: true, faire: () => $('#btn-probleme').click() },
+  { titre: 'Remonter le temps', mots: 'annuler revenir historique changements avant defaire', icone: 'optimisations', faire: () => { allerA('optimisations'); remonterTemps(); } },
   { titre: 'M\'échauffer à la visée', mots: 'aim trainer cibles reflexes entrainement', icone: 'tests', debut: true, page: 'tests', cible: '#visee-carte' },
   { titre: 'Tester mon écran', mots: 'hz frequence pixels morts trainees ghosting noirs', icone: 'ecrans', debut: true, faire: testerEcranPrincipal },
   { titre: 'Tester mon casque', mots: 'son audio pas gauche droite ecouteurs', icone: 'tests', page: 'tests', cible: '#ecoute-carte' },
