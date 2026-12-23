@@ -26,4 +26,8 @@ test('résumé : les marquées d\'abord, sinon les plus récentes, rien de perdu
   assert.equal(t(trierNouveautes(l.map((e) => ({ ...e, grande: true, premiere: e.titre === 'a' })), 3).grandes), 'aed');
   assert.equal(t(trierNouveautes(l.map((e) => ({ titre: e.titre }))).grandes), 'edc');
   assert.equal(t(trierNouveautes(l.map((e) => ({ ...e, grande: true })), 2).autres), 'cba');
+  // Grand saut : les changements importants passent devant les plus récents
+  const g = 'abcdefgh'.split('').map((titre) => ({ titre, grande: true, phare: titre === 'b' }));
+  assert.equal(t(trierNouveautes(g, 3).grandes), 'bhg');
+  assert.equal(t(trierNouveautes(g, 4).grandes), 'hgfe', 'petit saut : simplement les plus récentes');
 });

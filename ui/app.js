@@ -5138,7 +5138,7 @@ const ICONES_NOUVEAUTES = {
 
 const NOUVEAUTES = {
   '0.93.0': [
-    { grande: true, icone: 'montage', titre: 'Ton PC en 3D sur le deuxième écran', texte: 'Sans jeu, le tableau de bord montre ton PC, l\'heure et tes températures. Pour le garder affiché : Réglages, Tableau de bord sur mon deuxième écran.' },
+    { grande: true, icone: 'eclair', titre: 'Ton PC en 3D sur le deuxième écran', texte: 'Sans jeu, le tableau de bord montre ton PC, l\'heure et tes températures. Pour le garder affiché : Réglages, Tableau de bord sur mon deuxième écran.' },
   ],
   '0.92.0': [
     { grande: true, icone: 'courbe', titre: 'Le coupable du lag', texte: 'Un programme télécharge pendant ta partie ? Le bilan de fin te dit lequel, et si le lag venait de là.' },
@@ -5256,7 +5256,7 @@ const NOUVEAUTES = {
     { icone: 'reglages', titre: 'Pages en pleine largeur', texte: 'Plus de bande vide à droite sur les grands écrans.' },
   ],
   '0.55.0': [
-    { icone: 'jouer', grande: true, titre: 'Prêt à jouer ?', texte: 'Un clic avant ta partie : connexion, téléchargements, programmes gourmands, écran et chaleur vérifiés en 3 secondes. Sur l\'accueil, carte Jouer.' },
+    { icone: 'jouer', grande: true, phare: true, titre: 'Prêt à jouer ?', texte: 'Un clic avant ta partie : connexion, téléchargements, programmes gourmands, écran et chaleur vérifiés en 3 secondes. Sur l\'accueil, carte Jouer.' },
   ],
   '0.54.0': [
     { icone: 'jouer', grande: true, titre: 'Échauffement à la visée', texte: 'Des cibles en 3D avec la même visée que dans ton jeu, et l\'app te dit si ta sensibilité te va. Dans Mon PC, onglet Tests.' },
@@ -5274,15 +5274,15 @@ const NOUVEAUTES = {
     { icone: 'eclair', titre: 'Ce qu\'il reste à activer', texte: 'Dans Optimisations, le filtre « À activer » réunit tout ce qui est encore éteint. Et clique sur une optimisation pour savoir à quoi elle sert.' },
   ],
   '0.49.0': [
-    { icone: 'courbe', grande: true, titre: 'Le bilan de ta partie', texte: 'Quand tu quittes un jeu, une petite fenêtre te dit tes FPS, si c\'était fluide et ce qui a gêné. Elle se ferme seule, et se coupe dans les réglages.' },
+    { icone: 'courbe', grande: true, phare: true, titre: 'Le bilan de ta partie', texte: 'Quand tu quittes un jeu, une petite fenêtre te dit tes FPS, si c\'était fluide et ce qui a gêné. Elle se ferme seule, et se coupe dans les réglages.' },
     { icone: 'jouer', titre: 'Tes jeux près de l\'horloge', texte: 'Clic droit sur l\'icône de FPS Cagoule : tes derniers jeux se lancent de là.' },
   ],
   '0.48.0': [
-    { icone: 'recherche', grande: true, titre: 'J\'ai un problème', texte: 'FPS bas, saccades, lag, chauffe… Sur l\'accueil, choisis ce qui t\'embête : l\'app cherche la cause dans tes mesures et te donne le bouton qui corrige.' },
+    { icone: 'recherche', grande: true, phare: true, titre: 'J\'ai un problème', texte: 'FPS bas, saccades, lag, chauffe… Sur l\'accueil, choisis ce qui t\'embête : l\'app cherche la cause dans tes mesures et te donne le bouton qui corrige.' },
     { icone: 'courbe', titre: 'Statistiques par jeu', texte: 'Choisis un jeu en haut des statistiques, ou ouvre-les directement depuis Mes jeux.' },
   ],
   '0.47.0': [
-    { icone: 'dossier', grande: true, titre: 'Tout est regroupé', texte: 'Quatre parties au lieu de onze pages : Accueil, Mes jeux, Optimiser et Mon PC. Le reste est en onglets, en haut.' },
+    { icone: 'dossier', grande: true, phare: true, titre: 'Tout est regroupé', texte: 'Quatre parties au lieu de onze pages : Accueil, Mes jeux, Optimiser et Mon PC. Le reste est en onglets, en haut.' },
     { icone: 'reglages', titre: 'Une seule page de réglages', texte: 'La roue dentée ouvre tout d\'un coup. Et sur l\'accueil, ce qu\'il faut corriger est juste sous ton PC.' },
   ],
   '0.46.0': [
@@ -5323,6 +5323,9 @@ const NOUVEAUTES = {
     { icone: 'recherche', titre: 'D\'où vient le lag', texte: 'Pendant tes parties, l\'app surveille aussi ta connexion : elle te dit si ça venait de chez toi (box, Wi-Fi) ou d\'Internet. Se coupe dans Réglages, En jeu.' },
     { icone: 'trophee', titre: 'Trophées en 3D', texte: 'Heures de jeu, FPS, score du PC, optimisations : 8 médailles à faire monter de Bronze à Diamant.' },
     { icone: 'reglages', titre: 'Pilotes, plus clair', texte: 'Ta carte graphique en 3D, le pilote installé et le nouveau côte à côte.' },
+  ],
+  '0.34.0': [
+    { icone: 'eclair', grande: true, phare: true, titre: 'Ton PC en 3D', texte: 'Tes vrais composants, éclairés selon leur température. Clique sur une pièce pour tout savoir, et choisis ton boîtier dans Mon PC, Personnaliser.' },
   ],
 };
 
