@@ -850,6 +850,11 @@ fn main() {
                 fenetres::ouvrir_principale(app.handle());
             }
             jeux::lancer(app.handle().clone());
+            // Essai de la CI (jamais dans une version publiée) : bilan d'une partie inventée
+            #[cfg(debug_assertions)]
+            if let Some(b) = std::env::var("FPS_CAGOULE_ESSAI_BILAN").ok().and_then(|j| serde_json::from_str(&j).ok()) {
+                fenetres::ouvrir_bilan(app.handle(), b);
+            }
             let app2 = app.handle().clone();
             std::thread::spawn(move || fenetres::maj_menu(&app2));
             entretien::lancer(app.handle().clone());
