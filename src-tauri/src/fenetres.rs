@@ -3,7 +3,7 @@
 
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::webview::PageLoadEvent;
+use tauri::webview::{PageLoadEvent, PermissionKind, PermissionResponse};
 use tauri::window::Color;
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 
@@ -41,6 +41,11 @@ pub fn ouvrir_sur(app: &AppHandle, page: Option<&'static str>) {
     let _ = app.run_on_main_thread(move || {
         // Cachée et sur fond sombre jusqu'au chargement de la page : pas d'éclair blanc avant l'écran de démarrage
         let _ = fenetre(&app2, "main", WebviewUrl::App("index.html".into()))
+            // Test du micro : c'est l'utilisateur qui le lance, et seules les pages de l'app s'affichent ici
+            .on_permission_request(|_, demande| match demande {
+                PermissionKind::Microphone | PermissionKind::ClipboardRead => PermissionResponse::Allow,
+                _ => PermissionResponse::Default,
+            })
             .title("FPS Cagoule")
             // Barre de titre sombre, même si Windows est en thème clair
             .theme(Some(tauri::Theme::Dark))

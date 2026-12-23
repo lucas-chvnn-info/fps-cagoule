@@ -111,6 +111,12 @@ try {
   await p.screenshot({ path: `${sortie}/84-manette.png` });
   mesures.manette = await p.evaluate(() => ({ titre: document.querySelector('#manette-titre').textContent, texte: document.querySelector('#manette-texte').textContent, vue: !!document.querySelector('#manette-zone canvas') }));
   await p.evaluate(() => Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [] }));
+  // Micro : la machine d'essai n'en a pas, l'app doit le dire clairement (et ne pas rester bloquée sur une autorisation)
+  await p.evaluate(() => { document.querySelector('[data-banc=micro]').click(); document.querySelector('#micro-carte').scrollIntoView({ block: 'center' }); });
+  await p.click('#btn-micro');
+  await pause(3000);
+  await p.screenshot({ path: `${sortie}/85-micro.png` });
+  mesures.micro = await p.evaluate(() => document.querySelector('#micro-titre').textContent);
   // Casque : une réponse
   await p.evaluate(() => { document.querySelector('[data-banc=casque]').click(); document.querySelector('#ecoute-carte').scrollIntoView({ block: 'center' }); });
   await p.click('#btn-ecoute');

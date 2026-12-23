@@ -8,6 +8,7 @@ import { creerGlobe3d } from './globe3d.js';
 import { monterVisee } from './visee-carte.js';
 import { monterClavier } from './clavier-carte.js';
 import { monterEcoute } from './ecoute-carte.js';
+import { monterMicro } from './micro-carte.js';
 import { monterManette } from './manette-carte.js';
 import { monterBancs } from './bancs.js';
 import { classer } from './recherche.js';
@@ -2893,7 +2894,7 @@ $('#btn-ping').addEventListener('click', async (e) => {
   const vide = { ouvrir() {}, fermer() {} };
   bancs = monterBancs({
     connexion: { ouvrir: ouvrirGlobe, fermer: fermerGlobe }, souris: vide, visee,
-    casque: monterEcoute({ noter: noter('casque') }), clavier: monterClavier({ noter: noter('clavier') }), manette: monterManette({ noter: noter('manette') }),
+    casque: monterEcoute({ noter: noter('casque') }), micro: monterMicro({ noter: noter('micro') }), clavier: monterClavier({ noter: noter('clavier') }), manette: monterManette({ noter: noter('manette') }),
   });
   visee.noterRecord();
 }
@@ -4913,6 +4914,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.67.0': [
+    { icone: 'discord', grande: true, titre: 'Teste ton micro', texte: 'Tu parles cinq secondes : l\'app te dit si on t\'entend bien, si ça grésille ou s\'il y a trop de bruit autour. Puis tu te réécoutes. Dans Mon PC, onglet Tests.' },
+  ],
   '0.66.0': [
     { icone: 'recherche', grande: true, titre: 'Ton jeu vient de planter ?', texte: 'Le bilan s\'ouvre tout de suite avec la cause et quoi faire : pilote graphique, affichage par-dessus le jeu, fichier abîmé…' },
   ],
@@ -5353,7 +5357,7 @@ const MOTS_PAGES = {
   nettoyage: 'nettoyer fichiers temporaires desinstaller programmes espace disque',
   pilotes: 'drivers nvidia amd mise a jour',
   analyse: 'analyse memoire ram bios processeur carte graphique acheter piece upgrade changer 3d',
-  tests: 'analyse ping connexion internet souris dns lag telechargement debit bufferbloat sensibilite dpi edpi convertir echauffement visee aim trainer cibles reflexes reaction clavier casque son pas',
+  tests: 'analyse ping connexion internet souris dns lag telechargement debit bufferbloat sensibilite dpi edpi convertir echauffement visee aim trainer cibles reflexes reaction clavier casque son pas micro voix',
   benchmark: 'performances score cpu gpu disque',
   ecrans: 'resolution hz frequence ecran couleurs vibrance gamma 4:3 etire',
   oc: 'overclocking overclock carte graphique gpu frequence memoire',
@@ -5384,6 +5388,7 @@ const ACTIONS = [
   { titre: 'M\'échauffer à la visée', mots: 'aim trainer cibles reflexes entrainement', icone: 'tests', debut: true, page: 'tests', cible: '#visee-carte' },
   { titre: 'Tester mon écran', mots: 'hz frequence pixels morts trainees ghosting noirs', icone: 'ecrans', debut: true, faire: testerEcranPrincipal },
   { titre: 'Tester mon casque', mots: 'son audio pas gauche droite ecouteurs', icone: 'tests', page: 'tests', cible: '#ecoute-carte' },
+  { titre: 'Tester mon micro', mots: 'voix son discord vocal gresille bruit volume entendre', icone: 'tests', page: 'tests', cible: '#micro-carte' },
   { titre: 'Tester ma manette', mots: 'gamepad joystick stick drift derive zone morte xbox dualsense vibration', icone: 'tests', page: 'tests', cible: '#manette-carte' },
   { titre: 'Tester mon clavier', mots: 'touches double frappe ghosting', icone: 'tests', page: 'tests', cible: '#clavier-carte' },
   { titre: 'Tester ma connexion', mots: 'ping internet lag box wifi', icone: 'tests', faire: () => { allerA('tests'); bancs.montrer('connexion'); $('#btn-ping').click(); $('#btn-ping').scrollIntoView({ block: 'center' }); } },
