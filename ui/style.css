@@ -1777,3 +1777,4 @@ body.menu-reduit nav button { padding: 13px 0; } body.menu-reduit nav svg { widt
 .globe-liste .top { --t: #5ca0ff; } .globe-liste .bien { --t: #8cccff; } .globe-liste .moyen { --t: #f0bf61; } .globe-liste .loin { --t: #ed8052; } .globe-liste .rien { --t: #55585f; color: var(--discret); }
 #carte-globe.sans-3d { grid-template-columns: 1fr; } .sans-3d .globe-zone { display: none; }
 @media (max-width: 1080px) { #carte-globe { grid-template-columns: 1fr; } .globe-zone { height: 340px; } }
+.ligne-moniteur { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
