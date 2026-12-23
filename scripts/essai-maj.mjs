@@ -11,8 +11,9 @@ const ps = (s) => execFileSync('powershell', ['-NoProfile', '-Command', s]).toSt
 const ecran = (nom) => ps(`Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
 [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $i.Save('${sortie}\\${nom}.png')`);
-const env = { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}` };
-const lancer = () => spawn(exe, [], { env, detached: true, stdio: 'ignore' }).unref();
+// L'app est administrateur : WebView2 ignore la variable d'environnement, mais lit la stratégie de la machine
+ps(`New-Item -Force 'HKLM:\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments' | Set-ItemProperty -Name 'fps-cagoule.exe' -Value '--remote-debugging-port=${PORT}'`);
+const lancer = () => spawn(exe, [], { detached: true, stdio: 'ignore' }).unref();
 const lire = (nom) => { try { return JSON.parse(readFileSync(`${dossier}\\${nom}`, 'utf8')); } catch { return null; } };
 async function jusqua(quoi, essai, ms = 60000) {
   for (const fin = Date.now() + ms; Date.now() < fin; await pause(500)) { const r = await (async () => essai())().catch(() => null); if (r) return r; }
