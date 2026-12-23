@@ -30,20 +30,10 @@
     <button id="btn-menu" class="btn-menu" aria-expanded="false" title="Afficher le texte du menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Réduire le menu</span></button>
     <button id="btn-recherche" class="btn-recherche" title="Rechercher un réglage, une page, un jeu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><span>Rechercher</span><kbd>Ctrl K</kbd></button>
     <nav>
-      <button data-page="accueil" class="actif"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="10" rx="1.5"/><rect x="13" y="3" width="8" height="6" rx="1.5"/><rect x="13" y="11" width="8" height="10" rx="1.5"/><rect x="3" y="15" width="8" height="6" rx="1.5"/></svg><span>Tableau de bord</span></button>
-      <div class="nav-titre"><span>Jeux</span></div>
-      <button data-page="jeux"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9h10a4 4 0 0 1 4 4v1a3 3 0 0 1-5.4 1.8L14 14h-4l-1.6 1.8A3 3 0 0 1 3 14v-1a4 4 0 0 1 4-4z"/><path d="M8 11v3M6.5 12.5h3"/><circle cx="16" cy="12" r=".8"/></svg><span>Mes jeux</span></button>
-      <button data-page="fps"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Statistiques FPS</span></button>
-      <button data-page="trophees"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 5.5H3.8c0 3 1.2 4.7 3.7 5M17 5.5h3.2c0 3-1.2 4.7-3.7 5M12 14v3.5M8.5 20h7"/></svg><span>Trophées</span></button>
-      <div class="nav-titre"><span>Optimiser</span></div>
-      <button data-page="optimisations"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>Optimisations</span></button>
-      <button data-page="nettoyage"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg><span>Nettoyage</span></button>
-      <button data-page="pilotes"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></svg><span>Pilotes</span></button>
-      <div class="nav-titre"><span>Mon PC</span></div>
-      <button data-page="analyse"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span>Analyse et tests</span></button>
-      <button data-page="benchmark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-6"/><circle cx="12" cy="18" r="1.5"/></svg><span>Benchmark</span></button>
-      <button data-page="ecrans"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span>Écrans</span></button>
-      <button data-page="oc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L5 14h6l-1 8 8-12h-6z"/></svg><span>Overclocking</span></button>
+      <button data-page="accueil" class="actif"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="10" rx="1.5"/><rect x="13" y="3" width="8" height="6" rx="1.5"/><rect x="13" y="11" width="8" height="10" rx="1.5"/><rect x="3" y="15" width="8" height="6" rx="1.5"/></svg><span>Accueil</span></button>
+      <button data-groupe="jeux"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9h10a4 4 0 0 1 4 4v1a3 3 0 0 1-5.4 1.8L14 14h-4l-1.6 1.8A3 3 0 0 1 3 14v-1a4 4 0 0 1 4-4z"/><path d="M8 11v3M6.5 12.5h3"/><circle cx="16" cy="12" r=".8"/></svg><span>Mes jeux</span></button>
+      <button data-groupe="optimiser"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>Optimiser</span></button>
+      <button data-groupe="pc"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="14" r="3.2"/><path d="M9 7h6"/></svg><span>Mon PC</span></button>
     </nav>
     <div class="conso" title="Ressources utilisées par FPS Cagoule elle-même">
       <span class="etiquette">FPS Cagoule utilise</span>
@@ -54,9 +44,29 @@
   <main>
     <div class="fond-hud" aria-hidden="true"><i></i></div>
     <button id="btn-coin-reglages" class="bouton-coin" data-page="reglages" title="Réglages" aria-label="Réglages"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+    <!-- Onglets de chaque partie : placés dans l'en-tête de la page ouverte -->
+    <div id="onglets-reserve" hidden>
+      <div class="onglets-page" data-groupe="jeux" role="tablist" aria-label="Mes jeux">
+        <button data-page="jeux" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9h10a4 4 0 0 1 4 4v1a3 3 0 0 1-5.4 1.8L14 14h-4l-1.6 1.8A3 3 0 0 1 3 14v-1a4 4 0 0 1 4-4z"/><path d="M8 11v3M6.5 12.5h3"/><circle cx="16" cy="12" r=".8"/></svg><span>Jeux</span></button>
+        <button data-page="fps" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Statistiques</span></button>
+        <button data-page="trophees" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 5.5H3.8c0 3 1.2 4.7 3.7 5M17 5.5h3.2c0 3-1.2 4.7-3.7 5M12 14v3.5M8.5 20h7"/></svg><span>Trophées</span></button>
+      </div>
+      <div class="onglets-page" data-groupe="optimiser" role="tablist" aria-label="Optimiser">
+        <button data-page="optimisations" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>Optimisations</span></button>
+        <button data-page="nettoyage" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg><span>Nettoyage</span></button>
+        <button data-page="pilotes" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></svg><span>Pilotes</span></button>
+        <button data-page="oc" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L5 14h6l-1 8 8-12h-6z"/></svg><span>Overclocking</span></button>
+      </div>
+      <div class="onglets-page" data-groupe="pc" role="tablist" aria-label="Mon PC">
+        <button data-page="analyse" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span>Composants</span></button>
+        <button data-page="ecrans" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span>Écrans</span></button>
+        <button data-page="tests" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5a10 10 0 0 1 14 0M8 15.8a5.6 5.6 0 0 1 8 0"/><circle cx="12" cy="19" r="1.1"/><path d="M2.5 9a14 14 0 0 1 19 0"/></svg><span>Tests</span></button>
+        <button data-page="benchmark" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-6"/><circle cx="12" cy="18" r="1.5"/></svg><span>Benchmark</span></button>
+      </div>
+    </div>
     <!-- Accueil -->
     <section id="page-accueil" class="page actif">
-      <header><h1>Tableau de bord</h1><button id="btn-analyser" class="principal">Analyser mon PC</button></header>
+      <header><h1>Accueil</h1><button id="btn-analyser" class="principal">Analyser mon PC</button></header>
       <div id="alertes" class="alertes"></div>
       <div class="carte tb-hero" id="carte-hero">
         <div class="score-carte" id="carte-score">
@@ -83,6 +93,34 @@
         </div>
       </div>
       <div class="tableau-bord">
+        <div class="carte tb-r6c" id="carte-sautes" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.700-5.600L20 8.500M20 4v4.500h-4.500M20 12a8 8 0 0 1-13.700 5.600L4 15.500M4 20v-4.500h4.500"/></svg>
+          <div><h2 id="sautes-titre"></h2><p class="discret" id="sautes-liste"></p></div>
+          <div class="boutons"><button id="btn-sautes-ignorer" class="petit discret-btn">Laisser</button><button id="btn-sautes" class="principal">Remettre</button></div>
+        </div>
+        <div class="carte tb-r6c" id="carte-baisse" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6 6 4-4 8 9M21 11v6h-6"/></svg>
+          <div><h2 id="baisse-titre"></h2><p class="discret" id="baisse-texte"></p></div>
+          <div class="boutons"><button id="btn-baisse-ok" class="petit discret-btn" title="Ne plus me parler de cette baisse">C'est normal</button><button id="btn-baisse" class="principal">Voir</button></div>
+        </div>
+        <div class="carte tb-r6c" id="carte-r6-cagoule" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+          <div><h2>Installe R6 Cagoule pour continuer à enregistrer tes clips</h2><p class="discret">Les clips et Rainbow Six ont maintenant leur app. Elle reprend tout, rien n'a été effacé.</p></div>
+          <div class="boutons"><button id="btn-r6-cagoule-fermer" class="petit discret-btn">Plus tard</button><button id="btn-r6-cagoule" class="principal">Télécharger R6 Cagoule</button></div>
+        </div>
+        <div class="grille-2 tb-rang">
+      <div class="carte" id="carte-diagnostic">
+        <div class="entete-diagnostic">
+          <h2>À corriger</h2>
+          <button id="btn-tout-corriger" class="principal" hidden>Tout corriger</button>
+        </div>
+        <ul id="problemes" class="problemes"><li class="discret">Pas encore d'analyse.</li></ul>
+      </div>
+        <div class="carte tb-jouer" id="carte-jouer">
+          <div class="tb-titre"><h2>Jouer</h2><button id="tb-jeux-tout" class="petit discret-btn">Mes jeux</button></div>
+          <div class="tb-jeux" id="tb-jeux"></div>
+        </div>
+        </div>
         <div class="carte tb-semaine" id="carte-semaine">
           <div class="tb-titre tb-semaine-tete">
             <h2 id="tb-semaine-titre">Cette semaine</h2>
@@ -111,38 +149,12 @@
             <ul id="jeu-actions" class="liste-actions"></ul>
           </div>
         </div>
-        <div class="carte tb-r6c" id="carte-sautes" hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.700-5.600L20 8.500M20 4v4.500h-4.500M20 12a8 8 0 0 1-13.700 5.600L4 15.500M4 20v-4.500h4.500"/></svg>
-          <div><h2 id="sautes-titre"></h2><p class="discret" id="sautes-liste"></p></div>
-          <div class="boutons"><button id="btn-sautes-ignorer" class="petit discret-btn">Laisser</button><button id="btn-sautes" class="principal">Remettre</button></div>
-        </div>
-        <div class="carte tb-r6c" id="carte-baisse" hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6 6 4-4 8 9M21 11v6h-6"/></svg>
-          <div><h2 id="baisse-titre"></h2><p class="discret" id="baisse-texte"></p></div>
-          <div class="boutons"><button id="btn-baisse-ok" class="petit discret-btn" title="Ne plus me parler de cette baisse">C'est normal</button><button id="btn-baisse" class="principal">Voir</button></div>
-        </div>
-        <div class="carte tb-r6c" id="carte-r6-cagoule" hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
-          <div><h2>Installe R6 Cagoule pour continuer à enregistrer tes clips</h2><p class="discret">Les clips et Rainbow Six ont maintenant leur app. Elle reprend tout, rien n'a été effacé.</p></div>
-          <div class="boutons"><button id="btn-r6-cagoule-fermer" class="petit discret-btn">Plus tard</button><button id="btn-r6-cagoule" class="principal">Télécharger R6 Cagoule</button></div>
-        </div>
-        <div class="carte tb-jouer" id="carte-jouer">
-          <div class="tb-titre"><h2>Jouer</h2><button id="tb-jeux-tout" class="petit discret-btn">Mes jeux</button></div>
-          <div class="tb-jeux" id="tb-jeux"></div>
-        </div>
-      </div>
-      <div class="carte">
-        <div class="entete-diagnostic">
-          <h2>Diagnostic</h2>
-          <button id="btn-tout-corriger" class="principal" hidden>Tout corriger</button>
-        </div>
-        <ul id="problemes" class="problemes"><li class="discret">Pas encore d'analyse.</li></ul>
       </div>
     </section>
 
-    <!-- Analyse et tests -->
+    <!-- Composants -->
     <section id="page-analyse" class="page">
-      <header><h1>Analyse et tests</h1><span id="date-analyse" class="discret"></span></header>
+      <header><h1>Composants</h1><span id="date-analyse" class="discret"></span></header>
       <div class="carte p3-carte" id="carte-pc3d" hidden>
         <div class="p3-scene" id="pc3d"></div>
         <aside class="p3-fiche" id="pc3d-fiche"></aside>
@@ -160,26 +172,28 @@
         <div class="entete-diagnostic"><h2>Réglages du BIOS</h2><button class="petit" id="btn-bios-redemarrer">Redémarrer dans le BIOS</button></div>
         <ul id="bios-liste" class="liste-bios"><li class="discret">Chargement…</li></ul>
       </div>
-      <h2 class="section">Tests</h2>
+    </section>
+
+    <!-- Tests -->
+    <section id="page-tests" class="page">
+      <header><h1>Tests</h1></header>
+      <h2 class="section">Connexion</h2>
       <div class="grille-2">
         <div class="carte">
-          <h2>Ta connexion</h2>
+          <div class="entete-diagnostic"><h2>Ta connexion</h2><button id="btn-ping" class="petit principal">Tester le ping</button></div>
           <div id="cartes-reseau"><p class="discret">Chargement…</p></div>
-        </div>
-        <div class="carte">
-          <h2>Test de ping</h2>
-          <button id="btn-ping" class="principal">Lancer le test</button>
           <div id="ping-resultats" class="ping-resultats"></div>
+        </div>
+        <div class="carte" id="carte-dns">
+          <div class="entete-diagnostic"><h2>Serveur DNS</h2><button class="petit principal" id="btn-dns">Trouver le plus rapide</button></div>
+          <div id="dns-resultats"></div>
         </div>
       </div>
       <div class="carte" id="carte-charge">
         <div class="entete-diagnostic"><h2>Ton ping quand ça télécharge</h2><button class="petit principal" id="btn-charge" title="Dure 15 secondes. Remplit ta connexion exprès : jusqu'à quelques Go sur une fibre rapide, à éviter en partage de connexion.">Lancer le test</button></div>
         <div id="charge-resultat"></div>
       </div>
-      <div class="carte" id="carte-dns">
-        <div class="entete-diagnostic"><h2>Serveur DNS</h2><button class="petit principal" id="btn-dns">Trouver le plus rapide</button></div>
-        <div id="dns-resultats"></div>
-      </div>
+      <h2 class="section">Souris</h2>
       <div class="grille-2">
         <div class="carte">
           <h2>Ta souris</h2>
@@ -304,24 +318,21 @@
           <label class="bascule nh-auto" title="Fichiers temporaires, journaux, rapports d'erreurs et restes de mises à jour. Jamais pendant une partie. La corbeille, les navigateurs et les caches des jeux ne sont pas touchés."><input type="checkbox" id="nettoyage-auto"><span></span><div class="nh-auto-texte">Tout seul, chaque semaine<small class="discret" id="nettoyage-auto-dernier"></small></div></label>
         </div>
       </div>
+      <div class="tete-section"><h2 class="section">Disques</h2><button id="btn-disques" class="petit" title="TRIM pour les SSD, défragmentation pour les disques durs. Windows choisit le bon.">Optimiser les disques</button></div>
+      <div id="disques-resultat" class="discret"></div>
       <div id="espace" class="espace" hidden></div>
-      <div class="grille-2">
+      <h2 class="section">Programmes</h2>
+      <div class="grille-2 net-programmes">
         <div class="carte">
-          <h2>Disques</h2>
-          <p class="discret">TRIM pour les SSD, défragmentation pour les disques durs. Windows choisit le bon.</p>
-          <button id="btn-disques">Optimiser les disques</button>
-          <div id="disques-resultat" class="discret"></div>
+          <h2>Désinstaller des programmes <span id="nb-programmes" class="discret"></span></h2>
+          <div class="ligne-form"><input id="filtre-programmes" type="search" placeholder="Rechercher un programme, un éditeur…"></div>
+          <ul id="programmes-liste" class="liste-programmes"><li class="discret">Chargement…</li></ul>
         </div>
         <div class="carte">
           <h2>Applis préinstallées de Windows <span id="nb-applis" class="discret"></span></h2>
           <ul id="applis-liste" class="liste-applis"><li class="discret">Chargement…</li></ul>
           <button class="principal" id="btn-applis" disabled>Désinstaller la sélection</button>
         </div>
-      </div>
-      <div class="carte">
-        <h2>Désinstaller des programmes <span id="nb-programmes" class="discret"></span></h2>
-        <div class="ligne-form"><input id="filtre-programmes" type="search" placeholder="Rechercher un programme, un éditeur…"></div>
-        <ul id="programmes-liste" class="liste-programmes"><li class="discret">Chargement…</li></ul>
       </div>
     </section>
 
@@ -401,15 +412,7 @@
         <div class="oc-hud"><small>Température</small><strong id="oc-hud-temp">–</strong></div>
         <div class="oc-hud droite"><small>Charge</small><strong id="oc-hud-charge">–</strong></div>
       </div>
-      <div class="carte avertissement-oc">
-        <p><strong>+3 à 8 % de FPS.</strong> Trop haut, le jeu plante mais la carte ne s'abîme pas. Tout revient à la normale au redémarrage.</p>
-      </div>
-      <div class="carte" id="carte-processeur">
-        <div class="entete-diagnostic"><h2 id="cpu-nom">Processeur</h2><span id="cpu-badge" class="badge"></span></div>
-        <div id="cpu-conseils" class="discret"></div>
-        <div class="boutons" id="cpu-boutons"></div>
-      </div>
-      <h2 class="section">Carte graphique</h2>
+      <p class="oc-note"><strong>+3 à 8 % de FPS.</strong> Trop haut, le jeu plante mais la carte ne s'abîme pas. Tout revient à la normale au redémarrage.</p>
       <div id="oc-indisponible" class="carte" hidden><p id="oc-indisponible-texte" class="discret"></p><button id="btn-oc-logiciel" hidden></button></div>
       <div id="oc-amd" hidden>
         <div class="carte">
@@ -451,11 +454,17 @@
           <canvas id="oc-canvas" width="1920" height="1080" hidden></canvas>
         </div>
       </div>
+      <h2 class="section">Processeur</h2>
+      <div class="carte" id="carte-processeur">
+        <div class="entete-diagnostic"><h2 id="cpu-nom">Processeur</h2><span id="cpu-badge" class="badge"></span></div>
+        <div id="cpu-conseils" class="discret"></div>
+        <div class="boutons" id="cpu-boutons"></div>
+      </div>
     </section>
 
     <!-- FPS -->
     <section id="page-fps" class="page">
-      <header><h1>Statistiques FPS</h1></header>
+      <header><h1>Statistiques</h1></header>
       <div id="courbe-partie" class="carte courbe-partie" hidden></div>
       <div id="relief" class="carte relief" hidden>
         <div class="relief-titre"><h2 title="Une crête par partie, la plus récente devant. Hauteur : FPS. De gauche à droite : du début à la fin.">Tes parties en relief</h2><span class="discret" id="relief-jeu"></span></div>
@@ -475,53 +484,10 @@
     <!-- Réglages -->
     <section id="page-reglages" class="page">
       <header><h1>Réglages</h1></header>
-      <div class="onglets-r6 onglets-reglages" role="tablist">
-        <button class="actif" data-onglet-reglages="general" role="tab">Général</button>
-        <button data-onglet-reglages="parties" role="tab">En jeu</button>
-        <button data-onglet-reglages="sauvegarde" role="tab">Sauvegarde</button>
-      </div>
-      <div class="reglages-panneau" data-panneau="general">
-        <div class="carte interrupteurs">
-          <label class="bascule"><input type="checkbox" id="demarrage-auto"><span></span> Lancer avec Windows</label>
-          <label class="bascule"><input type="checkbox" id="maj-auto"><span></span> Mises à jour automatiques</label>
-        </div>
-        <div class="carte ligne-carte">
-          <div><h2>Mises à jour</h2><p id="maj-texte" class="discret"></p></div>
-          <div class="boutons">
-            <button id="btn-maj">Rechercher</button>
-            <button id="btn-maj-installer" class="principal" hidden>Installer maintenant</button>
-          </div>
-        </div>
-        <div class="carte ligne-carte">
-          <h2>Assistant de départ</h2>
-          <button id="btn-assistant">Relancer l'assistant</button>
-        </div>
-        <div class="carte ligne-carte">
-          <h2>Tout remettre comme avant</h2>
-          <button id="btn-tout-remettre">Remettre</button>
-        </div>
-      </div>
-      <div class="reglages-panneau" data-panneau="parties" hidden>
-        <div class="carte interrupteurs">
-          <label class="bascule"><input type="checkbox" id="overlay"><span></span> Compteur FPS par-dessus le jeu</label>
-          <div class="compteur-reglage" id="ligne-overlay-details" hidden>
-            <div class="cr-ecran" id="overlay-ecran" role="radiogroup" aria-label="Coin de l'écran">
-              <button role="radio" data-coin="hg" aria-label="En haut à gauche"></button><button role="radio" data-coin="hd" aria-label="En haut à droite"></button>
-              <button role="radio" data-coin="bg" aria-label="En bas à gauche"></button><button role="radio" data-coin="bd" aria-label="En bas à droite"></button>
-              <div class="cr-apercu" aria-hidden="true"><b>237</b><small>FPS</small><svg viewBox="0 0 74 24"><path d="M0 9l6 2 7-4 7 3 6-3 7 11 6-9 7-2 7 3 7-2 7 3 7-4"/></svg><span>GPU <b>64°</b></span></div>
-            </div>
-            <div class="cr-options">
-              <p class="discret">Clique sur un coin pour y placer le compteur.</p>
-              <label class="bascule" title="Carte graphique et processeur. Pour la température du processeur, HWiNFO ou Core Temp doit être ouvert."><input type="checkbox" id="overlay-details"><span></span> Température et charge du PC</label>
-              <label class="bascule" title="Les 40 dernières secondes"><input type="checkbox" id="overlay-courbe"><span></span> Mini-courbe des FPS</label>
-            </div>
-          </div>
-          <label class="bascule" title="Un ping à ta box et un à Internet (1.1.1.1) toutes les 3 secondes, seulement pendant les parties mesurées"><input type="checkbox" id="veille-connexion"><span></span> Dire d'où vient le lag après la partie</label>
-          <label class="bascule" id="ligne-discord" hidden><input type="checkbox" id="discord"><span></span> Statut Discord pendant les parties</label>
-          <label class="bascule"><input type="checkbox" id="couleurs-en-jeu"><span></span> Mes couleurs de jeu pendant les parties</label>
-        </div>
+      <h2 class="section">Pendant les parties</h2>
+      <div class="reglages-panneau" data-panneau="parties">
         <div class="carte pendant-parties">
-          <h2>Pendant les parties</h2>
+          <h2>Boost</h2>
           <div class="options-partie">
             <label class="option-partie"><input type="checkbox" id="boost-auto"><span class="pastille"><svg viewBox="0 0 24 24"><path d="M13.5 2 4 13.5h6.5L9.5 22 20 9.5h-6.6z"/></svg></span><strong>Boost auto</strong></label>
             <label class="option-partie" title="Plan Performances optimales, minuteur à 0,5 ms, mémoire vidée. Le PC chauffe un peu plus."><input type="checkbox" id="boost-max"><span class="pastille"><svg viewBox="0 0 24 24"><path d="M12 2.5c.6 3.2 4.8 5.3 4.8 10.2a4.8 4.8 0 0 1-9.6 0c0-2.3 1.2-3.7 2.3-4.6.1 2 1 3.2 2.3 3.4-.6-3.1-.4-6 .2-9z"/></svg></span><strong>Boost max</strong></label>
@@ -541,21 +507,68 @@
             </div>
           </div>
         </div>
+        <div class="carte interrupteurs">
+          <label class="bascule"><input type="checkbox" id="overlay"><span></span> Compteur FPS par-dessus le jeu</label>
+          <div class="compteur-reglage" id="ligne-overlay-details" hidden>
+            <div class="cr-ecran" id="overlay-ecran" role="radiogroup" aria-label="Coin de l'écran">
+              <button role="radio" data-coin="hg" aria-label="En haut à gauche"></button><button role="radio" data-coin="hd" aria-label="En haut à droite"></button>
+              <button role="radio" data-coin="bg" aria-label="En bas à gauche"></button><button role="radio" data-coin="bd" aria-label="En bas à droite"></button>
+              <div class="cr-apercu" aria-hidden="true"><b>237</b><small>FPS</small><svg viewBox="0 0 74 24"><path d="M0 9l6 2 7-4 7 3 6-3 7 11 6-9 7-2 7 3 7-2 7 3 7-4"/></svg><span>GPU <b>64°</b></span></div>
+            </div>
+            <div class="cr-options">
+              <p class="discret">Clique sur un coin pour y placer le compteur.</p>
+              <label class="bascule" title="Carte graphique et processeur. Pour la température du processeur, HWiNFO ou Core Temp doit être ouvert."><input type="checkbox" id="overlay-details"><span></span> Température et charge du PC</label>
+              <label class="bascule" title="Les 40 dernières secondes"><input type="checkbox" id="overlay-courbe"><span></span> Mini-courbe des FPS</label>
+            </div>
+          </div>
+          <label class="bascule" title="Un ping à ta box et un à Internet (1.1.1.1) toutes les 3 secondes, seulement pendant les parties mesurées"><input type="checkbox" id="veille-connexion"><span></span> Dire d'où vient le lag après la partie</label>
+          <label class="bascule" id="ligne-discord" hidden><input type="checkbox" id="discord"><span></span> Statut Discord pendant les parties</label>
+          <label class="bascule"><input type="checkbox" id="couleurs-en-jeu"><span></span> Mes couleurs de jeu pendant les parties</label>
+        </div>
       </div>
-      <div class="reglages-panneau" data-panneau="sauvegarde" hidden>
-        <div class="carte ligne-carte" id="carte-sauvegarde">
-          <div><h2>Sauvegarde de mes réglages</h2><p id="sauvegarde-etat" class="discret"></p></div>
-          <div class="boutons">
-            <button id="btn-sauvegarde-code" class="petit" hidden>Mon code</button>
-            <button id="btn-sauvegarde-restaurer" class="petit">Récupérer</button>
-            <label class="bascule" title="Sauvegarder automatiquement après chaque changement"><input type="checkbox" id="sauvegarde-actif" aria-label="Sauvegarde automatique"><span></span></label>
+      <div class="grille-2 reglages-bas">
+        <div class="reglages-panneau" data-panneau="general">
+          <h2 class="section">L'app</h2>
+          <div class="carte reglages-lignes">
+            <div class="interrupteurs">
+              <label class="bascule"><input type="checkbox" id="demarrage-auto"><span></span> Lancer avec Windows</label>
+              <label class="bascule"><input type="checkbox" id="maj-auto"><span></span> Mises à jour automatiques</label>
+            </div>
+            <div class="ligne-carte">
+              <div><h2>Mises à jour</h2><p id="maj-texte" class="discret"></p></div>
+              <div class="boutons">
+                <button id="btn-maj">Rechercher</button>
+                <button id="btn-maj-installer" class="principal" hidden>Installer maintenant</button>
+              </div>
+            </div>
+            <div class="ligne-carte">
+              <h2>Assistant de départ</h2>
+              <button id="btn-assistant">Relancer l'assistant</button>
+            </div>
+            <div class="ligne-carte">
+              <h2>Tout remettre comme avant</h2>
+              <button id="btn-tout-remettre">Remettre</button>
+            </div>
           </div>
         </div>
-        <div class="carte ligne-carte">
-          <h2>Partager mes réglages avec un pote</h2>
-          <div class="boutons">
-            <button class="principal" id="btn-exporter">Copier mon code</button>
-            <button id="btn-importer">Coller un code</button>
+        <div class="reglages-panneau" data-panneau="sauvegarde">
+          <h2 class="section">Sauvegarde et partage</h2>
+          <div class="carte reglages-lignes">
+            <div class="ligne-carte" id="carte-sauvegarde">
+              <div><h2>Sauvegarde de mes réglages</h2><p id="sauvegarde-etat" class="discret"></p></div>
+              <div class="boutons">
+                <button id="btn-sauvegarde-code" class="petit" hidden>Mon code</button>
+                <button id="btn-sauvegarde-restaurer" class="petit">Récupérer</button>
+                <label class="bascule" title="Sauvegarder automatiquement après chaque changement"><input type="checkbox" id="sauvegarde-actif" aria-label="Sauvegarde automatique"><span></span></label>
+              </div>
+            </div>
+            <div class="ligne-carte">
+              <h2>Partager mes réglages avec un pote</h2>
+              <div class="boutons">
+                <button class="principal" id="btn-exporter">Copier mon code</button>
+                <button id="btn-importer">Coller un code</button>
+              </div>
+            </div>
           </div>
         </div>
       </div>

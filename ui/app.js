@@ -61,20 +61,48 @@ const sommeil = () => document.documentElement.classList.toggle('endormi', docum
 for (const e of ['focus', 'blur']) addEventListener(e, sommeil);
 document.addEventListener('visibilitychange', sommeil);
 
-// Navigation
+// Navigation : quelques grandes parties dans le menu, leurs pages en onglets dans l'en-tête
+const groupeDe = (page) => document.querySelector(`.onglets-page button[data-page="${page}"]`)?.closest('.onglets-page');
+/** Dernier onglet ouvert de chaque partie : on y revient en cliquant dans le menu */
+const dernierOnglet = {};
+function placerOnglets(page) {
+  const barre = groupeDe(page), entete = $(`#page-${page} > header`);
+  document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('actif', barre ? x.dataset.groupe === barre.dataset.groupe : x.dataset.page === page));
+  if (!barre) return;
+  dernierOnglet[barre.dataset.groupe] = page;
+  const focus = barre.contains(document.activeElement);
+  if (barre.parentElement !== entete) entete.prepend(barre);
+  barre.querySelectorAll('button').forEach((x) => {
+    const ici = x.dataset.page === page;
+    x.setAttribute('aria-selected', String(ici));
+    x.tabIndex = ici ? 0 : -1;
+    if (ici && focus) x.focus({ preventScroll: true });
+  });
+}
+document.querySelectorAll('nav button[data-groupe]').forEach((b) => b.addEventListener('click', () => {
+  allerA(dernierOnglet[b.dataset.groupe] || document.querySelector(`.onglets-page[data-groupe="${b.dataset.groupe}"] button`).dataset.page);
+}));
+document.querySelectorAll('.onglets-page').forEach((barre) => barre.addEventListener('keydown', (e) => {
+  const pas = { ArrowRight: 1, ArrowLeft: -1 }[e.key], l = [...barre.querySelectorAll('button')], i = l.indexOf(document.activeElement);
+  if (!pas || i < 0) return;
+  e.preventDefault();
+  l[(i + pas + l.length) % l.length].click();
+}));
 document.querySelectorAll('button[data-page]').forEach((b) =>
   b.addEventListener('click', () => {
     document.querySelectorAll('button[data-page], .page').forEach((e) => e.classList.remove('actif'));
     b.classList.add('actif');
     $(`#page-${b.dataset.page}`).classList.add('actif');
+    placerOnglets(b.dataset.page);
+    $('main').scrollTop = 0;
     afficherPc3d(derniereAnalyse);
     if (b.dataset.page === 'accueil') chargerTableau();
     if (b.dataset.page === 'optimisations') {
       chargerTweaks();
       chargerDemarrage();
     }
+    if (b.dataset.page === 'tests') chargerCartes();
     if (b.dataset.page === 'analyse') {
-      chargerCartes();
       chargerMemoire();
       chargerBios();
       lireDemarrage();
@@ -112,7 +140,7 @@ function reduireMenu(reduit) {
   $('#btn-menu').setAttribute('aria-expanded', String(!reduit));
   $('#btn-menu').title = reduit ? 'Afficher le texte du menu' : 'Réduire le menu';
   // Menu réduit : le nom de chaque page en info-bulle
-  document.querySelectorAll('nav button[data-page]').forEach((b) => (b.title = reduit ? b.querySelector('span')?.textContent || '' : ''));
+  document.querySelectorAll('nav button').forEach((b) => (b.title = reduit ? b.querySelector('span')?.textContent || '' : ''));
   $('#btn-recherche').title = reduit ? 'Rechercher (Ctrl+K)' : 'Rechercher un réglage, une page, un jeu';
   try {
     localStorage.setItem('menuTexte', reduit ? '0' : '1');
@@ -2033,12 +2061,13 @@ async function lireTrophees(sessions) {
   return { etat, nouveaux: r.nouveaux };
 }
 /** Au tableau de bord : un mot quand un niveau vient d'être gagné */
+const pointTrophee = (oui) => document.querySelectorAll('nav [data-groupe="jeux"], .onglets-page [data-page="trophees"]').forEach((x) => x.classList.toggle('tr-nouveau', oui));
 async function annoncerTrophees(sessions) {
   const { nouveaux } = await lireTrophees(sessions);
   if (!nouveaux.length) return;
   const t = nouveaux.sort((a, b) => b.niveau - a.niveau)[0];
   trophees.choisi = t.id;
-  document.querySelector('nav [data-page="trophees"]').classList.add('tr-nouveau');
+  pointTrophee(true);
   toast(nouveaux.length > 1 ? `${nouveaux.length} nouveaux trophées, dont ${t.titre} (${NIVEAUX[t.niveau - 1]})` : `Nouveau trophée : ${t.titre} (${NIVEAUX[t.niveau - 1]})`, 7000);
 }
 function fermerTrophees() {
@@ -2059,7 +2088,7 @@ function choisirTrophee(id) {
 }
 async function chargerTrophees() {
   trophees.ouvert = true;
-  document.querySelector('nav [data-page="trophees"]').classList.remove('tr-nouveau');
+  pointTrophee(false);
   const { etat } = await lireTrophees(tableau.sessions || (await invoke('sessions').catch(() => [])));
   if (!trophees.ouvert) return;
   // Les plus beaux d'abord, puis ceux qui sont les plus proches
@@ -2426,7 +2455,7 @@ function dessinerCharge(verdict = null) {
 listen('charge_mesure', ({ payload }) => {
   if (!mesuresCharge) return;
   mesuresCharge.push(payload);
-  if (!document.hidden && $('#page-analyse').classList.contains('actif')) dessinerCharge();
+  if (!document.hidden && $('#page-tests').classList.contains('actif')) dessinerCharge();
 });
 $('#btn-charge').addEventListener('click', async (e) => {
   const b = e.currentTarget;
@@ -4542,15 +4571,19 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.47.0': [
+    { icone: 'dossier', titre: 'Tout est regroupé', texte: 'Quatre parties au lieu de onze pages : Accueil, Mes jeux, Optimiser et Mon PC. Le reste est en onglets, en haut.' },
+    { icone: 'reglages', titre: 'Une seule page de réglages', texte: 'La roue dentée ouvre tout d\'un coup. Et sur l\'accueil, ce qu\'il faut corriger est juste sous ton PC.' },
+  ],
   '0.46.0': [
-    { icone: 'reglages', titre: 'Ta visée, la même partout', texte: 'Page Analyse : donne ta sensibilité dans un jeu, l\'app te donne celle des autres.' },
+    { icone: 'reglages', titre: 'Ta visée, la même partout', texte: 'Mon PC, onglet Tests : donne ta sensibilité dans un jeu, l\'app te donne celle des autres.' },
     { icone: 'recherche', titre: 'Test de souris refait', texte: 'Il reconnaît maintenant les souris jusqu\'à 8000 Hz et te dit si la tienne est bien réglée.' },
   ],
   '0.45.0': [
-    { icone: 'recherche', titre: 'Quelle pièce changer ?', texte: 'Page Analyse : d\'après tes vraies parties, la pièce à changer en premier. Ou aucune, si ton PC suffit déjà.' },
+    { icone: 'recherche', titre: 'Quelle pièce changer ?', texte: 'Mon PC, onglet Composants : d\'après tes vraies parties, la pièce à changer en premier. Ou aucune, si ton PC suffit déjà.' },
   ],
   '0.44.0': [
-    { icone: 'courbe', titre: 'Ton ping quand ça télécharge', texte: 'Page Analyse : 15 secondes pour savoir si tu lagues dès que quelqu\'un télécharge ou envoie chez toi, et quoi faire.' },
+    { icone: 'courbe', titre: 'Ton ping quand ça télécharge', texte: 'Mon PC, onglet Tests : 15 secondes pour savoir si tu lagues dès que quelqu\'un télécharge ou envoie chez toi, et quoi faire.' },
   ],
   '0.43.0': [
     { icone: 'duo', titre: 'Compare deux parties', texte: 'Page Statistiques FPS : choisis une autre partie dans « Comparer à… ». Sa courbe passe derrière et les vrais écarts ressortent.' },
@@ -4558,7 +4591,7 @@ const NOUVEAUTES = {
   ],
   '0.42.0': [
     { icone: 'reglages', titre: 'Le compteur où tu veux', texte: 'Réglages, En jeu : clique sur un coin de l\'écran pour y placer le compteur FPS. Il montre aussi une mini-courbe des 40 dernières secondes.' },
-    { icone: 'discord', titre: 'Ta config en image', texte: 'Page Analyse, bouton « Partager » : ton PC en 3D, ses composants et ton score sur une image à coller dans Discord.' },
+    { icone: 'discord', titre: 'Ta config en image', texte: 'Mon PC, bouton « Partager » : ton PC en 3D, ses composants et ton score sur une image à coller dans Discord.' },
   ],
   '0.41.0': [
     { icone: 'chaud', titre: 'La température sous la courbe', texte: 'Dans le détail d\'une partie, vois si tes FPS baissent quand ta carte graphique chauffe. Pour les parties jouées à partir de maintenant.' },
@@ -4903,7 +4936,8 @@ const MOTS_PAGES = {
   optimisations: 'tweaks reglages windows boost',
   nettoyage: 'nettoyer fichiers temporaires desinstaller programmes espace disque',
   pilotes: 'drivers nvidia amd mise a jour',
-  analyse: 'tests ping souris memoire ram bios dns lag telechargement debit bufferbloat acheter piece upgrade changer sensibilite dpi edpi convertir',
+  analyse: 'analyse memoire ram bios processeur carte graphique acheter piece upgrade changer 3d',
+  tests: 'analyse ping connexion internet souris dns lag telechargement debit bufferbloat sensibilite dpi edpi convertir',
   benchmark: 'performances score cpu gpu disque',
   ecrans: 'resolution hz frequence ecran couleurs vibrance gamma 4:3 etire',
   oc: 'overclocking overclock carte graphique gpu frequence memoire',
@@ -4921,14 +4955,13 @@ document.querySelectorAll('.page').forEach((page) => {
 });
 
 function nomPage(id) {
-  const b = document.querySelector(`nav button[data-page="${id}"] span`);
+  const b = document.querySelector(`button[data-page="${id}"]:not(#btn-coin-reglages) span`);
   return b ? b.textContent : id === 'reglages' ? 'Réglages' : id;
 }
 
 function entreesRecherche() {
   const pages = [...document.querySelectorAll('button[data-page]')]
-    .filter((b) => getComputedStyle(b).display !== 'none' || b.id === 'btn-coin-reglages')
-    .map((b) => ({ titre: nomPage(b.dataset.page), sous: 'Page', page: b.dataset.page, mots: MOTS_PAGES[b.dataset.page] || '', poids: 3 }));
+        .map((b) => ({ titre: nomPage(b.dataset.page), sous: groupeDe(b.dataset.page)?.getAttribute('aria-label') || 'Page', page: b.dataset.page, mots: MOTS_PAGES[b.dataset.page] || '', poids: 3 }));
   const fixes = indexFixe.map((x) => {
     const onglet = x.el.closest('.reglages-panneau')?.dataset.panneau;
     return { ...x, sous: onglet ? `Réglages · ${NOMS_ONGLETS_REGLAGES[onglet]}` : nomPage(x.page), poids: 2 };
@@ -4965,7 +4998,7 @@ function afficherRecherche() {
   $('#recherche-resultats').innerHTML = recherche.resultats.length
     ? recherche.resultats
         .map((r, i) => {
-          const icone = document.querySelector(`nav button[data-page="${r.page}"] svg, #btn-coin-reglages[data-page="${r.page}"] svg`)?.outerHTML || '';
+          const icone = document.querySelector(`button[data-page="${r.page}"] svg`)?.outerHTML || '';
           return `<li role="option" data-i="${i}" class="${i === recherche.choisi ? 'actif' : ''}" aria-selected="${i === recherche.choisi}">
           <span class="recherche-icone">${icone}</span><span class="recherche-titre">${esc(r.titre)}</span><small>${esc(r.sous)}</small></li>`;
         })
@@ -5052,61 +5085,21 @@ document.addEventListener('keydown', (e) => {
 });
 
 
-/* ---------- Page Réglages : tout au même endroit, en onglets ---------- */
-const NOMS_ONGLETS_REGLAGES = { general: 'Général', parties: 'En jeu', sauvegarde: 'Sauvegarde' };
-let ongletReglages = 'general';
-try {
-  if (NOMS_ONGLETS_REGLAGES[localStorage.getItem('ongletReglages')]) ongletReglages = localStorage.getItem('ongletReglages');
-} catch {}
+/* ---------- Page Réglages : tout sur une seule page ---------- */
+const NOMS_ONGLETS_REGLAGES = { general: "L'app", parties: 'Pendant les parties', sauvegarde: 'Sauvegarde' };
 
-function montrerOngletReglages() {
-  document.querySelectorAll('[data-onglet-reglages]').forEach((b) => {
-    const actif = b.dataset.ongletReglages === ongletReglages;
-    b.classList.toggle('actif', actif);
-    b.setAttribute('aria-selected', String(actif));
-  });
-  document.querySelectorAll('.reglages-panneau').forEach((p) => (p.hidden = p.dataset.panneau !== ongletReglages));
-}
-montrerOngletReglages();
-
-/** Ce que chaque onglet doit charger quand il s'affiche */
+/** Ce que la page doit charger quand elle s'affiche */
 function chargerOngletReglages() {
-  if (ongletReglages === 'parties') chargerChoixFermer().catch(() => {});
-  if (ongletReglages === 'sauvegarde') afficherReglages();
+  chargerChoixFermer().catch(() => {});
+  afficherReglages();
 }
 
-function choisirOngletReglages(onglet) {
-  ongletReglages = onglet;
-  memoriserLocal('ongletReglages', onglet);
-  montrerOngletReglages();
-  chargerOngletReglages();
-}
-
-/** Ouvre la page Réglages sur un onglet (boutons « Réglages » des pages) */
-function ouvrirReglages(onglet) {
-  ongletReglages = onglet;
-  memoriserLocal('ongletReglages', onglet);
-  montrerOngletReglages();
+/** Ouvre la page Réglages sur une partie (boutons « Réglages » des pages, recherche) */
+function ouvrirReglages(partie) {
   if (!$('#page-reglages').classList.contains('actif')) allerA('reglages');
-  else chargerOngletReglages();
+  document.querySelector(`.reglages-panneau[data-panneau="${partie}"]`)?.scrollIntoView({ block: 'nearest' });
 }
 
-document.querySelectorAll('[data-onglet-reglages]').forEach((b) => b.addEventListener('click', () => choisirOngletReglages(b.dataset.ongletReglages)));
-// La roue dentée ouvre l'onglet de la page où l'on est (Mes jeux, Écrans)
-const ONGLET_DE_PAGE = { jeux: 'parties', ecrans: 'parties' };
-document.addEventListener(
-  'click',
-  (e) => {
-    if (!e.target.closest('#btn-coin-reglages')) return;
-    const page = document.querySelector('.page.actif')?.id.replace('page-', '');
-    if (ONGLET_DE_PAGE[page]) {
-      ongletReglages = ONGLET_DE_PAGE[page];
-      memoriserLocal('ongletReglages', ongletReglages);
-      montrerOngletReglages();
-    }
-  },
-  true
-);
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-vers-reglages]');
   if (b) ouvrirReglages(b.dataset.versReglages);

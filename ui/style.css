@@ -96,7 +96,7 @@ main { flex: 1; overflow-y: auto; padding: 28px 32px 40px; }
 .tableau-bord { display: grid; grid-template-columns: 280px minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
 .tableau-bord > .carte { min-width: 0; }
 
-.tb-jouer { grid-column: 1 / -1; }
+
 .tb-titre { display: flex; align-items: baseline; gap: 10px; }
 .tb-titre h2 { margin: 0; }
 .tb-titre > button { margin-left: auto; }
@@ -528,8 +528,6 @@ button.chargement::before {
 #cpu-conseils li { margin: 4px 0; }
 
 /* Overclocking */
-.avertissement-oc { border-color: rgba(255, 181, 71, .4); }
-.avertissement-oc p { margin: 6px 0 0; color: var(--discret); }
 .journal { list-style: none; margin: 12px 0 0; padding: 0; font-size: 13px; max-height: 220px; overflow-y: auto; }
 .journal li { padding: 3px 0; color: var(--discret); animation: apparition .25s ease; }
 .journal li.ok { color: var(--accent-clair); }
@@ -690,7 +688,7 @@ button, .carte, .tweak, .choix-carte, .liste-nettoyage label { position: relativ
 }
 :is(button, .tweak, .choix-carte, .liste-nettoyage label, .tuile-jeu):hover:not(:disabled)::after { opacity: 1; animation: led-tour 1.8s linear infinite; }
 /* Grandes cartes : LED plus lente et plus discrète */
-.carte:not(.banniere):not(.avertissement-oc):hover::after { opacity: .55; animation: led-tour 4.5s linear infinite; }
+.carte:not(.banniere):hover::after { opacity: .55; animation: led-tour 4.5s linear infinite; }
 /* Pas de LED sur les petits boutons sans cadre ni sur les boutons des tuiles de jeux */
 :is(.discret-btn, .puce button, .eclair, .btn-reglages-jeu, nav button)::after { display: none; }
 
@@ -1144,9 +1142,9 @@ kbd { font: 600 12px/1 inherit; padding: 3px 7px; border-radius: 6px; background
 .assistant-restaurer { margin-top: 14px; }
 
 /* Page Réglages en onglets, et boutons « Réglages » des pages */
-.onglets-reglages { display: flex; flex-wrap: wrap; align-self: flex-start; }
 .reglages-panneau { display: flex; flex-direction: column; gap: 18px; animation: fondu .2s ease; }
-.reglages-panneau[hidden] { display: none; }
+.reglages-bas { align-items: start; } .reglages-panneau > h2.section { margin-bottom: -6px; }
+.reglages-lignes { display: flex; flex-direction: column; } .reglages-lignes > * + * { border-top: 1px solid var(--bordure); margin-top: 16px; padding-top: 16px; }
 .btn-vers-reglages { display: inline-flex; align-items: center; gap: 8px; }
 .btn-vers-reglages svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform .4s; }
 .btn-vers-reglages:hover svg { transform: rotate(60deg); }
@@ -1245,12 +1243,12 @@ nav button { padding-top: 8.5px; padding-bottom: 8.5px; }
 .fr-gadget { margin-left: auto; flex-shrink: 0; color: var(--discret); font-size: 11.5px; }
 
 /* Survol du menu : sobre (léger fond, texte plus clair), sans halo, bordure ni icône qui clignote */
-nav button[data-page]:hover:not(:disabled),
-nav button[data-page]:not(.principal):not(.discret-btn):hover:not(:disabled),
+nav button:hover:not(:disabled),
+nav button:not(.principal):not(.discret-btn):hover:not(:disabled),
 .btn-menu:not(.principal):not(.discret-btn):hover:not(:disabled) { background: rgba(255, 255, 255, .055); color: var(--texte); border-color: transparent; box-shadow: none; }
-nav button[data-page].actif:not(.principal):not(.discret-btn):hover:not(:disabled) { background: linear-gradient(90deg, rgba(47, 111, 237, .28), rgba(47, 111, 237, .05)); color: #fff; }
-nav button[data-page]:hover svg { animation: none; transform: none; filter: none; color: var(--accent-clair); opacity: 1; }
-nav button[data-page].actif:hover svg { filter: drop-shadow(0 0 6px rgba(111, 157, 255, .75)); }
+nav button.actif:not(.principal):not(.discret-btn):hover:not(:disabled) { background: linear-gradient(90deg, rgba(47, 111, 237, .28), rgba(47, 111, 237, .05)); color: #fff; }
+nav button:hover svg { animation: none; transform: none; filter: none; color: var(--accent-clair); opacity: 1; }
+nav button.actif:hover svg { filter: drop-shadow(0 0 6px rgba(111, 157, 255, .75)); }
 .btn-recherche:not(.principal):not(.discret-btn):hover:not(:disabled) { background: var(--fond); border-color: var(--bordure); color: var(--texte); box-shadow: none; }
 
 /* Revoir une manche : plein écran façon spectateur */
@@ -1703,3 +1701,33 @@ nav button.tr-nouveau::before { content: ''; position: absolute; top: 7px; right
 .sensi-choix { display: grid; grid-template-columns: 1.7fr 1fr 1fr; gap: 10px; } .sensi-choix label { font-size: 12px; color: var(--discret); } .sensi-choix select, .sensi-choix input { width: 100%; margin-top: 5px; }
 #sensi-tour { margin: 12px 0 6px; font-size: 13px; }
 .sensi-liste { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; column-gap: 26px; } .sensi-liste li { display: flex; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--bordure); } .sensi-liste b { font-variant-numeric: tabular-nums; }
+
+/* Quatre parties dans le menu, leurs pages en onglets */
+nav { gap: 6px; }
+body.menu-reduit nav button { padding: 13px 0; } body.menu-reduit nav svg { width: 21px; height: 21px; }
+.onglets-page { display: flex; flex-wrap: wrap; gap: 4px; padding: 5px; border: 1px solid var(--bordure); border-radius: 13px; background: rgba(0, 0, 0, .22); }
+.onglets-page button { position: relative; display: flex; align-items: center; gap: 9px; padding: 10px 16px; border: 1px solid transparent; border-radius: 9px; background: none; color: var(--discret); font-weight: 600; white-space: nowrap; }
+.onglets-page svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.onglets-page button:hover:not(:disabled):not(.principal) { background: rgba(255, 255, 255, .05); border-color: transparent; color: var(--texte); box-shadow: none; transform: none; }
+.onglets-page button.actif, .onglets-page button.actif:hover:not(:disabled):not(.principal) { background: linear-gradient(180deg, rgba(63, 125, 255, .3), rgba(63, 125, 255, .16)); border-color: rgba(111, 157, 255, .42); color: #fff; }
+.onglets-page button.actif svg { color: var(--accent-clair); filter: drop-shadow(0 0 5px rgba(111, 157, 255, .6)); }
+.onglets-page button::after { display: none; }
+.onglets-page button.tr-nouveau::before { content: ''; position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: #f3c552; }
+/* L'onglet actif sert de titre : le vrai titre reste pour les lecteurs d'écran */
+.page > header:has(.onglets-page) { animation: none; }
+.page > header:has(.onglets-page) .titre-page { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.page > header { min-height: 55px; } .bouton-coin { margin-top: 3px; }
+@media (max-width: 1100px) { .onglets-page button { padding: 9px 12px; gap: 7px; } }
+
+/* Accueil : ce qu'il faut corriger et les jeux, juste sous l'état du PC */
+.tb-rang { grid-column: 1 / -1; } .tb-rang > .carte { min-width: 0; }
+
+/* Titres de section avec un bouton, et pages Nettoyage et Overclocking rangées par sujet */
+.tete-section { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: -6px; } .tete-section h2.section { margin-bottom: 0; }
+#disques-resultat:empty { display: none; } .net-programmes { align-items: start; }
+.oc-note { margin: -4px 2px 0; font-size: 13.5px; color: var(--discret); } .oc-note strong { color: var(--texte); }
+/* Réglages en jeu : interrupteurs sur deux colonnes, le placement du compteur sur toute la largeur */
+@media (min-width: 1000px) {
+  .reglages-panneau > .carte.interrupteurs { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 24px; }
+  .reglages-panneau > .carte.interrupteurs > .compteur-reglage { grid-column: 1 / -1; order: 1; }
+}
