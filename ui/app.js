@@ -6,6 +6,7 @@ import { remplissage } from './remplissage.js';
 import { nouveautesManquees, trierNouveautes } from './nouveautes.js';
 import { creerGlobe3d } from './globe3d.js';
 import { REGIONS, classerRegions, depart } from './regions.js';
+import { jugerLatence } from './latence.js';
 import { apresRemise, sautes } from './sautes.js';
 import { ouvrirSceneBoost } from './scene-boost.js';
 import { fichesPc } from './composants.js';
@@ -3843,6 +3844,14 @@ function ligneEcran(s) {
     <div class="sac-chiffres"><div><strong>${r.part} %</strong><small>du temps rempli</small></div>${r.part < 90 ? `<div><strong>${r.manque}</strong><small>FPS manquants</small></div>` : ''}</div></div>`;
 }
 
+/** Temps entre un clic (ou le début de l'image) et l'écran */
+function ligneLatence(s) {
+  const r = jugerLatence(s);
+  if (!r) return '';
+  return `<div class="limite saccades"><div><small title="Relevée pendant 30 secondes, 4 minutes après le début. Ta souris et ton écran ajoutent chacun leur petit retard.">Réactivité</small><strong class="${r.classe}">${r.titre}</strong><p>${r.texte}</p></div>
+    <div class="sac-chiffres"><div><strong>${r.ms} ms</strong><small>${r.clic ? 'du clic à l\'écran' : 'jusqu\'à l\'écran'}</small></div></div></div>`;
+}
+
 /** La connexion pendant la partie : stable, ou d'où venait le lag */
 const CONNEXIONS = {
   stable: ['Stable', '', 'Si ça a lagué, ça ne venait pas de ta connexion.'],
@@ -3937,7 +3946,7 @@ function afficherCourbe(s, autre = null) {
         <rect class="capteur" x="${g}" y="0" width="${L - g - d}" height="${H}" tabindex="0" aria-label="Parcourir la courbe avec les flèches"/>
       </svg>
       <div class="infobulle-courbe" hidden><strong></strong><span></span></div>
-    </div>${autre ? blocComparaison(s, autre) : ''}${courbeChaleur(s, L, g, d)}${ligneSaccades(s)}${ligneEcran(s)}${ligneConnexion(s)}${ligneLimite(s.limite, s.fond)}${lignesFond(s)}`;
+    </div>${autre ? blocComparaison(s, autre) : ''}${courbeChaleur(s, L, g, d)}${ligneSaccades(s)}${ligneLatence(s)}${ligneEcran(s)}${ligneConnexion(s)}${ligneLimite(s.limite, s.fond)}${lignesFond(s)}`;
   carte.querySelector('#comparer-a')?.addEventListener('change', (e) => { afficherCourbe(s, sessionsFps.find((x) => String(x.debut) === e.target.value) || null); $('#comparer-a')?.focus(); });
   const svg = carte.querySelector('svg.courbe');
   const survol = svg.querySelector('.survol');
@@ -4737,6 +4746,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.52.0': [
+    { icone: 'eclair', titre: 'Du clic à l\'écran', texte: 'Après une partie de plus de 5 minutes, l\'app te dit si le jeu réagit vite, et quoi changer sinon.' },
+  ],
   '0.51.0': [
     { icone: 'duo', titre: 'Ton ping dans le monde', texte: 'Mon PC, onglet Tests : un globe en 3D avec ton vrai ping vers chaque région de serveurs. Pratique pour choisir la bonne dans un jeu.' },
   ],

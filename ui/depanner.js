@@ -1,6 +1,8 @@
 // « J'ai un problème » : à partir d'un symptôme, les causes trouvées dans les mesures du PC et des parties,
 // de la plus sûre à la moins sûre, avec un bouton pour chacune. Rien n'est inventé : sans mesure, on propose de mesurer.
 
+import { jugerLatence } from './latence.js';
+
 export const SYMPTOMES = [
   { id: 'fps', titre: 'Mes FPS sont trop bas', icone: 'M3 17l5.5-5.5 4 3.5L20 7M15 7h5v5' },
   { id: 'saccades', titre: 'Ça saccade', icone: 'M3 12h4l2.5-7 4 14 2.5-7h5' },
@@ -74,6 +76,9 @@ export function depanner(symptome, { sessions = [], problemes = [], tweaks = [],
     mesurer('veille_connexion', 'veille-connexion', 'Active-la : après ta prochaine partie, l\'app te dira d\'où vient le lag.');
     ajoute(false, 'Quelqu\'un télécharge pendant que tu joues ?', 'Ce test montre si ton ping explose dans ce cas.', { genre: 'page', page: 'tests', cible: '#carte-charge' });
   } else if (symptome === 'souris') {
+    const lent = l.findLast((s) => s.latence), r = jugerLatence(lent);
+    if (r?.bureau) ajoute(true, `${lent.jeu} passe par le bureau de Windows`, 'Ses images arrivent plus tard à l\'écran : choisis « Plein écran » dans les options du jeu.');
+    else if (r?.classe) ajoute(true, `${lent.jeu} met ${r.ms} ms à réagir`, r.texte, { genre: 'page', page: 'fps' });
     ajoute(false, 'Teste ta souris', 'L\'app mesure sa vraie fréquence en quelques secondes.', { genre: 'page', page: 'tests', cible: '#zone-souris' });
     ajoute(false, 'Tu as changé de jeu ?', 'Retrouve exactement la même sensibilité.', { genre: 'page', page: 'tests', cible: '#carte-sensibilite' });
   } else if (symptome === 'chaleur') {

@@ -24,6 +24,7 @@ mod gpu;
 mod images;
 mod lancement;
 mod jeux;
+mod latence;
 mod jeux_config;
 mod nettoyage;
 mod nvidia;
@@ -1228,6 +1229,17 @@ mod tests_windows {
         }
         let _ = std::fs::remove_dir_all(&d);
         assert!(lancement::analyser_exe(r"C:\nexiste\pas.exe").is_err());
+    }
+
+    #[test]
+    fn releve_de_latence() {
+        // Tout le bureau pendant 4 secondes : l'en-tête de PresentMon doit être compris, même si peu d'images passent
+        let outil = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../resources/PresentMon.exe"));
+        assert!(outil.exists(), "PresentMon absent");
+        let l = fps::relever_latence(outil, None, 4);
+        println!("latence : en-tête {}, {} images, {:?}", l.entete_lu(), l.images(), l.bilan());
+        // Et le programme d'aide s'arrête bien tout seul
+        assert!(systeme::processus().iter().all(|p| !p.nom.eq_ignore_ascii_case("PresentMon.exe")));
     }
 
     #[test]
