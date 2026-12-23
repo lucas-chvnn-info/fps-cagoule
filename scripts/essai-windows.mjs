@@ -123,6 +123,28 @@ try {
   await pause(4000);
   await p.screenshot({ path: `${sortie}/83-casque.png` });
   mesures.casque = await p.evaluate(() => document.querySelector('#ecoute-titre').textContent);
+  // Disque analysé en entier, puis un dossier ouvert dans la vue 3D
+  await p.evaluate(() => document.querySelector('button[data-page="nettoyage"]').click());
+  await jusqua('Disques', () => p.evaluate(() => !!document.querySelector('[data-place]')), 40000);
+  let depart = Date.now();
+  await p.evaluate(() => document.querySelector('[data-place]').click());
+  await jusqua('Analyse du disque', () => p.evaluate(() => !!document.querySelector('.pl-ligne')), 90000);
+  mesures.place = { ms: Date.now() - depart, total: await p.evaluate(() => document.querySelector('#pl-total').textContent), lignes: await p.evaluate(() => [...document.querySelectorAll('.pl-ligne')].slice(0, 6).map((l) => l.innerText.replace(/\s+/g, ' '))) };
+  await pause(5000);
+  await p.screenshot({ path: `${sortie}/86-place.png` });
+  await p.evaluate(() => document.querySelector('.pl-ligne:not(:disabled)').click());
+  await pause(4000);
+  await p.screenshot({ path: `${sortie}/87-place-dossier.png` });
+  mesures.place.dossier = await p.evaluate(() => document.querySelector('#pl-chemin').textContent);
+  await p.evaluate(() => document.querySelector('#pl-fermer').click());
+  // Endurance : quelques secondes, puis arrêt à la main
+  await p.evaluate(() => { document.querySelector('button[data-page="benchmark"]').click(); document.querySelector('#btn-endurance').click(); });
+  await pause(14000);
+  await p.screenshot({ path: `${sortie}/88-endurance.png` });
+  await p.evaluate(() => document.querySelector('#en-stop').click());
+  await jusqua('Arrêt du test d\'endurance', () => p.evaluate(() => document.querySelector('#endurance').classList.contains('fini')), 40000);
+  mesures.endurance = await p.evaluate(() => ({ titre: document.querySelector('#en-titre').textContent, cpu: document.querySelector('#en-v-cpu').getAttribute('d')?.slice(0, 80) }));
+  await p.evaluate(() => document.querySelector('#en-stop').click());
   // Tableau de bord du deuxième écran, ici par-dessus l'app
   await p.evaluate(() => window.__TAURI__.core.invoke('moniteur_ouvrir'));
   const m = await jusqua('Deuxième écran', trouver('moniteur.html'), 20000);
