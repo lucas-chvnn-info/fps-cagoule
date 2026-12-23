@@ -74,6 +74,27 @@ try {
   const pm = spawnSync(fileURLToPath(new URL('../resources/PresentMon.exe', import.meta.url)), ['--output_stdout', '--no_console_stats', '--session_name', 'FPSCagouleEssai', '--stop_existing_session', '--terminate_after_timed', '--timed', '5'], { encoding: 'utf8', timeout: 30000 });
   const lignesPm = (pm.stdout || '').split(/\r?\n/).filter(Boolean);
   mesures.presentmon = { code: pm.status, lignes: lignesPm.length, entete: lignesPm[0] ?? null, exemples: lignesPm.slice(-3), erreur: (pm.stderr || String(pm.error ?? '')).slice(0, 400) };
+  // Analyse complète : chaque lecture de Windows doit répondre, et vite
+  await jusqua('Première analyse', () => p.evaluate(() => !document.querySelector('#btn-analyser').classList.contains('chargement')), 90000);
+  mesures.analyse = await p.evaluate(async () => {
+    const { invoke } = window.__TAURI__.core, ms = {};
+    for (const c of ['analyser', 'tweaks_liste', 'nettoyage_analyser', 'demarrage_liste', 'applis_windows', 'jeux_configs', 'disques_rapides', 'pc_direct', 'ecrans_liste', 'bios_infos']) {
+      const d = performance.now();
+      ms[c] = await invoke(c).then(() => Math.round(performance.now() - d), (e) => `raté : ${e}`);
+    }
+    return ms;
+  });
+  const rates = Object.entries(mesures.analyse).filter(([, v]) => typeof v !== 'number').map(([c]) => c);
+  if (rates.length) erreurs.push(`analyse, sans réponse : ${rates.join(', ')}`);
+  await p.evaluate(() => { document.querySelector('button[data-page="accueil"]').click(); document.querySelector('#btn-analyser').click(); });
+  const avantAnalyse = Date.now();
+  await pause(300);
+  await jusqua('Analyse', () => p.evaluate(() => !document.querySelector('#btn-analyser').classList.contains('chargement')), 90000);
+  mesures.analyse.complete = Date.now() - avantAnalyse;
+  mesures.conseils = await p.evaluate(() => [...document.querySelectorAll('#problemes li')].map((x) => x.innerText.replace(/\s+/g, ' ')));
+  await p.evaluate(() => document.querySelector('.tb-rang').scrollIntoView({ block: 'center' }));
+  await pause(900);
+  await p.screenshot({ path: `${sortie}/69-conseils.png` });
   // Prêt à jouer ? : du clic au verdict, avec les vraies mesures
   await p.evaluate(() => { document.querySelector('button[data-page="accueil"]').click(); document.querySelector('#btn-pret').click(); });
   const avantPret = Date.now();
