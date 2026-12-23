@@ -1833,3 +1833,14 @@ body.menu-reduit nav button { padding: 13px 0; } body.menu-reduit nav svg { widt
 .page > header .boutons, .tb-titre .boutons, .tb-r6c .boutons { margin-top: 0; }
 .tb-titre:has(> .boutons) { justify-content: space-between; } .tb-titre > .boutons { flex-direction: row-reverse; }
 .reglages-affichage .boutons { grid-column: 1 / -1; margin-top: 0; }
+
+/* Clavier en 3D */
+#clavier-zone { position: relative; height: clamp(250px, 24vw, 440px); margin: -20px -20px 0; outline: none; cursor: pointer; } #clavier-zone canvas { display: block; width: 100%; height: 100%; mask-image: linear-gradient(#000 88%, transparent); } #clavier-zone:not(:has(canvas)) { display: none; }
+#clavier-zone.actif { cursor: default; }
+.clavier-pied { display: flex; align-items: center; justify-content: space-between; gap: 20px; } .clavier-pied strong { font-size: 20px; } .clavier-pied p { margin: 2px 0 0; } .clavier-pied button { flex: none; }
+
+/* Test du casque */
+#ecoute-carte { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(240px, 1fr); gap: 26px; align-items: center; } #ecoute-carte[hidden], h2:has(+ #ecoute-carte[hidden]) { display: none; }
+#ecoute-zone { height: 380px; margin: -20px 0 -20px -20px; outline: none; } #ecoute-zone canvas { display: block; width: 100%; height: 100%; } #ecoute-zone:focus-visible { outline: 2px solid var(--accent-clair); outline-offset: -4px; border-radius: 12px; }
+.ecoute-cote strong { font-size: 22px; line-height: 1.25; } .ecoute-cote p { margin: 6px 0 0; min-height: 1.5em; } .ecoute-cote .boutons { margin-top: 18px; }
+@media (max-width: 1080px) { #ecoute-carte { grid-template-columns: 1fr; } #ecoute-zone { margin: -20px -20px 0; } }

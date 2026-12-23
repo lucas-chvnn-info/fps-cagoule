@@ -6,6 +6,8 @@ import { remplissage } from './remplissage.js';
 import { nouveautesManquees, trierNouveautes } from './nouveautes.js';
 import { creerGlobe3d } from './globe3d.js';
 import { monterVisee } from './visee-carte.js';
+import { monterClavier } from './clavier-carte.js';
+import { monterEcoute } from './ecoute-carte.js';
 import { REGIONS, classerRegions, depart } from './regions.js';
 import { jugerLatence } from './latence.js';
 import { apresRemise, sautes } from './sautes.js';
@@ -135,7 +137,7 @@ document.querySelectorAll('button[data-page]').forEach((b) =>
     if (b.dataset.page === 'pilotes') chargerPilotes();
     if (b.dataset.page === 'fps') chargerSessions();
     if (b.dataset.page === 'trophees') chargerTrophees(); else fermerTrophees();
-    if (b.dataset.page === 'tests') { ouvrirGlobe(); visee.ouvrir(); } else { fermerGlobe(); visee.fermer(); }
+    if (b.dataset.page === 'tests') { ouvrirGlobe(); visee.ouvrir(); clavier.ouvrir(); ecoute.ouvrir(); } else { fermerGlobe(); visee.fermer(); clavier.fermer(); ecoute.fermer(); }
     if (b.dataset.page === 'reglages') chargerOngletReglages();
     if (b.dataset.page === 'jeux') {
       chargerChoixFermer();
@@ -2692,7 +2694,7 @@ async function mesurerRegions() {
   afficherGlobe();
 }
 // Rempli plus bas, avec la sensibilité
-let visee = { ouvrir() {}, fermer() {} };
+let visee = { ouvrir() {}, fermer() {} }, clavier = visee, ecoute = visee;
 function ouvrirGlobe() {
   globe.ouvert = true;
   afficherGlobe();
@@ -2828,6 +2830,8 @@ $('#btn-ping').addEventListener('click', async (e) => {
   champs.sensi.addEventListener('input', calculer);
   champs.dpi.addEventListener('input', calculer);
   calculer();
+  clavier = monterClavier();
+  ecoute = monterEcoute();
   visee = monterVisee({
     signaler: toast,
     lirePas: () => {
@@ -4848,6 +4852,12 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.59.0': [
+    { icone: 'jouer', grande: true, titre: 'Teste ton casque', texte: 'Des pas autour de toi : clique d\'où ils viennent. L\'app voit si la gauche et la droite sont inversées. Dans Mon PC, onglet Tests.' },
+  ],
+  '0.58.0': [
+    { icone: 'recherche', grande: true, titre: 'Ton clavier en 3D', texte: 'Chaque touche s\'enfonce et s\'allume. L\'app repère celles qui tapent deux fois et compte combien passent ensemble. Dans Mon PC, onglet Tests.' },
+  ],
   '0.57.0': [
     { icone: 'recherche', grande: true, titre: 'Teste ton écran', texte: 'Fréquence réelle, traînées, pixels morts, cases sombres : en plein écran, avec des vaisseaux en 3D. Dans Mon PC, onglet Écrans.' },
   ],

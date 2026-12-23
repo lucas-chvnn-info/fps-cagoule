@@ -91,6 +91,21 @@ try {
   mesures.visee = await p.evaluate(() => ({ souris: document.pointerLockElement?.id ?? null, plein: !document.querySelector('#visee-plein').hidden, temps: document.querySelector('#visee-temps').textContent, ecran: devicePixelRatio, focus: document.hasFocus() }));
   await p.keyboard.press('Escape');
   await pause(500);
+  // Clavier : vraies touches, avec les noms de la disposition de Windows
+  await p.evaluate(() => document.querySelector('#clavier-carte').scrollIntoView({ block: 'center' }));
+  await pause(2500);
+  await p.click('#btn-clavier');
+  for (const t of ['Escape', 'KeyW', 'KeyA', 'Space']) await p.keyboard.down(t);
+  await pause(800);
+  await p.screenshot({ path: `${sortie}/82-clavier.png` });
+  for (const t of ['Escape', 'KeyW', 'KeyA', 'Space']) await p.keyboard.up(t);
+  mesures.clavier = await p.evaluate(async () => ({ titre: document.querySelector('#clavier-titre').textContent, disposition: (await navigator.keyboard?.getLayoutMap?.())?.size ?? null }));
+  // Casque : une réponse
+  await p.evaluate(() => document.querySelector('#ecoute-carte').scrollIntoView({ block: 'center' }));
+  await p.click('#btn-ecoute');
+  await pause(4000);
+  await p.screenshot({ path: `${sortie}/83-casque.png` });
+  mesures.casque = await p.evaluate(() => document.querySelector('#ecoute-titre').textContent);
   // Tableau de bord du deuxième écran, ici par-dessus l'app
   await p.evaluate(() => window.__TAURI__.core.invoke('moniteur_ouvrir'));
   const m = await jusqua('Deuxième écran', trouver('moniteur.html'), 20000);
