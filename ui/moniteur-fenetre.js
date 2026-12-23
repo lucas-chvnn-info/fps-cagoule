@@ -1,4 +1,4 @@
-import { lire, retenir, tracer } from './moniteur.js';
+import { etaler, lire, retenir, tracer } from './moniteur.js';
 
 // La même page sert au deuxième écran (dans l'app) et au téléphone (servie par src-tauri/src/telephone.rs)
 const $ = (q) => document.querySelector(q), app = window.__TAURI__?.core;
@@ -31,16 +31,20 @@ async function battre() {
     const m = await mesurer();
     rates = 0;
     histoire = retenir(histoire, m.jeu);
-    const x = lire(m, histoire), plein = Math.max(60, histoire.max * 1.08), c = tracer(histoire.fps, plein);
+    const x = lire(m, histoire), points = x.fin ? etaler(x.fin.courbe) : histoire.fps, plein = Math.max(60, (x.fin ? Math.max(...points, 0) : histoire.max) * 1.08), c = tracer(points, plein);
     document.body.classList.remove('perdu');
     document.body.classList.toggle('repose', x.fps == null);
     ecrire('#jeu', x.jeu ?? 'En attente d\'un jeu');
     ecrire('#duree', x.duree);
     ecrire('#fps', x.fps == null ? heure : String(x.fps));
-    ecrire('#unite', x.fps == null ? '' : 'FPS');
+    ecrire('#unite', x.fps == null ? '' : x.fin ? 'FPS en moyenne' : 'FPS');
+    document.body.classList.toggle('finie', !!x.fin);
+    ecrire('#mot', x.fin?.mot ?? '');
+    ecrire('#conseil', x.fin?.conseil ?? '');
+    $('#fin').classList.toggle('alerte', !!x.fin?.alerte);
     ecrire('#creux', x.creux);
     ecrire('#cpu-unite', x.cpu.unite);
-    ecrire('#haut', histoire.fps.length > 1 ? `3 dernières minutes · max ${Math.round(histoire.max)}` : '');
+    ecrire('#haut', x.fin ? 'Ta dernière partie' : histoire.fps.length > 1 ? `3 dernières minutes · max ${Math.round(histoire.max)}` : '');
     $('#arc').style.strokeDasharray = `${x.part * 75} 100`;
     cote('gpu', x.gpu);
     cote('cpu', x.cpu);

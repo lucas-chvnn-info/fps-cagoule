@@ -746,6 +746,9 @@ fn fichier_telephone(nom: &str) -> Option<(&'static str, &'static [u8])> {
         "moniteur.css" => ("text/css", include_bytes!("../../ui/moniteur.css")),
         "moniteur.js" => ("text/javascript", include_bytes!("../../ui/moniteur.js")),
         "moniteur-fenetre.js" => ("text/javascript", include_bytes!("../../ui/moniteur-fenetre.js")),
+        "bilan.js" => ("text/javascript", include_bytes!("../../ui/bilan.js")),
+        "noms.js" => ("text/javascript", include_bytes!("../../ui/noms.js")),
+        "plantages.js" => ("text/javascript", include_bytes!("../../ui/plantages.js")),
         "icone.png" => ("image/png", include_bytes!("../icons/128x128@2x.png")),
         _ => return None,
     })
@@ -837,6 +840,8 @@ struct Moniteur {
     jeu: Option<jeux::InfoJeu>,
     pc: PcDirect,
     ping: Option<u32>,
+    /// Partie qui vient de finir, quand aucun jeu ne tourne
+    bilan: Option<serde_json::Value>,
 }
 
 /// Une seconde de mesures pour le deuxième écran. Un ping toutes les 3 lectures suffit.
@@ -851,7 +856,9 @@ fn moniteur_lire(app: AppHandle) -> Moniteur {
         p.0 = p.0.wrapping_add(1);
         p.1
     };
-    Moniteur { jeu: etat(&app).info_jeu(), pc: pc_direct(), ping }
+    let jeu = etat(&app).info_jeu();
+    let bilan = if jeu.is_none() { jeux::bilan_recent() } else { None };
+    Moniteur { jeu, pc: pc_direct(), ping, bilan }
 }
 
 #[derive(Serialize)]

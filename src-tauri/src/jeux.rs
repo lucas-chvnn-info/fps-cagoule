@@ -89,6 +89,13 @@ pub fn lancer(app: AppHandle) {
         .expect("fil de surveillance");
 }
 
+static DERNIER_BILAN: Mutex<Option<(Instant, serde_json::Value)>> = Mutex::new(None);
+
+/// Bilan de la partie finie il y a moins d'un quart d'heure, pour le tableau de bord
+pub fn bilan_recent() -> Option<serde_json::Value> {
+    DERNIER_BILAN.lock().unwrap().as_ref().filter(|(t, _)| t.elapsed().as_secs() < 900).map(|(_, b)| b.clone())
+}
+
 /// Renvoie vrai si un jeu est en cours.
 fn verifier(app: &AppHandle) -> bool {
     let etat = app.state::<Arc<Etat>>();
@@ -98,8 +105,12 @@ fn verifier(app: &AppHandle) -> bool {
         Some(pid) => {
             if !procs.iter().any(|p| p.pid == pid) {
                 if let Some((partie, habitude)) = terminer(app, &etat) {
-                    if (partie.duree_s >= 300 || partie.plantage.is_some()) && etat.stock.donnees.lock().unwrap().reglages.bilan_partie {
-                        crate::fenetres::ouvrir_bilan(app, serde_json::json!({ "partie": partie, "habitude": habitude }));
+                    if partie.duree_s >= 300 || partie.plantage.is_some() {
+                        let bilan = serde_json::json!({ "partie": partie, "habitude": habitude });
+                        *DERNIER_BILAN.lock().unwrap() = Some((Instant::now(), bilan.clone()));
+                        if etat.stock.donnees.lock().unwrap().reglages.bilan_partie {
+                            crate::fenetres::ouvrir_bilan(app, bilan);
+                        }
                     }
                     crate::fenetres::maj_menu(app);
                 }

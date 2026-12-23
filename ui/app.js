@@ -5016,6 +5016,10 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.83.0': [
+    { icone: 'courbe', titre: 'Le bilan sur ton téléphone', texte: 'Quand la partie finit, il affiche tes FPS, la fluidité et le conseil du moment.' },
+    { icone: 'eclair', titre: 'Benchmark plus juste', texte: 'Seules les images vraiment finies comptent. Ton score graphique peut un peu bouger : relance-le une fois.' },
+  ],
   '0.82.0': [
     { icone: 'dossier', titre: 'Tes gros fichiers oubliés', texte: 'Nettoyage, Voir ce qui prend la place : vieilles vidéos, archives et installateurs, du plus lourd au plus léger.' },
   ],

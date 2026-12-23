@@ -1,5 +1,5 @@
 // Test de la carte graphique : une scène 3D calculée entièrement par la carte (raymarching) en 1080p.
-// On compte les images réellement terminées (gl.finish), sans la limite de fréquence de l'écran.
+// On compte les images réellement terminées (jalons de la carte), sans la limite de fréquence de l'écran.
 
 const SOMMETS = `#version 300 es
 void main() {
@@ -50,6 +50,35 @@ void main() {
   couleur = vec4(pow(c, vec3(0.4545)), 1.0);
 }`;
 
+/**
+ * File d'attente de la carte graphique : assez pleine pour l'occuper sans trou, assez courte pour que l'app réponde.
+ * `prochain(t)` : images à envoyer maintenant, 0 s'il faut attendre ; `fini(t)` : le plus ancien lot est terminé.
+ */
+export function regulateur() {
+  const lots = [];
+  let lot = 1, finies = 0, derniere = -1, lent = false;
+  return {
+    get finies() { return finies; },
+    get lent() { return lent; },
+    fini(t) {
+      const x = lots.shift(), pris = t - Math.max(x.t, derniere), attente = t - x.t;
+      finies += x.n;
+      derniere = t;
+      // Plusieurs lots finis au même passage : seul le premier dit quelque chose
+      if (pris > 0) lent = x.n === 1 && pris > 100;
+      if (pris > 60) lot = Math.max(1, Math.floor((x.n * 25) / pris));
+      // Tout est déjà fini, et vite : la carte attendait
+      else if (!lots.length && attente < 40) lot = Math.min(256, lot * 2);
+    },
+    prochain(t) {
+      // La toute première image, puis chaque image d'une carte lente, part seule
+      if (lots.length >= (lent || derniere < 0 ? 1 : 3)) return 0;
+      lots.push({ n: lot, t });
+      return lot;
+    },
+  };
+}
+
 /** Points : images 1080p par seconde × 2 (une RTX 3060 fait environ 1000 points) */
 export const POINTS_PAR_IMAGE = 2;
 
@@ -57,9 +86,8 @@ export const POINTS_PAR_IMAGE = 2;
  * Lance le test sur `canvas` (1920 × 1080) pendant `duree` ms.
  * `progression(fraction)` est appelée à chaque image. Renvoie { images_s, points, gpu }.
  * `suivi(images_s)` : si donné, appelé chaque seconde ; il renvoie faux pour arrêter là.
- * `tranche` : temps de calcul d'affilée (ms) avant de rendre la main ; plus il est long, plus la carte est occupée.
  */
-export function testerGpu(canvas, duree, progression, suivi = null, tranche = 12) {
+export function testerGpu(canvas, duree, progression, suivi = null) {
   return new Promise((resoudre, rejeter) => {
     const gl = canvas.getContext('webgl2', { powerPreference: 'high-performance', antialias: false, preserveDrawingBuffer: false });
     if (!gl) return rejeter(new Error('WebGL 2 indisponible'));
@@ -83,44 +111,46 @@ export function testerGpu(canvas, duree, progression, suivi = null, tranche = 12
       return rejeter(e);
     }
     gl.useProgram(prog);
-    gl.viewport(0, 0, canvas.width, canvas.height);
-    gl.uniform2f(gl.getUniformLocation(prog, 'res'), canvas.width, canvas.height);
+    const cadrer = () => { gl.viewport(0, 0, canvas.width, canvas.height); gl.uniform2f(gl.getUniformLocation(prog, 'res'), canvas.width, canvas.height); };
+    cadrer();
     const uT = gl.getUniformLocation(prog, 't');
-    const dessiner = (t) => {
-      gl.uniform1f(uT, t);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-      gl.finish();
+    // Le navigateur n'attend pas la carte (gl.finish n'y fait rien) : un jalon par lot dit quand ses images sont finies
+    const file = regulateur(), jalons = [];
+    const envoyer = (n) => {
+      for (let i = 0; i < n; i++) { gl.uniform1f(uT, performance.now() / 1000 + i * 0.001); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+      jalons.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0));
+      gl.flush();
     };
-    const chauffe = 1000;
-    const debut = performance.now();
-    let images = 0;
-    let debutMesure = 0;
-    let seconde = { debut, images: 0 };
+    const chauffe = 1000, debut = performance.now();
+    let mesure = null, seconde = { t: debut, finies: 0 };
     const image = () => {
-      const maintenant = performance.now();
-      const ecoule = maintenant - debut;
-      // Au moins 3 images mesurées, même sur une carte très lente (limite de sécurité : 30 s de plus)
-      if ((ecoule >= chauffe + duree && images >= 3) || ecoule >= chauffe + duree + 30000) {
-        const secondes = Math.max(0.001, (maintenant - debutMesure) / 1000);
-        const images_s = images / secondes;
-        return resoudre({ images_s, points: Math.round(images_s * POINTS_PAR_IMAGE), gpu });
-      }
-      // Autant d'images que possible dans la tranche, puis on rend la main pour l'aperçu
-      do {
-        const t0 = performance.now();
-        dessiner(ecoule / 1000 + images * 0.01);
-        if (ecoule >= chauffe) {
-          if (!debutMesure) debutMesure = t0;
-          images++;
-        }
-      } while (performance.now() - maintenant < tranche);
-      progression(Math.min(1, ecoule / (chauffe + duree)));
+      const maintenant = performance.now(), ecoule = maintenant - debut;
       if (gl.isContextLost()) return rejeter(new Error('la carte graphique a lâché'));
-      if (suivi && maintenant - seconde.debut >= 1000) {
-        const continuer = suivi(((images - seconde.images) * 1000) / (maintenant - seconde.debut));
-        seconde = { debut: maintenant, images };
-        if (!continuer) return resoudre({ images_s: images / Math.max(0.001, (maintenant - debutMesure) / 1000), points: 0, gpu });
+      while (jalons.length && gl.getSyncParameter(jalons[0], gl.SYNC_STATUS) === gl.SIGNALED) {
+        gl.deleteSync(jalons.shift());
+        file.fini(maintenant);
+        if (!mesure && ecoule >= chauffe) mesure = { t: maintenant, finies: file.finies };
+        else if (mesure) mesure.fin = maintenant;
       }
+      const images = mesure ? file.finies - mesure.finies : 0;
+      const bilan = () => { const images_s = images ? (images * 1000) / (mesure.fin - mesure.t) : 0; return { images_s, points: Math.round(images_s * POINTS_PAR_IMAGE), gpu }; };
+      // Au moins 3 images mesurées, même sur une carte très lente (limite de sécurité : 30 s de plus)
+      if ((ecoule >= chauffe + duree && images >= 3) || ecoule >= chauffe + duree + 30000) return resoudre(bilan());
+      progression(Math.min(1, ecoule / (chauffe + duree)));
+      if (suivi) {
+        // Endurance sur une carte très lente : des images plus petites, pour que l'app réponde toujours
+        if (file.lent && !jalons.length && canvas.width > 240) {
+          canvas.width = Math.max(240, canvas.width >> 1);
+          canvas.height = Math.round((canvas.width * 9) / 16);
+          cadrer();
+        }
+        if (maintenant - seconde.t >= 1000) {
+          const continuer = suivi(((file.finies - seconde.finies) * 1000) / (maintenant - seconde.t));
+          seconde = { t: maintenant, finies: file.finies };
+          if (!continuer) return resoudre({ ...bilan(), points: 0 });
+        }
+      }
+      for (let n = file.prochain(maintenant); n; n = file.prochain(maintenant)) envoyer(n);
       requestAnimationFrame(image);
     };
     requestAnimationFrame(image);
