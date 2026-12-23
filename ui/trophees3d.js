@@ -67,7 +67,7 @@ async function dessinerRelief(icone) {
   return c;
 }
 
-/** Scène : `montrer(trophee)` pour la grande médaille, `vignettes(liste, taille)` → Map id → image */
+/** Scène : `montrer(trophee)` pour la grande médaille, `vignettes(liste, poser)` pour les petites, une par image affichée */
 export async function creerTrophees3d(zone, liste) {
   zone.innerHTML = '<canvas class="p3-canvas" aria-hidden="true"></canvas>';
   const toile = zone.querySelector('canvas');
@@ -107,8 +107,8 @@ export async function creerTrophees3d(zone, liste) {
     gl.bindVertexArray(f.v); gl.drawArrays(gl.TRIANGLES, 0, f.n);
   }
 
-  const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const e = { t: liste[0], tour: 0, elan: 0, pente: 0.12, temps: 0, avant: 0, demande: 0, visible: true, fini: false };
+  const calme = matchMedia('(prefers-reduced-motion: reduce)').matches, COTE = 180;
+  const e = { t: liste[0], tour: 0, elan: 0, pente: 0.12, temps: 0, avant: 0, demande: 0, visible: true, fini: false, file: [], poser: null };
   function image(ms) {
     e.demande = 0;
     if (e.fini || !e.visible || document.hidden) return;
@@ -118,10 +118,13 @@ export async function creerTrophees3d(zone, liste) {
     if (!L || !H) return;
     if (toile.width !== L || toile.height !== H) { toile.width = L; toile.height = H; }
     e.temps += dt;
+    // Une petite médaille par image, copiée avant que la grande soit redessinée par-dessus
+    const v = e.file.shift();
+    if (v) { const c = Math.min(COTE, L, H); rendre(v, c, c, 0.3, 0.3, 2.2, 1.7); e.poser(v, toile, H - c, c); }
     if (!prise) { e.tour += e.elan * dt; e.elan *= Math.exp(-dt * 1.8); if (Math.abs(e.elan) < 0.05) e.tour += (Math.round(e.tour / (2 * Math.PI)) * 2 * Math.PI - e.tour) * (1 - Math.exp(-dt * 1.5)); }
     rendre(e.t, L, H, e.tour + (calme ? 0.35 : Math.sin(e.temps * 0.7) * 0.5), e.pente, calme ? 2.6 : e.temps);
     // Au repos quand l'app n'est pas au premier plan
-    if (document.hasFocus() && (!calme || prise || Math.abs(e.elan) > 0.05)) demander();
+    if (e.file.length || document.hasFocus() && (!calme || prise || Math.abs(e.elan) > 0.05)) demander();
   }
   const demander = () => { if (!e.demande && !e.fini) e.demande = requestAnimationFrame(image); };
   let prise = null;
@@ -134,13 +137,8 @@ export async function creerTrophees3d(zone, liste) {
   return {
     /** Change de médaille avec un tour complet */
     montrer(t) { e.t = t; e.temps = 0; if (!calme) { e.tour -= 2 * Math.PI; e.elan = 0; } demander(); },
-    vignettes(l, cote = 180) {
-      const o = new Map();
-      toile.width = toile.height = cote;
-      for (const t of l) { rendre(t, cote, cote, 0.3, 0.3, 2.2, 1.7); o.set(t.id, toile.toDataURL('image/png')); }
-      demander();
-      return o;
-    },
+    /** `poser(trophee, toile, y, cote)` copie le carré (0, y, cote, cote) de la scène */
+    vignettes(l, poser) { e.file = [...l]; e.poser = poser; demander(); },
     detruire() { e.fini = true; cancelAnimationFrame(e.demande); vu.disconnect(); taille.disconnect(); removeEventListener('focus', demander); document.removeEventListener('visibilitychange', demander); gl.getExtension('WEBGL_lose_context')?.loseContext(); zone.innerHTML = ''; },
   };
 }

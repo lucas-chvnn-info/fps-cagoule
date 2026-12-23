@@ -1480,7 +1480,7 @@ main { isolation: isolate; }
 .tr-paliers span { display: block; margin-top: 6px; font-size: 12px; color: var(--discret); font-variant-numeric: tabular-nums; } .tr-paliers .gagne span { color: var(--metal); }
 .tr-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
 .tr-tuile { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 12px 14px; border-radius: 14px; background: var(--carte); border: 1px solid var(--bordure); text-align: center; }
-.tr-tuile img { margin-bottom: 4px; } .tr-tuile small { color: var(--discret); font-variant-numeric: tabular-nums; } .tr-tuile i { width: 100%; margin-top: 8px; }
+.tr-tuile canvas { width: 92px; height: 92px; margin-bottom: 4px; opacity: 0; transition: opacity .3s; } .tr-tuile canvas.pret { opacity: 1; } .sans-3d canvas { display: none; } .tr-tuile small { color: var(--discret); font-variant-numeric: tabular-nums; } .tr-tuile i { width: 100%; margin-top: 8px; }
 .tr-tuile.n0 strong { color: var(--discret); }
 .tr-tuile[aria-pressed="true"] { border-color: var(--accent-clair); background: var(--accent-fond); }
 nav button.tr-nouveau::before { content: ''; position: absolute; top: 7px; right: 9px; width: 7px; height: 7px; border-radius: 50%; background: #f3c552; }

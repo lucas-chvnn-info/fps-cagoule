@@ -2145,6 +2145,7 @@ function choisirTrophee(id) {
     <div class="tr-paliers">${t.paliers.map((p, i) => `<div class="n${i + 1}${t.niveau > i ? ' gagne' : ''}" title="${NIVEAUX[i]} : ${nombreTr(p)} ${esc(t.unite)}"><i style="--p:${t.niveau > i ? 100 : t.niveau === i ? Math.round(t.progres * 100) : 0}%"></i><span>${nombreTr(p)}</span></div>`).join('')}</div>
     <p class="discret">${t.prochain == null ? 'Niveau maximum atteint.' : `Encore ${nombreTr(Math.max(0, t.prochain - t.valeur))} pour le niveau ${NIVEAUX[t.niveau]}.`}</p></div>`;
 }
+const medaillesDessinees = new Map();
 async function chargerTrophees() {
   trophees.ouvert = true;
   pointTrophee(false);
@@ -2153,17 +2154,28 @@ async function chargerTrophees() {
   // Les plus beaux d'abord, puis ceux qui sont les plus proches
   trophees.etat = etat.sort((a, b) => b.niveau - a.niveau || b.progres - a.progres);
   $('#tr-total').textContent = `${etat.reduce((n, t) => n + t.niveau, 0)} sur ${etat.length * NIVEAUX.length}`;
-  $('#tr-grille').innerHTML = etat.map((t) => `<button class="tr-tuile n${t.niveau}" data-id="${t.id}" aria-pressed="false"><img alt="" width="92" height="92" hidden><strong>${esc(t.titre)}</strong><small>${t.prochain == null ? 'Niveau maximum' : `${nombreTr(t.valeur)} / ${nombreTr(t.prochain)}`}</small><i style="--p:${Math.round(t.progres * 100)}%"></i></button>`).join('');
+  $('#tr-grille').innerHTML = etat.map((t) => `<button class="tr-tuile n${t.niveau}" data-id="${t.id}" aria-pressed="false"><canvas width="180" height="180" aria-hidden="true"></canvas><strong>${esc(t.titre)}</strong><small>${t.prochain == null ? 'Niveau maximum' : `${nombreTr(t.valeur)} / ${nombreTr(t.prochain)}`}</small><i style="--p:${Math.round(t.progres * 100)}%"></i></button>`).join('');
   if (!trophees.scene) {
     try {
       const scene = await creerTrophees3d($('#tr-scene'), etat);
       if (!trophees.ouvert) return scene.detruire();
       trophees.scene?.detruire();
       trophees.scene = scene;
-    } catch { $('#tr-scene').hidden = true; }
+    } catch { $('#tr-scene').hidden = true; $('#tr-grille').classList.add('sans-3d'); }
   }
-  const images = trophees.scene?.vignettes(etat);
-  if (images) document.querySelectorAll('#tr-grille .tr-tuile').forEach((b) => { const i = b.querySelector('img'); i.src = images.get(b.dataset.id); i.hidden = false; });
+  // Petites médailles : gardées d'une ouverture à l'autre tant que le niveau n'a pas changé
+  const toiles = new Map([...document.querySelectorAll('#tr-grille .tr-tuile')].map((b) => [b.dataset.id, b.querySelector('canvas')]));
+  const copier = (t, source, y, c) => {
+    const toile = toiles.get(t.id);
+    toile.getContext('2d').drawImage(source, 0, y, c, c, 0, 0, toile.width, toile.height);
+    toile.classList.add('pret');
+  };
+  const connue = (t) => medaillesDessinees.get(t.id)?.niveau === t.niveau;
+  etat.filter(connue).forEach((t) => copier(t, medaillesDessinees.get(t.id).toile, 0, 180));
+  trophees.scene?.vignettes(etat.filter((t) => !connue(t)), (t, source, y, c) => {
+    copier(t, source, y, c);
+    medaillesDessinees.set(t.id, { niveau: t.niveau, toile: toiles.get(t.id) });
+  });
   choisirTrophee(trophees.choisi);
 }
 $('#tr-grille').addEventListener('click', (e) => { const b = e.target.closest('.tr-tuile'); if (b) choisirTrophee(b.dataset.id); });
