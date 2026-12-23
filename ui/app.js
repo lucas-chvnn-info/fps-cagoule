@@ -8,6 +8,7 @@ import { creerGlobe3d } from './globe3d.js';
 import { monterVisee } from './visee-carte.js';
 import { monterClavier } from './clavier-carte.js';
 import { monterEcoute } from './ecoute-carte.js';
+import { monterManette } from './manette-carte.js';
 import { classer } from './recherche.js';
 import { ouvrirDecollage } from './decollage.js';
 import { REGIONS, classerRegions, depart } from './regions.js';
@@ -140,7 +141,7 @@ document.querySelectorAll('button[data-page]').forEach((b) =>
     if (b.dataset.page === 'pilotes') chargerPilotes();
     if (b.dataset.page === 'fps') chargerSessions();
     if (b.dataset.page === 'trophees') chargerTrophees(); else fermerTrophees();
-    if (b.dataset.page === 'tests') { ouvrirGlobe(); visee.ouvrir(); clavier.ouvrir(); ecoute.ouvrir(); } else { fermerGlobe(); visee.fermer(); clavier.fermer(); ecoute.fermer(); }
+    if (b.dataset.page === 'tests') { ouvrirGlobe(); visee.ouvrir(); clavier.ouvrir(); ecoute.ouvrir(); manette.ouvrir(); } else { fermerGlobe(); visee.fermer(); clavier.fermer(); ecoute.fermer(); manette.fermer(); }
     if (b.dataset.page === 'reglages') chargerOngletReglages();
     if (b.dataset.page === 'jeux') {
       chargerChoixFermer();
@@ -2739,7 +2740,7 @@ async function mesurerRegions() {
   afficherGlobe();
 }
 // Rempli plus bas, avec la sensibilité
-let visee = { ouvrir() {}, fermer() {} }, clavier = visee, ecoute = visee;
+let visee = { ouvrir() {}, fermer() {} }, clavier = visee, ecoute = visee, manette = visee;
 function ouvrirGlobe() {
   globe.ouvert = true;
   afficherGlobe();
@@ -2877,6 +2878,7 @@ $('#btn-ping').addEventListener('click', async (e) => {
   calculer();
   clavier = monterClavier();
   ecoute = monterEcoute();
+  manette = monterManette();
   visee = monterVisee({
     signaler: toast,
     lirePas: () => {
@@ -4897,6 +4899,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.64.0': [
+    { icone: 'jouer', grande: true, titre: 'Ta manette en 3D', texte: 'Elle bouge à l\'écran comme dans tes mains. L\'app trouve le stick qui dérive et te donne la zone morte à mettre. Dans Mon PC, Tests.' },
+  ],
   '0.63.0': [
     { icone: 'sauvegarde', grande: true, titre: 'Remonte le temps', texte: 'Ce que l\'app a changé, jour par jour, avec tes FPS de l\'époque. Un clic, et tes optimisations reviennent comme ce jour-là.' },
   ],
@@ -5359,6 +5364,7 @@ const ACTIONS = [
   { titre: 'M\'échauffer à la visée', mots: 'aim trainer cibles reflexes entrainement', icone: 'tests', debut: true, page: 'tests', cible: '#visee-carte' },
   { titre: 'Tester mon écran', mots: 'hz frequence pixels morts trainees ghosting noirs', icone: 'ecrans', debut: true, faire: testerEcranPrincipal },
   { titre: 'Tester mon casque', mots: 'son audio pas gauche droite ecouteurs', icone: 'tests', page: 'tests', cible: '#ecoute-carte' },
+  { titre: 'Tester ma manette', mots: 'gamepad joystick stick drift derive zone morte xbox dualsense vibration', icone: 'tests', page: 'tests', cible: '#manette-carte' },
   { titre: 'Tester mon clavier', mots: 'touches double frappe ghosting', icone: 'tests', page: 'tests', cible: '#clavier-carte' },
   { titre: 'Tester ma connexion', mots: 'ping internet lag box wifi', icone: 'tests', faire: () => { allerA('tests'); $('#btn-ping').click(); $('#btn-ping').scrollIntoView({ block: 'center' }); } },
   { titre: 'Tableau de bord sur mon deuxième écran', mots: 'moniteur fps temperatures', icone: 'ecrans', faire: () => $('#btn-moniteur').click() },
