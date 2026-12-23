@@ -93,6 +93,11 @@
         </div>
       </div>
       <div class="tableau-bord">
+        <div class="carte tb-r6c tb-annee" id="carte-annee" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V11h4v10M10 21V4h5v17M16 21v-8h3.500v8M12 8h1M12 12h1M12 16h1"/></svg>
+          <div><h2 id="annee-titre"></h2><p class="discret" id="annee-sous"></p></div>
+          <div class="boutons"><button id="btn-annee-fermer" class="petit discret-btn">Plus tard</button><button id="btn-annee" class="principal">Voir</button></div>
+        </div>
         <div class="carte tb-r6c" id="carte-sautes" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.700-5.600L20 8.500M20 4v4.500h-4.500M20 12a8 8 0 0 1-13.700 5.600L4 15.500M4 20v-4.500h4.500"/></svg>
           <div><h2 id="sautes-titre"></h2><p class="discret" id="sautes-liste"></p></div>
@@ -612,6 +617,15 @@
       </div>
     </section>
   </main>
+  <div id="annee" hidden role="dialog" aria-modal="true" aria-label="Ton année de jeu">
+    <div id="annee-ville"></div>
+    <div id="annee-traits" aria-hidden="true"></div>
+    <button id="annee-fermer" class="discret-btn" aria-label="Fermer" title="Fermer (Échap)">✕</button>
+    <div class="an-bloc">
+      <div id="annee-texte" aria-live="polite"></div>
+      <div id="annee-fin" class="boutons" hidden><button id="annee-partager" class="principal">Partager en image</button><button id="annee-revoir">Revoir</button></div>
+    </div>
+  </div>
   <div id="visee-plein" hidden>
     <div id="visee-bilan" hidden role="dialog" aria-label="Résultat de l'échauffement">
       <span id="visee-nouveau" class="visee-nouveau" hidden>Nouveau record</span>

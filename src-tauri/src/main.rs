@@ -627,7 +627,6 @@ fn moniteur_ouvrir(app: AppHandle) -> bool {
 #[tauri::command(async)]
 fn moniteur_fermer(app: AppHandle) {
     fenetres::fermer_moniteur(&app);
-    mesures::fermer();
 }
 
 /// « Prêt à jouer ? » : relevé de 2 à 3 secondes

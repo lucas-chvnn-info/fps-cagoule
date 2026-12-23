@@ -22,6 +22,8 @@ import { SYMPTOMES, depanner } from './depanner.js';
 import { fluidite } from './bilan.js';
 import { nomProgramme } from './noms.js';
 import { jugerPret } from './pret.js';
+import { anneeARaconter } from './annee.js';
+import { dessinerAnnee, monterAnnee } from './annee-fenetre.js';
 import { comparables, ecart as ecartFps, effets } from './effet.js';
 import { NIVEAUX, calculer, comparer } from './trophees.js';
 import { creerCubes3d } from './cubes3d.js';
@@ -2189,6 +2191,7 @@ async function chargerTableau() {
   afficherJeuxRapides(sessions);
   majSante();
   afficherR6Cagoule();
+  afficherAnnee(sessions);
   afficherBaisse(sessions, await invoke('changements').catch(() => []));
   annoncerTrophees(sessions);
 }
@@ -2525,6 +2528,26 @@ async function majSante() {
 $('#tb-controles').addEventListener('click', (e) => {
   const page = e.target.closest('[data-page-aller]')?.dataset.pageAller;
   if (page) document.querySelector(`button[data-page="${page}"]`)?.click();
+});
+
+/* Ton année de jeu : proposée du 10 décembre à fin janvier */
+const annee = monterAnnee({
+  async partager(resume, photo) {
+    await dessinerAnnee($('#ps-toile'), resume, photo);
+    ouvrirPartage(`Mon année ${resume.annee}`, $('#btn-annee'));
+  },
+});
+function afficherAnnee(sessions) {
+  const r = annee.preparer(sessions, anneeARaconter());
+  $('#carte-annee').hidden = !r || localStorage.getItem('anneeVue') === String(r.annee);
+  if (!r) return;
+  $('#annee-titre').textContent = `Ton année de jeu ${r.annee} est prête`;
+  $('#annee-sous').textContent = `${r.parties} parties, ${r.jours.length} jours, une ville.`;
+}
+$('#btn-annee').addEventListener('click', (e) => annee.ouvrir(e.currentTarget));
+$('#btn-annee-fermer').addEventListener('click', () => {
+  memoriserLocal('anneeVue', $('#annee-titre').textContent.match(/\d{4}/)[0]);
+  $('#carte-annee').hidden = true;
 });
 
 /** Les clips et Rainbow Six ont leur app depuis la 0.38 : carte affichée à ceux qui s'en servaient, tant qu'elle n'est pas installée */
@@ -4817,6 +4840,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.56.0': [
+    { icone: 'trophee', grande: true, titre: 'Ton année de jeu en ville 3D', texte: 'Une tour par jour joué, tes chiffres un par un, et une image à partager. Sur l\'accueil, jusqu\'à fin janvier.' },
+  ],
   '0.55.0': [
     { icone: 'jouer', grande: true, titre: 'Prêt à jouer ?', texte: 'Un clic avant ta partie : connexion, téléchargements, programmes gourmands, écran et chaleur vérifiés en 3 secondes. Sur l\'accueil, carte Jouer.' },
   ],
