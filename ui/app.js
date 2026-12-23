@@ -12,6 +12,7 @@ import { monterMicro } from './micro-carte.js';
 import { monterManette } from './manette-carte.js';
 import { monterBancs } from './bancs.js';
 import { dormeurs } from './dormeurs.js';
+import { comparerPilotes } from './pilotes-fps.js';
 import { visiter } from './visite.js';
 import { classer } from './recherche.js';
 import { ouvrirDecollage } from './decollage.js';
@@ -143,7 +144,7 @@ document.querySelectorAll('button[data-page]').forEach((b) =>
       chargerApplis();
     }
     if (b.dataset.page === 'ecrans') chargerEcrans();
-    if (b.dataset.page === 'pilotes') chargerPilotes();
+    if (b.dataset.page === 'pilotes') { chargerPilotes(); afficherPilotesFps(); }
     if (b.dataset.page === 'fps') chargerSessions();
     if (b.dataset.page === 'trophees') chargerTrophees(); else fermerTrophees();
     if (b.dataset.page === 'tests') bancs.ouvrir(); else bancs.fermer();
@@ -3298,6 +3299,18 @@ function suivreNvidia() {
   suiviNvidia = setInterval(maj, 1000);
 }
 
+/** Tes FPS avec chaque version du pilote graphique que tu as eue */
+async function afficherPilotesFps() {
+  const r = comparerPilotes(await invoke('sessions').catch(() => [])), zone = $('#pilotes-fps');
+  zone.hidden = !r;
+  if (!r) return;
+  // « 591.44 » : numérotation NVIDIA
+  const max = Math.max(...r.versions.map((v) => v.fps)), marque = /^\d{3}\.\d{2}$/.test(r.versions[0].version) ? 'nvidia' : 'amd';
+  zone.innerHTML = `<div class="pf-tete"><div><h2>Tes FPS selon le pilote</h2><p class="${r.verdict === 'moins' ? 'alerte' : 'discret'}">${esc(r.texte)}</p></div>${r.revenir ? `<button class="petit" data-lien="${marque}" title="Choisis la version ${esc(r.revenir)}">Page des pilotes</button>` : ''}</div>
+    <ul>${r.versions.map((v, k) => `<li class="${v.meilleur ? 'meilleur' : ''}" style="--k:${k};--l:${((v.fps / max) * 100).toFixed(1)}%"><span><b>${esc(v.version)}</b>${v.actuel ? '<em>Installé</em>' : ''}</span><i title="${v.parties} parties de ${esc(r.jeu)}"></i><strong>${v.fps}<small>FPS</small></strong></li>`).join('')}</ul>
+    <p class="discret petit-texte">Moyenne sur ${esc(r.jeu)}</p>`;
+}
+
 $('#page-pilotes').addEventListener('click', (e) => {
   const lien = e.target.closest('[data-lien]')?.dataset.lien;
   if (lien) appel('ouvrir_lien', { lien: LIENS[lien] });
@@ -4939,6 +4952,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.72.0': [
+    { icone: 'courbe', titre: 'Le bon pilote pour ton PC', texte: 'Page Pilotes : tes FPS avec chaque version que tu as eue, et s\'il vaut mieux revenir en arrière. Il faut trois parties par version.' },
+  ],
   '0.71.0': [
     { icone: 'recherche', titre: '« J\'ai un problème » écoute aussi le son', texte: 'On t\'entend mal, ou tu ne sais pas d\'où viennent les pas : l\'app te guide.' },
   ],
