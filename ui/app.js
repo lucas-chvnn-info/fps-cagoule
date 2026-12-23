@@ -4,6 +4,8 @@ import { evaluer } from './evaluer.js';
 import { creerPc3d, materiel3d } from './pc3d.js';
 import { remplissage } from './remplissage.js';
 import { nouveautesManquees, trierNouveautes } from './nouveautes.js';
+import { creerGlobe3d } from './globe3d.js';
+import { REGIONS, classerRegions, depart } from './regions.js';
 import { apresRemise, sautes } from './sautes.js';
 import { ouvrirSceneBoost } from './scene-boost.js';
 import { fichesPc } from './composants.js';
@@ -128,6 +130,7 @@ document.querySelectorAll('button[data-page]').forEach((b) =>
     if (b.dataset.page === 'pilotes') chargerPilotes();
     if (b.dataset.page === 'fps') chargerSessions();
     if (b.dataset.page === 'trophees') chargerTrophees(); else fermerTrophees();
+    if (b.dataset.page === 'tests') ouvrirGlobe(); else fermerGlobe();
     if (b.dataset.page === 'reglages') chargerOngletReglages();
     if (b.dataset.page === 'jeux') {
       chargerChoixFermer();
@@ -2573,6 +2576,63 @@ $('#btn-charge').addEventListener('click', async (e) => {
   }
 });
 
+/* ---------- Ping dans le monde ---------- */
+
+const globe = { scene: null, regions: null, mesure: false, ouvert: false };
+const TEINTE_PING = { top: 0, bien: 1, moyen: 2, loin: 3, rien: 4 };
+
+function afficherGlobe() {
+  const l = globe.regions, ici = depart(Intl.DateTimeFormat().resolvedOptions().timeZone, l);
+  if (l) {
+    const ok = l.filter((r) => r.ms != null), pire = Math.max(...ok.map((r) => r.ms), 1);
+    $('#globe-resume').textContent = ok.length ? `Le plus proche : ${ok[0].nom}, ${nf(ok[0].ms)} ms.` : 'Aucune région ne répond : vérifie ta connexion.';
+    $('#globe-liste').innerHTML = l.map((r, i) => `<li class="${r.classe}" data-i="${i}" tabindex="0" title="${esc(r.mot)}" style="--p:${r.ms == null ? 0 : Math.max(3, (r.ms / pire) * 100)}%"><span>${esc(r.nom)}</span><i></i><strong>${r.ms == null ? '–' : `${nf(r.ms)} ms`}</strong></li>`).join('');
+  }
+  if (!globe.ouvert) return;
+  globe.scene ||= creerGlobe3d($('#globe'), {
+    surPlace(toi, la) {
+      for (const [q, p] of [['#globe-toi', toi], ['#globe-la', la]]) { const n = $(q); n.hidden = !p?.vu; if (p) n.style.transform = `translate(${p.x + 9}px, ${p.y - 9}px)`; }
+    },
+    surEchec: () => $('#carte-globe').classList.add('sans-3d'),
+  });
+  globe.scene?.montrer(ici, (l || []).map((r) => ({ ...r, teinte: TEINTE_PING[r.classe] })));
+}
+async function mesurerRegions() {
+  if (globe.mesure) return;
+  globe.mesure = true;
+  $('#btn-globe').disabled = true;
+  try {
+    globe.regions = classerRegions(await appel('reseau_regions', { ids: REGIONS.map((r) => r.id) }));
+  } catch {
+    $('#globe-resume').textContent = 'La mesure n\'a pas marché.';
+  } finally {
+    globe.mesure = false;
+    $('#btn-globe').disabled = false;
+  }
+  afficherGlobe();
+}
+function ouvrirGlobe() {
+  globe.ouvert = true;
+  afficherGlobe();
+  if (!globe.regions) mesurerRegions();
+}
+function fermerGlobe() {
+  globe.ouvert = false;
+  globe.scene?.detruire();
+  globe.scene = null;
+}
+$('#btn-globe').addEventListener('click', mesurerRegions);
+{
+  const liste = $('#globe-liste');
+  const viser = (li) => {
+    liste.querySelectorAll('li').forEach((x) => x.classList.toggle('vise', x === li));
+    $('#globe-la').textContent = li ? globe.regions[li.dataset.i].nom : '';
+    globe.scene?.choisir(li ? Number(li.dataset.i) : -1);
+  };
+  for (const n of ['pointerover', 'focusin']) liste.addEventListener(n, (e) => { const li = e.target.closest('li'); if (li && !li.classList.contains('vise')) viser(li); });
+  for (const n of ['pointerleave', 'focusout']) liste.addEventListener(n, () => viser(null));
+}
+
 $('#btn-ping').addEventListener('click', async (e) => {
   const b = e.target;
   b.disabled = true;
@@ -4677,6 +4737,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.51.0': [
+    { icone: 'duo', titre: 'Ton ping dans le monde', texte: 'Mon PC, onglet Tests : un globe en 3D avec ton vrai ping vers chaque région de serveurs. Pratique pour choisir la bonne dans un jeu.' },
+  ],
   '0.50.0': [
     { icone: 'eclair', titre: 'Ce qu\'il reste à activer', texte: 'Dans Optimisations, le filtre « À activer » réunit tout ce qui est encore éteint. Et clique sur une optimisation pour savoir à quoi elle sert.' },
   ],

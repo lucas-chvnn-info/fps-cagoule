@@ -13,6 +13,19 @@ pub fn ouvrir_principale(app: &AppHandle) {
     ouvrir_sur(app, None);
 }
 
+type Fenetre<'a> = WebviewWindowBuilder<'a, tauri::Wry, AppHandle>;
+
+/// Base commune des fenêtres. Dans l'essai de la CI (jamais dans une version publiée), elles se laissent piloter à distance :
+/// l'app étant administrateur, Windows ignore la variable prévue pour ça.
+fn fenetre<'a>(app: &'a AppHandle, nom: &str, page: WebviewUrl) -> Fenetre<'a> {
+    let f = WebviewWindowBuilder::new(app, nom, page);
+    #[cfg(debug_assertions)]
+    if let Ok(port) = std::env::var("FPS_CAGOULE_ESSAI_PORT") {
+        return f.additional_browser_args(&format!("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port={port}"));
+    }
+    f
+}
+
 /// Ouvre l'interface, directement sur une page si elle est donnée
 pub fn ouvrir_sur(app: &AppHandle, page: Option<&'static str>) {
     if let Some(f) = app.get_webview_window("main") {
@@ -27,8 +40,10 @@ pub fn ouvrir_sur(app: &AppHandle, page: Option<&'static str>) {
     let app2 = app.clone();
     let _ = app.run_on_main_thread(move || {
         // Cachée et sur fond sombre jusqu'au chargement de la page : pas d'éclair blanc avant l'écran de démarrage
-        let _ = WebviewWindowBuilder::new(&app2, "main", WebviewUrl::App("index.html".into()))
+        let _ = fenetre(&app2, "main", WebviewUrl::App("index.html".into()))
             .title("FPS Cagoule")
+            // Barre de titre sombre, même si Windows est en thème clair
+            .theme(Some(tauri::Theme::Dark))
             .initialization_script(format!("window.PAGE_VOULUE = {};", serde_json::json!(page)))
             .inner_size(1120.0, 740.0)
             .min_inner_size(920.0, 620.0)
@@ -55,7 +70,7 @@ pub fn ouvrir_overlay(app: &AppHandle, r: &crate::config::Reglages) {
     let (app2, coin, apparence) = (app.clone(), r.overlay_coin.clone(), apparence_overlay(r));
     let _ = app.run_on_main_thread(move || {
         let (x, y) = place_overlay(&app2, &coin);
-        let f = WebviewWindowBuilder::new(&app2, "overlay", WebviewUrl::App("overlay.html".into()))
+        let f = fenetre(&app2, "overlay", WebviewUrl::App("overlay.html".into()))
             .title("FPS Cagoule – compteur")
             .initialization_script(format!("window.COMPTEUR = {apparence};"))
             .inner_size(OVERLAY.0, OVERLAY.1)
@@ -145,7 +160,7 @@ pub fn ouvrir_bilan(app: &AppHandle, donnees: serde_json::Value) {
         let Ok(Some(m)) = app2.primary_monitor() else { return };
         let (e, zone) = (m.scale_factor(), m.work_area());
         let (x, y) = place_bilan((zone.position.x as f64 / e, zone.position.y as f64 / e, zone.size.width as f64 / e, zone.size.height as f64 / e));
-        let _ = WebviewWindowBuilder::new(&app2, "bilan", WebviewUrl::App("bilan.html".into()))
+        let _ = fenetre(&app2, "bilan", WebviewUrl::App("bilan.html".into()))
             .title("FPS Cagoule – bilan de la partie")
             .initialization_script(format!("window.BILAN = {donnees};"))
             .inner_size(BILAN.0, BILAN.1)

@@ -747,6 +747,11 @@ fn reseau_charge(app: AppHandle) -> Res<charge::Resultat> {
 }
 
 #[tauri::command(async)]
+fn reseau_regions(ids: Vec<String>) -> Vec<reseau::PingRegion> {
+    reseau::regions(ids)
+}
+
+#[tauri::command(async)]
 fn reseau_cartes() -> Res<serde_json::Value> {
     reseau::cartes()
 }
@@ -850,6 +855,11 @@ fn main() {
                 fenetres::ouvrir_principale(app.handle());
             }
             jeux::lancer(app.handle().clone());
+            // Essai de la CI (jamais dans une version publiée) : bilan d'une partie inventée
+            #[cfg(debug_assertions)]
+            if let Some(b) = std::env::var("FPS_CAGOULE_ESSAI_BILAN").ok().and_then(|j| serde_json::from_str(&j).ok()) {
+                fenetres::ouvrir_bilan(app.handle(), b);
+            }
             let app2 = app.handle().clone();
             std::thread::spawn(move || fenetres::maj_menu(&app2));
             entretien::lancer(app.handle().clone());
@@ -941,6 +951,7 @@ fn main() {
             couleurs_retablir,
             reseau_ping,
             reseau_charge,
+            reseau_regions,
             reseau_cartes,
             peripheriques,
             pilote_chercher_web,
@@ -1006,6 +1017,9 @@ mod tests_windows {
         let ping = reseau::tester();
         assert!(!ping.is_empty());
         assert!(reseau::cartes().is_ok());
+        let r = reseau::regions(vec!["us-east-1".into(), "eu-west-3".into(), "pas valide/".into()]);
+        println!("régions : {:?}", r.iter().map(|r| (&r.id, r.ms)).collect::<Vec<_>>());
+        assert!(r.len() == 2 && r.iter().any(|r| r.ms.is_some_and(|m| m > 0.0 && m < 1500.0)));
     }
 
     #[test]
@@ -1192,6 +1206,39 @@ mod tests_windows {
         // Pas de carte NVIDIA sur le PC de GitHub : la réponse doit être null, sans erreur
         assert!(pilotes::nvidia().expect("recherche NVIDIA").is_null());
         assert!(pilotes::wu_rechercher().expect("recherche Windows Update").is_array());
+    }
+
+    #[test]
+    fn jeu_ajoute_a_la_main() {
+        let d = std::env::temp_dir().join("fps-cagoule-test-defender");
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        // Un programme de Windows : jamais annoncé comme une menace
+        let sain = d.join("bloc-notes.exe");
+        std::fs::copy(r"C:\Windows\System32\notepad.exe", &sain).unwrap();
+        let r = lancement::analyser_exe(&sain.to_string_lossy()).expect("analyse Defender");
+        println!("bloc-notes : {r}");
+        assert_ne!(r, "menace");
+        // Fichier d'essai standard des antivirus (EICAR, inoffensif) à côté du jeu : jamais annoncé sain
+        let essai = ["X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-", "STANDARD-ANTIVIRUS-TEST", "-FILE!$H+H*"].concat();
+        if std::fs::write(d.join("crack.exe"), essai).is_ok() && r == "sain" {
+            let r = lancement::analyser_exe(&sain.to_string_lossy()).expect("analyse Defender");
+            println!("avec le fichier d'essai : {r}");
+            assert_ne!(r, "sain");
+        }
+        let _ = std::fs::remove_dir_all(&d);
+        assert!(lancement::analyser_exe(r"C:\nexiste\pas.exe").is_err());
+    }
+
+    #[test]
+    fn mesures_en_direct() {
+        let _ = pc_direct();
+        std::thread::sleep(std::time::Duration::from_millis(1200));
+        let m = serde_json::to_value(pc_direct()).unwrap();
+        println!("mesures : {m}");
+        let disques = serde_json::to_value(espace_disques()).unwrap();
+        println!("disques : {disques}");
+        assert!(disques.as_array().is_some_and(|l| !l.is_empty()));
     }
 
     #[test]
