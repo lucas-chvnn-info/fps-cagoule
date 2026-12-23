@@ -5016,6 +5016,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.82.0': [
+    { icone: 'dossier', titre: 'Tes gros fichiers oubliés', texte: 'Nettoyage, Voir ce qui prend la place : vieilles vidéos, archives et installateurs, du plus lourd au plus léger.' },
+  ],
   '0.81.0': [
     { icone: 'recherche', titre: 'Windows est-il abîmé ?', texte: 'Nettoyage : l\'app vérifie les fichiers de Windows et les répare, avec les outils de Microsoft.' },
   ],

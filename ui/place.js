@@ -7,7 +7,7 @@ const NOMS = {
   'hiberfil.sys': ['Veille prolongée', 'L\'optimisation « Désactiver la veille prolongée » récupère cette place.'],
   '$recycle.bin': ['Corbeille', 'Le nettoyage de l\'app peut la vider.'], 'system volume information': ['Points de restauration', 'Gérés par Windows.'],
   downloads: ['Téléchargements', 'Souvent plein de vieux installateurs.'], documents: ['Documents'], desktop: ['Bureau'], videos: ['Vidéos'], pictures: ['Images'], music: ['Musique'], appdata: ['Données des applis', 'Réglages et caches de tes programmes : ne supprime rien au hasard.'],
-  winsxs: ['Composants de Windows', 'Compté en trop : beaucoup de fichiers sont partagés avec le reste de Windows.'],
+  winsxs: ['Composants de Windows', 'Gérés par Windows : laisse-les.'],
 };
 /** { titre, conseil } d'un élément */
 export function decrire(nom) {
@@ -25,6 +25,34 @@ export function contenu(noeud) {
   const l = gros.map((n) => ({ ...decrire(n.nom), noeud: n, octets: n.octets, entrer: !n.fichier && !!n.dedans?.length }));
   if (reste > noeud.octets * 0.005 || !l.length) l.push({ titre: l.length ? 'Le reste' : 'Petits fichiers', conseil: 'Beaucoup de petits éléments.', noeud: null, octets: Math.max(0, reste), entrer: false });
   return l;
+}
+
+// Rien à trier là-dedans : le système, les programmes et les jeux installés
+const A_PART = /^(windows(\.old)?|program files( \(x86\))?|programdata|\$.*|system volume information|recovery|appdata|node_modules|steam|steamapps|steamlibrary|epic games|riot games|ubisoft( game launcher)?|xboxgames|windowsapps|battle\.net|gog galaxy|gog games|ea games)$/i;
+const GENRES = [
+  [/\.(mp4|mkv|mov|avi|webm|m4v|ts|flv|wmv)$/i, 'Vidéo', 'Déjà partagée ou montée ? Tu peux la supprimer.'],
+  [/\.(zip|rar|7z|tar|gz|bz2|xz)$/i, 'Archive', 'Déjà extraite ? Elle ne sert plus.'],
+  [/\.(exe|msi|msix|appx)$/i, 'Installateur', 'Le programme est installé ? Ce fichier ne sert plus.'],
+  [/\.(iso|img|vhdx?|vmdk|vdi|ova|qcow2)$/i, 'Image disque', 'Garde-la seulement si tu t\'en sers encore.'],
+  [/\.(wav|flac|aiff?|psd|psb|tiff?|blend|prproj|aep)$/i, 'Création', 'Un projet terminé peut aller sur un autre disque.'],
+];
+/** Gros fichiers personnels d'un disque, du plus lourd au plus léger : [{ titre, genre, ou, conseil, chemin, octets }] */
+export function grosFichiers(racine, mini = 100e6, max = 30) {
+  const l = [], EXE = /\.exe$/i;
+  const voir = (n, suite, perso) => {
+    for (const x of n.dedans || []) {
+      if (!x.fichier) {
+        const chezToi = perso || /^(downloads|desktop|documents|videos)$/i.test(x.nom);
+        // Un dossier avec son .exe est un programme ou un jeu, sauf dans les téléchargements et le bureau
+        if (!A_PART.test(x.nom) && (chezToi || !x.dedans?.some((y) => y.fichier && EXE.test(y.nom)))) voir(x, [...suite, x], chezToi);
+        continue;
+      }
+      const g = x.octets >= mini && GENRES.find(([r]) => r.test(x.nom));
+      if (g) l.push({ titre: x.nom, genre: g[1], ou: suite.length > 1 ? decrire(suite.at(-1).nom).titre : 'À la racine', conseil: g[2], chemin: chemin([...suite, x]), octets: x.octets, noeud: x, entrer: false });
+    }
+  };
+  voir(racine, [racine], false);
+  return l.sort((a, b) => b.octets - a.octets).slice(0, max);
 }
 
 /**

@@ -1962,3 +1962,5 @@ body.menu-reduit nav button { padding: 13px 0; } body.menu-reduit nav svg { widt
 .reparer.marche .rep-logo { animation: rep-tangue 5s ease-in-out infinite; } .reparer.mauvais .rep-logo i::before { background: linear-gradient(135deg, #ffcf7a, #e58a1f); } .reparer.mauvais h2 { color: #ffb547; }
 @keyframes rep-tangue { 50% { transform: perspective(260px) rotateY(24deg) rotateX(-4deg); } }
 .endormi .rep-logo { animation-play-state: paused; } @media (prefers-reduced-motion: reduce) { .reparer.marche .rep-logo { animation: none; } }
+.pl-vues { display: flex; gap: 4px; margin-top: 14px; padding: 4px; border-radius: 11px; background: #0f1013; } .pl-vues button { flex: 1; background: none; border-color: transparent; box-shadow: none; color: var(--discret); padding: 7px 10px; font-size: 13px; } .pl-vues button[aria-selected=true] { background: #2a3550; color: #fff; } .cherche .pl-vues { visibility: hidden; }
+.pl-ligne small { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--discret); }
