@@ -400,6 +400,12 @@ function ouvrirDepannage() {
   $('#depannage').hidden = false;
   $('#dep-contenu button').focus();
 }
+/** Certaines cartes n'existent qu'une fois leur page chargée : on les attend un peu */
+function defilerVers(cible, essais = 12) {
+  const el = $(cible);
+  if (el?.offsetParent) el.scrollIntoView({ behavior: calme() ? 'auto' : 'smooth', block: 'center' });
+  else if (essais) setTimeout(() => defilerVers(cible, essais - 1), 200);
+}
 async function montrerCauses(symptome) {
   depannage.symptome = symptome;
   $('#dep-titre').textContent = SYMPTOMES.find((x) => x.id === symptome).titre;
@@ -408,7 +414,7 @@ async function montrerCauses(symptome) {
   const [plantages, sessions, journal, direct] = await Promise.all([symptome === 'plante' ? invoke('plantages_lire').catch(() => null) : [], invoke('sessions').catch(() => []), invoke('changements').catch(() => []), symptome === 'chaleur' ? invoke('pc_direct').catch(() => null) : null, tweaks.length ? null : invoke('tweaks_liste').then((t) => { tweaks = t; }).catch(() => {})]);
   const problemes = derniereAnalyse ? evaluer(demarrage ? { ...derniereAnalyse, demarrage: demarrage.filter((p) => p.actif) } : derniereAnalyse, { extra: calculerExtra() }).problemes : [];
   if (depannage.symptome !== symptome) return;
-  const { parties, causes } = depanner(symptome, { essais: bancs.resultats(), sessions, problemes, tweaks, reglages, baisse: baisse(sessions, journal), nomProgramme, tempCpu: direct?.detail?.cpu?.temp, plantages: { evenements: plantages || [], jeux: profils } });
+  const { parties, causes } = depanner(symptome, { hz: hzEcran(), essais: bancs.resultats(), sessions, problemes, tweaks, reglages, baisse: baisse(sessions, journal), nomProgramme, tempCpu: direct?.detail?.cpu?.temp, plantages: { evenements: plantages || [], jeux: profils } });
   depannage.causes = causes;
   const bouton = (a, i) => !a ? '' : a.genre === 'probleme' ? boutonCorrectif(a.correctif)
     : `<button class="petit ${a.genre === 'page' ? '' : 'principal'}" data-cause="${i}">${{ tweaks: 'Activer', fond: 'Passer après le jeu', reglage: a.eteindre ? 'Éteindre' : 'Activer', page: 'Voir' }[a.genre]}</button>`;
@@ -477,8 +483,8 @@ $('#dep-contenu').addEventListener('click', async (e) => {
     const a = depannage.causes[b.dataset.cause].action;
     if (a.genre === 'page') {
       allerA(a.page);
-      bancs.pour($(a.cible));
-      return void (a.cible && setTimeout(() => $(a.cible)?.scrollIntoView({ behavior: calme() ? 'auto' : 'smooth', block: 'center' }), 200));
+      if ($(a.cible)) bancs.pour($(a.cible));
+      return void (a.cible && setTimeout(() => defilerVers(a.cible), 200));
     }
     if (a.genre === 'tweaks') await appliquerTweaks(a.ids, b).catch(() => {});
     else if (a.genre === 'reglage') $(`#${a.id}`).click();

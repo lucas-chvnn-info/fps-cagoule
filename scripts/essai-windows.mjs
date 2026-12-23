@@ -193,7 +193,8 @@ try {
 foreach ($e in 0, 2) { foreach ($k in 0x11, 0x10, 0x78) { [E.T]::keybd_event($k, 0, $e, [UIntPtr]::Zero) }; Start-Sleep -Milliseconds 80 }`);
   await p.evaluate(async () => { const c = window.__TAURI__.core; await c.invoke('profils_set', { profils: [...await c.invoke('profils_get'), { nom: 'Faux jeu', exes: ['FauxJeu.exe'], actif: true, boost: true, priorite_haute: true, gpu_perf: false, resolution: null, oc: false, compte_steam: null, chemin: null }] }); });
   const enJeu = () => p.evaluate(async () => (await window.__TAURI__.core.invoke('etat_app')).jeu);
-  const lance = spawn(jeu, ['60'], { stdio: 'inherit' });
+  // detached : sinon Node met le jeu dans un groupe où Windows ne note pas les plantages (DIE_ON_UNHANDLED_EXCEPTION)
+  const lance = spawn(jeu, ['60'], { stdio: 'ignore', detached: true });
   mesures.partie = { detecte: await jusqua('Jeu détecté', enJeu, 20000), planAvant };
   mesures.partie.fps = await jusqua('FPS en direct', async () => (await enJeu())?.fps, 20000);
   mesures.partie.plan = plan();
@@ -224,7 +225,7 @@ foreach ($e in 0, 2) { foreach ($k in 0x11, 0x10, 0x78) { [E.T]::keybd_event($k,
   mesures.partie.code = lance.exitCode;
   const { courbe, ...session } = await p.evaluate(async () => (await window.__TAURI__.core.invoke('sessions')).at(-1));
   Object.assign(mesures.partie, { session, points: courbe?.length, planApres: plan() });
-  if (session.jeu !== 'Faux jeu' || !(session.moyenne > 30) || !session.plantage || mesures.partie.planApres !== planAvant) erreurs.push('partie mal mesurée ou plan d\'alimentation pas remis (voir mesures.partie)');
+  if (session.jeu !== 'Faux jeu' || !(session.moyenne > 30) || !session.plantage?.module || mesures.partie.planApres !== planAvant) erreurs.push('partie mal mesurée ou plan d\'alimentation pas remis (voir mesures.partie)');
   await p.evaluate(async () => { const c = window.__TAURI__.core; await c.invoke('profils_set', { profils: (await c.invoke('profils_get')).filter((x) => x.nom !== 'Faux jeu') }); });
   // Quand Windows note-t-il le plantage, avec et sans ses rapports d'erreurs ?
   const note = (coupes) => ps(`$c = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\Windows Error Reporting'; Set-ItemProperty $c -Name Disabled -Value ${coupes}
