@@ -225,6 +225,8 @@ for ($i = 0; $i -lt 24; $i++) { $e = Get-WinEvent -FilterHashtable @{ LogName = 
 if ($e) { 'noté, lu ' + [math]::Round(((Get-Date) - $f).TotalSeconds, 1) + ' s après la fin' } else { 'jamais noté' }`);
   mesures.partie.journal = { normal: note(0), rapportsCoupes: note(1) };
   ps(`Remove-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\Windows Error Reporting' -Name Disabled`);
+  // Qui utilise la connexion : relevé réel pendant que rien de spécial ne tourne, il doit au moins répondre
+  mesures.reseau = await p.evaluate(() => window.__TAURI__.core.invoke('reseau_programmes'));
   // Ça tourne chez moi ? : vraie recherche Steam, vrai verdict
   await p.evaluate(() => { document.querySelector('button[data-page="jeux"]').click(); document.querySelector('#btn-tourne').click(); const c = document.querySelector('#to-cherche'); c.value = 'cyberpunk 2077'; c.dispatchEvent(new Event('input')); });
   await jusqua('Jeux trouvés sur Steam', () => p.evaluate(() => document.querySelector('.to-jeu')), 25000);

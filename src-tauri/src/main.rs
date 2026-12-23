@@ -21,6 +21,7 @@ mod extinction;
 mod diagnostic;
 mod endurance;
 mod entretien;
+mod debits;
 mod ecrans;
 mod espace;
 mod fenetres;
@@ -605,6 +606,12 @@ fn profils_set(app: AppHandle, profils: Vec<Profil>) {
     e.stock.donnees.lock().unwrap().profils = profils;
     e.stock.sauver();
     jeux::synchroniser_priorites(&e.stock);
+}
+
+/// Programmes qui utilisent la connexion, sur trois secondes
+#[tauri::command(async)]
+fn reseau_programmes() -> Vec<debits::Debit> {
+    debits::relever(std::time::Duration::from_secs(3))
 }
 
 /// « Ça tourne chez moi ? » : jeux trouvés sur Steam
@@ -1259,6 +1266,7 @@ fn main() {
             applis_windows_supprimer,
             programme_desinstaller,
             redemarrer_pc,
+            reseau_programmes,
             steam_chercher,
             steam_jeu,
             steam_ouvrir,

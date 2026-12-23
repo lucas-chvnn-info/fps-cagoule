@@ -2828,6 +2828,26 @@ listen('charge_mesure', ({ payload }) => {
   mesuresCharge.push(payload);
   if (!document.hidden && $('#page-tests').classList.contains('actif')) dessinerCharge();
 });
+// Relevé après relevé, tant que la carte est à l'écran
+let quiEnCours = false;
+$('#btn-qui').addEventListener('click', async () => {
+  const b = $('#btn-qui'), liste = $('#qui-liste');
+  if (quiEnCours) { quiEnCours = false; b.textContent = 'Regarder'; return; }
+  quiEnCours = true;
+  b.textContent = 'Arrêter';
+  if (!liste.children.length) liste.innerHTML = '<li class="discret">Mesure en cours…</li>';
+  try {
+    while (quiEnCours && !document.hidden && $('#carte-qui').offsetParent) {
+      const l = await invoke('reseau_programmes');
+      const max = Math.max(...l.map((d) => Math.max(d.recu, d.envoye)), 10), debit = (v) => `${nf(v, v < 10 ? 1 : 0)} Mb/s`;
+      liste.innerHTML = l.length
+        ? l.map((d) => { const envoie = d.envoye > d.recu, v = envoie ? d.envoye : d.recu; return `<li><span>${esc(/^svchost\.exe$/i.test(d.nom) ? 'Windows (mises à jour, services)' : nomProgramme(d.nom))}</span><span class="mini-barre"><div style="width:${(v / max) * 100}%"></div></span><span class="mo">${debit(v)}</span><span class="discret petit-texte">${envoie ? 'envoie' : 'télécharge'}</span></li>`; }).join('')
+        : '<li class="discret">Rien ne télécharge en ce moment.</li>';
+    }
+  } catch (e) { liste.innerHTML = `<li class="discret">${esc(String(e))}</li>`; }
+  quiEnCours = false;
+  b.textContent = 'Regarder';
+});
 $('#btn-charge').addEventListener('click', async (e) => {
   const b = e.currentTarget;
   mesuresCharge = [];
@@ -5108,6 +5128,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.91.0': [
+    { grande: true, icone: 'recherche', titre: 'Qui prend ta connexion ?', texte: 'Un téléchargement te fait laguer ? L\'app te dit quel programme c\'est. Dans « Prêt à jouer ? » et Mon PC, Tests.' },
+  ],
   '0.90.0': [
     { grande: true, icone: 'recherche', titre: 'Ça tourne chez moi ?', texte: 'Un jeu te tente ? L\'app compare sa config demandée à ton PC avant que tu l\'achètes. Dans Mes jeux.' },
   ],
@@ -5667,6 +5690,7 @@ const ACTIONS = [
   { titre: 'Tableau de bord sur mon deuxième écran', mots: 'moniteur fps temperatures', icone: 'ecrans', faire: () => $('#btn-moniteur').click() },
   { titre: 'Tableau de bord sur mon téléphone', mots: 'iphone android qr code fps temperatures', icone: 'ecrans', faire: () => { allerA('reglages'); telephone.ouvrir(); } },
   { titre: 'Vérifier et réparer Windows', mots: 'sfc dism scannow fichiers abimes corrompus plante ecran bleu', icone: 'nettoyage', page: 'nettoyage', cible: '#reparer' },
+  { titre: 'Qui utilise ma connexion', mots: 'telecharge debit internet programme lag steam mise a jour', icone: 'tests', faire: () => { allerA('tests'); bancs.montrer('connexion'); $('#carte-qui').scrollIntoView({ block: 'center' }); if (!quiEnCours) $('#btn-qui').click(); } },
   { titre: 'Ça tourne chez moi ?', mots: 'config requise minimum recommandé acheter jeu steam compatible', icone: 'jeux', faire: () => { allerA('jeux'); tourne.ouvrir(); } },
   { titre: 'Éteindre le PC tout seul', mots: 'extinction arrêt veille téléchargement fini dormir minuterie', icone: 'reglages', faire: () => extinction.ouvrir() },
   { titre: 'Duel de PC avec un pote', mots: 'comparer ami copain versus vs code', icone: 'analyse', faire: () => { allerA('analyse'); duel.ouvrir(); } },
