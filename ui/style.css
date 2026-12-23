@@ -1892,3 +1892,12 @@ body.menu-reduit nav button { padding: 13px 0; } body.menu-reduit nav svg { widt
 #micro-zone { position: relative; height: 340px; margin: -20px -20px 16px; overflow: hidden; } #micro-zone canvas { display: block; width: 100%; height: 100%; }
 #micro-jauge { position: absolute; left: 0; bottom: 0; width: 100%; height: 2px; background: var(--accent-clair); transform: scaleX(0); transform-origin: left; }
 #micro-titre.alerte { color: var(--orange); }
+/* Jeux qui dorment : jaquettes éteintes, qui reprennent leurs couleurs au survol */
+#dormeurs { display: grid; grid-template-columns: 220px 1fr; gap: 26px; align-items: center; } #dormeurs[hidden] { display: none; }
+.do-tete p { margin: 6px 0 0; } #dormeurs ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 150px)); gap: 16px; perspective: 900px; }
+#dormeurs li { display: flex; flex-direction: column; gap: 3px; min-width: 0; animation: dormeur .7s calc(var(--k) * 80ms) cubic-bezier(.2, .8, .3, 1) both; } #dormeurs li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 13.5px; margin-top: 6px; }
+#dormeurs .visuel { aspect-ratio: 2 / 3; border-radius: 10px; overflow: hidden; background: linear-gradient(160deg, hsl(var(--teinte) 40% 26%), #17181b); display: grid; place-items: center; filter: grayscale(1) brightness(.6); transition: filter .3s; } #dormeurs li:hover .visuel { filter: none; }
+#dormeurs .visuel img.jaquette { width: 100%; height: 100%; object-fit: cover; } #dormeurs small { color: var(--discret); font-variant-numeric: tabular-nums; } #dormeurs li button { margin-top: 6px; }
+@keyframes dormeur { from { transform: rotateY(-55deg) translateX(-20px); opacity: 0; } }
+@media (max-width: 1150px) { #dormeurs { grid-template-columns: 1fr; } #dormeurs ul { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { #dormeurs li { animation: none; } }

@@ -26,6 +26,9 @@ pub struct JeuTrouve {
     /// Comment lancer le jeu par son launcher (sinon : son exécutable)
     #[serde(skip)]
     pub lancement: Option<Lancement>,
+    /// Dernière partie connue du launcher (secondes Unix)
+    #[serde(skip)]
+    pub joue: Option<u64>,
 }
 
 /// Lancement d'un jeu : lien du launcher (steam://, com.epicgames.launcher://, uplay://) ou programme avec arguments
@@ -37,7 +40,7 @@ pub enum Lancement {
 
 impl JeuTrouve {
     pub(crate) fn nouveau(nom: String, exes: Vec<String>, source: &'static str, dossier: String) -> Self {
-        Self { nom, exes, source, dossier, steam: None, epic: None, icone: None, lancement: None }
+        Self { nom, exes, source, dossier, steam: None, epic: None, icone: None, lancement: None, joue: None }
     }
 }
 
@@ -181,6 +184,7 @@ fn steam(avec_exes: bool) -> Vec<JeuTrouve> {
             let chemin = apps.join("common").join(&dossier);
             let mut j = JeuTrouve::nouveau(nom, exes_si(avec_exes, &chemin), "Steam", chemin.to_string_lossy().into());
             j.steam = val("appid").and_then(|a| a.parse().ok());
+            j.joue = val("lastplayed").and_then(|t| t.parse().ok()).filter(|t| *t > 0);
             j.lancement = j.steam.map(|id| Lancement::Lien(format!("steam://rungameid/{id}")));
             jeux.push(j);
         }

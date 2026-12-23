@@ -312,9 +312,25 @@ fn image_enregistrer(nom: String, donnees: String) -> Result<(), String> {
 
 /// Place prise par les jeux sur chaque disque du PC
 #[tauri::command(async)]
-fn espace_disques() -> Vec<espace::Disque> {
-    let jeux = bibliotheques::sources(false).into_iter().map(|j| (j.nom, j.dossier)).collect();
-    espace::disques(jeux)
+fn espace_disques(app: AppHandle) -> Vec<espace::Disque> {
+    let stock = &etat(&app).stock;
+    let profils = stock.donnees.lock().unwrap().profils.clone();
+    place_des_jeux(&profils, &stock.sessions())
+}
+
+fn place_des_jeux(profils: &[config::Profil], parties: &[config::Session]) -> Vec<espace::Disque> {
+    let trouves = bibliotheques::sources(false);
+    let mut disques = espace::disques(trouves.iter().map(|j| (j.nom.clone(), j.dossier.clone())).collect());
+    // Dernière partie : le launcher, les parties mesurées par l'app, ou Windows. La plus récente l'emporte.
+    let lancements = espace::lancements();
+    for j in disques.iter_mut().flat_map(|d| d.jeux.iter_mut()) {
+        let trouve = trouves.iter().find(|t| t.dossier == j.dossier);
+        let exes = profils.iter().find(|p| p.nom.eq_ignore_ascii_case(&j.nom)).map(|p| p.exes.as_slice()).unwrap_or_default();
+        let mesure = parties.iter().filter(|s| s.jeu.eq_ignore_ascii_case(&j.nom)).map(|s| s.debut + s.duree_s).max();
+        j.source = trouve.map(|t| t.source.to_string()).unwrap_or_default();
+        j.joue = [trouve.and_then(|t| t.joue), mesure, espace::dernier_lancement(&lancements, exes)].into_iter().flatten().max();
+    }
+    disques
 }
 
 #[tauri::command(async)]
@@ -1317,7 +1333,7 @@ mod tests_windows {
         std::thread::sleep(std::time::Duration::from_millis(1200));
         let m = serde_json::to_value(pc_direct()).unwrap();
         println!("mesures : {m}");
-        let disques = serde_json::to_value(espace_disques()).unwrap();
+        let disques = serde_json::to_value(place_des_jeux(&[], &[])).unwrap();
         println!("disques : {disques}");
         assert!(disques.as_array().is_some_and(|l| !l.is_empty()));
     }
