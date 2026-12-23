@@ -1,7 +1,7 @@
 import { lignesSuivi, rediger, suivi } from './diagnostic.js';
 import { resumerSemaine, dessinerSemaineCarte } from './carte-semaine.js';
 import { creerEcran3d } from './ecran3d.js';
-import { evaluer, cableLent, jeuxLents } from './evaluer.js';
+import { evaluer, cableLent, jeuxLents, barEteint, carteBar, microcodeManquant } from './evaluer.js';
 import { creerPc3d, materiel3d } from './pc3d.js';
 import { remplissage } from './remplissage.js';
 import { nouveautesManquees, trierNouveautes } from './nouveautes.js';
@@ -568,7 +568,7 @@ async function analyserTout() {
   etapes.hidden = false;
   etapes.innerHTML = ETAPES.map(([, nom]) => `<li><span class="icone"></span>${nom}</li>`).join('');
   const lignes = etapes.querySelectorAll('li');
-  const disques = auPlus(20000, invoke('disques_rapides')).catch(() => null), direct = auPlus(20000, invoke('pc_direct')).catch(() => null), listeEcrans = auPlus(20000, invoke('ecrans_liste')).catch(() => null), rates = [];
+  const disques = auPlus(20000, invoke('disques_rapides')).catch(() => null), direct = auPlus(20000, invoke('pc_direct')).catch(() => null), listeEcrans = auPlus(20000, invoke('ecrans_liste')).catch(() => null), infosBios = auPlus(20000, lireBios()).catch(() => null), rates = [];
   try {
     const [info, t, n, d, a, j] = await Promise.all(
       ETAPES.map(([cmd], i) =>
@@ -594,6 +594,8 @@ async function analyserTout() {
     if (j) jeuxAnalyse = j;
     extraAnalyse.jeuxLents = jeuxLents(await disques);
     noterEcrans(await listeEcrans);
+    const ib = await infosBios;
+    if (ib) extraAnalyse.bios = { gpu: ib.gpu, barMo: ib.barMo, cpu: ib.cpu, biosDate: ib.biosDate };
     extraAnalyse.lignesPcie = (await direct)?.detail?.gpu?.lignes ?? null;
     await new Promise((r) => setTimeout(r, 400));
   } finally {
@@ -4610,8 +4612,10 @@ const GUIDES_BIOS = [
 
 let bios = null;
 
+/** Une seule lecture par ouverture : le BIOS ne change pas sans redémarrer */
+const lireBios = async () => (bios ??= await invoke('bios_infos').catch(() => null));
 async function chargerBios() {
-  if (!bios) bios = await invoke('bios_infos').catch(() => null);
+  await lireBios();
   afficherBios();
 }
 
@@ -4636,12 +4640,11 @@ function etatsBios(b) {
   }
 
   const gpu = b.gpu || '';
-  const compatible = /RTX\s*[345]0\d\d|RX\s*[6-9]\d\d\d|Arc/i.test(gpu);
   if (b.barMo >= 1000) items.push({ statut: 'ok', titre: 'Resizable BAR', texte: `Actif : le processeur voit ${(b.barMo / 1024).toFixed(0)} Go de la mémoire de ta carte graphique d'un coup.` });
-  else if (b.barMo >= 200 && b.barMo <= 300 && compatible)
+  else if (barEteint(b))
     items.push({ statut: 'a-faire', titre: 'Resizable BAR', texte: `Désactivé alors que ta ${gpu} le prend en charge : 0 à 10 % de FPS selon les jeux. Il faut activer « Above 4G Decoding » puis « Re-Size BAR » (et que Windows démarre en mode UEFI).`, chemin: ou('rebar') });
   else if (b.barMo >= 200 && b.barMo <= 300) items.push({ statut: 'info', titre: 'Resizable BAR', texte: `Désactivé, mais ta carte graphique (${gpu || 'inconnue'}) ne le prend sans doute pas en charge : rien à faire.` });
-  else items.push({ statut: 'inconnu', titre: 'Resizable BAR', texte: 'Impossible à lire depuis Windows sur ton PC. Pour vérifier : panneau de configuration NVIDIA → Informations système → « Resizable BAR », ou AMD Adrenalin → Performances → Smart Access Memory.', chemin: compatible ? ou('rebar') : '' });
+  else items.push({ statut: 'inconnu', titre: 'Resizable BAR', texte: 'Impossible à lire depuis Windows sur ton PC. Pour vérifier : panneau de configuration NVIDIA → Informations système → « Resizable BAR », ou AMD Adrenalin → Performances → Smart Access Memory.', chemin: carteBar(gpu) ? ou('rebar') : '' });
 
   if (b.uefi === false) items.push({ statut: 'info', titre: 'Mode de démarrage ancien (CSM / Legacy)', texte: "Windows démarre en mode BIOS ancien : le Resizable BAR a besoin du mode UEFI. Le passage demande de convertir le disque système (outil mbr2gpt de Microsoft) : ne le fais que si tu es à l'aise, ou fais-toi aider." });
 
@@ -4657,8 +4660,7 @@ function etatsBios(b) {
       chemin: ou('pbo'),
     });
   }
-  const intel1314 = /i[3579]-1[34]\d{3}/i.test(cpu);
-  if (intel1314 && b.biosDate && b.biosDate < '2024-09-01')
+  if (microcodeManquant(b))
     items.push({ statut: 'a-faire', titre: 'Mise à jour du BIOS (Intel 13e / 14e génération)', texte: `Ton BIOS date du ${new Date(b.biosDate).toLocaleDateString('fr-CH')}. Ces processeurs ont besoin du microcode Intel 0x12B ou plus récent (BIOS de fin 2024) : sans lui, ils peuvent s'abîmer avec le temps et devenir instables. Télécharge le dernier BIOS sur le site de ta carte mère.` });
   else if (b.biosDate) {
     const ans = (Date.now() - new Date(b.biosDate)) / (365.25 * 864e5);
@@ -5222,7 +5224,7 @@ const ICONES_NOUVEAUTES = {
 
 const NOUVEAUTES = {
   '0.95.0': [
-    { icone: 'ecrans', titre: 'Ton écran est-il bien branché ?', texte: 'L\'analyse te prévient si ton écran passe par la carte mère au lieu de ta carte graphique, ou si la carte est dans le mauvais emplacement.' },
+    { icone: 'ecrans', titre: 'Ton écran est-il bien branché ?', texte: 'L\'analyse te prévient si ton écran passe par la carte mère au lieu de ta carte graphique, si la carte est dans le mauvais emplacement, si un écran n\'est pas à sa vraie fréquence ou si le BIOS freine tes FPS.' },
     { icone: 'courbe', titre: 'La bonne limite de FPS', texte: 'Pour chaque jeu, une limite que ton PC tient tout le temps. Avec une carte NVIDIA, tu la poses d\'un clic. Statistiques, en bas de la partie.' },
   ],
   '0.94.0': [

@@ -40,6 +40,12 @@ export function ecranLent(ecrans, gpus) {
   return l.sort((a, b) => b.principal - a.principal).find((e) => e.hz > 1 && e.max >= 100 && e.hz < e.max - 5) || null;
 }
 
+/** Resizable BAR éteint alors que la carte le prend en charge */
+export const carteBar = (nom) => /RTX\s*[345]0\d\d|RX\s*[6-9]\d\d\d|Arc/i.test(nom || '');
+export const barEteint = (b) => b?.barMo >= 200 && b.barMo <= 300 && carteBar(b.gpu);
+/** Intel de 13e ou 14e génération sans le microcode qui évite de l'abîmer, d'après l'âge du BIOS */
+export const microcodeManquant = (b) => /i[3579]-1[34]\d{3}/i.test(b?.cpu || '') && !!b.biosDate && b.biosDate < '2024-09-01';
+
 /** Câble réseau à 10 ou 100 Mb/s : un fil abîmé, un vieux câble ou une vieille prise */
 export const cableLent = (c) => !c.wifi && /^10{1,2}(\.0)? ?Mbps$/i.test(String(c.vitesse || '').trim());
 
@@ -99,6 +105,15 @@ export function evaluer(info, { planPerso = null, maintenant = new Date(), extra
   if (extra.lignesPcie >= 1 && extra.lignesPcie <= 4 && !extra.portable) {
     ajoute('carte-emplacement', 'haute', 'Ta carte graphique n\'est pas dans le bon emplacement',
       `Elle échange avec le PC par ${extra.lignesPcie === 1 ? 'une seule voie' : `${extra.lignesPcie} voies`} au lieu de 8 ou 16. PC éteint et débranché, mets-la dans l'emplacement le plus proche du processeur, bien enfoncée.`);
+  }
+
+  // BIOS
+  if (microcodeManquant(extra.bios)) {
+    ajoute('bios-intel', 'haute', 'BIOS à mettre à jour pour ton processeur Intel',
+      'Les Intel de 13e et 14e génération peuvent s\'abîmer sans la correction sortie en septembre 2024. Prends le dernier BIOS sur le site de ta carte mère.', 'bios');
+  }
+  if (barEteint(extra.bios)) {
+    ajoute('resizable-bar', 'moyenne', 'Resizable BAR désactivé', 'Ta carte graphique le prend en charge : 0 à 10 % de FPS selon les jeux. Il s\'active dans le BIOS.', 'bios');
   }
 
   // Pilote graphique

@@ -19,7 +19,8 @@ export const SYMPTOMES = [
 
 /** Problèmes de l'analyse (evaluer.js) qui expliquent chaque symptôme */
 const PROBLEMES = {
-  fps: ['ecran-carte-mere', 'carte-emplacement', 'batterie', 'economiseur', 'msconfig', 'ram-canal', 'temp-gpu', 'ram-pleine', 'ram-xmp', 'pilote-gpu', 'optimisations', 'jeux', 'mode-jeu', 'game-dvr'],
+  plante: ['bios-intel'],
+  fps: ['ecran-carte-mere', 'carte-emplacement', 'batterie', 'economiseur', 'msconfig', 'ram-canal', 'temp-gpu', 'ram-pleine', 'ram-xmp', 'resizable-bar', 'pilote-gpu', 'optimisations', 'jeux', 'mode-jeu', 'game-dvr'],
   saccades: ['carte-emplacement', 'ram-pleine', 'ram-quantite', 'disque-hdd', 'jeux-lents', 'disque-plein', 'disque-sante', 'game-dvr', 'ram-canal', 'pilote-gpu'],
   lag: [],
   souris: ['ecran-carte-mere', 'souris', 'ecran-hz'],

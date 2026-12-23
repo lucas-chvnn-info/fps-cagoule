@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { evaluer, cableLent, jeuxLents, ecranLent, ecranMalBranche, genreCarte } from '../ui/evaluer.js';
+import { evaluer, cableLent, jeuxLents, ecranLent, ecranMalBranche, genreCarte, barEteint, microcodeManquant } from '../ui/evaluer.js';
 
 const Go = 1024 ** 3;
 const pcSain = {
@@ -138,4 +138,17 @@ test('écran sous sa fréquence', () => {
   assert.equal(ecranLent([a], [{ hz: 60, hzMax: 240 }]), null, 'la vraie liste passe avant la carte graphique');
   assert.equal(ecranLent([], [{ hz: 60, hzMax: 240 }]).max, 240);
   assert.equal(ecranLent([{ ...a, hz: 1, frequences: [] }]), null, 'écran virtuel');
+});
+
+test('points du BIOS qui remontent à l\'accueil', () => {
+  const b = { gpu: 'NVIDIA GeForce RTX 5070', barMo: 256, cpu: 'AMD Ryzen 7 7800X3D', biosDate: '2023-01-01' };
+  const ids = (bios) => evaluer(pcSain, { maintenant, extra: { bios } }).problemes.map((p) => p.id);
+  assert.deepEqual(ids(b), ['resizable-bar']);
+  assert.deepEqual(ids({ ...b, barMo: 12288 }), []);
+  assert.equal(barEteint({ ...b, gpu: 'NVIDIA GeForce GTX 1660' }), false, 'carte trop ancienne');
+  assert.equal(barEteint({ ...b, barMo: null }), false);
+  assert.equal(barEteint(null), false);
+  assert.deepEqual(ids({ ...b, barMo: 12288, cpu: 'Intel(R) Core(TM) i7-13700K' }), ['bios-intel']);
+  assert.equal(microcodeManquant({ cpu: 'Intel(R) Core(TM) i7-13700K', biosDate: '2025-02-01' }), false);
+  assert.equal(microcodeManquant({ cpu: 'Intel(R) Core(TM) i5-12600K', biosDate: '2022-02-01' }), false);
 });
