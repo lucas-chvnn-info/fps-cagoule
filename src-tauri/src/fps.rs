@@ -1,11 +1,14 @@
 // Mesure des FPS avec PresentMon (Intel, licence MIT), lancé uniquement pendant les parties.
 
+use crate::latence::Latence;
 use crate::stats::{Accumulateur, LecteurCsv};
 use crate::systeme::CREATE_NO_WINDOW;
 use std::io::{BufRead, BufReader};
 use std::os::windows::process::CommandExt;
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
@@ -59,6 +62,62 @@ pub fn demarrer(presentmon: &Path, exe: &str, rappel: impl Fn(f64) + Send + 'sta
         acc
     })?;
     Ok(Capture { enfant, fil: Some(fil) })
+}
+
+/// Relevé de latence : 30 secondes, une seule fois, quand la partie est bien lancée. Suivre l'affichage de chaque image
+/// coûte plus que compter les FPS : pas question de le faire toute la partie. S'arrête quand il est lâché.
+pub struct ReleveLatence {
+    arret: Arc<AtomicBool>,
+    resultat: Arc<Mutex<Option<Latence>>>,
+}
+const ATTENTE_LATENCE: Duration = Duration::from_secs(240);
+const DUREE_LATENCE: u32 = 30;
+
+impl ReleveLatence {
+    pub fn programmer(presentmon: &Path, exe: &str) -> Self {
+        let r = Self { arret: Default::default(), resultat: Default::default() };
+        let (arret, resultat, presentmon, exe) = (r.arret.clone(), r.resultat.clone(), presentmon.to_path_buf(), exe.to_string());
+        let _ = thread::Builder::new().name("latence".into()).spawn(move || {
+            let debut = Instant::now();
+            while debut.elapsed() < ATTENTE_LATENCE {
+                thread::sleep(Duration::from_secs(2));
+                if arret.load(Ordering::Relaxed) {
+                    return;
+                }
+            }
+            let l = relever_latence(&presentmon, Some(&exe), DUREE_LATENCE).bilan();
+            *resultat.lock().unwrap() = l;
+        });
+        r
+    }
+
+    pub fn bilan(&self) -> Option<Latence> {
+        self.resultat.lock().unwrap().clone()
+    }
+}
+
+impl Drop for ReleveLatence {
+    fn drop(&mut self) {
+        self.arret.store(true, Ordering::Relaxed);
+    }
+}
+
+/// Suit l'affichage des images pendant `secondes` (d'un seul programme s'il est donné)
+pub fn relever_latence(presentmon: &Path, exe: Option<&str>, secondes: u32) -> crate::latence::Lecteur {
+    let mut lecteur = crate::latence::Lecteur::default();
+    let mut c = Command::new(presentmon);
+    if let Some(e) = exe {
+        c.args(["--process_name", e, "--terminate_on_proc_exit"]);
+    }
+    c.args(["--output_stdout", "--no_console_stats", "--session_name", "FPSCagouleLatence", "--stop_existing_session", "--terminate_after_timed", "--timed"]).arg(secondes.to_string());
+    let Ok(mut enfant) = c.stdout(Stdio::piped()).stderr(Stdio::null()).stdin(Stdio::null()).creation_flags(CREATE_NO_WINDOW).spawn() else { return lecteur };
+    crate::systeme::attacher_a_l_app(&enfant);
+    if let Some(sortie) = enfant.stdout.take() {
+        BufReader::new(sortie).lines().map_while(Result::ok).for_each(|l| lecteur.ligne(&l));
+    }
+    let _ = enfant.kill();
+    let _ = enfant.wait();
+    lecteur
 }
 
 impl Capture {

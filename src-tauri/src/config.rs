@@ -26,6 +26,8 @@ pub struct Reglages {
     pub veille_connexion: bool,
     /// Petite fenêtre avec l'essentiel quand on quitte un jeu
     pub bilan_partie: bool,
+    /// Tableau de bord sur le deuxième écran pendant les parties
+    pub moniteur_auto: bool,
     /// Serveur de la sauvegarde des réglages
     #[serde(rename = "tracker_serveur")]
     pub serveur: String,
@@ -67,7 +69,7 @@ pub fn applis_fond_par_defaut() -> Vec<String> {
 
 impl Default for Reglages {
     fn default() -> Self {
-        Self { boost_auto: true, boost_max: false, mesure_fps: true, overlay: false, overlay_details: true, overlay_courbe: true, overlay_coin: "hg".into(), veille_connexion: true, bilan_partie: true, serveur: "https://r6.lucas-chvnn.ch".into(), maj_auto: true, nettoyage_auto: false, couleurs_en_jeu: false, fermer_applis: vec![], assistant_fait: false, mode_simple: false, oc_protection: true, pc3d: None, priorite_basse: true, priorite_basse_applis: applis_fond_par_defaut(), discord: true, sauvegarde_code: None }
+        Self { boost_auto: true, boost_max: false, mesure_fps: true, overlay: false, overlay_details: true, overlay_courbe: true, overlay_coin: "hg".into(), veille_connexion: true, bilan_partie: true, moniteur_auto: false, serveur: "https://r6.lucas-chvnn.ch".into(), maj_auto: true, nettoyage_auto: false, couleurs_en_jeu: false, fermer_applis: vec![], assistant_fait: false, mode_simple: false, oc_protection: true, pc3d: None, priorite_basse: true, priorite_basse_applis: applis_fond_par_defaut(), discord: true, sauvegarde_code: None }
     }
 }
 
@@ -259,6 +261,9 @@ pub struct Session {
     pub courbe: Vec<u16>,
     #[serde(default)]
     pub pas_s: f32,
+    /// Délai entre l'image calculée et l'écran, relevé pendant 30 secondes de la partie
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub latence: Option<crate::latence::Latence>,
     /// Température de la carte graphique du début à la fin de la partie
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub temps: Vec<u8>,

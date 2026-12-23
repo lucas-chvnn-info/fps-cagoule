@@ -6,6 +6,7 @@ import { remplissage } from './remplissage.js';
 import { nouveautesManquees, trierNouveautes } from './nouveautes.js';
 import { creerGlobe3d } from './globe3d.js';
 import { REGIONS, classerRegions, depart } from './regions.js';
+import { jugerLatence } from './latence.js';
 import { apresRemise, sautes } from './sautes.js';
 import { ouvrirSceneBoost } from './scene-boost.js';
 import { fichesPc } from './composants.js';
@@ -1098,13 +1099,18 @@ async function analyserNettoyage() {
     $('#nettoyage-categories').innerHTML = nettoyage
       .map((c) => {
         const coche = coches.size ? coches.has(c.id) : c.defaut;
-        return `<li data-id="${esc(c.id)}"><label title="${esc(c.description)}">
+        return `<li data-id="${esc(c.id)}" ${c.octets ? '' : 'hidden'}><label title="${esc(c.description)}">
           <input type="checkbox" value="${c.id}" ${coche ? 'checked' : ''}>
           <span><strong>${esc(c.titre)}</strong></span>
-          <span class="taille ${c.octets ? '' : 'discret'}">${c.octets ? formatOctets(c.octets) : 'Rien à nettoyer'}</span>
+          <span class="taille">${formatOctets(c.octets)}</span>
         </label></li>`;
       })
       .join('');
+    // Les catégories vides ne prennent pas de place : une ligne suffit
+    const propres = nettoyage.filter((c) => !c.octets);
+    $('#nettoyage-propres').hidden = !propres.length || propres.length === nettoyage.length;
+    $('#nettoyage-propres').textContent = `${propres.length} autre${propres.length > 1 ? 's' : ''} déjà propre${propres.length > 1 ? 's' : ''}`;
+    $('#nettoyage-propres').title = propres.map((c) => c.titre).join(', ');
     afficherCubes();
     afficherTotalNettoyage();
   } finally {
@@ -1125,11 +1131,15 @@ listen('nettoyage_auto', () => {
 
 function afficherTotalNettoyage() {
   const ids = new Set([...document.querySelectorAll('#nettoyage-categories input:checked')].map((c) => c.value));
-  const choisies = (nettoyage || []).filter((c) => ids.has(c.id));
+  const choisies = (nettoyage || []).filter((c) => c.octets && ids.has(c.id));
   const octets = choisies.reduce((t, c) => t + c.octets, 0);
   const fichiers = choisies.reduce((t, c) => t + c.fichiers, 0);
   $('#nettoyage-total').textContent = formatOctets(octets);
   $('#nettoyage-detail').textContent = `à libérer · ${fichiers.toLocaleString('fr-CH')} fichier${fichiers > 1 ? 's' : ''} dans ${choisies.length} catégorie${choisies.length > 1 ? 's' : ''} sélectionnée${choisies.length > 1 ? 's' : ''}`;
+  if (nettoyage?.length && nettoyage.every((c) => !c.octets)) {
+    $('#nettoyage-total').textContent = 'Propre';
+    $('#nettoyage-detail').textContent = 'Rien à libérer pour l\'instant.';
+  }
   $('#btn-nettoyer').disabled = !octets;
   cubes.vue?.cocher(ids);
 }
@@ -1968,6 +1978,7 @@ function afficherReglages() {
   afficherCompteur();
   $('#veille-connexion').checked = reglages.veille_connexion;
   $('#bilan-partie').checked = reglages.bilan_partie;
+  $('#moniteur-auto').checked = reglages.moniteur_auto;
   $('#ligne-overlay-details').hidden = !reglages.overlay;
   afficherSauvegarde();
   $('#maj-auto').checked = reglages.maj_auto;
@@ -1984,7 +1995,7 @@ function afficherReglages() {
     : '<span class="discret">Aucun programme.</span>';
 }
 
-for (const [id, champ] of [['#boost-auto', 'boost_auto'], ['#boost-max', 'boost_max'], ['#mesure-fps', 'mesure_fps'], ['#overlay', 'overlay'], ['#overlay-details', 'overlay_details'], ['#overlay-courbe', 'overlay_courbe'], ['#veille-connexion', 'veille_connexion'], ['#bilan-partie', 'bilan_partie'], ['#maj-auto', 'maj_auto'], ['#nettoyage-auto', 'nettoyage_auto'], ['#couleurs-en-jeu', 'couleurs_en_jeu'], ['#priorite-basse', 'priorite_basse'], ['#discord', 'discord']]) {
+for (const [id, champ] of [['#boost-auto', 'boost_auto'], ['#boost-max', 'boost_max'], ['#mesure-fps', 'mesure_fps'], ['#overlay', 'overlay'], ['#overlay-details', 'overlay_details'], ['#moniteur-auto', 'moniteur_auto'], ['#overlay-courbe', 'overlay_courbe'], ['#veille-connexion', 'veille_connexion'], ['#bilan-partie', 'bilan_partie'], ['#maj-auto', 'maj_auto'], ['#nettoyage-auto', 'nettoyage_auto'], ['#couleurs-en-jeu', 'couleurs_en_jeu'], ['#priorite-basse', 'priorite_basse'], ['#discord', 'discord']]) {
   $(id).addEventListener('change', (e) => {
     reglages[champ] = e.target.checked;
     sauverReglages();
@@ -3843,6 +3854,14 @@ function ligneEcran(s) {
     <div class="sac-chiffres"><div><strong>${r.part} %</strong><small>du temps rempli</small></div>${r.part < 90 ? `<div><strong>${r.manque}</strong><small>FPS manquants</small></div>` : ''}</div></div>`;
 }
 
+/** Temps entre un clic (ou le début de l'image) et l'écran */
+function ligneLatence(s) {
+  const r = jugerLatence(s);
+  if (!r) return '';
+  return `<div class="limite saccades"><div><small title="Relevée pendant 30 secondes, 4 minutes après le début. Ta souris et ton écran ajoutent chacun leur petit retard.">Réactivité</small><strong class="${r.classe}">${r.titre}</strong><p>${r.texte}</p></div>
+    <div class="sac-chiffres"><div><strong>${r.ms} ms</strong><small>${r.clic ? 'du clic à l\'écran' : 'jusqu\'à l\'écran'}</small></div></div></div>`;
+}
+
 /** La connexion pendant la partie : stable, ou d'où venait le lag */
 const CONNEXIONS = {
   stable: ['Stable', '', 'Si ça a lagué, ça ne venait pas de ta connexion.'],
@@ -3937,7 +3956,7 @@ function afficherCourbe(s, autre = null) {
         <rect class="capteur" x="${g}" y="0" width="${L - g - d}" height="${H}" tabindex="0" aria-label="Parcourir la courbe avec les flèches"/>
       </svg>
       <div class="infobulle-courbe" hidden><strong></strong><span></span></div>
-    </div>${autre ? blocComparaison(s, autre) : ''}${courbeChaleur(s, L, g, d)}${ligneSaccades(s)}${ligneEcran(s)}${ligneConnexion(s)}${ligneLimite(s.limite, s.fond)}${lignesFond(s)}`;
+    </div>${autre ? blocComparaison(s, autre) : ''}${courbeChaleur(s, L, g, d)}${ligneSaccades(s)}${ligneLatence(s)}${ligneEcran(s)}${ligneConnexion(s)}${ligneLimite(s.limite, s.fond)}${lignesFond(s)}`;
   carte.querySelector('#comparer-a')?.addEventListener('change', (e) => { afficherCourbe(s, sessionsFps.find((x) => String(x.debut) === e.target.value) || null); $('#comparer-a')?.focus(); });
   const svg = carte.querySelector('svg.courbe');
   const survol = svg.querySelector('.survol');
@@ -4074,13 +4093,15 @@ function afficherStats() {
   afficherEffets(sessions, stats.journal);
   sessions.reverse();
   sessionsFps = sessions;
+  $('#stats-vide').hidden = !!sessions.length;
+  $('#sessions').hidden = !sessions.length;
   $('#sessions tbody').innerHTML = sessions.length
     ? sessions
         .map(
           (s, i) => `<tr data-s="${i}" class="${s.courbe?.length ? 'cliquable' : ''}"><td>${new Date(s.debut * 1000).toLocaleString('fr-CH', { dateStyle: 'short', timeStyle: 'short' })}</td><td>${esc(s.jeu)}</td><td>${duree(s.duree_s)}</td><td>${s.boost ? '<span class="badge accent">Oui</span>' : '<span class="badge">Non</span>'}</td><td>${Math.round(s.moyenne)}</td><td>${Math.round(s.low1)}</td><td>${Math.round(s.low01)}</td><td>${s.temp_gpu ? `<span class="${s.temp_gpu >= 85 ? 'perte' : ''}">${s.temp_gpu} °C</span>` : '–'}</td></tr>`
         )
         .join('')
-    : '<tr><td colspan="8" class="discret">Aucune partie mesurée pour l\'instant.</td></tr>';
+    : '';
   afficherCourbe(sessions.find((s) => s.courbe?.length));
 
   // Comparaison avec / sans boost, par jeu (parties d'au moins 5 minutes)
@@ -4305,6 +4326,10 @@ $('#alertes').addEventListener('click', (e) => {
 // Carte graphique trop chaude pendant la partie qui vient de finir
 // Page demandée par le bilan de fin de partie ou le menu près de l'horloge
 listen('aller', (e) => allerA(e.payload));
+$('#btn-stats-jeux').addEventListener('click', () => allerA('jeux'));
+$('#btn-moniteur').addEventListener('click', async (e) => {
+  if (!(await appel('moniteur_ouvrir', {}, e.target))) toast('Un seul écran trouvé : branche le deuxième, puis réessaie.');
+});
 listen('bilan_coupe', () => { reglages.bilan_partie = $('#bilan-partie').checked = false; });
 listen('alerte_temp', async () => {
   etat = await invoke('etat_app');
@@ -4737,6 +4762,12 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.53.0': [
+    { icone: 'courbe', grande: true, titre: 'Ton deuxième écran', texte: 'FPS, températures, charge et ping en grand sur ton autre écran pendant que tu joues. À activer dans les réglages.' },
+  ],
+  '0.52.0': [
+    { icone: 'eclair', titre: 'Du clic à l\'écran', texte: 'Après une partie de plus de 5 minutes, l\'app te dit si le jeu réagit vite, et quoi changer sinon.' },
+  ],
   '0.51.0': [
     { icone: 'duo', titre: 'Ton ping dans le monde', texte: 'Mon PC, onglet Tests : un globe en 3D avec ton vrai ping vers chaque région de serveurs. Pratique pour choisir la bonne dans un jeu.' },
   ],

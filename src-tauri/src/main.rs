@@ -24,6 +24,7 @@ mod gpu;
 mod images;
 mod lancement;
 mod jeux;
+mod latence;
 mod jeux_config;
 mod nettoyage;
 mod nvidia;
@@ -616,6 +617,40 @@ fn pc_direct_fin() {
     mesures::fermer();
 }
 
+/// Tableau de bord sur le deuxième écran ; faux s'il n'y en a pas
+#[tauri::command(async)]
+fn moniteur_ouvrir(app: AppHandle) -> bool {
+    fenetres::ouvrir_moniteur(&app)
+}
+
+#[tauri::command(async)]
+fn moniteur_fermer(app: AppHandle) {
+    fenetres::fermer_moniteur(&app);
+    mesures::fermer();
+}
+
+#[derive(Serialize)]
+struct Moniteur {
+    jeu: Option<jeux::InfoJeu>,
+    pc: PcDirect,
+    ping: Option<u32>,
+}
+
+/// Une seconde de mesures pour le deuxième écran. Un ping toutes les 3 lectures suffit.
+#[tauri::command(async)]
+fn moniteur_lire(app: AppHandle) -> Moniteur {
+    static PING: Mutex<(u32, Option<u32>)> = Mutex::new((0, None));
+    let ping = {
+        let mut p = PING.lock().unwrap();
+        if p.0 % 3 == 0 {
+            p.1 = reseau::Sonde::ouvrir().and_then(|s| s.ping());
+        }
+        p.0 = p.0.wrapping_add(1);
+        p.1
+    };
+    Moniteur { jeu: etat(&app).info_jeu(), pc: pc_direct(), ping }
+}
+
 #[derive(Serialize)]
 struct Conso {
     app_mo: f64,
@@ -964,6 +999,9 @@ fn main() {
             ouvrir_lien,
             r6_cagoule_a_installer,
             bilan_fermer,
+            moniteur_ouvrir,
+            moniteur_fermer,
+            moniteur_lire,
         ])
         .build(tauri::generate_context!())
         .expect("démarrage de FPS Cagoule")
@@ -1224,10 +1262,23 @@ mod tests_windows {
         if std::fs::write(d.join("crack.exe"), essai).is_ok() && r == "sain" {
             let r = lancement::analyser_exe(&sain.to_string_lossy()).expect("analyse Defender");
             println!("avec le fichier d'essai : {r}");
+            // Réponse brute de Defender, pour vérifier comment elle est lue
+            println!("{}", ps::executer(&format!("& (Get-ChildItem \"$env:ProgramData\\Microsoft\\Windows Defender\\Platform\\*\\MpCmdRun.exe\" | Select-Object -Last 1).FullName -Scan -ScanType 3 -File {} -DisableRemediation | Out-String; \"code $LASTEXITCODE\"", ps::chaine(&d.join("crack.exe").to_string_lossy()))).unwrap_or_else(|e| e));
             assert_ne!(r, "sain");
         }
         let _ = std::fs::remove_dir_all(&d);
         assert!(lancement::analyser_exe(r"C:\nexiste\pas.exe").is_err());
+    }
+
+    #[test]
+    fn releve_de_latence() {
+        // Tout le bureau pendant 4 secondes : l'en-tête de PresentMon doit être compris, même si peu d'images passent
+        let outil = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../resources/PresentMon.exe"));
+        assert!(outil.exists(), "PresentMon absent");
+        let l = fps::relever_latence(outil, None, 4);
+        println!("latence : en-tête {}, {} images, {:?}", l.entete_lu(), l.images(), l.bilan());
+        // Et le programme d'aide s'arrête bien tout seul
+        assert!(systeme::processus().iter().all(|p| !p.nom.eq_ignore_ascii_case("PresentMon.exe")));
     }
 
     #[test]

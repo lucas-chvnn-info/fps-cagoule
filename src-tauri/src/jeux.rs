@@ -38,6 +38,8 @@ pub struct EnCours {
     abaisses: Vec<(u32, u32)>,
     /// Pids déjà vus (abaissés ou laissés tels quels), pour ne pas les retraiter toutes les 3 s
     vus: Vec<u32>,
+    /// Relevé de latence de la partie
+    latence: Option<fps::ReleveLatence>,
     /// Statut Discord de la partie (effacé quand il est lâché)
     presence: Option<crate::discord::Presence>,
 }
@@ -236,6 +238,7 @@ fn demarrer(app: &AppHandle, etat: &Etat, profil: &crate::config::Profil, pid: u
     };
 
     // Sans mesure des FPS, il n'y a pas de bilan de partie où l'afficher
+    let latence = capture.is_some().then(|| fps::ReleveLatence::programmer(&etat.presentmon, exe));
     let connexion = (capture.is_some() && reglages.veille_connexion).then(crate::reseau::Veille::lancer);
     *etat.session.lock().unwrap() = Some(EnCours {
         profil: profil.nom.clone(),
@@ -252,6 +255,7 @@ fn demarrer(app: &AppHandle, etat: &Etat, profil: &crate::config::Profil, pid: u
         temp: None,
         releves: Vec::new(),
         connexion,
+        latence,
         fond: Default::default(),
         oc_suspendu,
         oc_actif,
@@ -298,6 +302,9 @@ fn demarrer(app: &AppHandle, etat: &Etat, profil: &crate::config::Profil, pid: u
         }
     }
     crate::fenetres::fermer_bilan(app);
+    if reglages.moniteur_auto {
+        crate::fenetres::ouvrir_moniteur(app);
+    }
     if reglages.overlay && reglages.mesure_fps {
         crate::fenetres::ouvrir_overlay(app, &reglages);
     }
@@ -336,6 +343,9 @@ pub fn terminer(app: &AppHandle, etat: &Etat) -> Option<(Session, Option<f64>)> 
     }
     *etat.fps_live.lock().unwrap() = None;
     crate::fenetres::fermer_overlay(app);
+    if etat.stock.donnees.lock().unwrap().reglages.moniteur_auto {
+        crate::fenetres::fermer_moniteur(app);
+    }
     crate::fenetres::infobulle(app, "FPS Cagoule");
 
     if let Some(capture) = s.capture {
@@ -360,6 +370,7 @@ pub fn terminer(app: &AppHandle, etat: &Etat) -> Option<(Session, Option<f64>)> 
                 connexion: s.connexion.and_then(crate::reseau::Veille::bilan),
                 saccades: Some(crate::config::Saccades { nombre: sac.nombre, pires: sac.pires, rythme: sac.rythme }),
                 pilote: systeme::pilote_graphique(),
+                latence: s.latence.as_ref().and_then(fps::ReleveLatence::bilan),
                 temps: crate::limites::temperatures(&s.releves, 120),
                 courbe,
                 pas_s,

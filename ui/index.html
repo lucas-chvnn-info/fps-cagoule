@@ -327,6 +327,7 @@
           <div class="gros-chiffre" id="nettoyage-total">–</div>
           <p class="discret" id="nettoyage-detail">Analyse de ton PC…</p>
           <ul id="nettoyage-categories" class="liste-nettoyage"></ul>
+          <p id="nettoyage-propres" class="discret nh-propres" hidden></p>
           <button class="principal" id="btn-nettoyer" disabled>Nettoyer la sélection</button>
           <label class="bascule nh-auto" title="Fichiers temporaires, journaux, rapports d'erreurs et restes de mises à jour. Jamais pendant une partie. La corbeille, les navigateurs et les caches des jeux ne sont pas touchés."><input type="checkbox" id="nettoyage-auto"><span></span><div class="nh-auto-texte">Tout seul, chaque semaine<small class="discret" id="nettoyage-auto-dernier"></small></div></label>
         </div>
@@ -479,6 +480,12 @@
     <section id="page-fps" class="page">
       <header><h1>Statistiques</h1></header>
       <div id="stats-jeux" class="puces-jeux" role="group" aria-label="Jeu à afficher" hidden></div>
+      <div id="stats-vide" class="carte stats-vide" hidden>
+        <svg viewBox="0 0 600 120" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M0,70 C40,30 70,44 110,52 S170,24 210,34 S250,96 275,92 S320,30 360,36 S430,58 470,40 S550,30 600,46"/></svg>
+        <h2>Ta première courbe arrive</h2>
+        <p class="discret">Lance un jeu de ta liste : ses FPS sont mesurés tout seuls, et la partie s'affiche ici.</p>
+        <button class="principal" id="btn-stats-jeux">Mes jeux</button>
+      </div>
       <div id="courbe-partie" class="carte courbe-partie" hidden></div>
       <div id="relief" class="carte relief" hidden>
         <div class="relief-titre"><h2 title="Une crête par partie, la plus récente devant. Hauteur : FPS. De gauche à droite : du début à la fin.">Tes parties en relief</h2><span class="discret" id="relief-jeu"></span></div>
@@ -535,6 +542,7 @@
               <label class="bascule" title="Les 40 dernières secondes"><input type="checkbox" id="overlay-courbe"><span></span> Mini-courbe des FPS</label>
             </div>
           </div>
+          <div class="ligne-moniteur"><label class="bascule" title="FPS, températures, charge et ping en grand sur ton autre écran, du début à la fin de chaque partie"><input type="checkbox" id="moniteur-auto"><span></span> Tableau de bord sur mon deuxième écran</label><button class="petit" id="btn-moniteur" aria-label="Voir le tableau de bord maintenant">Voir</button></div>
           <label class="bascule" title="Une petite fenêtre en bas à droite quand tu quittes un jeu : FPS, fluidité et conseil. Elle se ferme seule."><input type="checkbox" id="bilan-partie"><span></span> Bilan quand je quitte un jeu</label>
           <label class="bascule" title="Un ping à ta box et un à Internet (1.1.1.1) toutes les 3 secondes, seulement pendant les parties mesurées"><input type="checkbox" id="veille-connexion"><span></span> Dire d'où vient le lag après la partie</label>
           <label class="bascule" id="ligne-discord" hidden><input type="checkbox" id="discord"><span></span> Statut Discord pendant les parties</label>

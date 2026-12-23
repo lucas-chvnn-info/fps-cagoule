@@ -67,6 +67,15 @@ try {
     mesures.pages[nom] = await p.evaluate((n) => { const z = document.querySelector(`#page-${n}`); return { visible: !!z && z.offsetHeight > 0, deborde: document.documentElement.scrollWidth > innerWidth + 1 }; }, nom);
     if (!mesures.pages[nom].visible) erreurs.push(`page ${nom} invisible`);
   }
+  // Tableau de bord du deuxième écran, ici par-dessus l'app
+  await p.evaluate(() => window.__TAURI__.core.invoke('moniteur_ouvrir'));
+  const m = await jusqua('Deuxième écran', trouver('moniteur.html'), 20000);
+  suivre(m, 'moniteur');
+  await pause(4000);
+  await m.screenshot({ path: `${sortie}/90-deuxieme-ecran.png` });
+  mesures.moniteur = await m.evaluate(async () => ({ taille: [innerWidth, innerHeight], lu: await window.__TAURI__.core.invoke('moniteur_lire') }));
+  await m.evaluate(() => { document.querySelector('#fermer').click(); });
+  await jusqua('Fermeture du deuxième écran', async () => !(await trouver('moniteur.html')()), 10000);
   mesures.messages = await p.evaluate(() => [...document.querySelectorAll('.toast, #toast')].map((t) => t.textContent.trim()).filter(Boolean));
   await jusqua('Fermeture du bilan', async () => !(await trouver('bilan.html')()), 30000);
   ecran('99-ecran');

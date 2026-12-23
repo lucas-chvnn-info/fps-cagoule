@@ -118,10 +118,10 @@ $voisins = Get-ChildItem -LiteralPath (Split-Path -LiteralPath $exe) -File | Whe
 $etat = 'sain'
 foreach ($f in @($exe) + @($voisins)) {{
   if (-not $f) {{ continue }}
-  $p = Start-Process -FilePath $outil -ArgumentList @('-Scan', '-ScanType', '3', '-File', ('"' + $f + '"'), '-DisableRemediation') -WindowStyle Hidden -PassThru -Wait
-  if ($p.ExitCode -eq 2) {{
-    # 2 = menace trouvée, ou analyse impossible : le fichier n'est une menace que si Defender l'a noté
-    $vu = Get-MpThreatDetection -ErrorAction SilentlyContinue | Where-Object {{ ($_.Resources -join ' ') -like ('*' + [WildcardPattern]::Escape($f) + '*') }}
+  $texte = & $outil -Scan -ScanType 3 -File $f -DisableRemediation | Out-String
+  if ($LASTEXITCODE -eq 2) {{
+    # 2 = menace trouvée, ou analyse impossible : la réponse de Defender ou son journal font la différence
+    $vu = $texte -match 'found [1-9]\d* threat|Threat\s+:' -or (Get-MpThreatDetection -ErrorAction SilentlyContinue | Where-Object {{ ($_.Resources -join ' ') -like ('*' + [WildcardPattern]::Escape($f) + '*') }})
     if ($vu) {{ 'menace'; return }}
     $etat = 'impossible'
   }}

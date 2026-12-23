@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Deuxième écran</title>
+  <link rel="stylesheet" href="moniteur.css">
+</head>
+<body>
+  <div class="sol" aria-hidden="true"></div>
+  <header>
+    <div><strong id="jeu">En attente d'un jeu</strong><small id="duree"></small></div>
+    <time id="heure"></time>
+    <button id="fermer" aria-label="Fermer" title="Fermer (Échap)">✕</button>
+  </header>
+  <main>
+    <section class="cote" id="gpu">
+      <h2>Carte graphique</h2>
+      <div class="temp"><b id="gpu-temp">–</b><span>°C</span></div>
+      <div class="jauge"><i id="gpu-charge"></i></div>
+      <dl id="gpu-detail"></dl>
+    </section>
+    <section class="centre">
+      <svg class="anneau" viewBox="0 0 400 400" aria-hidden="true"><circle class="repos" cx="200" cy="200" r="176" pathLength="100"/><circle id="arc" cx="200" cy="200" r="176" pathLength="100"/><g id="graduations"></g></svg>
+      <div class="fps"><b id="fps">–</b><span id="unite">FPS</span><small id="creux"></small></div>
+    </section>
+    <section class="cote droite" id="cpu">
+      <h2>Processeur</h2>
+      <div class="temp"><b id="cpu-temp">–</b><span id="cpu-unite">°C</span></div>
+      <div class="jauge"><i id="cpu-charge"></i></div>
+      <dl id="cpu-detail"></dl>
+    </section>
+  </main>
+  <footer>
+    <svg id="courbe" preserveAspectRatio="none" viewBox="0 0 1000 100" aria-hidden="true"><defs><linearGradient id="fondu" x2="0" y2="1"><stop stop-color="#6f9dff" stop-opacity=".34"/><stop offset="1" stop-color="#6f9dff" stop-opacity="0"/></linearGradient></defs><path id="fond" fill="url(#fondu)"/><path id="trait" vector-effect="non-scaling-stroke"/></svg>
+    <span id="haut" class="axe"></span>
+  </footer>
+  <script type="module" src="moniteur-fenetre.js"></script>
+</body>
+</html>
