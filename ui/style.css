@@ -2007,3 +2007,13 @@ body.menu-reduit nav button { padding: 13px 0; } body.menu-reduit nav svg { widt
 @media (prefers-reduced-motion: reduce) { .to-barre i { transition: none; } #to-form i::after { animation: none; width: 100%; } }
 #qui-liste li:has(.mo) { display: grid; grid-template-columns: 250px 1fr 90px 74px; gap: 16px; align-items: center; } #qui-liste .mini-barre { width: auto; } #qui-liste .petit-texte { margin: 0; }
 .sous-bascule[hidden] { display: none; }
+
+/* Et si je changeais de pièce ? */
+.simu { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--bordure); } .simu-tete { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; } .simu-tete h3 { margin: 0 auto 0 0; }
+.simu ul { list-style: none; margin: 16px 0 12px; padding: 0; } .simu li { display: grid; grid-template-columns: minmax(110px, 170px) 1fr 180px 280px; align-items: center; gap: 14px; padding: 7px 0; } .simu li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.simu-barre { position: relative; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .06); overflow: hidden; } .simu-barre i { position: absolute; inset: 0 auto 0 0; background: #6b7280; } .simu-barre .plus { background: #6f9bff; transform-origin: left; animation: simu-pousse .6s calc(var(--k) * 60ms) both; }
+.simu b { text-align: right; font-variant-numeric: tabular-nums; } .simu small, .simu p { color: var(--discret); } .simu p { margin: 0; }
+@keyframes simu-pousse { from { transform: scaleX(0); } } @media (prefers-reduced-motion: reduce) { .simu-barre .plus { animation: none; } }
+@media (max-width: 1100px) { .simu li { grid-template-columns: 1fr auto; gap: 6px 14px; } .simu-barre { grid-column: 1 / -1; grid-row: 2; } .simu small { grid-column: 1 / -1; } }
+/* Petite fenêtre : les boutons restent sur le PC, sans couvrir la fiche */
+@media (max-width: 1000px) { .p3-actions { bottom: auto; top: 334px; } }

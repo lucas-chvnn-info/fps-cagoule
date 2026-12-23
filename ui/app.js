@@ -36,6 +36,7 @@ import { fichesPc } from './composants.js';
 import { CHOIX, COULEURS, configurer, phraseDetection } from './monpc.js';
 import { adversaires, comparerParties, differences, etirer } from './comparer.js';
 import { conseilAchat } from './achat.js';
+import { choix as choixPieces, parDefaut, simuler } from './simuler.js';
 import { jugerCharge } from './charge.js';
 import { avisSouris, cmParTour, convertir, frequenceSouris, JEUX_SENSI } from './souris.js';
 import { dessinerConfig, resumerConfig } from './carte-config.js';
@@ -634,7 +635,7 @@ $('#materiel').addEventListener('click', (e) => {
 /* Quelle pièce changer en premier, d'après les vraies parties */
 const ACHATS = {
   rien: ['Aucune', 'Tes jeux remplissent déjà ton écran. Garde ton argent.'],
-  equilibre: ['Aucune en particulier', 'Ton processeur et ta carte graphique se valent : changer l\'un des deux ne ferait pas grand-chose.'],
+  equilibre: ['Aucune en particulier', 'Selon le jeu, c\'est ton processeur ou ta carte graphique qui limite : changer une seule pièce n\'aiderait que certains jeux.'],
   plafond: ['Aucune : enlève la limite de FPS', 'Une limite bloque tes FPS. Regarde dans le jeu et dans le pilote, c\'est gratuit.'],
   chaleur: ['Aucune : refroidis ta carte graphique', 'Elle ralentit parce qu\'elle chauffe. Nettoie la poussière et ajoute de l\'air avant d\'acheter.'],
   gpu: ['Ta carte graphique', 'C\'est elle qui limite. Avant d\'acheter, essaie de baisser les graphismes.'],
@@ -649,14 +650,40 @@ async function afficherAchat() {
   carte.hidden = !derniereAnalyse || !sessions.length;
   if (carte.hidden) return;
   if (r.genre === 'attente') {
-    carte.innerHTML = `<h2>Quelle pièce changer en premier ?</h2><p class="discret">Encore ${r.reste} partie${r.reste > 1 ? 's' : ''} de plus de 5 minutes pour te répondre.</p>`;
+    carte.innerHTML = `<h2>Quelle pièce changer en premier ?</h2><p class="discret">Encore ${r.reste} partie${r.reste > 1 ? 's' : ''} de plus de 5 minutes pour te répondre.</p>${htmlSimulation(sessions)}`;
     return;
   }
   const [titre, texte] = ACHATS[r.genre];
   carte.innerHTML = `<div class="achat"><div><h2>Quelle pièce changer en premier ?</h2><strong class="${r.gratuit ? 'gratuit' : ''}">${titre}</strong><p>${texte}</p></div>
     <div class="achat-part" title="Tes ${r.sur} dernières parties mesurées"><strong>${r.n}<span> / ${r.sur}</span></strong><small>parties concernées</small></div></div>
-    <div class="achat-jeux">${r.jeux.map((j) => `<span class="${j.genre === 'rien' ? 'ok' : ''}"><b>${esc(j.jeu)}</b>${FREINS[j.genre] || ''}</span>`).join('')}</div>`;
+    <div class="achat-jeux">${r.jeux.map((j) => `<span class="${j.genre === 'rien' ? 'ok' : ''}"><b>${esc(j.jeu)}</b>${FREINS[j.genre] || ''}</span>`).join('')}</div>${htmlSimulation(sessions, r.genre)}`;
 }
+
+/* Et si je changeais de pièce ? Les jeux déjà mesurés, avec une autre carte ou un autre processeur */
+const SANS_EFFET = { cpu: 'ton processeur limite déjà', gpu: 'ta carte graphique limite déjà', plafond: 'une limite de FPS bloque' };
+const simulation = { piece: null, nom: {} };
+function htmlSimulation(sessions, genre) {
+  const pieces = { gpu: choixPieces('gpu', derniereAnalyse), cpu: choixPieces('cpu', derniereAnalyse) }, dispo = ['gpu', 'cpu'].filter((p) => pieces[p]?.length);
+  if (!dispo.length) return '';
+  const piece = dispo.includes(simulation.piece) ? simulation.piece : dispo.includes('cpu') && genre === 'cpu' ? 'cpu' : dispo[0], l = pieces[piece];
+  const choisie = l.find((x) => x.nom === simulation.nom[piece]) || parDefaut(piece, l);
+  const jeux = simuler(sessions, piece, choisie.rapport), max = Math.max(...jeux.map((j) => j.haut), 1), pc = (v) => `${((v / max) * 100).toFixed(1)}%`;
+  if (!jeux.length) return '';
+  return `<div class="simu"><div class="simu-tete"><h3>Et si je changeais ?</h3><div class="choix-duree">${dispo.map((p) => `<button data-simu="${p}" class="${p === piece ? 'actif' : ''}" aria-pressed="${p === piece}">${p === 'gpu' ? 'Carte graphique' : 'Processeur'}</button>`).join('')}</div>
+    <select id="simu-piece" aria-label="Pièce à essayer">${l.map((x) => `<option${x === choisie ? ' selected' : ''}>${esc(x.nom)}</option>`).join('')}</select></div>
+    <ul>${jeux.map((j, k) => `<li style="--k:${k}"><span>${esc(j.jeu)}</span><div class="simu-barre"><i style="width:${pc(j.avant)}"></i><i class="plus" style="left:${pc(j.avant)};width:${pc(j.haut - j.avant)}"></i></div><b>${j.raison ? `${j.avant} FPS` : `${j.avant} → ${j.bas === j.haut ? j.haut : `${j.bas} à ${j.haut}`} FPS`}</b><small>${j.raison ? `Ne change rien : ${SANS_EFFET[j.raison]}` : `Jusqu'à +${Math.round(j.gain * 100)} %`}</small></li>`).join('')}</ul>
+    <p class="discret" title="Calculé avec tes parties mesurées et la puissance moyenne des deux pièces. Les écarts réels changent d'un jeu à l'autre.">Estimation d'après tes parties, pas une promesse.${choisie.carteMere ? ' Ce processeur demande aussi une autre carte mère, et peut-être une autre mémoire.' : ''}</p></div>`;
+}
+$('#carte-achat').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-simu]');
+  if (b) { simulation.piece = b.dataset.simu; afficherAchat(); }
+});
+$('#carte-achat').addEventListener('change', (e) => {
+  if (e.target.id !== 'simu-piece') return;
+  simulation.piece = $('#carte-achat [data-simu].actif').dataset.simu;
+  simulation.nom[simulation.piece] = e.target.value;
+  afficherAchat();
+});
 
 /* ---------- PC en 3D ---------- */
 const pc3d = { vue: null, cle: '', piece: 'gpu', direct: null, minuteur: null, histoire: {} };
@@ -5141,6 +5168,7 @@ const ICONES_NOUVEAUTES = {
 
 const NOUVEAUTES = {
   '0.94.0': [
+    { icone: 'analyse', titre: 'Et si je changeais de carte ?', texte: 'Choisis une carte graphique ou un processeur : l\'app estime tes FPS dans les jeux que tu as déjà joués. Mon PC, Composants.' },
     { icone: 'dossier', titre: 'Tes jeux sur le bon disque', texte: 'L\'analyse te prévient si un jeu est sur un vieux disque dur alors que ton SSD a de la place, et si ton câble réseau est bridé.' },
   ],
   '0.93.0': [
