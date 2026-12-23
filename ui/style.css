@@ -1953,3 +1953,12 @@ body.menu-reduit nav button { padding: 13px 0; } body.menu-reduit nav svg { widt
 .tel-texte { max-width: 380px; } .tel-texte ol { margin: 14px 0; padding-left: 20px; line-height: 1.7; } #tel-adresse { user-select: text; word-break: break-all; font-size: 12px; }
 @keyframes tel-entree { from { transform: rotateY(-75deg) rotateX(14deg) translateY(50px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .tel-corps { animation: none; } }
+/* Vérifier Windows : quatre carreaux en relief qui se remplissent */
+.reparer { display: flex; align-items: center; gap: 26px; } .rep-dit { flex: 1; min-width: 0; } .rep-dit h2, .rep-dit p { margin: 0; } .rep-dit p { margin-top: 4px; }
+#rep-pct { font-size: 26px; color: var(--accent-clair); font-variant-numeric: tabular-nums; }
+.rep-logo { width: 74px; height: 74px; flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 5px; transform: perspective(260px) rotateY(-24deg) rotateX(6deg); transform-style: preserve-3d; }
+.rep-logo i { --plein: 0; position: relative; border-radius: 4px; background: #2b2d32; box-shadow: inset 0 0 0 1px #454850, 4px 4px 0 #17181b; overflow: hidden; }
+.rep-logo i::before { content: ''; position: absolute; inset: 0; background: linear-gradient(135deg, #7fb0ff, #2f6fed); transform: scaleY(var(--plein)); transform-origin: bottom; transition: transform .8s ease-out; }
+.reparer.marche .rep-logo { animation: rep-tangue 5s ease-in-out infinite; } .reparer.mauvais .rep-logo i::before { background: linear-gradient(135deg, #ffcf7a, #e58a1f); } .reparer.mauvais h2 { color: #ffb547; }
+@keyframes rep-tangue { 50% { transform: perspective(260px) rotateY(24deg) rotateX(-4deg); } }
+.endormi .rep-logo { animation-play-state: paused; } @media (prefers-reduced-motion: reduce) { .reparer.marche .rep-logo { animation: none; } }

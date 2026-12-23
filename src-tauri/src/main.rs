@@ -33,6 +33,7 @@ mod nvidia;
 mod pilotes;
 mod place;
 mod raccourci;
+mod reparer;
 mod telephone;
 mod maj;
 mod plantages;
@@ -722,6 +723,21 @@ fn moniteur_fermer(app: AppHandle) {
     fenetres::fermer_moniteur(&app);
 }
 
+/// Vérifie et répare les fichiers de Windows, en tâche de fond
+#[tauri::command(async)]
+fn reparer_lancer(app: AppHandle) -> Res<()> {
+    if etat(&app).session.lock().unwrap().is_some() {
+        return Err("Attends la fin de ta partie : la vérification ferait baisser tes FPS".into());
+    }
+    reparer::lancer();
+    Ok(())
+}
+
+#[tauri::command(async)]
+fn reparer_etat() -> reparer::Etat {
+    reparer::etat()
+}
+
 static TELEPHONE: Mutex<Option<telephone::Serveur>> = Mutex::new(None);
 
 fn fichier_telephone(nom: &str) -> Option<(&'static str, &'static [u8])> {
@@ -1202,6 +1218,8 @@ fn main() {
             moniteur_ouvrir,
             moniteur_fermer,
             moniteur_lire,
+            reparer_lancer,
+            reparer_etat,
             telephone_adresse,
             telephone_activer,
             telephone_couper,
