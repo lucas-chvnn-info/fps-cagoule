@@ -11,6 +11,7 @@ import { CHOIX, COULEURS, configurer, phraseDetection } from './monpc.js';
 import { adversaires, comparerParties, differences, etirer } from './comparer.js';
 import { conseilAchat } from './achat.js';
 import { jugerCharge } from './charge.js';
+import { avisSouris, cmParTour, convertir, frequenceSouris, JEUX_SENSI } from './souris.js';
 import { dessinerConfig, resumerConfig } from './carte-config.js';
 import { baisse } from './baisse.js';
 import { comparables, ecart as ecartFps, effets } from './effet.js';
@@ -2479,36 +2480,86 @@ $('#btn-ping').addEventListener('click', async (e) => {
   }
 });
 
-/* ---------- Périphériques : fréquence de la souris ---------- */
+/* ---------- Souris : fréquence réelle et sensibilité d'un jeu à l'autre ---------- */
 
 {
-  const zone = $('#zone-souris');
+  const zone = $('#zone-souris'), toile = $('#souris-trace'), c = toile.getContext('2d');
   // pointerrawupdate donne chaque position envoyée par la souris ; pointermove est limité à la fréquence de l'écran
   const evenement = 'onpointerrawupdate' in window ? 'pointerrawupdate' : 'pointermove';
-  let compte = 0;
-  let debut = 0;
-  let meilleur = 0;
-  zone.addEventListener(evenement, () => {
-    const t = performance.now();
-    if (!debut) debut = t;
-    compte++;
-    if (t - debut >= 250) {
-      const hz = (compte * 1000) / (t - debut);
-      meilleur = Math.max(meilleur, hz);
-      $('#souris-hz').textContent = Math.round(meilleur);
-      $('#souris-ms').textContent = (1000 / meilleur).toFixed(meilleur > 900 ? 2 : 1);
-      compte = 0;
-      debut = t;
+  let temps = [], points = [], image = 0, lu = 0;
+  const vider = () => {
+    temps = [];
+    $('#souris-hz').textContent = 'Bouge ta souris ici';
+    $('#souris-avis').textContent = 'vite et en rond, 2 secondes';
+    $('#souris-avis').className = '';
+  };
+  /** Chaque position reçue est un point : plus la souris est rapide, plus le trait est plein */
+  const dessiner = (maintenant) => {
+    points = points.filter((p) => maintenant - p.t < 700);
+    c.clearRect(0, 0, toile.width, toile.height);
+    const e = devicePixelRatio;
+    for (const p of points) {
+      const age = Math.max(0, (maintenant - p.t) / 700);
+      c.fillStyle = `rgba(111, 157, 255, ${(1 - age) * 0.9})`;
+      c.beginPath();
+      c.arc(p.x * e, p.y * e, (2.6 - age * 1.6) * e, 0, 7);
+      c.fill();
+    }
+    image = points.length ? requestAnimationFrame(dessiner) : 0;
+  };
+  const afficher = () => {
+    const r = frequenceSouris(temps);
+    if (!r) return;
+    const avis = avisSouris(r.hz);
+    $('#souris-hz').textContent = `${nf(r.hz)} Hz`;
+    $('#souris-avis').textContent = avis.texte;
+    $('#souris-avis').className = avis.classe;
+  };
+  zone.addEventListener('pointerenter', () => {
+    const { width, height } = zone.getBoundingClientRect();
+    toile.width = width * devicePixelRatio;
+    toile.height = height * devicePixelRatio;
+  });
+  zone.addEventListener(evenement, (e) => {
+    // Une souris rapide envoie plusieurs positions à la fois : il faut toutes les compter
+    const lot = e.getCoalescedEvents?.() || [], bord = zone.getBoundingClientRect();
+    for (const x of lot.length ? lot : [e]) {
+      temps.push(x.timeStamp);
+      points.push({ t: x.timeStamp, x: x.clientX - bord.left, y: x.clientY - bord.top });
+    }
+    if (temps.length > 24000) temps = temps.slice(-16000);
+    if (points.length > 1200) points = points.slice(-1200);
+    image ||= requestAnimationFrame(dessiner);
+    if (e.timeStamp - lu > 250) {
+      lu = e.timeStamp;
+      afficher();
     }
   });
-  zone.addEventListener('pointerleave', () => {
-    compte = 0;
-    debut = 0;
+  zone.addEventListener('dblclick', vider);
+
+  const choix = { jeu: 'r6', sensi: 10, dpi: 800, ...JSON.parse(localStorage.getItem('sensibilite') || '{}') };
+  if (!JEUX_SENSI[choix.jeu]) choix.jeu = 'r6';
+  $('#sensi-jeu').innerHTML = Object.entries(JEUX_SENSI).map(([id, [nom]]) => `<option value="${id}">${nom}</option>`).join('');
+  const champs = { jeu: $('#sensi-jeu'), sensi: $('#sensi-valeur'), dpi: $('#sensi-dpi') };
+  for (const [k, el] of Object.entries(champs)) el.value = String(choix[k]).replace('.', ',');
+  const calculer = () => {
+    const nombre = (el) => { const v = Number(el.value.trim().replace(',', '.')); return v > 0 && v < 100000 ? v : null; };
+    const jeu = champs.jeu.value, sensi = nombre(champs.sensi), dpi = nombre(champs.dpi), tour = cmParTour(jeu, sensi, dpi);
+    $('#sensi-tour').textContent = tour ? `${nf(tour, 1)} cm de souris pour faire un tour complet` : 'Mets ta sensibilité et ton DPI.';
+    $('#sensi-liste').innerHTML = !sensi ? '' : convertir(jeu, sensi).map((x) => `<li${x.arrondi ? ' title="Le réglage de ce jeu est trop grossier pour tomber juste : c\'est le plus proche."' : ''}><span>${x.nom}</span><b>${x.arrondi ? '≈ ' : ''}${x.sensi.replace('.', ',')}</b></li>`).join('');
+    if (sensi && dpi) localStorage.setItem('sensibilite', JSON.stringify({ jeu, sensi, dpi }));
+  };
+  // En changeant de jeu, la visée reste la même : la sensibilité est convertie
+  let jeuAvant = choix.jeu;
+  champs.jeu.addEventListener('change', () => {
+    const v = Number(champs.sensi.value.replace(',', '.')), x = v > 0 && convertir(jeuAvant, v).find((y) => y.id === champs.jeu.value);
+    if (x) champs.sensi.value = x.sensi.replace('.', ',');
+    jeuAvant = champs.jeu.value;
+    calculer();
   });
-  zone.addEventListener('dblclick', () => {
-    meilleur = 0;
-    $('#souris-hz').textContent = $('#souris-ms').textContent = '–';
-  });
+  champs.sensi.addEventListener('input', calculer);
+  champs.dpi.addEventListener('input', calculer);
+  calculer();
 }
 
 /* ---------- Écrans ---------- */
@@ -2928,7 +2979,7 @@ $('#wu-resultats').addEventListener('click', async (e) => {
 
 let benchHistorique = [];
 let benchEnCours = false;
-const nf = (v, d = 0) => Number(v).toLocaleString('fr-CH', { maximumFractionDigits: d, minimumFractionDigits: d });
+function nf(v, d = 0) { return Number(v).toLocaleString('fr-CH', { maximumFractionDigits: d, minimumFractionDigits: d }); }
 const TESTS_BENCH = [
   ['cpu_un', 'Processeur · 1 cœur'],
   ['cpu_tous', 'Processeur · tous les cœurs'],
@@ -4491,6 +4542,10 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.46.0': [
+    { icone: 'reglages', titre: 'Ta visée, la même partout', texte: 'Page Analyse : donne ta sensibilité dans un jeu, l\'app te donne celle des autres.' },
+    { icone: 'recherche', titre: 'Test de souris refait', texte: 'Il reconnaît maintenant les souris jusqu\'à 8000 Hz et te dit si la tienne est bien réglée.' },
+  ],
   '0.45.0': [
     { icone: 'recherche', titre: 'Quelle pièce changer ?', texte: 'Page Analyse : d\'après tes vraies parties, la pièce à changer en premier. Ou aucune, si ton PC suffit déjà.' },
   ],
@@ -4848,7 +4903,7 @@ const MOTS_PAGES = {
   optimisations: 'tweaks reglages windows boost',
   nettoyage: 'nettoyer fichiers temporaires desinstaller programmes espace disque',
   pilotes: 'drivers nvidia amd mise a jour',
-  analyse: 'tests ping souris memoire ram bios dns lag telechargement debit bufferbloat acheter piece upgrade changer',
+  analyse: 'tests ping souris memoire ram bios dns lag telechargement debit bufferbloat acheter piece upgrade changer sensibilite dpi edpi convertir',
   benchmark: 'performances score cpu gpu disque',
   ecrans: 'resolution hz frequence ecran couleurs vibrance gamma 4:3 etire',
   oc: 'overclocking overclock carte graphique gpu frequence memoire',
