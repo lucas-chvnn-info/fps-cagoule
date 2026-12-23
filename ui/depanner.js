@@ -11,6 +11,7 @@ export const SYMPTOMES = [
   { id: 'souris', titre: 'Ma visée est bizarre', icone: 'M12 3a6 6 0 0 0-6 6v6a6 6 0 0 0 12 0V9a6 6 0 0 0-6-6zM12 7v4' },
   { id: 'chaleur', titre: 'Mon PC chauffe', icone: 'M12 3a2 2 0 0 0-2 2v9.5a4 4 0 1 0 4 0V5a2 2 0 0 0-2-2zM12 9v8' },
   { id: 'lent', titre: 'Windows est lent', icone: 'M12 3a9 9 0 1 0 9 9M12 7v5l3 2M16 3.5l4.5 1.3-1.3 4.4' },
+  { id: 'son', titre: 'Un souci de son', icone: 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.500 11a6.500 6.500 0 0 0 13 0M12 17.500V21M8.500 21h7' },
   { id: 'plante', titre: 'Ça plante', icone: 'M12 4l9 15.500H3zM12 10v4.500M12 17v.01' },
 ];
 
@@ -34,11 +35,11 @@ const moitie = (l, f) => l.length > 0 && l.filter(f).length * 2 >= l.length;
 const moy = (l) => (l.length ? l.reduce((t, x) => t + x, 0) / l.length : 0);
 
 /**
- * `pc` : { sessions (de la plus ancienne à la plus récente), problemes, tweaks, reglages, baisse, nomProgramme, tempCpu, plantages: { evenements, jeux } }.
+ * `pc` : { essais: { micro, casque } (derniers résultats de la page Tests), sessions (de la plus ancienne à la plus récente), problemes, tweaks, reglages, baisse, nomProgramme, tempCpu, plantages: { evenements, jeux } }.
  * Renvoie { parties (nombre de parties regardées), causes: [{ sur, titre, texte, action }] }.
  * action : { genre: 'probleme', correctif } | { genre: 'tweaks', ids } | { genre: 'fond', nom } | { genre: 'reglage', id } | { genre: 'page', page, cible } | null
  */
-export function depanner(symptome, { sessions = [], problemes = [], tweaks = [], reglages = {}, baisse = null, nomProgramme = (n) => n, tempCpu = null, plantages = null } = {}) {
+export function depanner(symptome, { sessions = [], problemes = [], tweaks = [], reglages = {}, baisse = null, nomProgramme = (n) => n, tempCpu = null, plantages = null, essais = {} } = {}) {
   const l = sessions.filter((s) => s.duree_s >= 300 && s.courbe?.length).slice(-5), causes = [];
   const ajoute = (sur, titre, texte, action = null) => causes.push({ sur, titre, texte, action });
   const mesurer = (champ, id, quoi) => !reglages[champ] && ajoute(false, 'Pas encore de mesure', quoi, { genre: 'reglage', id });
@@ -93,6 +94,13 @@ export function depanner(symptome, { sessions = [], problemes = [], tweaks = [],
     ajoute(false, 'Surveille les températures en direct', 'Clique sur chaque pièce de ton PC.', { genre: 'page', page: 'analyse' });
   }
 
+  if (symptome === 'son') {
+    const page = (cible) => ({ genre: 'page', page: 'tests', cible }), { micro, casque } = essais;
+    if (micro?.alerte) ajoute(true, 'Ton micro est à régler', 'Ton dernier test a trouvé un défaut : refais-le pour savoir quoi changer.', page('#micro-carte'));
+    else ajoute(false, micro ? 'Ton micro allait bien au dernier test' : 'On t\'entend mal ?', micro ? 'Le souci vient sans doute de l\'application : regarde le micro choisi dans Discord ou dans le jeu.' : 'Cinq secondes de voix, et l\'app te dit ce qui cloche.', page('#micro-carte'));
+    if (casque?.alerte) ajoute(true, 'Ton casque se trompe de côté', 'Ton dernier test a trouvé une erreur : retourne-le ou vérifie son branchement.', page('#ecoute-carte'));
+    else ajoute(false, casque ? 'Ton casque allait bien au dernier test' : 'Tu ne sais pas d\'où viennent les pas ?', casque ? 'Dans le jeu, choisis le son « casque » ou « stéréo », pas « home cinéma ».' : 'Le test vérifie la gauche, la droite et l\'arrière.', page('#ecoute-carte'));
+  }
   if (symptome === 'plante' && plantages) causes.push(...jugerPlantages(plantages.evenements, { jeux: plantages.jeux, nomProgramme }));
 
   for (const id of PROBLEMES[symptome] || []) {

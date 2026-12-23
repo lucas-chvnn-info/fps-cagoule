@@ -44,3 +44,11 @@ test('FPS bas : dit ce qui limite', () => {
   assert.match(titres(depanner('fps', { sessions: s('cpu'), reglages: r }))[0], /processeur/);
   assert.match(titres(depanner('fps', { sessions: s('plafond'), reglages: r }))[0], /limite de FPS/);
 });
+
+test('son : le dernier test du micro et du casque compte', () => {
+  assert.deepEqual(depanner('son', {}).causes.map((c) => c.sur), [false, false]);
+  const r = depanner('son', { essais: { micro: { texte: 'Clair', alerte: false }, casque: { texte: '3 sur 8', alerte: true } } });
+  assert.match(titres(r)[0], /casque se trompe/);
+  assert.match(titres(r)[1], /micro allait bien/);
+  assert.ok(r.causes.every((c) => c.action.page === 'tests'));
+});
