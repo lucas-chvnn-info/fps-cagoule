@@ -438,6 +438,8 @@ async function montrerCauses(symptome) {
 /* Prêt à jouer ? */
 const PRET_ATTENTE = ['Connexion', 'Téléchargements', 'Programmes ouverts', 'Mémoire libre', 'Écran', 'Carte graphique'];
 const pret = { points: [], tour: 0 };
+/** Une réponse avant `ms`, ou une erreur : jamais d'attente sans fin */
+const auPlus = (ms, promesse) => Promise.race([promesse, new Promise((_, non) => setTimeout(() => non('Windows met trop de temps à répondre. Réessaie dans un instant.'), ms))]);
 async function verifierPret() {
   const tour = ++pret.tour, liste = $('#pret-liste');
   $('#pret').hidden = false;
@@ -446,7 +448,7 @@ async function verifierPret() {
   liste.innerHTML = PRET_ATTENTE.map((n) => `<li class="attente"><i></i><div><strong>${n}</strong></div></li>`).join('');
   let j;
   try {
-    j = jugerPret(await invoke('pret_a_jouer'), nomProgramme);
+    j = jugerPret(await auPlus(20000, invoke('pret_a_jouer')), nomProgramme);
   } catch (err) {
     if (tour !== pret.tour) return;
     $('#pret-titre').textContent = 'La vérification n\'a pas marché';
