@@ -214,6 +214,14 @@ foreach ($e in 0, 2) { foreach ($k in 0x11, 0x10, 0x78) { [E.T]::keybd_event($k,
   const { courbe, ...session } = await p.evaluate(async () => (await window.__TAURI__.core.invoke('sessions')).at(-1));
   Object.assign(mesures.partie, { session, points: courbe?.length, planApres: plan() });
   if (session.jeu !== 'Faux jeu' || !(session.moyenne > 30) || !session.plantage || mesures.partie.planApres !== planAvant) erreurs.push('partie mal mesurée ou plan d\'alimentation pas remis (voir mesures.partie)');
+  await p.evaluate(async () => { const c = window.__TAURI__.core; await c.invoke('profils_set', { profils: (await c.invoke('profils_get')).filter((x) => x.nom !== 'Faux jeu') }); });
+  // Quand Windows note-t-il le plantage, avec et sans ses rapports d'erreurs ?
+  const note = (coupes) => ps(`$c = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\Windows Error Reporting'; Set-ItemProperty $c -Name Disabled -Value ${coupes}
+$d = Get-Date; Start-Process -Wait '${jeu}' -ArgumentList 1; $f = Get-Date
+for ($i = 0; $i -lt 24; $i++) { $e = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error'; StartTime = $d } -ErrorAction SilentlyContinue | Select-Object -First 1; if ($e) { break }; Start-Sleep -Milliseconds 500 }
+if ($e) { 'noté, lu ' + [math]::Round(((Get-Date) - $f).TotalSeconds, 1) + ' s après la fin' } else { 'jamais noté' }`);
+  mesures.partie.journal = { normal: note(0), rapportsCoupes: note(1) };
+  ps(`Remove-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\Windows Error Reporting' -Name Disabled`);
   // Extinction : un vrai téléchargement mesuré, puis le compte à rebours annulé, puis « Éteindre maintenant » (simulé en essai)
   const ext = (nom, args) => p.evaluate((n, a) => window.__TAURI__.core.invoke(n, a), nom, args);
   await ext('extinction_programmer', { quand: 'telechargement', minutes: 0 });

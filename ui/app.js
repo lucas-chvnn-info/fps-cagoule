@@ -5102,6 +5102,7 @@ const ICONES_NOUVEAUTES = {
 
 const NOUVEAUTES = {
   '0.89.0': [
+    { icone: 'recherche', titre: 'Pourquoi ton jeu a planté', texte: 'Le bilan ratait souvent la raison du plantage. Il la trouve maintenant.' },
     { grande: true, icone: 'chaud', titre: 'Extinction toute seule', texte: 'Ton PC s\'éteint quand le jeu est téléchargé, quand tu quittes ta partie, ou dans une heure. Bouton en bas du menu.' },
   ],
   '0.88.0': [

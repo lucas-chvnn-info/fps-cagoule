@@ -627,6 +627,56 @@ fn requete_pilote(ms: u64) -> String {
     format!("*[System[(Provider[@Name='Display'] or Provider[@Name='nvlddmkm'] or Provider[@Name='amdkmdag']) and TimeCreated[timediff(@SystemTime) <= {ms}]]]")
 }
 
+/// Poignée gardée sur le jeu pendant la partie, pour connaître son code de fin
+pub struct Temoin(isize);
+
+impl Temoin {
+    pub fn ouvrir(pid: u32) -> Option<Self> {
+        let h = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
+        (!h.is_null()).then_some(Self(h as isize))
+    }
+    /// Code de fin, ou None tant que le jeu tourne
+    pub fn code(&self) -> Option<u32> {
+        let mut code = 0;
+        let lu = unsafe { windows_sys::Win32::System::Threading::GetExitCodeProcess(self.0 as _, &mut code) } != 0;
+        (lu && code != 259).then_some(code)
+    }
+}
+
+impl Drop for Temoin {
+    fn drop(&mut self) {
+        unsafe { windows_sys::Win32::Foundation::CloseHandle(self.0 as _) };
+    }
+}
+
+/// Codes de fin d'un programme qui a planté : Some(true) s'il était figé, Some(false) sinon, None si ce n'est pas un plantage
+fn code_de_plantage(code: u32) -> Option<bool> {
+    match code {
+        // Accès interdit, page illisible, instruction ou division impossible, pile, tas, fermeture en urgence, point d'arrêt, exception C++, fichier manquant
+        0xC000_0005 | 0xC000_0006 | 0xC000_001D | 0xC000_0094 | 0xC000_00FD | 0xC000_0374 | 0xC000_0409 | 0xC000_041D | 0x8000_0003 | 0xE06D_7363 | 0xC06D_007E => Some(false),
+        // « Ne répond pas », fermé par Windows
+        0xCFFF_FFFF => Some(true),
+        _ => None,
+    }
+}
+
+/// Plantage de la partie qui vient de finir. Windows ne le note dans son journal que quelques secondes après : si le code de
+/// fin dit que le jeu a planté, on attend cette note. Sans elle (rapports d'erreurs coupés), le code suffit.
+pub fn plantage_de_la_partie(secondes: u64, exe: &str, code: Option<u32>) -> Option<crate::config::Plantage> {
+    let fige = code.and_then(code_de_plantage);
+    let debut = std::time::Instant::now();
+    loop {
+        if let Some(p) = plantage_du_jeu(secondes + debut.elapsed().as_secs(), exe) {
+            return Some(p);
+        }
+        let fige = fige?;
+        if debut.elapsed().as_secs() >= 10 {
+            return Some(crate::config::Plantage { fige, module: String::new() });
+        }
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    }
+}
+
 fn requete_jeu(ms: u64, exe: &str) -> String {
     // Le nom de l'exe vient de la liste des jeux : on retire les apostrophes pour ne pas casser la requête
     let exe = exe.replace('\'', "");
