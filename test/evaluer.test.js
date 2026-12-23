@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { evaluer, cableLent, jeuxLents, ecranMalBranche, genreCarte } from '../ui/evaluer.js';
+import { evaluer, cableLent, jeuxLents, ecranLent, ecranMalBranche, genreCarte } from '../ui/evaluer.js';
 
 const Go = 1024 ** 3;
 const pcSain = {
@@ -126,4 +126,16 @@ test('carte graphique dans un emplacement secondaire', () => {
   const ids = (extra) => evaluer(pcSain, { maintenant, extra }).problemes.map((p) => p.id);
   assert.deepEqual(ids({ lignesPcie: 4 }), ['carte-emplacement']);
   for (const extra of [{ lignesPcie: 16 }, { lignesPcie: 8 }, { lignesPcie: null }, { lignesPcie: 0 }, { lignesPcie: 4, portable: true }]) assert.deepEqual(ids(extra), []);
+});
+
+test('écran sous sa fréquence', () => {
+  const a = { nom: 'AOC', principal: true, hz: 144, frequences: [60, 120, 144] }, b = { nom: 'Dell', principal: false, hz: 60, frequences: [60, 75] };
+  assert.equal(ecranLent([a, b]), null, '75 Hz au lieu de 60 : pas de quoi alerter');
+  assert.deepEqual(ecranLent([b, { ...a, hz: 60 }]), { nom: 'AOC', hz: 60, max: 144, principal: true });
+  assert.deepEqual(ecranLent([{ ...a, hz: 60 }]).nom, '', 'un seul écran : inutile de le nommer');
+  assert.equal(ecranLent([a, { ...b, frequences: [60, 165] }]).principal, false);
+  assert.equal(ecranLent([{ ...a, hz: 143 }]), null, '143,98 Hz');
+  assert.equal(ecranLent([a], [{ hz: 60, hzMax: 240 }]), null, 'la vraie liste passe avant la carte graphique');
+  assert.equal(ecranLent([], [{ hz: 60, hzMax: 240 }]).max, 240);
+  assert.equal(ecranLent([{ ...a, hz: 1, frequences: [] }]), null, 'écran virtuel');
 });

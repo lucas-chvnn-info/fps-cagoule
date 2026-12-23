@@ -214,6 +214,8 @@ function memoriserAnalyse(info) {
 }
 
 let extraAnalyse = {};
+/** Fréquences des écrans pour le score, sans leurs dizaines de résolutions */
+const noterEcrans = (l) => { if (l?.length) extraAnalyse.ecrans = l.map((e) => ({ nom: e.nom, principal: e.principal, hz: e.hz, frequences: e.frequences })); };
 let scoreAffiche = 0;
 let analyseEnCours = false;
 let nettoyageAnalyse = null;
@@ -265,6 +267,7 @@ const BOUTONS_CORRECTIF = {
   jeux: ['Voir', 'jeux'],
   memoire: ['Voir', 'memoire'],
   bios: ['Voir le guide', 'bios'],
+  ecrans: ['Régler', 'ecrans'],
 };
 
 /* Optimisations remises à zéro par Windows ou un pilote */
@@ -380,6 +383,7 @@ async function cliquerCorrectif(e) {
       return setTimeout(() => $('#carte-memoire').scrollIntoView({ behavior: 'smooth' }), 150);
     }
     else if (action === 'pilotes') return allerA('pilotes');
+    else if (action === 'ecrans') return allerA('ecrans');
     else if (action === 'bios') {
       allerA('analyse');
       return setTimeout(() => $('#carte-bios').scrollIntoView({ behavior: 'smooth' }), 150);
@@ -564,7 +568,7 @@ async function analyserTout() {
   etapes.hidden = false;
   etapes.innerHTML = ETAPES.map(([, nom]) => `<li><span class="icone"></span>${nom}</li>`).join('');
   const lignes = etapes.querySelectorAll('li');
-  const disques = auPlus(20000, invoke('disques_rapides')).catch(() => null), direct = auPlus(20000, invoke('pc_direct')).catch(() => null), rates = [];
+  const disques = auPlus(20000, invoke('disques_rapides')).catch(() => null), direct = auPlus(20000, invoke('pc_direct')).catch(() => null), listeEcrans = auPlus(20000, invoke('ecrans_liste')).catch(() => null), rates = [];
   try {
     const [info, t, n, d, a, j] = await Promise.all(
       ETAPES.map(([cmd], i) =>
@@ -589,6 +593,7 @@ async function analyserTout() {
     if (a) applis = a;
     if (j) jeuxAnalyse = j;
     extraAnalyse.jeuxLents = jeuxLents(await disques);
+    noterEcrans(await listeEcrans);
     extraAnalyse.lignesPcie = (await direct)?.detail?.gpu?.lignes ?? null;
     await new Promise((r) => setTimeout(r, 400));
   } finally {
@@ -3175,6 +3180,9 @@ async function chargerEcrans() {
   const [ecrans, c] = await Promise.all([appel('ecrans_liste'), appel('couleurs_get')]);
   couleurs = c;
   ecransListe = ecrans;
+  // Une fréquence corrigée ici retire l'alerte de l'accueil
+  noterEcrans(ecrans);
+  if (derniereAnalyse) afficherScore();
   $('#ecrans').innerHTML = ecrans.length
     ? ecrans
         .map((e) => {
