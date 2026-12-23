@@ -4541,6 +4541,8 @@ $('#btn-stats-jeux').addEventListener('click', () => allerA('jeux'));
 $('#btn-moniteur').addEventListener('click', async (e) => {
   if (!(await appel('moniteur_ouvrir', {}, e.target))) toast('Un seul écran trouvé : branche le deuxième, puis réessaie.');
 });
+// Compteur affiché ou caché au clavier pendant la partie
+listen('overlay_bascule', (e) => { reglages.overlay = $('#overlay').checked = e.payload; $('#ligne-overlay-details').hidden = !e.payload; });
 listen('bilan_coupe', () => { reglages.bilan_partie = $('#bilan-partie').checked = false; });
 listen('alerte_temp', async () => {
   etat = await invoke('etat_app');
@@ -4973,6 +4975,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.77.0': [
+    { icone: 'eclair', titre: 'Le compteur au clavier', texte: 'Ctrl + Maj + F9 en pleine partie : le compteur de FPS apparaît ou disparaît, sans quitter le jeu.' },
+  ],
   '0.76.0': [
     { icone: 'trophee', titre: 'Joyeuses fêtes', texte: 'Un bonnet et un peu de neige sur l\'accueil jusqu\'au 2 janvier. Tu peux l\'enlever dans les réglages.' },
   ],

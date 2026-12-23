@@ -308,6 +308,10 @@ fn demarrer(app: &AppHandle, etat: &Etat, profil: &crate::config::Profil, pid: u
     if reglages.overlay && reglages.mesure_fps {
         crate::fenetres::ouvrir_overlay(app, &reglages);
     }
+    if reglages.mesure_fps {
+        let app = app.clone();
+        crate::raccourci::activer(move || crate::fenetres::basculer_overlay(&app));
+    }
     crate::fenetres::infobulle(app, &format!("FPS Cagoule : {}{}", profil.nom, if boost { " boosté" } else { "" }));
     let _ = app.emit("jeu", etat.info_jeu());
 }
@@ -323,6 +327,7 @@ fn habitude(sessions: &[Session], jeu: &str, boost: bool) -> Option<f64> {
 pub fn terminer(app: &AppHandle, etat: &Etat) -> Option<(Session, Option<f64>)> {
     let s = etat.session.lock().unwrap().take()?;
     let mut bilan = None;
+    crate::raccourci::couper();
     restaurer_plan(etat);
     restaurer_couleurs(etat);
     restaurer_resolution(etat);

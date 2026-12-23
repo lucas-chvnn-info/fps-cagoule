@@ -32,6 +32,7 @@ mod nettoyage;
 mod nvidia;
 mod pilotes;
 mod place;
+mod raccourci;
 mod maj;
 mod plantages;
 mod pret;

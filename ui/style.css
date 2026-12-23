@@ -1940,3 +1940,4 @@ body.menu-reduit nav button { padding: 13px 0; } body.menu-reduit nav svg { widt
 .bonnet { display: none; position: absolute; pointer-events: none; } .fetes .bonnet { display: block; } .marque { position: relative; } .fetes .marque .bonnet { width: 30px; left: 1px; top: -9px; transform: rotate(-9deg); }
 .fetes .splash-logo3d .bonnet { width: 104px; left: 8px; top: -34px; transform: translateZ(14px) rotate(-9deg); }
 .neige { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; } .saison-fetes .tb-hero > :not(.neige) { position: relative; z-index: 1; }
+.touche-compteur { margin: 0; align-self: center; font-size: 13px; }

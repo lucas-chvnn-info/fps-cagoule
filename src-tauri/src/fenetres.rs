@@ -142,6 +142,19 @@ pub fn regler_overlay(app: &AppHandle) {
     let _ = app.emit_to("overlay", "apparence", apparence_overlay(r));
 }
 
+/// Raccourci clavier : le compteur apparaît ou disparaît, et ce choix est gardé pour la suite
+pub fn basculer_overlay(app: &AppHandle) {
+    let etat = app.state::<std::sync::Arc<crate::jeux::Etat>>();
+    let affiche = {
+        let mut d = etat.stock.donnees.lock().unwrap();
+        d.reglages.overlay = !d.reglages.overlay;
+        d.reglages.overlay
+    };
+    etat.stock.sauver();
+    regler_overlay(app);
+    let _ = app.emit("overlay_bascule", affiche);
+}
+
 /// Température et charge, envoyées au compteur seulement s'il est affiché
 pub fn details_overlay(app: &AppHandle, details: serde_json::Value) {
     if app.get_webview_window("overlay").is_some() {
