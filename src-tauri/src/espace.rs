@@ -4,11 +4,41 @@ use serde::Serialize;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-#[derive(Serialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, Clone, Debug, PartialEq, Default)]
 pub struct Element {
     pub nom: String,
     pub dossier: String,
     pub octets: u64,
+    /// Launcher du jeu
+    pub source: String,
+    /// Dernière partie connue (secondes Unix) ; rien si personne ne le sait
+    pub joue: Option<u64>,
+}
+
+/// Dernier lancement des programmes d'après Windows (dossier Prefetch) : (nom de fichier en majuscules, secondes Unix)
+pub fn lancements() -> Vec<(String, u64)> {
+    let dossier = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into()) + r"\Prefetch";
+    std::fs::read_dir(dossier)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| {
+            let date = e.metadata().ok()?.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
+            Some((programme_prefetch(&e.file_name().to_string_lossy())?, date))
+        })
+        .collect()
+}
+
+/// « RAINBOWSIX.EXE-1A2B3C4D.pf » → « RAINBOWSIX.EXE »
+fn programme_prefetch(fichier: &str) -> Option<String> {
+    let f = fichier.to_uppercase();
+    Some(f.strip_suffix(".PF")?.rsplit_once('-')?.0.to_string())
+}
+
+/// Dernier lancement d'un des exécutables du jeu. Windows coupe les noms à 29 lettres.
+pub fn dernier_lancement(lancements: &[(String, u64)], exes: &[String]) -> Option<u64> {
+    let exes: Vec<String> = exes.iter().map(|e| e.to_uppercase().chars().take(29).collect()).collect();
+    lancements.iter().filter(|(n, _)| exes.contains(n)).map(|l| l.1).max()
 }
 
 #[derive(Serialize, Debug)]
@@ -82,7 +112,7 @@ pub fn disques(jeux: Vec<(String, String)>) -> Vec<Disque> {
         let (octets, fini) = taille(Path::new(&dossier), fin);
         d.partiel |= !fini;
         if octets > 0 {
-            d.jeux.push(Element { nom, dossier, octets });
+            d.jeux.push(Element { nom, dossier, octets, ..Default::default() });
         }
     }
     for d in &mut liste {
@@ -106,6 +136,16 @@ mod tests {
     }
 
     #[test]
+    fn dernier_lancement_d_un_jeu() {
+        assert_eq!(programme_prefetch("RAINBOWSIX.EXE-1A2B3C4D.pf").as_deref(), Some("RAINBOWSIX.EXE"));
+        assert_eq!(programme_prefetch("Layout.ini"), None);
+        let l = [("RAINBOWSIX.EXE".to_string(), 50), ("RAINBOWSIX_VULKAN.EXE".to_string(), 90), ("UN-JEU-AU-NOM-VRAIMENT-TROP-L".to_string(), 7)];
+        assert_eq!(dernier_lancement(&l, &["RainbowSix.exe".into(), "RainbowSix_Vulkan.exe".into()]), Some(90));
+        assert_eq!(dernier_lancement(&l, &["Un-Jeu-Au-Nom-Vraiment-Trop-Long.exe".into()]), Some(7));
+        assert_eq!(dernier_lancement(&l, &["autre.exe".into()]), None);
+    }
+
+    #[test]
     fn taille_d_un_dossier() {
         let d = std::env::temp_dir().join(format!("fpsc-espace-{}", std::process::id()));
         std::fs::create_dir_all(d.join("a/b")).unwrap();
@@ -122,5 +162,6 @@ mod tests {
         let l = disques(vec![]);
         println!("{}", serde_json::to_string(&l).unwrap());
         assert!(l.iter().any(|d| d.lettre == "C:" && d.libre < d.total));
+        println!("{} lancements connus de Windows", lancements().len());
     }
 }

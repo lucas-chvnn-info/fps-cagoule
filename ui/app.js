@@ -11,6 +11,7 @@ import { monterEcoute } from './ecoute-carte.js';
 import { monterMicro } from './micro-carte.js';
 import { monterManette } from './manette-carte.js';
 import { monterBancs } from './bancs.js';
+import { dormeurs } from './dormeurs.js';
 import { classer } from './recherche.js';
 import { ouvrirDecollage } from './decollage.js';
 import { REGIONS, classerRegions, depart } from './regions.js';
@@ -1156,6 +1157,7 @@ async function afficherEspace() {
   const zone = $('#espace');
   const liste = await invoke('espace_disques').catch(() => []);
   zone.hidden = !liste.length;
+  afficherDormeurs(liste);
   zone.innerHTML = liste.map((d, k) => {
     const jeux = d.jeux.reduce((t, j) => t + j.octets, 0), pris = d.total - d.libre, reste = Math.max(0, pris - jeux);
     const parts = [['jeux', 'Jeux', jeux], ['autre', 'Windows et le reste', reste], ['libre', 'Libre', d.libre]].filter((p) => p[2] > 0);
@@ -1178,6 +1180,24 @@ async function afficherEspace() {
     </div>`;
   }).join('');
 }
+
+/** Jeux oubliés : la place à reprendre, et la porte de sortie (le désinstalleur du jeu ou son launcher) */
+function afficherDormeurs(disques) {
+  const d = dormeurs(disques, Date.now() / 1000), zone = $('#dormeurs');
+  zone.hidden = !d.jeux.length;
+  zone.previousElementSibling.hidden = zone.hidden;
+  if (zone.hidden) return;
+  zone.innerHTML = `<div class="do-tete"><strong class="gros-chiffre">${formatOctets(d.octets)}</strong><p class="discret">${d.jeux.length > 1 ? `${d.jeux.length} jeux` : 'Un jeu'} sans une partie depuis plus de deux mois</p></div>
+    <ul>${d.jeux.slice(0, 6).map((j, k) => `<li style="--k:${k};--teinte:${teinte(j.nom)}"><div class="visuel">${visuelJeu(j)}</div><span title="${esc(j.nom)}">${esc(j.nom)}</span><small>${formatOctets(j.octets)} · ${j.depuis}</small><button class="petit" data-dormeur="${esc(j.nom)}" data-source="${esc(j.source)}">Désinstaller</button></li>`).join('')}</ul>`;
+}
+$('#dormeurs').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-dormeur]');
+  if (!b) return;
+  const nom = b.dataset.dormeur, p = programmes.find((x) => x.nom.toLowerCase() === nom.toLowerCase());
+  // Epic et GOG n'inscrivent pas toujours leurs jeux dans Windows
+  if (!p) return toast(`Désinstalle ${nom} depuis ${b.dataset.source || 'son launcher'}.`, 6000);
+  if (await desinstallerProgramme(p, b)) espaceLu = false;
+});
 
 async function analyserNettoyage() {
   const b = $('#btn-analyser-nettoyage');
@@ -1339,13 +1359,17 @@ $('#filtre-programmes').addEventListener('input', afficherProgrammes);
 $('#programmes-liste').addEventListener('click', async (e) => {
   const id = e.target.closest('button')?.dataset.desinstaller;
   if (!id) return;
-  const p = programmes.find((x) => x.id === id);
+  await desinstallerProgramme(programmes.find((x) => x.id === id), e.target);
+});
+
+async function desinstallerProgramme(p, bouton) {
   const ok = await confirmer(`Désinstaller ${p.nom}`, '<p>Le désinstalleur du programme va s\'ouvrir : suis ses étapes. La liste se mettra à jour ensuite.</p>', 'Désinstaller');
-  if (!ok) return;
-  await appel('programme_desinstaller', { id }, e.target);
+  if (!ok) return false;
+  await appel('programme_desinstaller', { id: p.id }, bouton);
   // Le désinstalleur tourne dans sa propre fenêtre : on rafraîchit la liste un peu plus tard
   setTimeout(chargerProgrammes, 20000);
-});
+  return true;
+}
 
 /* ---------- Programmes au démarrage ---------- */
 
@@ -4914,6 +4938,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.68.0': [
+    { icone: 'dossier', grande: true, titre: 'Tes jeux qui dorment', texte: 'Ceux que tu n\'as pas lancés depuis plus de deux mois, et la place à reprendre. Dans Optimiser, onglet Nettoyage.' },
+  ],
   '0.67.0': [
     { icone: 'discord', grande: true, titre: 'Teste ton micro', texte: 'Tu parles cinq secondes : l\'app te dit si on t\'entend bien, si ça grésille ou s\'il y a trop de bruit autour. Puis tu te réécoutes. Dans Mon PC, onglet Tests.' },
   ],
