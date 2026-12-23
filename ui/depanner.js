@@ -19,10 +19,10 @@ export const SYMPTOMES = [
 
 /** Problèmes de l'analyse (evaluer.js) qui expliquent chaque symptôme */
 const PROBLEMES = {
-  fps: ['batterie', 'economiseur', 'msconfig', 'ram-canal', 'temp-gpu', 'ram-pleine', 'ram-xmp', 'pilote-gpu', 'optimisations', 'jeux', 'mode-jeu', 'game-dvr'],
-  saccades: ['ram-pleine', 'ram-quantite', 'disque-hdd', 'jeux-lents', 'disque-plein', 'disque-sante', 'game-dvr', 'ram-canal', 'pilote-gpu'],
+  fps: ['ecran-carte-mere', 'carte-emplacement', 'batterie', 'economiseur', 'msconfig', 'ram-canal', 'temp-gpu', 'ram-pleine', 'ram-xmp', 'pilote-gpu', 'optimisations', 'jeux', 'mode-jeu', 'game-dvr'],
+  saccades: ['carte-emplacement', 'ram-pleine', 'ram-quantite', 'disque-hdd', 'jeux-lents', 'disque-plein', 'disque-sante', 'game-dvr', 'ram-canal', 'pilote-gpu'],
   lag: [],
-  souris: ['souris', 'ecran-hz'],
+  souris: ['ecran-carte-mere', 'souris', 'ecran-hz'],
   chaleur: ['temp-gpu', 'poussiere'],
   lent: ['msconfig', 'disque-sante', 'disque-hdd', 'disque-plein', 'ram-pleine', 'ram-quantite', 'redemarrer', 'redemarrage', 'demarrage', 'nettoyage-espace', 'applis'],
 };

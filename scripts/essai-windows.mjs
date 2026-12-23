@@ -209,10 +209,10 @@ foreach ($e in 0, 2) { foreach ($k in 0x11, 0x10, 0x78) { [E.T]::keybd_event($k,
   // Une trentaine de clics dans le jeu pendant le relevé de réactivité
   ps(`Add-Type -Name S -Namespace E -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr i);'
 [void][E.S]::SetCursorPos(460, 310); foreach ($i in 1..36) { [E.S]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 40; [E.S]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 360 }`);
-  // La réactivité, relevée brute de quatre façons : dit si c'est la machine de la CI ou notre façon de lancer l'outil
+  // La réactivité, relevée brute de trois façons : dit si c'est la machine de la CI ou notre façon de lancer l'outil
   const pmExe = fileURLToPath(new URL('../resources/PresentMon.exe', import.meta.url)), duree = ['--terminate_after_timed', '--timed', '3'];
   mesures.partie.brut = {};
-  for (const [nom, options, ms] of [['app', duree, 15000], ['sans affichage', ['--no_track_display', ...duree], 15000], ['ancien format', ['--v1_metrics', ...duree], 15000], ['sans duree', [], 3500]]) {
+  for (const [nom, options, ms] of [['app', duree, 15000], ['avec affichage', ['--no_track_gpu', '--no_track_input', ...duree], 15000], ['sans affichage', ['--no_track_gpu', '--no_track_input', '--no_track_display', ...duree], 15000]]) {
     const r = spawnSync(pmExe, ['--process_name', 'FauxJeu.exe', '--output_stdout', '--no_console_stats', '--session_name', 'FPSCagouleEssai2', '--stop_existing_session', ...options], { encoding: 'utf8', timeout: ms });
     const l = (r.stdout || '').split(/\r?\n/).filter(Boolean);
     mesures.partie.brut[nom] = { code: r.status, lignes: l.length, entete: l[0] ?? null, exemples: l.slice(-2), erreur: (r.stderr || '').slice(0, 300) };

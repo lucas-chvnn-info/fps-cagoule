@@ -224,6 +224,7 @@ function calculerExtra() {
   const ex = { ...extraAnalyse };
   ex.surBatterie = !!etat.alimentation?.sur_batterie;
   ex.economiseur = !!etat.alimentation?.economiseur;
+  ex.portable = !!etat.alimentation?.portable;
   if (tweaks.length) {
     ex.recommandeesInactives = tweaks.filter((t) => t.disponible && !t.actif && !t.attente && t.niveau === 'recommande').length;
     ex.attente = tweaks.filter((t) => t.attente).length;
@@ -318,6 +319,8 @@ function afficherScore() {
     ? problemes
         .map((p, i) => {
           const bouton = boutonCorrectif(p.correctif);
+          // Rien à cliquer : la marche à suivre se déplie
+          if (!bouton && p.detail) return `<li class="probleme" style="animation-delay:${i * 40}ms"><span class="point ${p.gravite}"></span><div><strong>${esc(p.titre)}</strong><p class="discret" hidden>${esc(p.detail)}</p></div><button class="petit" data-expliquer aria-expanded="false">Comment faire ?</button></li>`;
           return `<li class="probleme" style="animation-delay:${i * 40}ms" title="${esc(p.detail)}"><span class="point ${p.gravite}"></span><div><strong>${esc(p.titre)}</strong></div>${bouton}</li>`;
         })
         .join('')
@@ -388,7 +391,14 @@ async function cliquerCorrectif(e) {
   } catch {}
   afficherScore();
 }
-$('#problemes').addEventListener('click', cliquerCorrectif);
+$('#problemes').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-expliquer]');
+  if (!b) return cliquerCorrectif(e);
+  const p = b.closest('li').querySelector('p');
+  p.hidden = !p.hidden;
+  b.setAttribute('aria-expanded', String(!p.hidden));
+  b.textContent = p.hidden ? 'Comment faire ?' : 'Fermer';
+});
 
 /* ---------- « J'ai un problème » : du symptôme à la cause, avec le bouton qui corrige ---------- */
 const depannage = { symptome: null, causes: [] };
@@ -552,7 +562,7 @@ async function analyserTout() {
   etapes.hidden = false;
   etapes.innerHTML = ETAPES.map(([, nom]) => `<li><span class="icone"></span>${nom}</li>`).join('');
   const lignes = etapes.querySelectorAll('li');
-  const disques = invoke('disques_rapides').catch(() => null);
+  const disques = invoke('disques_rapides').catch(() => null), direct = invoke('pc_direct').catch(() => null);
   try {
     const [info, t, n, d, a, j] = await Promise.all(
       ETAPES.map(([cmd], i) =>
@@ -574,6 +584,7 @@ async function analyserTout() {
     if (a) applis = a;
     if (j) jeuxAnalyse = j;
     extraAnalyse.jeuxLents = jeuxLents(await disques);
+    extraAnalyse.lignesPcie = (await direct)?.detail?.gpu?.lignes ?? null;
     await new Promise((r) => setTimeout(r, 400));
   } finally {
     analyseEnCours = false;
@@ -5198,6 +5209,7 @@ const ICONES_NOUVEAUTES = {
 
 const NOUVEAUTES = {
   '0.95.0': [
+    { icone: 'ecrans', titre: 'Ton écran est-il bien branché ?', texte: 'L\'analyse te prévient si ton écran passe par la carte mère au lieu de ta carte graphique, ou si la carte est dans le mauvais emplacement.' },
     { icone: 'courbe', titre: 'La bonne limite de FPS', texte: 'Pour chaque jeu, une limite que ton PC tient tout le temps. Avec une carte NVIDIA, tu la poses d\'un clic. Statistiques, en bas de la partie.' },
   ],
   '0.94.0': [
