@@ -303,6 +303,7 @@
         <div class="boutons-boost">
           <button class="principal" id="btn-recommande">Optimisation recommandée</button>
           <button class="principal max" id="btn-max">Boost maximum</button>
+          <button id="btn-temps" title="Ce que l'app a changé, jour par jour">Remonter le temps</button>
           <button id="btn-tout-annuler">Tout annuler</button>
         </div>
       </div>
@@ -715,6 +716,13 @@
     </div>
   </div>
 
+  <div id="temps" class="temps" role="dialog" aria-modal="true" aria-labelledby="tp-titre" hidden>
+    <header><h2 id="tp-titre">Remonter le temps</h2><button id="tp-fermer">Fermer</button></header>
+    <div class="tp-sol" aria-hidden="true"></div>
+    <div class="tp-scene"><div id="tp-pile"></div></div>
+    <nav id="tp-dates" class="tp-dates" aria-label="Jours"></nav>
+    <div class="tp-fleches"><button id="tp-ancien" aria-label="Plus ancien" title="Plus ancien (molette)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15l7-7 7 7"/></svg></button><button id="tp-recent" aria-label="Plus récent" title="Plus récent (molette)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button></div>
+  </div>
   <div id="depannage" class="fenetre" hidden>
     <div class="boite dep-boite" role="dialog" aria-modal="true" aria-labelledby="dep-titre">
       <h2 id="dep-titre"></h2>
