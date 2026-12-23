@@ -326,8 +326,11 @@ fn place_des_jeux(profils: &[config::Profil], parties: &[config::Session]) -> Ve
     let lancements = espace::lancements();
     for j in disques.iter_mut().flat_map(|d| d.jeux.iter_mut()) {
         let trouve = trouves.iter().find(|t| t.dossier == j.dossier);
-        let exes = profils.iter().find(|p| p.nom.eq_ignore_ascii_case(&j.nom)).map(|p| p.exes.as_slice()).unwrap_or_default();
-        let mesure = parties.iter().filter(|s| s.jeu.eq_ignore_ascii_case(&j.nom)).map(|s| s.debut + s.duree_s).max();
+        // Le jeu de la liste de l'app qui correspond (les noms diffèrent parfois d'un mot)
+        let profil = profils.iter().find(|p| images::meilleur(p, &trouves).is_some_and(|t| t.dossier == j.dossier));
+        let exes = profil.map(|p| p.exes.as_slice()).unwrap_or_default();
+        let nom = profil.map_or(j.nom.as_str(), |p| &p.nom);
+        let mesure = parties.iter().filter(|s| s.jeu.eq_ignore_ascii_case(nom)).map(|s| s.debut + s.duree_s).max();
         j.source = trouve.map(|t| t.source.to_string()).unwrap_or_default();
         j.joue = [trouve.and_then(|t| t.joue), mesure, espace::dernier_lancement(&lancements, exes)].into_iter().flatten().max();
     }

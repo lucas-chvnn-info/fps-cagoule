@@ -1901,3 +1901,10 @@ body.menu-reduit nav button { padding: 13px 0; } body.menu-reduit nav svg { widt
 @keyframes dormeur { from { transform: rotateY(-55deg) translateX(-20px); opacity: 0; } }
 @media (max-width: 1150px) { #dormeurs { grid-template-columns: 1fr; } #dormeurs ul { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); } }
 @media (prefers-reduced-motion: reduce) { #dormeurs li { animation: none; } }
+/* Visite guidée */
+#visite { position: fixed; inset: 0; z-index: 60; animation: fondu .25s ease; overflow: hidden; }
+.vi-halo { position: absolute; left: 0; top: 0; border-radius: 14px; border: 1.5px solid var(--accent-clair); box-shadow: 0 0 0 9999px rgba(8, 9, 12, .78), 0 0 26px 4px rgba(47, 111, 237, .55), inset 0 0 14px rgba(47, 111, 237, .35); transition: transform .55s cubic-bezier(.3, .9, .3, 1), width .55s cubic-bezier(.3, .9, .3, 1), height .55s cubic-bezier(.3, .9, .3, 1); }
+.vi-bulle { position: absolute; left: 0; top: 0; width: 320px; padding: 18px 20px 14px; border-radius: 16px; background: linear-gradient(160deg, #2b2d33, #1d1e22); border: 1px solid rgba(111, 157, 255, .35); box-shadow: 0 18px 50px rgba(0, 0, 0, .55); transition: transform .55s cubic-bezier(.3, .9, .3, 1); }
+.vi-bulle strong { font-size: 19px; } .vi-bulle p { margin: 6px 0 16px; color: #c4c7ce; line-height: 1.5; } .vi-pied { display: flex; align-items: center; gap: 8px; }
+.vi-points { display: flex; gap: 5px; margin-right: auto; } .vi-points i { width: 6px; height: 6px; border-radius: 3px; background: #4a4d55; transition: width .3s, background .3s; } .vi-points .actif { width: 18px; background: var(--accent-clair); }
+@media (prefers-reduced-motion: reduce) { .vi-halo, .vi-bulle { transition: none; } }
