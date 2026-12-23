@@ -1873,3 +1873,12 @@ body.menu-reduit nav button { padding: 13px 0; } body.menu-reduit nav svg { widt
 .tp-fleches { position: absolute; z-index: 3; left: 34px; top: 50%; transform: translateY(-50%); display: grid; gap: 8px; } .tp-fleches button { display: grid; place-items: center; width: 46px; height: 46px; padding: 0; } .tp-fleches svg { width: 22px; fill: none; stroke: var(--accent-clair); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } .tp-fleches button:disabled { opacity: .3; }
 .temps.vide :is(.tp-dates, .tp-fleches) { display: none; } .tp-vide { position: absolute; width: 70vw; transform: translate(-50%, -50%); text-align: center; }
 @media (prefers-reduced-motion: reduce) { .tp-carte { transition: none; } }
+
+/* Manette en 3D */
+#manette-carte { position: relative; overflow: hidden; } #manette-zone { height: clamp(300px, 27vw, 500px); margin: -20px -20px 0; background: radial-gradient(ellipse 46% 60% at 50% 48%, rgba(47, 111, 237, .2), transparent); } #manette-zone canvas { display: block; width: 100%; height: 100%; }
+#manette-carte .clavier-pied > div:first-child { position: relative; flex: 1; } #manette-jauge { position: absolute; left: 0; right: 30%; bottom: -8px; height: 3px; border-radius: 2px; background: var(--accent); transform: scaleX(0); transform-origin: 0 50%; }
+#manette-nom { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); }
+.manette-cadran { position: absolute; top: clamp(90px, 9vw, 170px); margin: 0; width: clamp(110px, 10vw, 180px); text-align: center; transition: opacity .4s; } .manette-cadran.gauche { left: 4%; } .manette-cadran.droite { right: 4%; }
+.manette-cadran canvas { display: block; width: 100%; aspect-ratio: 1; } .manette-cadran figcaption { margin-top: 8px; color: var(--discret); } .manette-cadran b { color: var(--texte); font-size: 18px; font-variant-numeric: tabular-nums; }
+#manette-carte:not(.branchee) :is(.manette-cadran, #manette-nom, .boutons) { opacity: 0; pointer-events: none; } #manette-carte:not(.branchee) .boutons { visibility: hidden; }
+@media (max-width: 1000px) { .manette-cadran { width: 90px; } }

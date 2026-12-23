@@ -100,6 +100,17 @@ try {
   await p.screenshot({ path: `${sortie}/82-clavier.png` });
   for (const t of ['Escape', 'KeyW', 'KeyA', 'Space']) await p.keyboard.up(t);
   mesures.clavier = await p.evaluate(async () => ({ titre: document.querySelector('#clavier-titre').textContent, disposition: (await navigator.keyboard?.getLayoutMap?.())?.size ?? null }));
+  // Manette : une fausse, la machine de la CI n'en a pas
+  await p.evaluate(() => {
+    document.querySelector('#manette-carte').scrollIntoView({ block: 'center' });
+    const m = { id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', index: 0, connected: true, axes: [0.12, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ value: 0, pressed: false })) };
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [m] });
+    dispatchEvent(Object.assign(new Event('gamepadconnected'), { gamepad: m }));
+  });
+  await pause(6000);
+  await p.screenshot({ path: `${sortie}/84-manette.png` });
+  mesures.manette = await p.evaluate(() => ({ titre: document.querySelector('#manette-titre').textContent, texte: document.querySelector('#manette-texte').textContent, vue: !!document.querySelector('#manette-zone canvas') }));
+  await p.evaluate(() => Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [] }));
   // Casque : une réponse
   await p.evaluate(() => document.querySelector('#ecoute-carte').scrollIntoView({ block: 'center' }));
   await p.click('#btn-ecoute');
