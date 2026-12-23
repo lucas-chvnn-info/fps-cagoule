@@ -9,6 +9,7 @@ import { monterVisee } from './visee-carte.js';
 import { monterClavier } from './clavier-carte.js';
 import { monterEcoute } from './ecoute-carte.js';
 import { classer } from './recherche.js';
+import { ouvrirDecollage } from './decollage.js';
 import { REGIONS, classerRegions, depart } from './regions.js';
 import { jugerLatence } from './latence.js';
 import { apresRemise, sautes } from './sautes.js';
@@ -1672,6 +1673,7 @@ function choisirCompte(p, comptes) {
   });
 }
 
+let decollage = null;
 async function jouer(i) {
   const p = profils[i];
   const v = vignettes.get(p.nom);
@@ -1686,11 +1688,16 @@ async function jouer(i) {
   const tuile = document.querySelector(`.tuile-jeu[data-i="${i}"]`);
   tuile?.classList.add('lance');
   const actif = compte && !(await invoke('comptes_steam').catch(() => [])).find((c) => c.id === compte)?.actif;
-  toast(actif ? `Changement de compte Steam… ${p.nom} se lance juste après.` : `Lancement de ${p.nom}…`, 6000);
+  decollage?.fermer();
+  // Jeu déjà ouvert : rien à attendre, donc pas de scène
+  const scene = decollage = jeuActuel ? null : ouvrirDecollage($('#decollage'), { nom: p.nom, image: v?.image });
+  const dire = (t) => (scene ? scene.dire(t) : toast(t, 6000));
+  dire(actif ? 'Changement de compte Steam…' : 'Lancement…');
   try {
-    toast(await invoke('jeu_lancer', { nom: p.nom, compte }), 6000);
+    dire(await invoke('jeu_lancer', { nom: p.nom, compte }));
     if (compte) p.compte_steam = compte;
   } catch (err) {
+    scene?.fermer();
     toast(String(err), 8000);
   } finally {
     setTimeout(() => tuile?.classList.remove('lance'), 1200);
@@ -2127,7 +2134,10 @@ function afficherTempJeu(t) {
 }
 listen('temp_gpu', (e) => afficherTempJeu(e.payload));
 
-listen('jeu', (e) => afficherJeu(e.payload));
+listen('jeu', (e) => {
+  if (e.payload) decollage?.partir(e.payload.actions);
+  afficherJeu(e.payload);
+});
 listen('fps', (e) => ($('#jeu-fps').textContent = Math.round(e.payload)));
 
 /* ---------- Tableau de bord ---------- */
@@ -4853,6 +4863,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.61.0': [
+    { icone: 'jouer', grande: true, titre: 'Décollage', texte: 'Quand tu lances un jeu depuis l\'app, sa jaquette file dans un tunnel de lumière jusqu\'à ce qu\'il s\'ouvre.' },
+  ],
   '0.60.0': [
     { icone: 'recherche', grande: true, titre: 'Tout au clavier', texte: 'Ctrl+K : lance un jeu, vérifie ton PC, teste ton écran ou ton casque sans chercher la page. Les fautes de frappe passent aussi.' },
   ],
