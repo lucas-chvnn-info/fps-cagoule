@@ -620,7 +620,7 @@ pub fn plantage_depuis(secondes: u64, exe: &str) -> Option<&'static str> {
     if evenement_present("System", &requete_pilote(ms)) {
         return Some("pilote");
     }
-    evenement_present("Application", &requete_jeu(ms, exe)).then_some("jeu")
+    plantage_du_jeu(ms / 1000, exe).map(|_| "jeu")
 }
 
 fn requete_pilote(ms: u64) -> String {
@@ -677,49 +677,52 @@ pub fn plantage_de_la_partie(secondes: u64, exe: &str, code: Option<u32>) -> Opt
     }
 }
 
-fn requete_jeu(ms: u64, exe: &str) -> String {
-    // Le nom de l'exe vient de la liste des jeux : on retire les apostrophes pour ne pas casser la requête
-    let exe = exe.replace('\'', "");
-    // Sans le nom du champ : Windows 10 ne l'écrit pas dans son journal
-    format!("*[System[((Provider[@Name='Application Error'] and EventID=1000) or (Provider[@Name='Application Hang'] and EventID=1002)) and TimeCreated[timediff(@SystemTime) <= {ms}]] and EventData[Data='{exe}']]")
+fn requete_plantages(ms: u64) -> String {
+    format!("*[System[((Provider[@Name='Application Error'] and EventID=1000) or (Provider[@Name='Application Hang'] and EventID=1002)) and TimeCreated[timediff(@SystemTime) <= {ms}]]]")
 }
 
 /// Dernier plantage du jeu depuis `secondes` : a-t-il figé, et dans quel fichier s'est produite l'erreur
 pub fn plantage_du_jeu(secondes: u64, exe: &str) -> Option<crate::config::Plantage> {
-    let xml = evenement_xml("Application", &requete_jeu(secondes.saturating_mul(1000).max(1000), exe))?;
-    Some(lire_plantage(&xml))
+    let recents = evenements_xml("Application", &requete_plantages(secondes.saturating_mul(1000).max(1000)), 20);
+    // Le nom est comparé ici : le journal distingue les majuscules, pas les jeux
+    recents.iter().find(|xml| champ(xml, 0).is_some_and(|n| n.eq_ignore_ascii_case(exe))).map(|xml| lire_plantage(xml))
+}
+
+/// <Data Name='ModuleName'>nvwgf2umx.dll</Data>, ou <Data>nvwgf2umx.dll</Data> sur Windows 10 : les champs n'ont que leur ordre en commun
+fn champ(xml: &str, rang: usize) -> Option<String> {
+    let d = xml.split("<Data").filter(|d| d.starts_with([' ', '>'])).nth(rang)?;
+    Some(d.split_once('>')?.1.split('<').next()?.trim().to_string())
 }
 
 fn lire_plantage(xml: &str) -> crate::config::Plantage {
     let fige = xml.contains("Application Hang");
-    // <Data Name='ModuleName'>nvwgf2umx.dll</Data>, ou <Data>nvwgf2umx.dll</Data> sur Windows 10 : le 4e champ
-    let module = xml.split("<Data").filter(|d| d.starts_with([' ', '>'])).nth(3).and_then(|d| Some(d.split_once('>')?.1.split('<').next()?.trim().to_string()));
+    let module = champ(xml, 3);
     crate::config::Plantage { fige, module: module.filter(|_| !fige).unwrap_or_default() }
 }
 
-/// Texte complet du dernier événement qui répond à la requête
-fn evenement_xml(journal: &str, requete: &str) -> Option<String> {
+/// Texte complet des derniers événements qui répondent à la requête, le plus récent d'abord
+fn evenements_xml(journal: &str, requete: &str, max: usize) -> Vec<String> {
     use windows_sys::Win32::System::EventLog::{EvtClose, EvtNext, EvtQuery, EvtQueryChannelPath, EvtQueryReverseDirection, EvtRender, EvtRenderEventXml};
     let j: Vec<u16> = journal.encode_utf16().chain([0]).collect();
     let r: Vec<u16> = requete.encode_utf16().chain([0]).collect();
+    let mut textes = Vec::new();
     unsafe {
         let h = EvtQuery(0, j.as_ptr(), r.as_ptr(), EvtQueryChannelPath | EvtQueryReverseDirection);
         if h == 0 {
-            return None;
+            return textes;
         }
         let (mut ev, mut n) = ([0isize; 1], 0u32);
-        let mut texte = None;
-        if EvtNext(h, 1, ev.as_mut_ptr(), 1000, 0, &mut n) != 0 && n > 0 {
-            let mut place = vec![0u16; 32768];
+        let mut place = vec![0u16; 32768];
+        while textes.len() < max && EvtNext(h, 1, ev.as_mut_ptr(), 1000, 0, &mut n) != 0 && n > 0 {
             let (mut pris, mut champs) = (0u32, 0u32);
             if EvtRender(0, ev[0], EvtRenderEventXml, (place.len() * 2) as u32, place.as_mut_ptr().cast(), &mut pris, &mut champs) != 0 {
-                texte = Some(String::from_utf16_lossy(&place[..(pris as usize / 2).min(place.len())]).trim_end_matches('\0').to_string());
+                textes.push(String::from_utf16_lossy(&place[..(pris as usize / 2).min(place.len())]).trim_end_matches('\0').to_string());
             }
             EvtClose(ev[0]);
         }
         EvtClose(h);
-        texte
     }
+    textes
 }
 
 fn evenement_present(journal: &str, requete: &str) -> bool {
@@ -753,7 +756,7 @@ pub fn plantage_depuis_test() -> bool {
         h != 0 && unsafe { EvtClose(h) } != 0
     };
     valide("System", &requete_pilote(3_600_000))
-        && valide("Application", &requete_jeu(3_600_000, "RainbowSix.exe"))
+        && valide("Application", &requete_plantages(3_600_000))
         && evenement_present("System", "*[System[Provider[@Name='EventLog']]]")
 }
 
@@ -768,6 +771,26 @@ mod tests_fond {
         assert_eq!(l("<Data>jeu.exe</Data><Data>1</Data><Data>5f</Data><Data>d3d11.dll</Data>").module, "d3d11.dll");
         let f = lire_plantage("<Provider Name='Application Hang'/><EventData><Data>jeu.exe</Data><Data>1</Data><Data>2</Data><Data>3</Data>");
         assert!(f.fige && f.module.is_empty());
+    }
+
+    /// Relancé par le test suivant pour planter vraiment
+    #[test]
+    fn plante_expres() {
+        if std::env::var("FPS_CAGOULE_PLANTE").is_ok() {
+            unsafe { std::ptr::write_volatile(std::hint::black_box(16usize) as *mut u32, 1) };
+        }
+    }
+
+    #[test]
+    fn vrai_plantage_retrouve() {
+        let moi = std::env::current_exe().unwrap();
+        let nom = moi.file_name().unwrap().to_string_lossy().to_uppercase();
+        let fin = std::process::Command::new(&moi).args(["--exact", "systeme::tests_fond::plante_expres"]).env("FPS_CAGOULE_PLANTE", "1").status().unwrap();
+        let debut = Instant::now();
+        let p = plantage_de_la_partie(30, &nom, fin.code().map(|c| c as u32));
+        println!("plantage de {nom} : {p:?} en {:?}\n{:#?}", debut.elapsed(), evenements_xml("Application", &requete_plantages(60_000), 2));
+        let p = p.expect("plantage vu");
+        assert!(!p.fige && !p.module.is_empty(), "fichier en cause manquant");
     }
 
     #[test]
