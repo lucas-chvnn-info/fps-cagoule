@@ -159,6 +159,12 @@ pub fn ouvrir_bilan(app: &AppHandle, donnees: serde_json::Value) {
             .focused(false)
             .build();
     });
+    // Filet de sécurité : elle se ferme déjà seule au bout de 14 s, mais ne doit jamais rester en mémoire
+    let app3 = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(90));
+        fermer_bilan(&app3);
+    });
 }
 
 /// En bas à droite de la zone libre (barre des tâches exclue), en pixels logiques
