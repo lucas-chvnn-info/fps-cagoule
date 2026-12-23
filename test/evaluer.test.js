@@ -81,3 +81,9 @@ test('un portable sur batterie est signalé en premier', () => {
   assert.equal(problemes[0].gravite, 'haute');
   assert.equal(evaluer(pcSain, { maintenant, extra: { economiseur: true } }).problemes[0].id, 'economiseur');
 });
+
+test('carte graphique plus chaude qu\'il y a trois mois', () => {
+  const { problemes } = evaluer(pcSain, { maintenant, extra: { poussiere: { jeu: 'R6', avant: 70, apres: 78, mois: 3 } } });
+  assert.deepEqual(problemes.map((p) => p.id), ['poussiere']);
+  assert.match(problemes[0].detail, /78 °C sur R6, contre 70 °C il y a 3 mois/);
+});

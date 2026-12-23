@@ -13,6 +13,7 @@ import { monterManette } from './manette-carte.js';
 import { monterBancs } from './bancs.js';
 import { dormeurs } from './dormeurs.js';
 import { comparerPilotes } from './pilotes-fps.js';
+import { plusChaud } from './poussiere.js';
 import { visiter } from './visite.js';
 import { classer } from './recherche.js';
 import { ouvrirDecollage } from './decollage.js';
@@ -2240,6 +2241,7 @@ const CAUSES = {
   temperature: (c) => `Ta carte graphique est plus chaude qu'avant : ${c.temp} °C, soit ${c.plus} de plus.`,
 };
 function afficherBaisse(sessions, journal) {
+  extraAnalyse.poussiere = plusChaud(sessions, Date.now() / 1000);
   const b = baisse(sessions, journal), cle = b && `${b.jeu}|${b.depuis}`;
   baisseVue = b && localStorage.getItem('baisseIgnoree') !== cle ? { ...b, cle } : null;
   $('#carte-baisse').hidden = !baisseVue;
@@ -4952,6 +4954,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.73.0': [
+    { icone: 'chaud', titre: 'La poussière, repérée', texte: 'Si ta carte graphique chauffe nettement plus qu\'il y a quelques mois sur le même jeu, l\'accueil te le dit.' },
+  ],
   '0.72.0': [
     { icone: 'courbe', titre: 'Le bon pilote pour ton PC', texte: 'Page Pilotes : tes FPS avec chaque version que tu as eue, et s\'il vaut mieux revenir en arrière. Il faut trois parties par version.' },
   ],
