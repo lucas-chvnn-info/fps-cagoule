@@ -16,6 +16,7 @@ import { comparerPilotes } from './pilotes-fps.js';
 import { plusChaud } from './poussiere.js';
 import { monterEndurance } from './endurance-carte.js';
 import { monterPlace } from './place-fenetre.js';
+import { monterTelephone } from './telephone.js';
 import { creerNeige } from './neige.js';
 import { visiter } from './visite.js';
 import { classer } from './recherche.js';
@@ -4572,6 +4573,7 @@ $('#alertes').addEventListener('click', (e) => {
 // Page demandée par le bilan de fin de partie ou le menu près de l'horloge
 listen('aller', (e) => allerA(e.payload));
 $('#btn-stats-jeux').addEventListener('click', () => allerA('jeux'));
+const telephone = monterTelephone({ $, invoke, toast });
 $('#btn-moniteur').addEventListener('click', async (e) => {
   if (!(await appel('moniteur_ouvrir', {}, e.target))) toast('Un seul écran trouvé : branche le deuxième, puis réessaie.');
 });
@@ -4739,6 +4741,8 @@ $('#btn-tout-remettre').addEventListener('click', async (e) => {
     const oc = await invoke('oc_etat').catch(() => null);
     if (oc?.enregistre || oc?.coeur?.actuel || oc?.memoire?.actuel) await invoke('oc_defaut').catch((err) => erreurs.push(String(err)));
     await invoke('dns_restaurer').catch((err) => erreurs.push(String(err)));
+    // Retire aussi la règle du pare-feu
+    await invoke('telephone_couper').then(() => { $('#telephone-actif').checked = false; $('#btn-telephone').hidden = true; }, (err) => erreurs.push(String(err)));
     for (const j of await invoke('jeux_configs').catch(() => [])) {
       if (j.sauvegarde && !j.en_cours) await invoke('jeux_config_restaurer', { id: j.id }).catch((err) => erreurs.push(`${j.nom} : ${err}`));
     }
@@ -5009,6 +5013,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.80.0': [
+    { icone: 'reglages', grande: true, titre: 'Ton téléphone en tableau de bord', texte: 'Réglages : scanne le QR code, et ton téléphone affiche FPS, températures et ping pendant que tu joues.' },
+  ],
   '0.79.0': [
     { icone: 'courbe', titre: 'Pourquoi tes FPS ont baissé', texte: 'L\'alerte montre tout ce qui a changé juste avant : jeu, Windows, pilote, programmes installés.' },
   ],
@@ -5531,6 +5538,7 @@ const ACTIONS = [
   { titre: 'Tester mon clavier', mots: 'touches double frappe ghosting', icone: 'tests', page: 'tests', cible: '#clavier-carte' },
   { titre: 'Tester ma connexion', mots: 'ping internet lag box wifi', icone: 'tests', faire: () => { allerA('tests'); bancs.montrer('connexion'); $('#btn-ping').click(); $('#btn-ping').scrollIntoView({ block: 'center' }); } },
   { titre: 'Tableau de bord sur mon deuxième écran', mots: 'moniteur fps temperatures', icone: 'ecrans', faire: () => $('#btn-moniteur').click() },
+  { titre: 'Tableau de bord sur mon téléphone', mots: 'iphone android qr code fps temperatures', icone: 'ecrans', faire: () => { allerA('reglages'); telephone.ouvrir(); } },
   { titre: 'Chercher une mise à jour', mots: 'version nouveau', icone: 'reglages', faire: () => { allerA('reglages'); $('#btn-maj').click(); } },
 ];
 async function testerEcranPrincipal() {

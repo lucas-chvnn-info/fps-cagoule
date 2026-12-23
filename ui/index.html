@@ -633,6 +633,7 @@
             </div>
           </div>
           <div class="ligne-moniteur"><label class="bascule" title="FPS, températures, charge et ping en grand sur ton autre écran, du début à la fin de chaque partie"><input type="checkbox" id="moniteur-auto"><span></span> Tableau de bord sur mon deuxième écran</label><button class="petit" id="btn-moniteur" aria-label="Voir le tableau de bord maintenant">Voir</button></div>
+          <div class="ligne-moniteur"><label class="bascule" title="FPS, températures, charge et ping sur ton téléphone, sans rien installer. Seulement sur ton réseau, avec une adresse secrète."><input type="checkbox" id="telephone-actif"><span></span> Tableau de bord sur mon téléphone</label><button class="petit" id="btn-telephone" hidden>QR code</button></div>
           <label class="bascule" title="Une petite fenêtre en bas à droite quand tu quittes un jeu : FPS, fluidité et conseil. Elle se ferme seule."><input type="checkbox" id="bilan-partie"><span></span> Bilan quand je quitte un jeu</label>
           <label class="bascule" title="Un ping à ta box et un à Internet (1.1.1.1) toutes les 3 secondes, seulement pendant les parties mesurées"><input type="checkbox" id="veille-connexion"><span></span> Dire d'où vient le lag après la partie</label>
           <label class="bascule" id="ligne-discord" hidden><input type="checkbox" id="discord"><span></span> Statut Discord pendant les parties</label>
@@ -757,6 +758,15 @@
         <button id="nouveautes-visite">Visite guidée</button>
         <button id="nouveautes-suivant" class="principal">Suivant</button>
       </div>
+    </div>
+  </div>
+  <div id="telephone" role="dialog" aria-modal="true" aria-label="Tableau de bord sur ton téléphone" hidden>
+    <div class="tel-corps"><div class="tel-ecran"><div id="tel-qr"></div><small>FPS Cagoule</small></div></div>
+    <div class="tel-texte">
+      <h2>Scanne avec l'appareil photo</h2>
+      <ol><li>Ton téléphone doit être sur le même Wi-Fi que ce PC.</li><li>Pose-le à côté du clavier et joue.</li><li>Pour le garder : Partager, puis « Sur l'écran d'accueil ».</li></ol>
+      <p class="discret" id="tel-adresse"></p>
+      <div class="boutons"><button id="tel-fermer" class="principal">C'est bon</button><button id="tel-changer" class="discret-btn" title="L'ancien QR code ne marchera plus">Nouvelle adresse</button></div>
     </div>
   </div>
   <div id="place" role="dialog" aria-modal="true" aria-label="Ce qui prend la place" hidden>
