@@ -157,6 +157,11 @@ try {
   await pause(3000);
   mesures.telephone.coupe = (await voir(adresse))[0] === 0;
   if (page[0] !== 200 || lu[0] !== 200 || sansCle[0] !== 404 || !mesures.telephone.coupe) throw new Error(`Téléphone : ${JSON.stringify(mesures.telephone)}`);
+  // Diagnostic : copié pour de vrai, relu dans le presse-papiers de Windows
+  await p.evaluate(() => document.querySelector('#btn-diagnostic').click());
+  await pause(7000);
+  mesures.diagnostic = execFileSync('powershell', ['-NoProfile', '-Command', '[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-Clipboard -Raw'], { encoding: 'utf8' }).slice(0, 5000);
+  if (!mesures.diagnostic.includes('## Interface') || mesures.diagnostic.includes('Suivi indisponible')) throw new Error(`Diagnostic : ${mesures.diagnostic.slice(0, 200)} / ${await p.evaluate(() => document.querySelector('#toast').textContent)}`);
   // Tableau de bord du deuxième écran, ici par-dessus l'app
   await p.evaluate(() => window.__TAURI__.core.invoke('moniteur_ouvrir'));
   const m = await jusqua('Deuxième écran', trouver('moniteur.html'), 20000);

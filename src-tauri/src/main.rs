@@ -16,6 +16,7 @@ mod demarrage;
 mod discord;
 mod dns;
 mod edition;
+mod diagnostic;
 mod endurance;
 mod entretien;
 mod ecrans;
@@ -405,6 +406,19 @@ fn applis_windows() -> Res<Vec<programmes::AppliWindows>> {
 #[tauri::command(async)]
 fn applis_windows_supprimer(paquets: Vec<String>) -> Res<serde_json::Value> {
     programmes::supprimer_applis(&paquets)
+}
+
+#[derive(Serialize)]
+struct Diagnostic {
+    version: &'static str,
+    windows: Option<String>,
+    pilote: Option<String>,
+    plantages: Vec<String>,
+}
+
+#[tauri::command(async)]
+fn diagnostic_moteur(app: AppHandle) -> Diagnostic {
+    Diagnostic { version: env!("CARGO_PKG_VERSION"), windows: systeme::version_windows(), pilote: systeme::pilote_graphique(), plantages: diagnostic::plantages(etat(&app).stock.dossier()) }
 }
 
 #[tauri::command(async)]
@@ -1081,6 +1095,7 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let dossier = app.path().app_data_dir()?;
+            diagnostic::installer(dossier.clone());
             let presentmon = app.path().resource_dir()?.join("PresentMon.exe");
             let etat = Arc::new(Etat {
                 stock: Stockage::ouvrir(dossier),
@@ -1181,6 +1196,7 @@ fn main() {
             endurance_arreter,
             benchmark_enregistrer,
             benchmarks,
+            diagnostic_moteur,
             jeux_configs,
             jeux_config_appliquer,
             jeux_config_restaurer,

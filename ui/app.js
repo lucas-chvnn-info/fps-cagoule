@@ -1,3 +1,4 @@
+import { lignesSuivi, rediger, suivi } from './diagnostic.js';
 import { resumerSemaine, dessinerSemaineCarte } from './carte-semaine.js';
 import { creerEcran3d } from './ecran3d.js';
 import { evaluer } from './evaluer.js';
@@ -4735,6 +4736,40 @@ $('#btn-importer').addEventListener('click', async () => {
   else toast('Réglages importés.');
 });
 
+/* ---------- Copier le diagnostic ---------- */
+
+const imagesParSeconde = () => new Promise((ok) => { let n = 0, t0 = 0; const f = (t) => { t0 ||= t; if (t - t0 >= 1000) return ok(Math.round((n * 1000) / (t - t0))); n++; requestAnimationFrame(f); }; requestAnimationFrame(f); setTimeout(() => ok(null), 4000); });
+function carteDeLInterface() {
+  const gl = document.createElement('canvas').getContext('webgl2'), x = gl?.getExtension('WEBGL_debug_renderer_info');
+  const nom = !gl ? 'WebGL 2 indisponible' : gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
+  gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  return nom;
+}
+async function redigerDiagnostic() {
+  const ips = await imagesParSeconde(), [moteur, sessions, conso] = await Promise.all([invoke('diagnostic_moteur').catch(() => null), invoke('sessions').catch(() => []), invoke('conso').catch(() => null)]);
+  const page = document.querySelector('.page.actif')?.id.replace('page-', '');
+  const oui = Object.entries(reglages || {}).filter(([, v]) => v === true).map(([k]) => k);
+  return `FPS Cagoule ${moteur?.version ?? '?'} · ${new Date().toLocaleString('fr-CH')}\n\n${rediger([
+    ['PC', [moteur?.windows && `Windows ${moteur.windows}`, ...(derniereAnalyse ? resumerConfig(derniereAnalyse).lignes.map((x) => x.join(' : ')) : []), moteur?.pilote && `Pilote graphique : ${moteur.pilote}`].filter(Boolean)],
+    ['Interface', [`Page ${page}, ${innerWidth} × ${innerHeight} à ${Math.round(devicePixelRatio * 100)} %`, `Dessinée par ${carteDeLInterface()}`, ips == null ? 'Aucune image en 4 s' : `${ips} images par seconde`, conso && `Mémoire : ${Math.round(conso.app_mo)} + ${Math.round(conso.interface_mo)} Mo`].filter(Boolean)],
+    ['Plantages de l\'app', (moteur?.plantages || []).map((x) => x.replace(/^\d+/, (t) => dateCourte(Number(t))))],
+    ...(suivi ? lignesSuivi(suivi) : [['Erreurs', ['Suivi indisponible']]]),
+    ['Tests', Object.entries(bancs.resultats()).map(([k, r]) => `${k} : ${r.texte}`)],
+    ['Dernières parties', sessions.slice(-5).map((x) => `${x.jeu}, ${duree(x.duree_s)} : ${Math.round(x.moyenne)} FPS, 1 % bas ${Math.round(x.low1)}${x.saccades ? `, ${x.saccades.nombre} saccades` : ''}${x.latence ? ', latence mesurée' : ''}${x.temp_gpu ? `, ${x.temp_gpu} °C` : ''}${x.plantage ? ', planté' : ''}`)],
+    ['Réglages activés', oui.length ? [oui.join(', ')] : []],
+  ])}`;
+}
+$('#btn-diagnostic').addEventListener('click', async (e) => {
+  const b = e.currentTarget;
+  b.classList.add('chargement');
+  try {
+    await navigator.clipboard.writeText(await redigerDiagnostic());
+    toast('Diagnostic copié. Colle-le à Claude ou à un pote.');
+  } catch (err) {
+    toast(`Copie impossible : ${err}`, 6000);
+  } finally { b.classList.remove('chargement'); }
+});
+
 /* ---------- Tout remettre comme avant ---------- */
 
 $('#btn-tout-remettre').addEventListener('click', async (e) => {
@@ -5026,6 +5061,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.85.0': [
+    { icone: 'recherche', titre: 'Un truc ne marche pas ?', texte: 'Réglages, Copier le diagnostic : l\'app note ses erreurs, tu n\'as plus qu\'à coller.' },
+  ],
   '0.84.0': [
     { icone: 'sauvegarde', titre: 'Tes réglages de jeu en sécurité', texte: 'Gardés après chaque partie. Un jeu a tout remis à zéro ? Ouvre-le dans Mes jeux, Réglages d\'avant.' },
   ],
@@ -5566,6 +5604,7 @@ const ACTIONS = [
   { titre: 'Tableau de bord sur mon deuxième écran', mots: 'moniteur fps temperatures', icone: 'ecrans', faire: () => $('#btn-moniteur').click() },
   { titre: 'Tableau de bord sur mon téléphone', mots: 'iphone android qr code fps temperatures', icone: 'ecrans', faire: () => { allerA('reglages'); telephone.ouvrir(); } },
   { titre: 'Vérifier et réparer Windows', mots: 'sfc dism scannow fichiers abimes corrompus plante ecran bleu', icone: 'nettoyage', page: 'nettoyage', cible: '#reparer' },
+  { titre: 'Copier le diagnostic', mots: 'bug erreur marche pas probleme app rapport', icone: 'reglages', faire: () => $('#btn-diagnostic').click() },
   { titre: 'Chercher une mise à jour', mots: 'version nouveau', icone: 'reglages', faire: () => { allerA('reglages'); $('#btn-maj').click(); } },
 ];
 async function testerEcranPrincipal() {
