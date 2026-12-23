@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Fenêtre principale, compteur FPS et bilan de partie",
-  "windows": ["main", "overlay", "bilan"],
+  "description": "Fenêtre principale, compteur FPS, bilan de partie et deuxième écran",
+  "windows": ["main", "overlay", "bilan", "moniteur"],
   "permissions": ["core:default", "core:window:allow-set-fullscreen"]
 }

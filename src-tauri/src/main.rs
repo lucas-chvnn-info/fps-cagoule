@@ -617,6 +617,40 @@ fn pc_direct_fin() {
     mesures::fermer();
 }
 
+/// Tableau de bord sur le deuxième écran ; faux s'il n'y en a pas
+#[tauri::command(async)]
+fn moniteur_ouvrir(app: AppHandle) -> bool {
+    fenetres::ouvrir_moniteur(&app)
+}
+
+#[tauri::command(async)]
+fn moniteur_fermer(app: AppHandle) {
+    fenetres::fermer_moniteur(&app);
+    mesures::fermer();
+}
+
+#[derive(Serialize)]
+struct Moniteur {
+    jeu: Option<jeux::InfoJeu>,
+    pc: PcDirect,
+    ping: Option<u32>,
+}
+
+/// Une seconde de mesures pour le deuxième écran. Un ping toutes les 3 lectures suffit.
+#[tauri::command(async)]
+fn moniteur_lire(app: AppHandle) -> Moniteur {
+    static PING: Mutex<(u32, Option<u32>)> = Mutex::new((0, None));
+    let ping = {
+        let mut p = PING.lock().unwrap();
+        if p.0 % 3 == 0 {
+            p.1 = reseau::Sonde::ouvrir().and_then(|s| s.ping());
+        }
+        p.0 = p.0.wrapping_add(1);
+        p.1
+    };
+    Moniteur { jeu: etat(&app).info_jeu(), pc: pc_direct(), ping }
+}
+
 #[derive(Serialize)]
 struct Conso {
     app_mo: f64,
@@ -965,6 +999,9 @@ fn main() {
             ouvrir_lien,
             r6_cagoule_a_installer,
             bilan_fermer,
+            moniteur_ouvrir,
+            moniteur_fermer,
+            moniteur_lire,
         ])
         .build(tauri::generate_context!())
         .expect("démarrage de FPS Cagoule")

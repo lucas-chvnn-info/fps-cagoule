@@ -150,6 +150,48 @@ pub fn fermer_overlay(app: &AppHandle) {
     }
 }
 
+/// Tableau de bord du deuxième écran, en grand et sans bordure. Renvoie faux s'il n'y a qu'un écran.
+pub fn ouvrir_moniteur(app: &AppHandle) -> bool {
+    let Some(m) = second_ecran(app) else { return false };
+    if app.get_webview_window("moniteur").is_some() {
+        return true;
+    }
+    let app2 = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        let (e, p, t) = (m.scale_factor(), *m.position(), *m.size());
+        let f = fenetre(&app2, "moniteur", WebviewUrl::App("moniteur.html".into()))
+            .title("FPS Cagoule – deuxième écran")
+            .position(p.x as f64 / e, p.y as f64 / e)
+            .inner_size(t.width as f64 / e, t.height as f64 / e)
+            .decorations(false)
+            .shadow(false)
+            .resizable(false)
+            .skip_taskbar(true)
+            // Le jeu garde le clavier et la souris
+            .focused(false)
+            .background_color(Color(16, 17, 20, 255))
+            .build();
+        // Écrans d'échelles différentes : la place exacte se donne en pixels
+        if let Ok(f) = f {
+            let _ = f.set_position(p);
+            let _ = f.set_size(t);
+        }
+    });
+    true
+}
+
+/// Le plus grand écran autre que le principal
+fn second_ecran(app: &AppHandle) -> Option<tauri::Monitor> {
+    let principal = *app.primary_monitor().ok()??.position();
+    app.available_monitors().ok()?.into_iter().filter(|m| *m.position() != principal).max_by_key(|m| m.size().width as u64 * m.size().height as u64)
+}
+
+pub fn fermer_moniteur(app: &AppHandle) {
+    if let Some(f) = app.get_webview_window("moniteur") {
+        let _ = f.destroy();
+    }
+}
+
 /// Bilan de fin de partie : petite fenêtre au-dessus de la barre des tâches, qui ne prend pas le clavier et se ferme seule
 const BILAN: (f64, f64) = (392.0, 214.0);
 

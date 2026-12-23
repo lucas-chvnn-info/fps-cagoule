@@ -1969,6 +1969,7 @@ function afficherReglages() {
   afficherCompteur();
   $('#veille-connexion').checked = reglages.veille_connexion;
   $('#bilan-partie').checked = reglages.bilan_partie;
+  $('#moniteur-auto').checked = reglages.moniteur_auto;
   $('#ligne-overlay-details').hidden = !reglages.overlay;
   afficherSauvegarde();
   $('#maj-auto').checked = reglages.maj_auto;
@@ -1985,7 +1986,7 @@ function afficherReglages() {
     : '<span class="discret">Aucun programme.</span>';
 }
 
-for (const [id, champ] of [['#boost-auto', 'boost_auto'], ['#boost-max', 'boost_max'], ['#mesure-fps', 'mesure_fps'], ['#overlay', 'overlay'], ['#overlay-details', 'overlay_details'], ['#overlay-courbe', 'overlay_courbe'], ['#veille-connexion', 'veille_connexion'], ['#bilan-partie', 'bilan_partie'], ['#maj-auto', 'maj_auto'], ['#nettoyage-auto', 'nettoyage_auto'], ['#couleurs-en-jeu', 'couleurs_en_jeu'], ['#priorite-basse', 'priorite_basse'], ['#discord', 'discord']]) {
+for (const [id, champ] of [['#boost-auto', 'boost_auto'], ['#boost-max', 'boost_max'], ['#mesure-fps', 'mesure_fps'], ['#overlay', 'overlay'], ['#overlay-details', 'overlay_details'], ['#moniteur-auto', 'moniteur_auto'], ['#overlay-courbe', 'overlay_courbe'], ['#veille-connexion', 'veille_connexion'], ['#bilan-partie', 'bilan_partie'], ['#maj-auto', 'maj_auto'], ['#nettoyage-auto', 'nettoyage_auto'], ['#couleurs-en-jeu', 'couleurs_en_jeu'], ['#priorite-basse', 'priorite_basse'], ['#discord', 'discord']]) {
   $(id).addEventListener('change', (e) => {
     reglages[champ] = e.target.checked;
     sauverReglages();
@@ -4314,6 +4315,9 @@ $('#alertes').addEventListener('click', (e) => {
 // Carte graphique trop chaude pendant la partie qui vient de finir
 // Page demandée par le bilan de fin de partie ou le menu près de l'horloge
 listen('aller', (e) => allerA(e.payload));
+$('#btn-moniteur').addEventListener('click', async (e) => {
+  if (!(await appel('moniteur_ouvrir', {}, e.target))) toast('Un seul écran trouvé : branche le deuxième, puis réessaie.');
+});
 listen('bilan_coupe', () => { reglages.bilan_partie = $('#bilan-partie').checked = false; });
 listen('alerte_temp', async () => {
   etat = await invoke('etat_app');
@@ -4746,6 +4750,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.53.0': [
+    { icone: 'courbe', grande: true, titre: 'Ton deuxième écran', texte: 'FPS, températures, charge et ping en grand sur ton autre écran pendant que tu joues. À activer dans les réglages.' },
+  ],
   '0.52.0': [
     { icone: 'eclair', titre: 'Du clic à l\'écran', texte: 'Après une partie de plus de 5 minutes, l\'app te dit si le jeu réagit vite, et quoi changer sinon.' },
   ],

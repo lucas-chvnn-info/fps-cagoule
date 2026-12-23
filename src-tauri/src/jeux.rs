@@ -302,6 +302,9 @@ fn demarrer(app: &AppHandle, etat: &Etat, profil: &crate::config::Profil, pid: u
         }
     }
     crate::fenetres::fermer_bilan(app);
+    if reglages.moniteur_auto {
+        crate::fenetres::ouvrir_moniteur(app);
+    }
     if reglages.overlay && reglages.mesure_fps {
         crate::fenetres::ouvrir_overlay(app, &reglages);
     }
@@ -340,6 +343,9 @@ pub fn terminer(app: &AppHandle, etat: &Etat) -> Option<(Session, Option<f64>)> 
     }
     *etat.fps_live.lock().unwrap() = None;
     crate::fenetres::fermer_overlay(app);
+    if etat.stock.donnees.lock().unwrap().reglages.moniteur_auto {
+        crate::fenetres::fermer_moniteur(app);
+    }
     crate::fenetres::infobulle(app, "FPS Cagoule");
 
     if let Some(capture) = s.capture {
