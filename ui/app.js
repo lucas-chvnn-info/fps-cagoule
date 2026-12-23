@@ -746,11 +746,24 @@ function ligneTweak(t) {
     t.niveau === 'risque' ? '<span class="badge rouge">Risqué</span>' : '',
     t.attente ? '<span class="badge orange" title="Redémarre ton PC pour terminer">↻ Redémarrage</span>' : '',
   ].join('');
-  return `<li class="tweak${coche ? ' actif' : ''}" data-id="${esc(t.id)}" title="${esc(t.description)}">
-      <div class="titre">${esc(t.titre)}</div>
+  const ouvert = tweaksOuverts.has(t.id);
+  return `<li class="tweak${coche ? ' actif' : ''}${ouvert ? ' ouvert' : ''}" data-id="${esc(t.id)}">
+      <div class="titre" role="button" tabindex="0" aria-expanded="${ouvert}" title="${esc(t.description)}">${esc(t.titre)}</div>
       <div class="badges">${badges}</div>
       <label class="bascule"><input type="checkbox" data-tweak-bascule="${esc(t.id)}" ${coche ? 'checked' : ''} ${coche && !t.annulable ? 'disabled' : ''} aria-label="${esc(t.titre)}"><span></span></label>
+      <p class="explication" ${ouvert ? '' : 'hidden'}>${esc(t.description)}${GAINS[t.gain] ? `<small>${GAINS[t.gain]}${t.redemarrage ? ' · Demande un redémarrage' : ''}</small>` : ''}</p>
     </li>`;
+}
+const tweaksOuverts = new Set(), GAINS = { fort: 'Gros gain', moyen: 'Gain moyen', faible: 'Petit gain' };
+/** Encore éteintes, sans risque et sans choix personnel (l'imprimante…) : le filtre « À activer » */
+const aActiver = (t) => t.disponible && !t.actif && !t.attente && ['recommande', 'max'].includes(t.niveau);
+/** Clic sur une optimisation (hors interrupteur) : son explication s'ouvre dessous */
+function basculerExplication(li) {
+  const ouvert = !tweaksOuverts.delete(li.dataset.id);
+  if (ouvert) tweaksOuverts.add(li.dataset.id);
+  li.classList.toggle('ouvert', ouvert);
+  li.querySelector('.titre').setAttribute('aria-expanded', ouvert);
+  li.querySelector('.explication').hidden = !ouvert;
 }
 
 const CATEGORIES_OPTI = [
@@ -778,19 +791,32 @@ function compteCategorie(id) {
 }
 
 function afficherCategories() {
-  $('#filtres-categories').innerHTML = [['', 'Toutes'], ...CATEGORIES_OPTI]
+  const reste = tweaks.filter(aActiver).length;
+  $('#filtres-categories').innerHTML = [['', 'Toutes'], ['a-activer', 'À activer'], ...CATEGORIES_OPTI]
     .map(([id, nom]) => {
+      if (id === 'a-activer') return `<button role="tab" data-cat="${id}" class="a-activer ${categorieChoisie === id ? 'actif' : ''}" aria-selected="${categorieChoisie === id}">${nom}<small>${reste}</small></button>`;
       const c = id ? compteCategorie(id) : null;
       return `<button role="tab" data-cat="${id}" class="${categorieChoisie === id ? 'actif' : ''}" aria-selected="${categorieChoisie === id}">${nom}${c ? `<small>${c[0]}/${c[1]}</small>` : ''}</button>`;
     })
     .join('');
   document.querySelectorAll('.categorie').forEach((sec) => {
-    sec.hidden = !!categorieChoisie && sec.dataset.categorie !== categorieChoisie;
+    const cat = sec.dataset.categorie;
+    sec.hidden = cat === 'a-activer' ? categorieChoisie !== cat || !reste : !!categorieChoisie && cat !== categorieChoisie;
+    if (cat === 'a-activer') return void (sec.querySelector('.tweaks').innerHTML = sec.hidden ? '' : tweaks.filter(aActiver).map(ligneTweak).join(''));
     const c = compteCategorie(sec.dataset.categorie);
     const mot = sec.dataset.categorie === 'demarrage' ? 'lancé' : 'active';
     sec.querySelector('.compte').textContent = c ? `${c[0]} ${mot}${c[0] > 1 ? 's' : ''} sur ${c[1]}` : '';
   });
+  $('#rien-a-activer').hidden = !(categorieChoisie === 'a-activer' && tweaks.length && !reste);
 }
+
+document.addEventListener('click', (e) => {
+  const li = e.target.closest('.tweaks > .tweak');
+  if (li && !e.target.closest('.bascule, button') && li.querySelector('.explication')) basculerExplication(li);
+});
+document.addEventListener('keydown', (e) => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.tweak .titre[role="button"]')) { e.preventDefault(); basculerExplication(e.target.closest('.tweak')); }
+});
 
 function choisirCategorie(id) {
   categorieChoisie = id;
@@ -841,7 +867,7 @@ $('#reacteur').addEventListener('click', (e) => {
 });
 
 function afficherTweaks() {
-  document.querySelectorAll('.tweaks[data-categorie]').forEach((ul) => {
+  document.querySelectorAll('.tweaks[data-categorie]:not([data-categorie="a-activer"])').forEach((ul) => {
     ul.innerHTML = tweaks.filter((t) => t.categorie === ul.dataset.categorie).map(ligneTweak).join('');
   });
   const dispo = tweaks.filter((t) => t.disponible);
@@ -4651,6 +4677,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.50.0': [
+    { icone: 'eclair', titre: 'Ce qu\'il reste à activer', texte: 'Dans Optimisations, le filtre « À activer » réunit tout ce qui est encore éteint. Et clique sur une optimisation pour savoir à quoi elle sert.' },
+  ],
   '0.49.0': [
     { icone: 'courbe', titre: 'Le bilan de ta partie', texte: 'Quand tu quittes un jeu, une petite fenêtre te dit tes FPS, si c\'était fluide et ce qui a gêné. Elle se ferme seule, et se coupe dans les réglages.' },
     { icone: 'jouer', titre: 'Tes jeux près de l\'horloge', texte: 'Clic droit sur l\'icône de FPS Cagoule : tes derniers jeux se lancent de là.' },

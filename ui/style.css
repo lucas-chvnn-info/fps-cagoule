@@ -1749,3 +1749,8 @@ body.menu-reduit nav button { padding: 13px 0; } body.menu-reduit nav svg { widt
 .dep-causes p { margin: 3px 0 0; font-size: 13px; color: var(--discret); } .dep-base { font-size: 12px; margin: 10px 0 0; } .dep-rien { margin: 26px 0; }
 .dep-scan { padding: 34px 0; text-align: center; } .dep-scan i { display: block; height: 2px; margin-bottom: 18px; background: linear-gradient(90deg, transparent, var(--accent-clair), transparent) no-repeat; background-size: 40% 100%; animation: dep-scan 1.1s linear infinite; }
 @keyframes dep-scan { from { background-position: -70% 0; } to { background-position: 170% 0; } }
+
+/* Optimisations : l'explication s'ouvre au clic */
+.tweaks > .tweak { cursor: pointer; align-content: center; } .tweak .explication { grid-column: 1 / -1; padding-top: 8px; border-top: 1px solid var(--bordure); margin-top: 6px; line-height: 1.5; animation: fondu .2s ease; }
+.tweak .explication[hidden] { display: none; } .tweak .explication small { display: block; margin-top: 6px; color: var(--accent-clair); font-weight: 600; }
+.filtres-categories .a-activer small { color: var(--accent-clair); opacity: 1; }
