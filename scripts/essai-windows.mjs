@@ -50,7 +50,8 @@ try {
   ecran('00-bilan-ecran');
   mesures.bilan = await bilan.evaluate(() => ({ jeu: document.querySelector('#jeu').textContent, fps: document.querySelector('#fps').textContent, deborde: document.documentElement.scrollHeight > innerHeight || document.documentElement.scrollWidth > innerWidth }));
 
-  const p = await jusqua('Fenêtre principale', trouver('index.html'));
+  // Tauri enlève « index.html » de l'adresse
+  const p = await jusqua('Fenêtre principale', async () => (await nav.pages()).find((x) => /^https?:\/\/tauri\.localhost\/(index\.html)?([?#]|$)/.test(x.url())));
   suivre(p, 'app');
   await jusqua('Menu', () => p.evaluate(() => !!document.querySelector('button[data-page]') && document.querySelector('#splash')?.classList.contains('fini') !== false));
   mesures.ouverture_ms = Date.now() - debut;
