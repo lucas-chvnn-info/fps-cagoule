@@ -785,7 +785,8 @@ mod tests_fond {
     fn vrai_plantage_retrouve() {
         let moi = std::env::current_exe().unwrap();
         let nom = moi.file_name().unwrap().to_string_lossy().to_uppercase();
-        let fin = std::process::Command::new(&moi).args(["--exact", "systeme::tests_fond::plante_expres"]).env("FPS_CAGOULE_PLANTE", "1").status().unwrap();
+        // CREATE_DEFAULT_ERROR_MODE : les outils de test coupent les rapports d'erreurs de leurs enfants, Steam non
+        let fin = std::os::windows::process::CommandExt::creation_flags(&mut std::process::Command::new(&moi), 0x0400_0000).args(["--exact", "systeme::tests_fond::plante_expres"]).env("FPS_CAGOULE_PLANTE", "1").status().unwrap();
         let debut = Instant::now();
         let p = plantage_de_la_partie(30, &nom, fin.code().map(|c| c as u32));
         println!("plantage de {nom} : {p:?} en {:?}\n{:#?}", debut.elapsed(), evenements_xml("Application", &requete_plantages(60_000), 2));

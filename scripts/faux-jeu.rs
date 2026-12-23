@@ -13,6 +13,10 @@ struct Msg { h: P, m: u32, w: usize, l: isize, t: u32, x: i32, y: i32, p: u32 }
 extern "system" {
     fn D3D11CreateDeviceAndSwapChain(a: P, pilote: i32, m: P, options: u32, n: P, nb: u32, sdk: u32, c: *const Chaine, chaine: *mut P, app: *mut P, niveau: *mut i32, contexte: *mut P) -> i32;
 }
+#[link(name = "kernel32")]
+extern "system" {
+    fn SetErrorMode(mode: u32) -> u32;
+}
 #[link(name = "user32")]
 extern "system" {
     fn CreateWindowExW(ex: u32, classe: *const u16, nom: *const u16, style: u32, x: i32, y: i32, l: i32, h: i32, p: P, m: P, i: P, v: P) -> P;
@@ -24,6 +28,8 @@ fn main() {
     let duree = std::env::args().nth(1).and_then(|a| a.parse().ok()).unwrap_or(45);
     let w = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
     unsafe {
+        // Node coupe les rapports d'erreurs de ses enfants : un jeu lancé par Steam, lui, est noté dans le journal de Windows
+        SetErrorMode(0);
         // WS_POPUP | WS_VISIBLE
         let f = CreateWindowExW(0, w("STATIC").as_ptr(), w("Faux jeu").as_ptr(), 0x9000_0000, 60, 60, 800, 500, null_mut(), null_mut(), null_mut(), null_mut());
         assert!(!f.is_null(), "fenêtre refusée");
