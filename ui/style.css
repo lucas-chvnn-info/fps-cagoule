@@ -2032,3 +2032,5 @@ body.menu-reduit nav button { padding: 13px 0; } body.menu-reduit nav svg { widt
 #problemes .masquer { width: 22px; height: 22px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--discret); font-size: 16px; line-height: 1; opacity: .45; }
 #problemes .masquer:hover, #problemes .masquer:focus-visible { opacity: 1; background: none; }
 #problemes .caches { display: flex; align-items: center; gap: 10px; padding-top: 10px; border-top: 1px solid var(--bordure); font-size: 12px; color: var(--discret); }
+/* Aucun jeu trouvé : « À corriger » prend toute la largeur */
+.tb-rang:has(> .carte[hidden]) > .carte { grid-column: 1 / -1; }

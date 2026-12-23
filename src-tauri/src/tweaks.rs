@@ -954,6 +954,11 @@ mod tests_lectures {
         chrono("defender", || lire_defender().is_ok());
         chrono("bcd", || lire_bcd_tout().is_some());
         chrono("plans", || plans_alimentation(&[None, None]).len());
+        let a = chrono("analyse du matériel", || ps::json(include_str!("analyse.ps1"))).unwrap();
+        assert!(a["cpu"]["nom"].as_str().is_some_and(|n| !n.is_empty()) && a["cpu"]["threads"].as_u64() > Some(0) && a["cpu"]["mhz"].as_u64() > Some(0), "{}", a["cpu"]);
+        chrono("processeur, tout", || ps::executer("(Get-CimInstance Win32_Processor).Name").ok());
+        chrono("processeur, le nécessaire", || ps::executer("(Get-CimInstance Win32_Processor -Property Name).Name").ok());
+        chrono("bios", || crate::bios::infos().is_ok());
         chrono("powershell vide", || ps::executer("1").ok());
         let liste = taches.iter().map(|t| ps::chaine(t)).collect::<Vec<_>>().join(",");
         let v = chrono("taches, ancienne facon", || ps::json(&format!(

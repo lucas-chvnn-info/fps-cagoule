@@ -2,7 +2,8 @@ function Essai([scriptblock]$bloc) { try { & $bloc } catch { $null } }
 function Jour($d) { if ($d) { ([datetime]$d).ToString('yyyy-MM-dd') } else { $null } }
 
 $os = Get-CimInstance Win32_OperatingSystem
-$cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
+# Sans LoadPercentage : Windows observe le processeur une bonne seconde pour la donner, et l'app la mesure déjà en direct
+$cpu = Get-CimInstance Win32_Processor -Property Name, NumberOfCores, NumberOfLogicalProcessors, MaxClockSpeed, SocketDesignation, L2CacheSize, L3CacheSize, VirtualizationFirmwareEnabled | Select-Object -First 1
 $gpus = @(Get-CimInstance Win32_VideoController | ForEach-Object {
   [ordered]@{
     nom = $_.Name; pilote = $_.DriverVersion; datePilote = Jour $_.DriverDate
@@ -70,7 +71,7 @@ if ($smi) {
   }
   cpu = [ordered]@{
     nom = "$($cpu.Name)".Trim(); coeurs = $cpu.NumberOfCores; threads = $cpu.NumberOfLogicalProcessors
-    mhz = $cpu.MaxClockSpeed; charge = $cpu.LoadPercentage
+    mhz = $cpu.MaxClockSpeed
     socket = "$($cpu.SocketDesignation)".Trim(); l2Ko = $cpu.L2CacheSize; l3Ko = $cpu.L3CacheSize
     virtualisation = [bool]($cpu.VirtualizationFirmwareEnabled -or (Get-CimInstance Win32_ComputerSystem).HypervisorPresent)
   }

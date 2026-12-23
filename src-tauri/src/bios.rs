@@ -6,7 +6,7 @@ use crate::ps;
 const SCRIPT: &str = r#"
 $carte = Get-CimInstance Win32_BaseBoard | Select-Object -First 1
 $bios = Get-CimInstance Win32_BIOS | Select-Object -First 1
-$cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
+$cpu = Get-CimInstance Win32_Processor -Property Name | Select-Object -First 1
 $ram = @(Get-CimInstance Win32_PhysicalMemory | ForEach-Object { [pscustomobject]@{ vitesse = [int]$_.Speed; reelle = [int]$_.ConfiguredClockSpeed; type = [int]$_.SMBIOSMemoryType } })
 # La vraie carte d'abord : la puce graphique du processeur est souvent listée avant elle
 $gpu = Get-CimInstance Win32_VideoController | Where-Object { $_.PNPDeviceID -like 'PCI\*' } | Sort-Object { if ($_.Name -match 'GeForce|RTX|GTX|Quadro|Radeon (RX|Pro)|Arc.* [AB]\d') { 0 } else { 1 } } | Select-Object -First 1
