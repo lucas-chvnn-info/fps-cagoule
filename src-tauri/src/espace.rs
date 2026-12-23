@@ -18,7 +18,7 @@ pub struct Element {
 /// Dernier lancement des programmes d'après Windows (dossier Prefetch) : (nom de fichier en majuscules, secondes Unix)
 pub fn lancements() -> Vec<(String, u64)> {
     let dossier = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into()) + r"\Prefetch";
-    std::fs::read_dir(dossier)
+    let l: Vec<(String, u64)> = std::fs::read_dir(dossier)
         .into_iter()
         .flatten()
         .flatten()
@@ -26,7 +26,15 @@ pub fn lancements() -> Vec<(String, u64)> {
             let date = e.metadata().ok()?.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
             Some((programme_prefetch(&e.file_name().to_string_lossy())?, date))
         })
-        .collect()
+        .collect();
+    let maintenant = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    si_a_jour(l, maintenant)
+}
+
+/// Suivi coupé (réglage courant sur un PC de jeu) : les dates restent figées et un jeu lancé hier semblerait oublié
+fn si_a_jour(l: Vec<(String, u64)>, maintenant: u64) -> Vec<(String, u64)> {
+    let recent = l.iter().any(|x| x.1 + 3 * 86400 > maintenant);
+    if recent { l } else { vec![] }
 }
 
 /// « RAINBOWSIX.EXE-1A2B3C4D.pf » → « RAINBOWSIX.EXE »
@@ -143,6 +151,8 @@ mod tests {
         assert_eq!(dernier_lancement(&l, &["RainbowSix.exe".into(), "RainbowSix_Vulkan.exe".into()]), Some(90));
         assert_eq!(dernier_lancement(&l, &["Un-Jeu-Au-Nom-Vraiment-Trop-Long.exe".into()]), Some(7));
         assert_eq!(dernier_lancement(&l, &["autre.exe".into()]), None);
+        assert_eq!(si_a_jour(l.to_vec(), 1000), l);
+        assert!(si_a_jour(l.to_vec(), 10 * 86400).is_empty());
     }
 
     #[test]

@@ -47,5 +47,10 @@ export function jugerPret(r, nomProgramme = (n) => n) {
   }
   if (r.sur_batterie || r.economiseur) ajoute('courant', 'Alimentation', 'mauvais', r.sur_batterie ? 'Batterie' : 'Économie', r.sur_batterie ? 'Branche le chargeur : sur batterie, tes FPS chutent.' : 'Coupe l\'économiseur de batterie de Windows.');
 
+  // Le plus vide d'abord : un seul suffit à prévenir
+  const a = r.accessoires?.[0];
+  if (a) ajoute('accessoire', a.nom, a.batterie <= 10 ? 'mauvais' : a.batterie <= 25 ? 'moyen' : 'ok', `${a.batterie} %`, a.batterie <= 25 ? 'Mets-le à charger, il risque de lâcher en pleine partie.' : '');
+  if (r.redemarrage) ajoute('maj', 'Windows', 'moyen', 'À redémarrer', 'Une mise à jour attend : redémarre avant de jouer.');
+
   return { verdict: points.some((p) => p.etat === 'mauvais') ? 'mauvais' : points.some((p) => p.etat === 'moyen') ? 'moyen' : 'ok', points };
 }

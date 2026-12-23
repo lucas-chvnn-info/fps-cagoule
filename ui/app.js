@@ -4938,6 +4938,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.69.0': [
+    { icone: 'jouer', titre: 'Prêt à jouer : deux surprises en moins', texte: 'La vérification regarde aussi la batterie de ton casque, ta souris ou ta manette Bluetooth, et si Windows attend un redémarrage.' },
+  ],
   '0.68.0': [
     { icone: 'dossier', grande: true, titre: 'Tes jeux qui dorment', texte: 'Ceux que tu n\'as pas lancés depuis plus de deux mois, et la place à reprendre. Dans Optimiser, onglet Nettoyage.' },
   ],

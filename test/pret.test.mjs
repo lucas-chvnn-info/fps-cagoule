@@ -40,3 +40,10 @@ test('écran, mémoire, chaleur, batterie', () => {
   assert.equal(point({ temp_gpu: null }, 'chaleur'), undefined);
   assert.equal(jugerPret({ ...bien, sur_batterie: true }).verdict, 'mauvais');
 });
+
+test('accessoire Bluetooth : seulement le plus vide, et redémarrage attendu', () => {
+  assert.deepEqual([80, 20, 8].map((batterie) => point({ accessoires: [{ nom: 'Casque', batterie }, { nom: 'Manette', batterie: 90 }] }, 'accessoire').etat), ['ok', 'moyen', 'mauvais']);
+  assert.equal(point({ accessoires: [] }, 'accessoire'), undefined);
+  assert.equal(point({ redemarrage: true }, 'maj').etat, 'moyen');
+  assert.equal(point({ redemarrage: false }, 'maj'), undefined);
+});

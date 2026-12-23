@@ -26,6 +26,17 @@ pub struct Releve {
     pub hz_max: Option<u32>,
     pub sur_batterie: bool,
     pub economiseur: bool,
+    /// Windows attend un redémarrage pour finir ses mises à jour
+    pub redemarrage: bool,
+    /// Batterie des accessoires Bluetooth, du plus vide au plus plein
+    pub accessoires: Vec<crate::accessoires::Accessoire>,
+}
+
+fn redemarrage_attendu() -> bool {
+    let base = winreg::RegKey::predef(winreg::enums::HKEY_LOCAL_MACHINE);
+    [r"SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired", r"SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending"]
+        .iter()
+        .any(|c| base.open_subkey_with_flags(c, winreg::enums::KEY_READ).is_ok())
 }
 
 fn temps_des_programmes(suivi: &mut gourmands::Suivi) {
@@ -75,6 +86,8 @@ pub fn relever() -> Releve {
         hz_max: e.as_ref().and_then(|e| e.frequences.iter().copied().max()),
         sur_batterie: a.sur_batterie,
         economiseur: a.economiseur,
+        redemarrage: redemarrage_attendu(),
+        accessoires: crate::accessoires::lire(),
     }
 }
 
