@@ -318,24 +318,21 @@
           <label class="bascule nh-auto" title="Fichiers temporaires, journaux, rapports d'erreurs et restes de mises à jour. Jamais pendant une partie. La corbeille, les navigateurs et les caches des jeux ne sont pas touchés."><input type="checkbox" id="nettoyage-auto"><span></span><div class="nh-auto-texte">Tout seul, chaque semaine<small class="discret" id="nettoyage-auto-dernier"></small></div></label>
         </div>
       </div>
+      <div class="tete-section"><h2 class="section">Disques</h2><button id="btn-disques" class="petit" title="TRIM pour les SSD, défragmentation pour les disques durs. Windows choisit le bon.">Optimiser les disques</button></div>
+      <div id="disques-resultat" class="discret"></div>
       <div id="espace" class="espace" hidden></div>
-      <div class="grille-2">
+      <h2 class="section">Programmes</h2>
+      <div class="grille-2 net-programmes">
         <div class="carte">
-          <h2>Disques</h2>
-          <p class="discret">TRIM pour les SSD, défragmentation pour les disques durs. Windows choisit le bon.</p>
-          <button id="btn-disques">Optimiser les disques</button>
-          <div id="disques-resultat" class="discret"></div>
+          <h2>Désinstaller des programmes <span id="nb-programmes" class="discret"></span></h2>
+          <div class="ligne-form"><input id="filtre-programmes" type="search" placeholder="Rechercher un programme, un éditeur…"></div>
+          <ul id="programmes-liste" class="liste-programmes"><li class="discret">Chargement…</li></ul>
         </div>
         <div class="carte">
           <h2>Applis préinstallées de Windows <span id="nb-applis" class="discret"></span></h2>
           <ul id="applis-liste" class="liste-applis"><li class="discret">Chargement…</li></ul>
           <button class="principal" id="btn-applis" disabled>Désinstaller la sélection</button>
         </div>
-      </div>
-      <div class="carte">
-        <h2>Désinstaller des programmes <span id="nb-programmes" class="discret"></span></h2>
-        <div class="ligne-form"><input id="filtre-programmes" type="search" placeholder="Rechercher un programme, un éditeur…"></div>
-        <ul id="programmes-liste" class="liste-programmes"><li class="discret">Chargement…</li></ul>
       </div>
     </section>
 
@@ -415,15 +412,7 @@
         <div class="oc-hud"><small>Température</small><strong id="oc-hud-temp">–</strong></div>
         <div class="oc-hud droite"><small>Charge</small><strong id="oc-hud-charge">–</strong></div>
       </div>
-      <div class="carte avertissement-oc">
-        <p><strong>+3 à 8 % de FPS.</strong> Trop haut, le jeu plante mais la carte ne s'abîme pas. Tout revient à la normale au redémarrage.</p>
-      </div>
-      <div class="carte" id="carte-processeur">
-        <div class="entete-diagnostic"><h2 id="cpu-nom">Processeur</h2><span id="cpu-badge" class="badge"></span></div>
-        <div id="cpu-conseils" class="discret"></div>
-        <div class="boutons" id="cpu-boutons"></div>
-      </div>
-      <h2 class="section">Carte graphique</h2>
+      <p class="oc-note"><strong>+3 à 8 % de FPS.</strong> Trop haut, le jeu plante mais la carte ne s'abîme pas. Tout revient à la normale au redémarrage.</p>
       <div id="oc-indisponible" class="carte" hidden><p id="oc-indisponible-texte" class="discret"></p><button id="btn-oc-logiciel" hidden></button></div>
       <div id="oc-amd" hidden>
         <div class="carte">
@@ -464,6 +453,12 @@
           <div class="barre" id="oc-barre-zone" hidden><div id="oc-barre"></div></div>
           <canvas id="oc-canvas" width="1920" height="1080" hidden></canvas>
         </div>
+      </div>
+      <h2 class="section">Processeur</h2>
+      <div class="carte" id="carte-processeur">
+        <div class="entete-diagnostic"><h2 id="cpu-nom">Processeur</h2><span id="cpu-badge" class="badge"></span></div>
+        <div id="cpu-conseils" class="discret"></div>
+        <div class="boutons" id="cpu-boutons"></div>
       </div>
     </section>
 

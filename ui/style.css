@@ -528,8 +528,6 @@ button.chargement::before {
 #cpu-conseils li { margin: 4px 0; }
 
 /* Overclocking */
-.avertissement-oc { border-color: rgba(255, 181, 71, .4); }
-.avertissement-oc p { margin: 6px 0 0; color: var(--discret); }
 .journal { list-style: none; margin: 12px 0 0; padding: 0; font-size: 13px; max-height: 220px; overflow-y: auto; }
 .journal li { padding: 3px 0; color: var(--discret); animation: apparition .25s ease; }
 .journal li.ok { color: var(--accent-clair); }
@@ -690,7 +688,7 @@ button, .carte, .tweak, .choix-carte, .liste-nettoyage label { position: relativ
 }
 :is(button, .tweak, .choix-carte, .liste-nettoyage label, .tuile-jeu):hover:not(:disabled)::after { opacity: 1; animation: led-tour 1.8s linear infinite; }
 /* Grandes cartes : LED plus lente et plus discrète */
-.carte:not(.banniere):not(.avertissement-oc):hover::after { opacity: .55; animation: led-tour 4.5s linear infinite; }
+.carte:not(.banniere):hover::after { opacity: .55; animation: led-tour 4.5s linear infinite; }
 /* Pas de LED sur les petits boutons sans cadre ni sur les boutons des tuiles de jeux */
 :is(.discret-btn, .puce button, .eclair, .btn-reglages-jeu, nav button)::after { display: none; }
 
@@ -1723,3 +1721,8 @@ body.menu-reduit nav button { padding: 13px 0; } body.menu-reduit nav svg { widt
 
 /* Accueil : ce qu'il faut corriger et les jeux, juste sous l'état du PC */
 .tb-rang { grid-column: 1 / -1; } .tb-rang > .carte { min-width: 0; }
+
+/* Titres de section avec un bouton, et pages Nettoyage et Overclocking rangées par sujet */
+.tete-section { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: -6px; } .tete-section h2.section { margin-bottom: 0; }
+#disques-resultat:empty { display: none; } .net-programmes { align-items: start; }
+.oc-note { margin: -4px 2px 0; font-size: 13.5px; color: var(--discret); } .oc-note strong { color: var(--texte); }
