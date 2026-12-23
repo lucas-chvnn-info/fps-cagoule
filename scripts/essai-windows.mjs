@@ -222,6 +222,14 @@ for ($i = 0; $i -lt 24; $i++) { $e = Get-WinEvent -FilterHashtable @{ LogName = 
 if ($e) { 'noté, lu ' + [math]::Round(((Get-Date) - $f).TotalSeconds, 1) + ' s après la fin' } else { 'jamais noté' }`);
   mesures.partie.journal = { normal: note(0), rapportsCoupes: note(1) };
   ps(`Remove-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\Windows Error Reporting' -Name Disabled`);
+  // Ça tourne chez moi ? : vraie recherche Steam, vrai verdict
+  await p.evaluate(() => { document.querySelector('button[data-page="jeux"]').click(); document.querySelector('#btn-tourne').click(); const c = document.querySelector('#to-cherche'); c.value = 'cyberpunk 2077'; c.dispatchEvent(new Event('input')); });
+  await jusqua('Jeux trouvés sur Steam', () => p.evaluate(() => document.querySelector('.to-jeu')), 25000);
+  await p.evaluate(() => document.querySelector('.to-jeu').click());
+  await jusqua('Verdict', () => p.evaluate(() => !document.querySelector('#to-resultat').hidden), 25000);
+  await pause(1500);
+  await p.screenshot({ path: `${sortie}/95-ca-tourne.png` });
+  mesures.tourne = await p.evaluate(() => { const t = document.querySelector('#to-resultat').innerText.replace(/\n+/g, ' | '); document.querySelector('#to-fermer').click(); return t; });
   // Extinction : un vrai téléchargement mesuré, puis le compte à rebours annulé, puis « Éteindre maintenant » (simulé en essai)
   const ext = (nom, args) => p.evaluate((n, a) => window.__TAURI__.core.invoke(n, a), nom, args);
   await ext('extinction_programmer', { quand: 'telechargement', minutes: 0 });

@@ -6,6 +6,7 @@ mod amd;
 mod benchmark;
 mod bibliotheques;
 mod bios;
+mod boutique;
 mod capteurs;
 mod charge;
 mod config;
@@ -604,6 +605,22 @@ fn profils_set(app: AppHandle, profils: Vec<Profil>) {
     e.stock.donnees.lock().unwrap().profils = profils;
     e.stock.sauver();
     jeux::synchroniser_priorites(&e.stock);
+}
+
+/// « Ça tourne chez moi ? » : jeux trouvés sur Steam
+#[tauri::command(async)]
+fn steam_chercher(texte: String) -> Res<serde_json::Value> {
+    boutique::chercher(&texte)
+}
+
+#[tauri::command(async)]
+fn steam_jeu(id: u32) -> Res<serde_json::Value> {
+    boutique::jeu(id)
+}
+
+#[tauri::command(async)]
+fn steam_ouvrir(id: u32) -> Res<()> {
+    systeme::executer("explorer", &[&format!("https://store.steampowered.com/app/{id}/")]).map(|_| ()).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -1242,6 +1259,9 @@ fn main() {
             applis_windows_supprimer,
             programme_desinstaller,
             redemarrer_pc,
+            steam_chercher,
+            steam_jeu,
+            steam_ouvrir,
             extinction_etat,
             extinction_programmer,
             extinction_annuler,
@@ -1454,6 +1474,17 @@ mod tests_windows {
         // Pas de carte NVIDIA sur le PC de GitHub : erreur propre, sans plantage
         assert!(nvidia::lire(0x007B_A09E).is_err());
         assert!(nvidia::lire_oc().is_err());
+    }
+
+    #[test]
+    fn boutique_steam() {
+        let l = boutique::chercher("cyberpunk").expect("recherche Steam");
+        let j = l.as_array().and_then(|l| l.iter().find(|j| j["id"] == 1091500)).expect("jeu trouvé");
+        assert!(j["image"].as_str().unwrap_or("").starts_with("data:image/jpeg;base64,"), "{j}");
+        let j = boutique::jeu(1091500).expect("fiche Steam");
+        assert!(j["min"].as_str().unwrap_or("").contains("Graphics") && j["nom"] == "Cyberpunk 2077", "{j}");
+        // Aucun résultat : une liste vide, pas une erreur ni un objet
+        assert_eq!(boutique::chercher("zzqqxxjeuinexistant'\"").expect("recherche vide"), serde_json::json!([]));
     }
 
     #[test]

@@ -21,6 +21,7 @@ import { monterPlace } from './place-fenetre.js';
 import { monterTelephone } from './telephone.js';
 import { fpsParJeu } from './duel.js';
 import { monterExtinction } from './extinction.js';
+import { monterTourne } from './tourne-fenetre.js';
 import { monterDuel } from './duel-fenetre.js';
 import { monterReparer } from './reparer.js';
 import { creerNeige } from './neige.js';
@@ -2581,6 +2582,12 @@ const duel = monterDuel({
   },
 });
 $('#pc3d-duel').addEventListener('click', duel.ouvrir);
+const tourne = monterTourne({
+  invoke, signaler: (t) => toast(t, 5000),
+  // Le disque le plus libre : c'est là qu'un nouveau jeu irait
+  moi: async () => ({ analyse: derniereAnalyse, libreGo: await invoke('espace_disques').then((l) => (l.length ? Math.max(...l.map((d) => d.libre)) / 1e9 : null)).catch(() => null) }),
+});
+$('#btn-tourne').addEventListener('click', tourne.ouvrir);
 const extinction = monterExtinction({ invoke, listen, signaler: (t) => toast(t, 5000) });
 const imageSemaine = () => new Promise((ok, non) => $('#ps-toile').toBlob((b) => (b ? ok(b) : non(new Error('image vide'))), 'image/png'));
 const fermerSemaine = () => { $('#partage-semaine').hidden = true; partage.retour?.focus(); };
@@ -5101,6 +5108,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.90.0': [
+    { grande: true, icone: 'recherche', titre: 'Ça tourne chez moi ?', texte: 'Un jeu te tente ? L\'app compare sa config demandée à ton PC avant que tu l\'achètes. Dans Mes jeux.' },
+  ],
   '0.89.0': [
     { icone: 'recherche', titre: 'Pourquoi ton jeu a planté', texte: 'Le bilan ratait souvent la raison du plantage. Il la trouve maintenant.' },
     { grande: true, icone: 'chaud', titre: 'Extinction toute seule', texte: 'Ton PC s\'éteint quand le jeu est téléchargé, quand tu quittes ta partie, ou dans une heure. Bouton en bas du menu.' },
@@ -5657,6 +5667,7 @@ const ACTIONS = [
   { titre: 'Tableau de bord sur mon deuxième écran', mots: 'moniteur fps temperatures', icone: 'ecrans', faire: () => $('#btn-moniteur').click() },
   { titre: 'Tableau de bord sur mon téléphone', mots: 'iphone android qr code fps temperatures', icone: 'ecrans', faire: () => { allerA('reglages'); telephone.ouvrir(); } },
   { titre: 'Vérifier et réparer Windows', mots: 'sfc dism scannow fichiers abimes corrompus plante ecran bleu', icone: 'nettoyage', page: 'nettoyage', cible: '#reparer' },
+  { titre: 'Ça tourne chez moi ?', mots: 'config requise minimum recommandé acheter jeu steam compatible', icone: 'jeux', faire: () => { allerA('jeux'); tourne.ouvrir(); } },
   { titre: 'Éteindre le PC tout seul', mots: 'extinction arrêt veille téléchargement fini dormir minuterie', icone: 'reglages', faire: () => extinction.ouvrir() },
   { titre: 'Duel de PC avec un pote', mots: 'comparer ami copain versus vs code', icone: 'analyse', faire: () => { allerA('analyse'); duel.ouvrir(); } },
   { titre: 'Copier le diagnostic', mots: 'bug erreur marche pas probleme app rapport', icone: 'reglages', faire: () => $('#btn-diagnostic').click() },

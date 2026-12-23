@@ -493,6 +493,7 @@
       <header>
         <h1>Mes jeux</h1>
         <div class="actions-entete">
+          <button id="btn-tourne" title="Un jeu Steam que tu n'as pas encore : ton PC suffit-il ?">Ça tourne ?</button>
           <button id="btn-jeux-ajouter" title="Un jeu installé hors de Steam, Epic, Ubisoft… : choisis son fichier .exe">Ajouter un jeu</button>
           <button id="btn-jeux-detecter">Détecter mes jeux</button>
           <button id="btn-jeux-tout" class="principal"><svg class="icone-eclair" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2 4 13.5h6.5L9.5 22 20 9.5h-6.6z"/></svg>Tout optimiser</button>
@@ -784,6 +785,21 @@
       <ol><li>Ton téléphone doit être sur le même Wi-Fi que ce PC.</li><li>Pose-le à côté du clavier et joue.</li><li>Pour le garder : Partager, puis « Sur l'écran d'accueil ».</li></ol>
       <p class="discret" id="tel-adresse"></p>
       <div class="boutons"><button id="tel-fermer" class="principal">C'est bon</button><button id="tel-changer" class="discret-btn" title="L'ancien QR code ne marchera plus">Nouvelle adresse</button></div>
+    </div>
+  </div>
+  <div id="tourne" class="fenetre" role="dialog" aria-modal="true" aria-labelledby="to-titre" hidden>
+    <div class="boite to-boite">
+      <button id="to-fermer" class="discret-btn" aria-label="Fermer" title="Fermer (Échap)">✕</button>
+      <h3 id="to-titre">Ça tourne chez moi ?</h3>
+      <form id="to-form"><input id="to-cherche" type="search" maxlength="60" placeholder="Nom d'un jeu Steam" aria-label="Nom d'un jeu Steam" autocomplete="off" spellcheck="false"><i aria-hidden="true"></i></form>
+      <div id="to-liste" aria-live="polite"></div>
+      <div id="to-resultat" hidden>
+        <div class="to-tete"><div id="to-image"></div><div class="to-dit"><p class="to-nom"><span id="to-nom"></span><em id="to-remise"></em><span id="to-prix"></span></p><strong id="to-verdict" aria-live="polite"></strong><p id="to-detail"></p></div></div>
+        <ul id="to-lignes"></ul>
+        <p id="to-place"></p>
+        <details><summary>Config demandée par l'éditeur</summary><div class="to-config"><div><b>Minimum</b><p id="to-min"></p></div><div><b>Recommandé</b><p id="to-rec"></p></div></div></details>
+        <div class="boutons"><button id="to-retour" class="discret-btn">Un autre jeu</button><button id="to-steam">Voir sur Steam</button></div>
+      </div>
     </div>
   </div>
   <div id="extinction" class="fenetre" role="dialog" aria-modal="true" aria-labelledby="ex-titre" hidden>
