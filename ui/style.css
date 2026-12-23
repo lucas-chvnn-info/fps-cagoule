@@ -148,7 +148,7 @@ main { flex: 1; overflow-y: auto; padding: 28px 32px 40px; }
 .tb-jour.aujourdhui small { color: var(--texte); font-weight: 600; }
 
 .tb-vide { color: var(--discret); font-size: 13px; padding: 18px 0 6px; grid-column: 1 / -1; }
-.tb-jeux { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-top: 12px; }
+.tb-jeux { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 12px; }
 .tb-jeu { position: relative; display: flex; align-items: flex-end; padding: 0; height: 84px; border: 1px solid var(--bordure); border-radius: 10px; overflow: hidden; background: var(--fond) center / cover no-repeat; cursor: pointer; transition: border-color .2s, transform .2s; }
 .tb-jeu:hover { border-color: var(--accent-clair); transform: translateY(-2px); }
 .tb-jeu span { width: 100%; padding: 16px 10px 7px; font-size: 13px; font-weight: 600; text-align: left; color: #fff; background: linear-gradient(transparent, rgba(0, 0, 0, .85)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1478,7 +1478,7 @@ main { isolation: isolate; }
 .tr-paliers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 14px; }
 .tr-paliers i, .tr-tuile i { display: block; height: 5px; border-radius: 3px; background: linear-gradient(to right, var(--metal, var(--accent-clair)) var(--p), #3a3c42 var(--p)); }
 .tr-paliers span { display: block; margin-top: 6px; font-size: 12px; color: var(--discret); font-variant-numeric: tabular-nums; } .tr-paliers .gagne span { color: var(--metal); }
-.tr-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.tr-grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
 .tr-tuile { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 12px 14px; border-radius: 14px; background: var(--carte); border: 1px solid var(--bordure); text-align: center; }
 .tr-tuile canvas { width: 92px; height: 92px; margin-bottom: 4px; opacity: 0; transition: opacity .3s; } .tr-tuile canvas.pret { opacity: 1; } .sans-3d canvas { display: none; } .tr-tuile small { color: var(--discret); font-variant-numeric: tabular-nums; } .tr-tuile i { width: 100%; margin-top: 8px; }
 .tr-tuile.n0 strong { color: var(--discret); }
@@ -1829,3 +1829,6 @@ body.menu-reduit nav button { padding: 13px 0; } body.menu-reduit nav svg { widt
 
 /* Écrans très larges : le contenu est centré et la roue dentée reste au bord du contenu */
 .bouton-coin { right: max(34px, calc((100% - 1840px) / 2)); }
+/* Boutons sur la même ligne qu'un titre : pas la marge du bas des fenêtres */
+.page > header .boutons, .tb-titre .boutons, .tb-r6c .boutons { margin-top: 0; }
+.tb-titre:has(> .boutons) { justify-content: space-between; } .tb-titre > .boutons { flex-direction: row-reverse; }
