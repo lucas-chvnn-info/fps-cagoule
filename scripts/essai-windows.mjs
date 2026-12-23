@@ -1,7 +1,8 @@
 // Essai de la vraie app sur un vrai Windows (CI) : elle s'ouvre, chaque page s'affiche sans erreur, le bilan de partie aussi.
 // node scripts/essai-windows.mjs <exe> <dossier des captures>
-import { spawn, execFileSync } from 'node:child_process';
+import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
 
 const [exe, sortie] = process.argv.slice(2), PORT = 9333, erreurs = [], mesures = {};
@@ -67,6 +68,10 @@ try {
     mesures.pages[nom] = await p.evaluate((n) => { const z = document.querySelector(`#page-${n}`); return { visible: !!z && z.offsetHeight > 0, deborde: document.documentElement.scrollWidth > innerWidth + 1 }; }, nom);
     if (!mesures.pages[nom].visible) erreurs.push(`page ${nom} invisible`);
   }
+  // Les images de l'app elle-même, vues par PresentMon : l'en-tête doit avoir les colonnes que l'app lit
+  const pm = spawnSync(fileURLToPath(new URL('../resources/PresentMon.exe', import.meta.url)), ['--output_stdout', '--no_console_stats', '--session_name', 'FPSCagouleEssai', '--stop_existing_session', '--terminate_after_timed', '--timed', '5'], { encoding: 'utf8', timeout: 30000 });
+  const lignesPm = (pm.stdout || '').split(/\r?\n/).filter(Boolean);
+  mesures.presentmon = { code: pm.status, lignes: lignesPm.length, entete: lignesPm[0] ?? null, exemples: lignesPm.slice(-3), erreur: (pm.stderr || String(pm.error ?? '')).slice(0, 400) };
   // Prêt à jouer ? : du clic au verdict, avec les vraies mesures
   await p.evaluate(() => { document.querySelector('button[data-page="accueil"]').click(); document.querySelector('#btn-pret').click(); });
   const avantPret = Date.now();

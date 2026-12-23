@@ -80,7 +80,7 @@ nav button.actif { background: var(--accent-fond); color: var(--accent-clair); f
 
 /* Pages */
 main { flex: 1; overflow-y: auto; padding: 28px 32px 40px; }
-.page { display: none; flex-direction: column; gap: 18px; max-width: 1600px; }
+.page { display: none; flex-direction: column; gap: 18px; width: 100%; max-width: 1840px; margin-inline: auto; }
 .page.actif { display: flex; }
 .page > header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .actions-entete { display: flex; align-items: center; gap: 14px; }
@@ -1814,3 +1814,18 @@ body.menu-reduit nav button { padding: 13px 0; } body.menu-reduit nav svg { widt
 @keyframes pret-allume { from { background: #33363d; box-shadow: none; } } @keyframes pret-attend { to { background: #4a5f92; } }
 @media (prefers-reduced-motion: reduce) { .pret-liste i { animation: none !important; } }
 .pret-liste li { color: var(--texte, #f2f3f5); }
+
+/* Ton année de jeu */
+.tb-annee { background-image: radial-gradient(420px 160px at 12% 0, rgba(47, 111, 237, .28), transparent 70%); }
+#annee { position: fixed; inset: 0; z-index: 40; background: #0a0c11; cursor: pointer; user-select: none; animation: fondu .4s ease; } #annee[hidden] { display: none; }
+#annee-ville, #annee-ville canvas { position: absolute; inset: 0; width: 100%; height: 100%; } #annee::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(10, 12, 17, .82) 8%, rgba(10, 12, 17, .35) 42%, transparent 62%); pointer-events: none; }
+#annee-traits { position: absolute; z-index: 2; top: 22px; left: 32px; right: 84px; display: flex; gap: 8px; } #annee-traits i { flex: 1; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .18); overflow: hidden; } #annee-traits i::before { content: ''; display: block; height: 100%; background: #fff; transform: scaleX(var(--f, 0)); transform-origin: left; }
+#annee-fermer { position: absolute; z-index: 2; top: 8px; right: 24px; font-size: 18px; padding: 6px 12px; } .an-bloc { position: absolute; z-index: 2; left: 7vw; top: 50%; width: min(46vw, 720px); transform: translateY(-50%); }
+.an-petit { margin: 0 0 6px; font-size: clamp(18px, 1.7vw, 28px); color: var(--accent-clair); font-weight: 600; } #annee-texte h2 { margin: 0; font-size: clamp(56px, 8.4vw, 150px); line-height: 1; letter-spacing: -.03em; } #annee-texte h2.long { font-size: clamp(40px, 5vw, 88px); line-height: 1.05; } .an-phrase { margin: 18px 0 0; font-size: clamp(16px, 1.45vw, 24px); color: #c9ccd4; max-width: 30em; }
+.vient > * { animation: an-vient .7s cubic-bezier(.2, .7, .2, 1) backwards; } .vient > :nth-child(2) { animation-delay: .12s; } .vient > :nth-child(3) { animation-delay: .3s; } @keyframes an-vient { from { opacity: 0; transform: translateY(26px); } }
+.an-barres { list-style: none; margin: 26px 0 0; padding: 0; } .an-barres li { display: grid; grid-template-columns: 11em 1fr 4.5em; align-items: center; gap: 14px; padding: 7px 0; font-size: clamp(14px, 1.2vw, 19px); } .an-barres span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .an-barres i { height: 10px; border-radius: 6px; background: linear-gradient(90deg, #2f6fed, #8fb4ff); transform: scaleX(var(--p)); transform-origin: left; animation: an-pousse .9s cubic-bezier(.2, .7, .2, 1) calc(.4s + var(--k) * .12s) backwards; } .an-barres b { text-align: right; } @keyframes an-pousse { from { transform: scaleX(0); } }
+#annee-fin { justify-content: flex-start; margin-top: 28px; } #annee-fin[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .vient > *, .an-barres i { animation: none; } }
+
+/* Écrans très larges : le contenu est centré et la roue dentée reste au bord du contenu */
+.bouton-coin { right: max(34px, calc((100% - 1840px) / 2)); }

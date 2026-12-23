@@ -194,6 +194,8 @@ fn second_ecran(app: &AppHandle) -> Option<tauri::Monitor> {
 pub fn fermer_moniteur(app: &AppHandle) {
     if let Some(f) = app.get_webview_window("moniteur") {
         let _ = f.destroy();
+        // La vue 3D du PC, si elle est affichée, rouvre les mesures toute seule
+        crate::mesures::fermer();
     }
 }
 
