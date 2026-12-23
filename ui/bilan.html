@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Bilan de la partie</title>
+  <style>
+    html, body { margin: 0; background: transparent; overflow: hidden; color: #f2f3f5; font: 14px/1.4 "Segoe UI", system-ui, sans-serif; user-select: none; }
+    main { position: relative; margin: 8px; height: 198px; box-sizing: border-box; padding: 14px 16px 12px; border-radius: 14px; overflow: hidden; background: linear-gradient(160deg, #26282d, #191a1d 60%); border: 1px solid rgba(111, 157, 255, .35); animation: entree .45s cubic-bezier(.2, .9, .25, 1) both; }
+    main::before { content: ''; position: absolute; left: 0; top: 0; height: 2px; width: 100%; background: linear-gradient(90deg, transparent, #6f9dff, transparent); animation: balayage .9s .3s ease-out both; }
+    @keyframes entree { from { transform: translateX(60px); opacity: 0; } }
+    @keyframes balayage { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+    header { display: flex; align-items: baseline; gap: 8px; } header small, #fermer { flex: none; white-space: nowrap; } header strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    small, .discret { color: #a3a6ad; font-size: 12px; } #fermer { margin-left: auto; padding: 0 4px; font-size: 14px; line-height: 1; }
+    .chiffres { display: flex; align-items: baseline; gap: 7px; margin-top: 2px; } #fps { font-size: 34px; font-weight: 700; line-height: 1.15; color: #6f9dff; font-variant-numeric: tabular-nums; }
+    #ecart { font-weight: 600; font-size: 13px; color: #a3a6ad; } #ecart.mieux { color: #4ade80; } #ecart.moins, #mot.moins { color: #ffb547; } #mot { margin-left: auto; font-weight: 600; }
+    svg { display: block; width: 100%; height: 44px; margin: 2px 0 6px; } #trait { fill: none; stroke: #6f9dff; stroke-width: 2; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 0; animation: tracer 1.1s .25s ease-out both; } #fond { fill: #6f9dff; opacity: .12; animation: fondu .6s .9s both; }
+    @keyframes tracer { from { stroke-dashoffset: 1; } } @keyframes fondu { from { opacity: 0; } }
+    #conseil { margin: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    footer { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
+    button { font: inherit; font-size: 12px; background: none; border: 0; color: #a3a6ad; padding: 4px 0; cursor: pointer; } button:hover, button:focus-visible { color: #fff; }
+    #voir { color: #fff; font-weight: 600; background: #2f6fed; border-radius: 8px; padding: 5px 12px; } #voir:hover { background: #3d7bf3; }
+    #temps { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: #2f6fed; transform-origin: left; animation: temps 14s linear both; } main:hover #temps { animation-play-state: paused; }
+    @keyframes temps { to { transform: scaleX(0); } }
+    @media (prefers-reduced-motion: reduce) { main, main::before, #trait, #fond { animation: none; } main::before { display: none; } }
+  </style>
+</head>
+<body>
+  <main role="status">
+    <header><strong id="jeu"></strong><small id="duree"></small><button id="fermer" aria-label="Fermer">✕</button></header>
+    <div class="chiffres"><span id="fps"></span><small>FPS</small><span id="ecart"></span><span id="mot"></span></div>
+    <svg viewBox="0 0 360 50" preserveAspectRatio="none" aria-hidden="true"><path id="fond"/><path id="trait" pathLength="1" vector-effect="non-scaling-stroke"/></svg>
+    <p id="conseil"></p>
+    <footer><button id="jamais">Ne plus afficher</button><button id="voir">Voir le détail</button></footer>
+    <div id="temps"></div>
+  </main>
+  <script type="module" src="bilan-fenetre.js"></script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 // Fenêtres et icône de la zone de notification.
 // L'interface n'existe que tant qu'elle est ouverte : la fermer libère toute sa mémoire (WebView2).
 
-use tauri::menu::{Menu, MenuItem};
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::webview::PageLoadEvent;
 use tauri::window::Color;
@@ -10,7 +10,15 @@ use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 const ICONE: &str = "principale";
 
 pub fn ouvrir_principale(app: &AppHandle) {
+    ouvrir_sur(app, None);
+}
+
+/// Ouvre l'interface, directement sur une page si elle est donnée
+pub fn ouvrir_sur(app: &AppHandle, page: Option<&'static str>) {
     if let Some(f) = app.get_webview_window("main") {
+        if let Some(p) = page {
+            let _ = app.emit_to("main", "aller", p);
+        }
         let _ = f.unminimize();
         let _ = f.show();
         let _ = f.set_focus();
@@ -21,6 +29,7 @@ pub fn ouvrir_principale(app: &AppHandle) {
         // Cachée et sur fond sombre jusqu'au chargement de la page : pas d'éclair blanc avant l'écran de démarrage
         let _ = WebviewWindowBuilder::new(&app2, "main", WebviewUrl::App("index.html".into()))
             .title("FPS Cagoule")
+            .initialization_script(format!("window.PAGE_VOULUE = {};", serde_json::json!(page)))
             .inner_size(1120.0, 740.0)
             .min_inner_size(920.0, 620.0)
             .center()
@@ -126,16 +135,112 @@ pub fn fermer_overlay(app: &AppHandle) {
     }
 }
 
+/// Bilan de fin de partie : petite fenêtre au-dessus de la barre des tâches, qui ne prend pas le clavier et se ferme seule
+const BILAN: (f64, f64) = (392.0, 214.0);
+
+pub fn ouvrir_bilan(app: &AppHandle, donnees: serde_json::Value) {
+    fermer_bilan(app);
+    let app2 = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        let Ok(Some(m)) = app2.primary_monitor() else { return };
+        let (e, zone) = (m.scale_factor(), m.work_area());
+        let (x, y) = place_bilan((zone.position.x as f64 / e, zone.position.y as f64 / e, zone.size.width as f64 / e, zone.size.height as f64 / e));
+        let _ = WebviewWindowBuilder::new(&app2, "bilan", WebviewUrl::App("bilan.html".into()))
+            .title("FPS Cagoule – bilan de la partie")
+            .initialization_script(format!("window.BILAN = {donnees};"))
+            .inner_size(BILAN.0, BILAN.1)
+            .position(x, y)
+            .decorations(false)
+            .transparent(true)
+            .shadow(false)
+            .always_on_top(true)
+            .skip_taskbar(true)
+            .resizable(false)
+            .focused(false)
+            .build();
+    });
+}
+
+/// En bas à droite de la zone libre (barre des tâches exclue), en pixels logiques
+fn place_bilan((x, y, l, h): (f64, f64, f64, f64)) -> (f64, f64) {
+    (x + l - BILAN.0 - 6.0, y + h - BILAN.1 - 6.0)
+}
+
+pub fn fermer_bilan(app: &AppHandle) {
+    if let Some(f) = app.get_webview_window("bilan") {
+        let _ = f.destroy();
+    }
+}
+
 pub fn infobulle(app: &AppHandle, texte: &str) {
     if let Some(t) = app.tray_by_id(ICONE) {
         let _ = t.set_tooltip(Some(texte));
     }
 }
 
+/// Menu du clic droit : les derniers jeux joués, puis l'app
+fn menu(app: &AppHandle, jeux: &[String]) -> tauri::Result<Menu<tauri::Wry>> {
+    let menu = Menu::new(app)?;
+    for nom in jeux {
+        menu.append(&MenuItem::with_id(app, format!("{JEU}{nom}"), format!("Jouer à {}", nom.replace('&', "&&")), true, None::<&str>)?)?;
+    }
+    if !jeux.is_empty() {
+        menu.append(&PredefinedMenuItem::separator(app)?)?;
+    }
+    menu.append(&MenuItem::with_id(app, "ouvrir", "Ouvrir FPS Cagoule", true, None::<&str>)?)?;
+    menu.append(&MenuItem::with_id(app, "quitter", "Quitter", true, None::<&str>)?)?;
+    Ok(menu)
+}
+const JEU: &str = "jeu:";
+const JEUX_AU_MENU: usize = 4;
+
+/// Remet le menu à jour avec les derniers jeux joués et toujours installés. Lit le disque : à appeler hors du fil principal.
+pub fn maj_menu(app: &AppHandle) {
+    let etat = app.state::<std::sync::Arc<crate::jeux::Etat>>();
+    let derniers = derniers_jeux(etat.stock.sessions().into_iter().map(|s| s.jeu));
+    if derniers.is_empty() {
+        return;
+    }
+    let profils = etat.stock.donnees.lock().unwrap().profils.clone();
+    let installes = crate::bibliotheques::sources(false);
+    let jeux: Vec<String> = derniers
+        .into_iter()
+        .filter(|n| profils.iter().any(|p| p.nom == *n && matches!(crate::lancement::jouable(p, &installes), Some((_, true)))))
+        .take(JEUX_AU_MENU)
+        .collect();
+    if let (Some(icone), Ok(m)) = (app.tray_by_id(ICONE), menu(app, &jeux)) {
+        let _ = icone.set_menu(Some(m));
+    }
+}
+
+/// Jeux du plus récent au plus ancien, chacun une fois
+fn derniers_jeux(sessions: impl DoubleEndedIterator<Item = String>) -> Vec<String> {
+    let mut l: Vec<String> = Vec::new();
+    for j in sessions.rev() {
+        if !l.contains(&j) {
+            l.push(j);
+        }
+    }
+    l
+}
+
+fn jouer(app: &AppHandle, nom: String) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let profil = {
+            let etat = app.state::<std::sync::Arc<crate::jeux::Etat>>();
+            let d = etat.stock.donnees.lock().unwrap();
+            d.profils.iter().find(|p| p.nom == nom).cloned()
+        };
+        // Jeu introuvable ou lancement refusé : l'app s'ouvre sur la page des jeux, qui explique
+        if !profil.is_some_and(|p| crate::lancement::lancer(&p, p.compte_steam.as_deref()).is_ok()) {
+            ouvrir_sur(&app, Some("jeux"));
+        }
+    });
+}
+
 pub fn creer_icone(app: &AppHandle) -> tauri::Result<()> {
-    let ouvrir = MenuItem::with_id(app, "ouvrir", "Ouvrir FPS Cagoule", true, None::<&str>)?;
-    let quitter = MenuItem::with_id(app, "quitter", "Quitter", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&ouvrir, &quitter])?;
+    let menu = menu(app, &[])?;
     let mut icone = TrayIconBuilder::with_id(ICONE).tooltip("FPS Cagoule").menu(&menu).show_menu_on_left_click(false);
     if let Some(i) = app.default_window_icon() {
         icone = icone.icon(i.clone());
@@ -144,7 +249,11 @@ pub fn creer_icone(app: &AppHandle) -> tauri::Result<()> {
         .on_menu_event(|app, e| match e.id.as_ref() {
             "ouvrir" => ouvrir_principale(app),
             "quitter" => app.exit(0),
-            _ => {}
+            id => {
+                if let Some(nom) = id.strip_prefix(JEU) {
+                    jouer(app, nom.to_string());
+                }
+            }
         })
         .on_tray_icon_event(|t, e| {
             if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e {
@@ -158,6 +267,20 @@ pub fn creer_icone(app: &AppHandle) -> tauri::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bilan_au_dessus_de_la_barre_des_taches() {
+        assert_eq!(place_bilan((0.0, 0.0, 1920.0, 1032.0)), (1522.0, 812.0));
+        // Barre des tâches à gauche, écran principal décalé
+        assert_eq!(place_bilan((-1220.0, 0.0, 1220.0, 720.0)), (-398.0, 500.0));
+    }
+
+    #[test]
+    fn jeux_du_menu() {
+        let l = |t: &[&str]| derniers_jeux(t.iter().map(|x| x.to_string()));
+        assert_eq!(l(&["A", "B", "A", "C", "C"]), ["C", "A", "B"]);
+        assert!(l(&[]).is_empty());
+    }
 
     #[test]
     fn coins_du_compteur() {
