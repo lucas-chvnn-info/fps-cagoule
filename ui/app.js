@@ -8,6 +8,8 @@ import { creerGlobe3d } from './globe3d.js';
 import { monterVisee } from './visee-carte.js';
 import { monterClavier } from './clavier-carte.js';
 import { monterEcoute } from './ecoute-carte.js';
+import { classer } from './recherche.js';
+import { ouvrirDecollage } from './decollage.js';
 import { REGIONS, classerRegions, depart } from './regions.js';
 import { jugerLatence } from './latence.js';
 import { apresRemise, sautes } from './sautes.js';
@@ -1671,6 +1673,7 @@ function choisirCompte(p, comptes) {
   });
 }
 
+let decollage = null;
 async function jouer(i) {
   const p = profils[i];
   const v = vignettes.get(p.nom);
@@ -1685,11 +1688,16 @@ async function jouer(i) {
   const tuile = document.querySelector(`.tuile-jeu[data-i="${i}"]`);
   tuile?.classList.add('lance');
   const actif = compte && !(await invoke('comptes_steam').catch(() => [])).find((c) => c.id === compte)?.actif;
-  toast(actif ? `Changement de compte Steam… ${p.nom} se lance juste après.` : `Lancement de ${p.nom}…`, 6000);
+  decollage?.fermer();
+  // Jeu déjà ouvert : rien à attendre, donc pas de scène
+  const scene = decollage = jeuActuel ? null : ouvrirDecollage($('#decollage'), { nom: p.nom, image: v?.image });
+  const dire = (t) => (scene ? scene.dire(t) : toast(t, 6000));
+  dire(actif ? 'Changement de compte Steam…' : 'Lancement…');
   try {
-    toast(await invoke('jeu_lancer', { nom: p.nom, compte }), 6000);
+    dire(await invoke('jeu_lancer', { nom: p.nom, compte }));
     if (compte) p.compte_steam = compte;
   } catch (err) {
+    scene?.fermer();
     toast(String(err), 8000);
   } finally {
     setTimeout(() => tuile?.classList.remove('lance'), 1200);
@@ -2126,7 +2134,10 @@ function afficherTempJeu(t) {
 }
 listen('temp_gpu', (e) => afficherTempJeu(e.payload));
 
-listen('jeu', (e) => afficherJeu(e.payload));
+listen('jeu', (e) => {
+  if (e.payload) decollage?.partir(e.payload.actions);
+  afficherJeu(e.payload);
+});
 listen('fps', (e) => ($('#jeu-fps').textContent = Math.round(e.payload)));
 
 /* ---------- Tableau de bord ---------- */
@@ -3016,7 +3027,7 @@ $('#ecrans').addEventListener('click', async (e) => {
   if (b.dataset.action === 'mode') return essayerAffichage(carte, b);
   if (b.dataset.action === 'tester') {
     const x = ecransListe.find((y) => y.id === id);
-    if (!(await appel('essai_ecran_ouvrir', { id, nom: x.nom, hz: x.hz, max: Math.max(...x.frequences, x.hz) }, b))) toast('Cet écran n\'est plus branché.');
+    if (!(await ouvrirTestEcran(x, b))) toast('Cet écran n\'est plus branché.');
     return;
   }
   const r = lireCarteEcran(carte);
@@ -4852,6 +4863,12 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.61.0': [
+    { icone: 'jouer', grande: true, titre: 'Décollage', texte: 'Quand tu lances un jeu depuis l\'app, sa jaquette file dans un tunnel de lumière jusqu\'à ce qu\'il s\'ouvre.' },
+  ],
+  '0.60.0': [
+    { icone: 'recherche', grande: true, titre: 'Tout au clavier', texte: 'Ctrl+K : lance un jeu, vérifie ton PC, teste ton écran ou ton casque sans chercher la page. Les fautes de frappe passent aussi.' },
+  ],
   '0.59.0': [
     { icone: 'jouer', grande: true, titre: 'Teste ton casque', texte: 'Des pas autour de toi : clique d\'où ils viennent. L\'app voit si la gauche et la droite sont inversées. Dans Mon PC, onglet Tests.' },
   ],
@@ -5261,7 +5278,6 @@ async function verifierSauvegarde() {
 
 
 /* ---------- Recherche rapide (Ctrl+K) : pages, réglages, optimisations, jeux ---------- */
-const sansAccents = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 // Mots qu'on tape souvent et qui ne sont pas dans les titres
 const MOTS_PAGES = {
   accueil: 'score analyse tableau bord',
@@ -5272,7 +5288,7 @@ const MOTS_PAGES = {
   nettoyage: 'nettoyer fichiers temporaires desinstaller programmes espace disque',
   pilotes: 'drivers nvidia amd mise a jour',
   analyse: 'analyse memoire ram bios processeur carte graphique acheter piece upgrade changer 3d',
-  tests: 'analyse ping connexion internet souris dns lag telechargement debit bufferbloat sensibilite dpi edpi convertir echauffement visee aim trainer cibles reflexes reaction',
+  tests: 'analyse ping connexion internet souris dns lag telechargement debit bufferbloat sensibilite dpi edpi convertir echauffement visee aim trainer cibles reflexes reaction clavier casque son pas',
   benchmark: 'performances score cpu gpu disque',
   ecrans: 'resolution hz frequence ecran couleurs vibrance gamma 4:3 etire',
   oc: 'overclocking overclock carte graphique gpu frequence memoire',
@@ -5294,6 +5310,34 @@ function nomPage(id) {
   return b ? b.textContent : id === 'reglages' ? 'Réglages' : id;
 }
 
+/** Ce qu'on peut faire tout de suite, sans chercher la page. `el` : carte à montrer, `faire` : à lancer. */
+const ACTIONS = [
+  { titre: 'Prêt à jouer ?', mots: 'verifier avant partie', icone: 'accueil', debut: true, faire: () => $('#btn-pret').click() },
+  { titre: 'Analyser mon PC', mots: 'score scan verifier', icone: 'accueil', debut: true, faire: () => { allerA('accueil'); $('#btn-analyser').click(); } },
+  { titre: 'J\'ai un problème', mots: 'aide depannage saccades lag fps bas chauffe lent', icone: 'accueil', debut: true, faire: () => $('#btn-probleme').click() },
+  { titre: 'M\'échauffer à la visée', mots: 'aim trainer cibles reflexes entrainement', icone: 'tests', debut: true, page: 'tests', cible: '#visee-carte' },
+  { titre: 'Tester mon écran', mots: 'hz frequence pixels morts trainees ghosting noirs', icone: 'ecrans', debut: true, faire: testerEcranPrincipal },
+  { titre: 'Tester mon casque', mots: 'son audio pas gauche droite ecouteurs', icone: 'tests', page: 'tests', cible: '#ecoute-carte' },
+  { titre: 'Tester mon clavier', mots: 'touches double frappe ghosting', icone: 'tests', page: 'tests', cible: '#clavier-carte' },
+  { titre: 'Tester ma connexion', mots: 'ping internet lag box wifi', icone: 'tests', faire: () => { allerA('tests'); $('#btn-ping').click(); $('#btn-ping').scrollIntoView({ block: 'center' }); } },
+  { titre: 'Tableau de bord sur mon deuxième écran', mots: 'moniteur fps temperatures', icone: 'ecrans', faire: () => $('#btn-moniteur').click() },
+  { titre: 'Chercher une mise à jour', mots: 'version nouveau', icone: 'reglages', faire: () => { allerA('reglages'); $('#btn-maj').click(); } },
+];
+async function testerEcranPrincipal() {
+  const l = await appel('ecrans_liste'), x = l.find((e) => e.principal) || l[0];
+  if (!x || !(await ouvrirTestEcran(x))) toast('Aucun écran trouvé.');
+}
+const ouvrirTestEcran = (x, bouton) => appel('essai_ecran_ouvrir', { id: x.id, nom: x.nom, hz: x.hz, max: Math.max(...x.frequences, x.hz) }, bouton);
+
+/** Jeux qu'on peut lancer, les plus joués d'abord */
+function jeuxALancer() {
+  const rang = new Map([...document.querySelectorAll('#tb-jeux .tb-jeu')].map((b, n) => [Number(b.dataset.i), n]));
+  return profils
+    .map((p, i) => ({ titre: `Jouer à ${p.nom}`, sous: 'Jeu', icone: 'jeux', poids: 4, rang: rang.get(i) ?? 99, faire: () => jouer(i), nom: p.nom }))
+    .filter((j) => vignettes.get(j.nom)?.jouable)
+    .sort((a, b) => a.rang - b.rang);
+}
+
 function entreesRecherche() {
   const pages = [...document.querySelectorAll('button[data-page]')]
         .map((b) => ({ titre: nomPage(b.dataset.page), sous: groupeDe(b.dataset.page)?.getAttribute('aria-label') || 'Page', page: b.dataset.page, mots: MOTS_PAGES[b.dataset.page] || '', poids: 3 }));
@@ -5305,26 +5349,15 @@ function entreesRecherche() {
     .filter((t) => t.disponible)
     .map((t) => ({ titre: t.titre, sous: ['Optimisations', (CATEGORIES_OPTI.find(([c]) => c === t.categorie) || [])[1]].filter(Boolean).join(' · '), page: 'optimisations', tweak: t, mots: t.description, poids: 1 }));
   const jeux = profils.map((p) => ({ titre: p.nom, sous: 'Mes jeux', page: 'jeux', jeu: p.nom, poids: 1 }));
-  return [...pages, ...fixes, ...opti, ...jeux];
+  return [...ACTIONS.map((a) => ({ ...a, sous: 'Action', poids: 4 })), ...jeuxALancer(), ...pages, ...fixes, ...opti, ...jeux];
 }
 
 const recherche = { resultats: [], choisi: 0 };
 
 function chercherDans(texte) {
-  const mots = sansAccents(texte).split(/\s+/).filter(Boolean);
-  if (!mots.length) return entreesRecherche().filter((e) => e.sous === 'Page');
-  const vus = new Set();
-  return entreesRecherche()
-    .map((e) => {
-      const titre = sansAccents(e.titre), tout = `${titre} ${sansAccents(e.sous)} ${sansAccents(e.mots)}`;
-      if (!mots.every((m) => tout.includes(m))) return null;
-      // Le titre compte plus que les mots-clés ; le début du titre plus que le reste
-      const score = e.poids + mots.reduce((s, m) => s + (titre.startsWith(m) ? 4 : titre.includes(m) ? 2 : sansAccents(e.mots).startsWith(m) ? 1 : 0), 0);
-      return { ...e, score };
-    })
-    .filter((e) => e && !vus.has(e.titre + e.sous) && vus.add(e.titre + e.sous))
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 9);
+  if (texte.trim()) return classer(entreesRecherche(), texte);
+  // Rien de tapé : tes jeux les plus joués, puis ce qu'on fait le plus souvent
+  return [...jeuxALancer().slice(0, 3), ...ACTIONS.filter((a) => a.debut).map((a) => ({ ...a, sous: 'Action' }))];
 }
 
 function afficherRecherche() {
@@ -5333,9 +5366,10 @@ function afficherRecherche() {
   $('#recherche-resultats').innerHTML = recherche.resultats.length
     ? recherche.resultats
         .map((r, i) => {
-          const icone = document.querySelector(`button[data-page="${r.page}"] svg`)?.outerHTML || '';
+          const image = r.nom && vignettes.get(r.nom)?.image;
+          const icone = image ? '' : document.querySelector(`button[data-page="${r.icone || r.page}"] svg`)?.outerHTML || '';
           return `<li role="option" data-i="${i}" class="${i === recherche.choisi ? 'actif' : ''}" aria-selected="${i === recherche.choisi}">
-          <span class="recherche-icone">${icone}</span><span class="recherche-titre">${esc(r.titre)}</span><small>${esc(r.sous)}</small></li>`;
+          <span class="recherche-icone${r.sous === 'Action' || r.sous === 'Jeu' ? ' vive' : ''}"${image ? ` style="background-image:url('${image}')"` : ''}>${icone}</span><span class="recherche-titre">${esc(r.titre)}</span><small>${esc(r.sous)}</small></li>`;
         })
         .join('')
     : '<li class="vide">Rien trouvé</li>';
@@ -5363,8 +5397,9 @@ const fermerRecherche = () => ($('#recherche').hidden = true);
 async function allerAuResultat(r) {
   fermerRecherche();
   if (!r) return;
+  if (r.faire) return r.faire();
   allerA(r.page);
-  let el = r.el;
+  let el = r.cible ? $(r.cible) : r.el;
   if (r.tweak) {
     choisirCategorie(r.tweak.categorie);
     await chargerTweaks().catch(() => {});
@@ -5380,7 +5415,8 @@ async function allerAuResultat(r) {
   const onglet = el.closest('.reglages-panneau')?.dataset.panneau;
   if (onglet) ouvrirReglages(onglet);
   requestAnimationFrame(() => {
-    const cible = el.closest('.tweak, .tuile-jeu, label.bascule') || el.closest('.carte') || el;
+    // Un titre de partie montre la carte qui le suit
+    const cible = el.closest('.tweak, .tuile-jeu, label.bascule') || el.closest('.carte') || (el.matches('.section') && el.nextElementSibling) || el;
     cible.scrollIntoView({ behavior: 'smooth', block: 'center' });
     cible.classList.remove('trouve');
     void cible.offsetWidth;
