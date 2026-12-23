@@ -1,0 +1,30 @@
+// Bilan d'une partie : l'essentiel en une phrase, pour la petite fenêtre qui s'ouvre quand on quitte un jeu.
+
+import { nomProgramme } from './noms.js';
+
+/** Saccades par minute et mot qui va avec */
+export function fluidite(s) {
+  const parMin = s.saccades.nombre / Math.max(1, (s.courbe.length * s.pas_s) / 60);
+  const [titre, classe] = parMin < 0.5 ? ['Très fluide', ''] : parMin < 2 ? ['Quelques à-coups', ''] : ['Saccadé', 'alerte'];
+  return { parMin, titre, classe };
+}
+
+/**
+ * `partie` : la session mesurée ; `habitude` : FPS moyens habituels du jeu, ou null.
+ * { fps, ecart (%, null si rien à comparer), mot, alerte, conseil } : `conseil` est la chose la plus utile à savoir, la plus gênante d'abord.
+ */
+export function resumerPartie(partie, habitude = null) {
+  const f = partie.saccades && partie.courbe?.length && partie.pas_s ? fluidite(partie) : null, l = partie.limite || {};
+  const ecart = habitude > 0 ? Math.round((partie.moyenne / habitude - 1) * 100) : null;
+  const gros = partie.fond?.find((x) => !x.fixe && x.cpu >= 3);
+  const conseil = l.genre === 'chaleur' ? 'Ta carte graphique a ralenti à cause de la chaleur.'
+    : l.vram >= 97 ? 'Mémoire vidéo pleine : baisse la qualité des textures.'
+    : partie.connexion?.genre === 'maison' ? 'Du lag entre ton PC et ta box : essaie un câble.'
+    : partie.connexion?.genre === 'internet' ? 'Du lag côté Internet, pas de chez toi.'
+    : f?.classe && partie.saccades.rythme ? `Des saccades toutes les ${Math.round(partie.saccades.rythme)} s : sûrement un programme de fond.`
+    : gros ? `${nomProgramme(gros.nom)} prenait ${gros.cpu.toFixed(1).replace('.', ',')} % de ton processeur.`
+    : ecart != null && ecart <= -8 ? 'Moins de FPS que d\'habitude.'
+    : partie.temp_gpu >= 85 ? `Carte graphique jusqu'à ${partie.temp_gpu} °C : c'est chaud.`
+    : 'Rien à signaler, ton PC a bien tourné.';
+  return { fps: Math.round(partie.moyenne), ecart, mot: f?.titre ?? null, alerte: !!f?.classe, conseil };
+}

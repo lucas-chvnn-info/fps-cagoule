@@ -93,7 +93,12 @@ fn verifier(app: &AppHandle) -> bool {
     match pid_en_cours {
         Some(pid) => {
             if !procs.iter().any(|p| p.pid == pid) {
-                terminer(app, &etat);
+                if let Some((partie, habitude)) = terminer(app, &etat) {
+                    if partie.duree_s >= 300 && etat.stock.donnees.lock().unwrap().reglages.bilan_partie {
+                        crate::fenetres::ouvrir_bilan(app, serde_json::json!({ "partie": partie, "habitude": habitude }));
+                    }
+                    crate::fenetres::maj_menu(app);
+                }
                 return false;
             }
             entretenir_memoire(&etat);
@@ -292,6 +297,7 @@ fn demarrer(app: &AppHandle, etat: &Etat, profil: &crate::config::Profil, pid: u
             }
         }
     }
+    crate::fenetres::fermer_bilan(app);
     if reglages.overlay && reglages.mesure_fps {
         crate::fenetres::ouvrir_overlay(app, &reglages);
     }
@@ -299,9 +305,17 @@ fn demarrer(app: &AppHandle, etat: &Etat, profil: &crate::config::Profil, pid: u
     let _ = app.emit("jeu", etat.info_jeu());
 }
 
+/// FPS habituels d'un jeu : moyenne de ses 10 dernières parties comparables (même boost, 5 minutes ou plus), s'il y en a 3
+fn habitude(sessions: &[Session], jeu: &str, boost: bool) -> Option<f64> {
+    let l: Vec<f64> = sessions.iter().rev().filter(|s| s.jeu == jeu && s.boost == boost && s.duree_s >= 300 && s.moyenne > 0.0).take(10).map(|s| s.moyenne).collect();
+    (l.len() >= 3).then(|| l.iter().sum::<f64>() / l.len() as f64)
+}
+
 /// Fin de partie (ou fermeture de l'app) : on remet tout comme avant et on enregistre la session.
-pub fn terminer(app: &AppHandle, etat: &Etat) {
-    let Some(s) = etat.session.lock().unwrap().take() else { return };
+/// Renvoie la partie mesurée et les FPS habituels du jeu avant elle.
+pub fn terminer(app: &AppHandle, etat: &Etat) -> Option<(Session, Option<f64>)> {
+    let s = etat.session.lock().unwrap().take()?;
+    let mut bilan = None;
     restaurer_plan(etat);
     restaurer_couleurs(etat);
     restaurer_resolution(etat);
@@ -331,7 +345,7 @@ pub fn terminer(app: &AppHandle, etat: &Etat) {
             let sac = stats::saccades(acc.principale());
             let coeurs = thread::available_parallelism().map_or(1, |n| n.get());
             let fond = s.fond.bilan(&s.exe, s.debut.elapsed().as_secs_f64(), coeurs, systeme::est_protege);
-            etat.stock.ajouter_session(Session {
+            let partie = Session {
                 jeu: s.profil.clone(),
                 debut: s.debut_unix,
                 duree_s: s.debut.elapsed().as_secs(),
@@ -349,7 +363,9 @@ pub fn terminer(app: &AppHandle, etat: &Etat) {
                 temps: crate::limites::temperatures(&s.releves, 120),
                 courbe,
                 pas_s,
-            });
+            };
+            bilan = Some((partie.clone(), habitude(&etat.stock.sessions(), &partie.jeu, partie.boost)));
+            etat.stock.ajouter_session(partie);
         }
     }
     // Carte graphique à 85 °C ou plus : message à la prochaine ouverture de l'interface
@@ -359,6 +375,7 @@ pub fn terminer(app: &AppHandle, etat: &Etat) {
         let _ = app.emit("alerte_temp", ());
     }
     let _ = app.emit("jeu", None::<InfoJeu>);
+    bilan
 }
 
 

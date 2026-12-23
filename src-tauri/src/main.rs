@@ -46,7 +46,7 @@ use jeux::{Etat, InfoJeu};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
-use tauri::{AppHandle, Manager, RunEvent};
+use tauri::{AppHandle, Emitter, Manager, RunEvent};
 
 type Res<T> = Result<T, String>;
 
@@ -169,6 +169,22 @@ fn jeu_lancer(app: AppHandle, nom: String, compte: Option<String>) -> Res<String
         stock.sauver();
     }
     lancement::lancer(&profil, compte.as_deref())
+}
+
+/// Boutons du bilan de fin de partie. `quoi` : « detail » ouvre les statistiques, « jamais » ne l'affiche plus
+#[tauri::command(async)]
+fn bilan_fermer(app: AppHandle, quoi: Option<String>) {
+    match quoi.as_deref() {
+        Some("detail") => fenetres::ouvrir_sur(&app, Some("fps")),
+        Some("jamais") => {
+            let stock = &etat(&app).stock;
+            stock.donnees.lock().unwrap().reglages.bilan_partie = false;
+            stock.sauver();
+            let _ = app.emit_to("main", "bilan_coupe", ());
+        }
+        _ => {}
+    }
+    fenetres::fermer_bilan(&app);
 }
 
 #[tauri::command(async)]
@@ -834,6 +850,8 @@ fn main() {
                 fenetres::ouvrir_principale(app.handle());
             }
             jeux::lancer(app.handle().clone());
+            let app2 = app.handle().clone();
+            std::thread::spawn(move || fenetres::maj_menu(&app2));
             entretien::lancer(app.handle().clone());
             maj::lancer(app.handle().clone());
             Ok(())
@@ -934,6 +952,7 @@ fn main() {
             pilote_nvidia_installer,
             ouvrir_lien,
             r6_cagoule_a_installer,
+            bilan_fermer,
         ])
         .build(tauri::generate_context!())
         .expect("démarrage de FPS Cagoule")

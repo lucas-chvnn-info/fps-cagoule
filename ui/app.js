@@ -15,6 +15,8 @@ import { avisSouris, cmParTour, convertir, frequenceSouris, JEUX_SENSI } from '.
 import { dessinerConfig, resumerConfig } from './carte-config.js';
 import { baisse } from './baisse.js';
 import { SYMPTOMES, depanner } from './depanner.js';
+import { fluidite } from './bilan.js';
+import { nomProgramme } from './noms.js';
 import { comparables, ecart as ecartFps, effets } from './effet.js';
 import { NIVEAUX, calculer, comparer } from './trophees.js';
 import { creerCubes3d } from './cubes3d.js';
@@ -1936,6 +1938,7 @@ function afficherReglages() {
   $('#overlay-courbe').checked = reglages.overlay_courbe;
   afficherCompteur();
   $('#veille-connexion').checked = reglages.veille_connexion;
+  $('#bilan-partie').checked = reglages.bilan_partie;
   $('#ligne-overlay-details').hidden = !reglages.overlay;
   afficherSauvegarde();
   $('#maj-auto').checked = reglages.maj_auto;
@@ -1952,7 +1955,7 @@ function afficherReglages() {
     : '<span class="discret">Aucun programme.</span>';
 }
 
-for (const [id, champ] of [['#boost-auto', 'boost_auto'], ['#boost-max', 'boost_max'], ['#mesure-fps', 'mesure_fps'], ['#overlay', 'overlay'], ['#overlay-details', 'overlay_details'], ['#overlay-courbe', 'overlay_courbe'], ['#veille-connexion', 'veille_connexion'], ['#maj-auto', 'maj_auto'], ['#nettoyage-auto', 'nettoyage_auto'], ['#couleurs-en-jeu', 'couleurs_en_jeu'], ['#priorite-basse', 'priorite_basse'], ['#discord', 'discord']]) {
+for (const [id, champ] of [['#boost-auto', 'boost_auto'], ['#boost-max', 'boost_max'], ['#mesure-fps', 'mesure_fps'], ['#overlay', 'overlay'], ['#overlay-details', 'overlay_details'], ['#overlay-courbe', 'overlay_courbe'], ['#veille-connexion', 'veille_connexion'], ['#bilan-partie', 'bilan_partie'], ['#maj-auto', 'maj_auto'], ['#nettoyage-auto', 'nettoyage_auto'], ['#couleurs-en-jeu', 'couleurs_en_jeu'], ['#priorite-basse', 'priorite_basse'], ['#discord', 'discord']]) {
   $(id).addEventListener('change', (e) => {
     reglages[champ] = e.target.checked;
     sauverReglages();
@@ -3237,15 +3240,6 @@ $('#btn-bench-copier').addEventListener('click', async () => {
 
 /* ---------- Mémoire par programme ---------- */
 
-const NOMS_CONNUS = {
-  'discord.exe': 'Discord', 'chrome.exe': 'Google Chrome', 'msedge.exe': 'Microsoft Edge', 'firefox.exe': 'Firefox',
-  'opera.exe': 'Opera', 'brave.exe': 'Brave', 'medal.exe': 'Medal', 'steam.exe': 'Steam', 'steamwebhelper.exe': 'Steam (pages web)',
-  'spotify.exe': 'Spotify', 'rainbowsix.exe': 'Rainbow Six Siege', 'rainbowsix_vulkan.exe': 'Rainbow Six Siege',
-  'ubisoftconnect.exe': 'Ubisoft Connect', 'upc.exe': 'Ubisoft Connect', 'epicgameslauncher.exe': 'Epic Games',
-  'memory compression': 'Compression mémoire de Windows', 'explorer.exe': 'Explorateur Windows', 'msmpeng.exe': 'Antivirus Defender',
-  'nvcontainer.exe': 'NVIDIA', 'obs64.exe': 'OBS', 'teams.exe': 'Teams', 'ms-teams.exe': 'Teams',
-};
-
 async function chargerMemoire() {
   const m = await appel('memoire_programmes').catch(() => null);
   if (!m) return;
@@ -3257,7 +3251,7 @@ async function chargerMemoire() {
   const max = m.programmes[0]?.mo || 1;
   $('#ram-liste').innerHTML = m.programmes
     .map((p) => {
-      const nom = NOMS_CONNUS[p.nom.toLowerCase()] || p.nom.replace(/\.exe$/i, '');
+      const nom = nomProgramme(p.nom);
       return `<li><span>${esc(nom)}${p.processus > 1 ? ` <span class="discret">(${p.processus})</span>` : ''}</span>
         <span class="mini-barre"><div style="width:${(p.mo / max) * 100}%"></div></span>
         <span class="mo">${p.mo >= 1024 ? `${nf(p.mo / 1024, 1)} Go` : `${nf(p.mo)} Mo`}</span>
@@ -3270,7 +3264,7 @@ $('#btn-memoire').addEventListener('click', chargerMemoire);
 $('#ram-liste').addEventListener('click', async (e) => {
   const nom = e.target.closest('button')?.dataset.fermer;
   if (!nom) return;
-  const lisible = NOMS_CONNUS[nom.toLowerCase()] || nom;
+  const lisible = nomProgramme(nom);
   if (!(await confirmer(`Fermer ${lisible}`, `<p>Toutes les fenêtres de ${esc(lisible)} vont être fermées. Enregistre ce qui doit l'être avant.</p>`, 'Fermer'))) return;
   try {
     const n = await appel('fermer_programme', { nom }, e.target);
@@ -3690,7 +3684,6 @@ function ligneLimite(l, fond) {
   </div>`;
 }
 
-const nomProgramme = (exe) => NOMS_CONNUS[exe.toLowerCase()] || exe.replace(/\.exe$/i, '');
 /** Programmes de fond qui ont pris du processeur pendant la partie */
 function lignesFond(s) {
   if (!s.fond?.length) return '';
@@ -3715,13 +3708,6 @@ function ralentirEnJeu(nom) {
   reglages.priorite_basse_applis.push(nom);
   sauverReglages();
   toast(`${nomProgramme(nom)} passera après le jeu dans tes parties boostées. À changer dans les réglages.`);
-}
-
-/** Saccades par minute et mot qui va avec */
-function fluidite(s) {
-  const parMin = s.saccades.nombre / Math.max(1, (s.courbe.length * s.pas_s) / 60);
-  const [titre, classe] = parMin < 0.5 ? ['Très fluide', ''] : parMin < 2 ? ['Quelques à-coups', ''] : ['Saccadé', 'alerte'];
-  return { parMin, titre, classe };
 }
 
 /** L'essentiel de la dernière partie, sur l'accueil : un clic ouvre le détail */
@@ -4219,6 +4205,9 @@ $('#alertes').addEventListener('click', (e) => {
 });
 
 // Carte graphique trop chaude pendant la partie qui vient de finir
+// Page demandée par le bilan de fin de partie ou le menu près de l'horloge
+listen('aller', (e) => allerA(e.payload));
+listen('bilan_coupe', () => { reglages.bilan_partie = $('#bilan-partie').checked = false; });
 listen('alerte_temp', async () => {
   etat = await invoke('etat_app');
   afficherAlertes();
@@ -4620,6 +4609,7 @@ async function init() {
   }
   majConso();
   setInterval(majConso, 3000);
+  if (window.PAGE_VOULUE) allerA(window.PAGE_VOULUE);
   if (!reglages?.assistant_fait) setTimeout(ouvrirAssistant, 1300);
   else {
     setTimeout(montrerNouveautes, 2400);
@@ -4649,6 +4639,10 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.49.0': [
+    { icone: 'courbe', titre: 'Le bilan de ta partie', texte: 'Quand tu quittes un jeu, une petite fenêtre te dit tes FPS, si c\'était fluide et ce qui a gêné. Elle se ferme seule, et se coupe dans les réglages.' },
+    { icone: 'jouer', titre: 'Tes jeux près de l\'horloge', texte: 'Clic droit sur l\'icône de FPS Cagoule : tes derniers jeux se lancent de là.' },
+  ],
   '0.48.0': [
     { icone: 'recherche', titre: 'J\'ai un problème', texte: 'FPS bas, saccades, lag, chauffe… Sur l\'accueil, choisis ce qui t\'embête : l\'app cherche la cause dans tes mesures et te donne le bouton qui corrige.' },
     { icone: 'courbe', titre: 'Statistiques par jeu', texte: 'Choisis un jeu en haut des statistiques, ou ouvre-les directement depuis Mes jeux.' },
