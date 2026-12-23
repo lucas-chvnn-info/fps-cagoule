@@ -5197,8 +5197,10 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
-  '0.94.0': [
+  '0.95.0': [
     { icone: 'courbe', titre: 'La bonne limite de FPS', texte: 'Pour chaque jeu, une limite que ton PC tient tout le temps. Avec une carte NVIDIA, tu la poses d\'un clic. Statistiques, en bas de la partie.' },
+  ],
+  '0.94.0': [
     { icone: 'analyse', titre: 'Et si je changeais de carte ?', texte: 'Choisis une carte graphique ou un processeur : l\'app estime tes FPS dans les jeux que tu as déjà joués. Mon PC, Composants.' },
     { icone: 'dossier', titre: 'Tes jeux sur le bon disque', texte: 'L\'analyse te prévient si un jeu est sur un vieux disque dur alors que ton SSD a de la place, et si ton câble réseau est bridé.' },
   ],
