@@ -629,6 +629,17 @@ fn moniteur_fermer(app: AppHandle) {
     fenetres::fermer_moniteur(&app);
 }
 
+/// Test d'un écran (fréquence réelle, traînées, pixels morts) en plein écran sur celui-ci
+#[tauri::command(async)]
+fn essai_ecran_ouvrir(app: AppHandle, id: String, nom: String, hz: u32, max: u32) -> bool {
+    fenetres::ouvrir_essai_ecran(&app, &id, serde_json::json!({ "nom": nom, "hz": hz, "max": max }))
+}
+
+#[tauri::command(async)]
+fn essai_ecran_fermer(app: AppHandle) {
+    fenetres::fermer_essai_ecran(&app);
+}
+
 /// « Prêt à jouer ? » : relevé de 2 à 3 secondes
 #[tauri::command(async)]
 fn pret_a_jouer() -> pret::Releve {
@@ -1009,6 +1020,8 @@ fn main() {
             moniteur_ouvrir,
             moniteur_fermer,
             moniteur_lire,
+            essai_ecran_ouvrir,
+            essai_ecran_fermer,
         ])
         .build(tauri::generate_context!())
         .expect("démarrage de FPS Cagoule")

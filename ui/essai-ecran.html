@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Test de l'écran</title>
+  <link rel="stylesheet" href="essai-ecran.css">
+</head>
+<body data-test="fluidite">
+  <canvas id="toile" aria-hidden="true"></canvas>
+  <div id="couleur" aria-hidden="true"></div>
+  <section id="niveaux"><div class="noirs"></div><div class="blancs"></div></section>
+  <div id="couloirs" aria-hidden="true"><span></span><span></span><span></span></div>
+  <aside id="fiche"><small id="nom"></small><strong id="titre"></strong><p id="texte" aria-live="polite"></p></aside>
+  <nav id="barre">
+    <button data-test="fluidite">Fluidité</button><button data-test="trainees">Traînées</button><button data-test="pixels">Pixels morts</button><button data-test="niveaux">Noirs et blancs</button>
+    <button id="fermer" aria-label="Fermer" title="Fermer (Échap)">✕</button>
+  </nav>
+  <script type="module" src="essai-ecran.js"></script>
+</body>
+</html>

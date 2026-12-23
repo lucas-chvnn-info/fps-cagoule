@@ -100,6 +100,17 @@ try {
   mesures.moniteur = await m.evaluate(async () => ({ taille: [innerWidth, innerHeight], lu: await window.__TAURI__.core.invoke('moniteur_lire') }));
   await m.evaluate(() => { document.querySelector('#fermer').click(); });
   await jusqua('Fermeture du deuxième écran', async () => !(await trouver('moniteur.html')()), 10000);
+  // Test de l'écran : ouvert sur l'écran principal par son nom Windows, fréquence mesurée
+  const ouvert = await p.evaluate(async () => { const c = window.__TAURI__.core, e = (await c.invoke('ecrans_liste'))[0]; return e && c.invoke('essai_ecran_ouvrir', { id: e.id, nom: e.nom, hz: e.hz, max: e.hz }); });
+  if (ouvert) {
+    const t = await jusqua('Test de l\'écran', trouver('essai-ecran.html'), 20000);
+    suivre(t, 'essai-ecran');
+    await pause(6000);
+    await t.screenshot({ path: `${sortie}/91-test-ecran.png` });
+    mesures.essai_ecran = await t.evaluate(() => ({ taille: [innerWidth, innerHeight], ecran: [screen.width, screen.height], titre: document.querySelector('#titre').textContent }));
+    await t.evaluate(() => { document.querySelector('#fermer').click(); });
+    await jusqua('Fermeture du test de l\'écran', async () => !(await trouver('essai-ecran.html')()), 10000);
+  } else mesures.essai_ecran = 'écran introuvable';
   mesures.messages = await p.evaluate(() => [...document.querySelectorAll('.toast, #toast')].map((t) => t.textContent.trim()).filter(Boolean));
   await jusqua('Fermeture du bilan', async () => !(await trouver('bilan.html')()), 30000);
   ecran('99-ecran');
