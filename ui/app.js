@@ -20,6 +20,7 @@ import { monterEndurance } from './endurance-carte.js';
 import { monterPlace } from './place-fenetre.js';
 import { monterTelephone } from './telephone.js';
 import { fpsParJeu } from './duel.js';
+import { monterExtinction } from './extinction.js';
 import { monterDuel } from './duel-fenetre.js';
 import { monterReparer } from './reparer.js';
 import { creerNeige } from './neige.js';
@@ -2580,6 +2581,7 @@ const duel = monterDuel({
   },
 });
 $('#pc3d-duel').addEventListener('click', duel.ouvrir);
+const extinction = monterExtinction({ invoke, listen, signaler: (t) => toast(t, 5000) });
 const imageSemaine = () => new Promise((ok, non) => $('#ps-toile').toBlob((b) => (b ? ok(b) : non(new Error('image vide'))), 'image/png'));
 const fermerSemaine = () => { $('#partage-semaine').hidden = true; partage.retour?.focus(); };
 $('#ps-fermer').addEventListener('click', fermerSemaine);
@@ -5099,6 +5101,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.89.0': [
+    { grande: true, icone: 'chaud', titre: 'Extinction toute seule', texte: 'Ton PC s\'éteint quand le jeu est téléchargé, quand tu quittes ta partie, ou dans une heure. Bouton en bas du menu.' },
+  ],
   '0.88.0': [
     { icone: 'eclair', titre: 'Pages plus rapides', texte: 'Au démarrage, ce qui est prêt s\'affiche sans attendre les lectures lentes de Windows.' },
   ],
@@ -5651,6 +5656,7 @@ const ACTIONS = [
   { titre: 'Tableau de bord sur mon deuxième écran', mots: 'moniteur fps temperatures', icone: 'ecrans', faire: () => $('#btn-moniteur').click() },
   { titre: 'Tableau de bord sur mon téléphone', mots: 'iphone android qr code fps temperatures', icone: 'ecrans', faire: () => { allerA('reglages'); telephone.ouvrir(); } },
   { titre: 'Vérifier et réparer Windows', mots: 'sfc dism scannow fichiers abimes corrompus plante ecran bleu', icone: 'nettoyage', page: 'nettoyage', cible: '#reparer' },
+  { titre: 'Éteindre le PC tout seul', mots: 'extinction arrêt veille téléchargement fini dormir minuterie', icone: 'reglages', faire: () => extinction.ouvrir() },
   { titre: 'Duel de PC avec un pote', mots: 'comparer ami copain versus vs code', icone: 'analyse', faire: () => { allerA('analyse'); duel.ouvrir(); } },
   { titre: 'Copier le diagnostic', mots: 'bug erreur marche pas probleme app rapport', icone: 'reglages', faire: () => $('#btn-diagnostic').click() },
   { titre: 'Chercher une mise à jour', mots: 'version nouveau', icone: 'reglages', faire: () => { allerA('reglages'); $('#btn-maj').click(); } },

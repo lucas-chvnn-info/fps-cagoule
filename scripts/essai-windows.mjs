@@ -214,6 +214,25 @@ foreach ($e in 0, 2) { foreach ($k in 0x11, 0x10, 0x78) { [E.T]::keybd_event($k,
   const { courbe, ...session } = await p.evaluate(async () => (await window.__TAURI__.core.invoke('sessions')).at(-1));
   Object.assign(mesures.partie, { session, points: courbe?.length, planApres: plan() });
   if (session.jeu !== 'Faux jeu' || !(session.moyenne > 30) || !session.plantage || mesures.partie.planApres !== planAvant) erreurs.push('partie mal mesurée ou plan d\'alimentation pas remis (voir mesures.partie)');
+  // Extinction : un vrai téléchargement mesuré, puis le compte à rebours annulé, puis « Éteindre maintenant » (simulé en essai)
+  const ext = (nom, args) => p.evaluate((n, a) => window.__TAURI__.core.invoke(n, a), nom, args);
+  await ext('extinction_programmer', { quand: 'telechargement', minutes: 0 });
+  ps(`$ProgressPreference = 'SilentlyContinue'; $t = [Diagnostics.Stopwatch]::StartNew(); while ($t.Elapsed.TotalSeconds -lt 26) { Invoke-WebRequest -UseBasicParsing 'https://nodejs.org/dist/v20.18.0/node-v20.18.0-x64.msi' -OutFile "$env:TEMP\\essai.msi" }`);
+  mesures.extinction = { telechargement: await ext('extinction_etat') };
+  await ext('extinction_programmer', { quand: 'minutes', minutes: 1 });
+  await jusqua('Compte à rebours', () => p.evaluate(() => document.querySelector('#extinction').classList.contains('compte') && !document.querySelector('#extinction').hidden), 15000);
+  await pause(2500);
+  await p.screenshot({ path: `${sortie}/94-extinction.png` });
+  await p.evaluate(() => document.querySelector('#ex-annuler').click());
+  await pause(1500);
+  mesures.extinction.annulee = (await ext('extinction_etat')) === null;
+  await p.evaluate(() => window.__TAURI__.event.listen('extinction_essai', () => { window.eteint = true; }));
+  await ext('extinction_programmer', { quand: 'minutes', minutes: 1 });
+  await pause(3000);
+  await ext('extinction_maintenant');
+  mesures.extinction.eteint = !!await jusqua('Extinction', () => p.evaluate(() => window.eteint), 10000);
+  await p.evaluate(() => document.querySelector('#ex-fermer').click());
+  if (!mesures.extinction.annulee || !mesures.extinction.telechargement?.recu) erreurs.push(`extinction : ${JSON.stringify(mesures.extinction)}`);
   mesures.messages = await p.evaluate(() => [...document.querySelectorAll('.toast, #toast')].map((t) => t.textContent.trim()).filter(Boolean));
   await jusqua('Fermeture du bilan', async () => !(await trouver('bilan.html')()), 30000);
   ecran('99-ecran');

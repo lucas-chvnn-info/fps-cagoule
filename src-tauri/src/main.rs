@@ -16,6 +16,7 @@ mod demarrage;
 mod discord;
 mod dns;
 mod edition;
+mod extinction;
 mod diagnostic;
 mod endurance;
 mod entretien;
@@ -52,6 +53,7 @@ mod stats;
 mod steam_comptes;
 mod systeme;
 mod tweaks;
+mod veilleur;
 
 use config::{Profil, Reglages, Session, Stockage};
 use jeux::{Etat, InfoJeu};
@@ -602,6 +604,30 @@ fn profils_set(app: AppHandle, profils: Vec<Profil>) {
     e.stock.donnees.lock().unwrap().profils = profils;
     e.stock.sauver();
     jeux::synchroniser_priorites(&e.stock);
+}
+
+#[tauri::command]
+fn extinction_etat() -> Option<veilleur::Vue> {
+    veilleur::etat()
+}
+
+#[tauri::command]
+fn extinction_programmer(app: AppHandle, quand: String, minutes: u32) -> Res<()> {
+    veilleur::programmer(app, quand, minutes)
+}
+
+#[tauri::command]
+fn extinction_annuler(app: AppHandle) {
+    veilleur::annuler(&app);
+}
+
+/// « Éteindre maintenant », pendant le compte à rebours seulement
+#[tauri::command(async)]
+fn extinction_maintenant(app: AppHandle) {
+    if veilleur::etat().is_some() {
+        veilleur::annuler(&app);
+        veilleur::eteindre(&app);
+    }
 }
 
 #[tauri::command]
@@ -1216,6 +1242,10 @@ fn main() {
             applis_windows_supprimer,
             programme_desinstaller,
             redemarrer_pc,
+            extinction_etat,
+            extinction_programmer,
+            extinction_annuler,
+            extinction_maintenant,
             demarrage_liste,
             demarrage_durees,
             plantages_lire,
