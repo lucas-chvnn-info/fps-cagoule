@@ -192,6 +192,20 @@ pub fn pilote_graphique() -> Option<String> {
     Some(if rang == 3 { version_nvidia(&v) } else { v })
 }
 
+/// Version complète de Windows, mises à jour comprises : « 26200.7462 »
+pub fn version_windows() -> Option<String> {
+    use winreg::{enums::HKEY_LOCAL_MACHINE, RegKey};
+    let c = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion").ok()?;
+    let (v, r): (String, u32) = (c.get_value("CurrentBuildNumber").ok()?, c.get_value("UBR").ok()?);
+    Some(format!("{v}.{r}"))
+}
+
+/// Date de dernière écriture du programme d'un processus, en secondes Unix
+pub fn date_exe(pid: u32) -> Option<u64> {
+    let date = std::fs::metadata(chemin_exe(pid)?).ok()?.modified().ok()?;
+    Some(date.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs())
+}
+
 /// 32.0.15.9144 → 591.44
 fn version_nvidia(v: &str) -> String {
     let c: String = v.chars().filter(char::is_ascii_digit).collect();

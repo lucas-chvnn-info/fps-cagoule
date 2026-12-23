@@ -6,9 +6,28 @@ const SEUIL = -8, JOURS = 14, moy = (l) => (l.length ? l.reduce((t, x) => t + x,
 /** Présent dans la plupart des parties d'une liste */
 const surtout = (l, f) => l.length > 0 && l.filter(f).length > l.length / 2;
 
+/** Tout ce qui a changé entre la dernière bonne partie et la première mauvaise */
+function changes(avant, apres, journal) {
+  const l = [], entre = (cle) => [avant.findLast((s) => s[cle])?.[cle], apres.find((s) => s[cle])?.[cle]];
+  const [pa, pb] = entre('pilote'), [ja, jb] = entre('maj_jeu'), [wa, wb] = entre('windows');
+  if (pa && pb && pa !== pb) l.push({ genre: 'pilote', avant: pa, apres: pb });
+  if (ja && jb && ja !== jb) l.push({ genre: 'jeu', jeu: apres[0].jeu });
+  if (wa && wb && wa !== wb) l.push({ genre: 'windows', avant: wa, apres: wb });
+  const vus = new Set();
+  for (const c of journal.filter((c) => c.date >= avant.at(-1).debut && c.date <= apres[0].debut).reverse()) if (!vus.has(c.genre)) { vus.add(c.genre); l.push({ genre: c.genre, ids: c.ids }); }
+  return l;
+}
+
+/** Programmes installés ou mis à jour entre deux dates (secondes). Windows ne garde que le jour ; ses propres composants sont laissés de côté. */
+export function installes(programmes, de, a) {
+  const jour = (s) => { const d = new Date(s * 1000); return `${d.getFullYear()}${`${d.getMonth() + 1}`.padStart(2, '0')}${`${d.getDate()}`.padStart(2, '0')}`; };
+  const [min, max] = [jour(de), jour(a)];
+  return programmes.filter((p) => /^\d{8}$/.test(p.date) && p.date >= min && p.date <= max && !/^Microsoft (Edge|Visual C|\.NET|Windows Desktop|Update Health)|WebView2|^FPS Cagoule|^R6 Cagoule/i.test(p.nom))
+    .sort((x, y) => y.date.localeCompare(x.date) || x.nom.localeCompare(y.nom)).map((p) => p.nom);
+}
+
 /** Ce qui a changé au moment de la baisse, du plus parlant au moins parlant. null : rien de visible */
 function cause(avant, apres, journal) {
-  const pa = avant.findLast((s) => s.pilote)?.pilote, pb = apres.find((s) => s.pilote)?.pilote;
   const ta = moy(avant.filter((s) => s.temp_gpu).map((s) => s.temp_gpu)), tb = moy(apres.filter((s) => s.temp_gpu).map((s) => s.temp_gpu));
   const genre = (g) => (s) => s.limite?.genre === g;
   if (surtout(apres, genre('chaleur')) && !surtout(avant, genre('chaleur'))) return { genre: 'chaleur', temp: Math.round(tb) || null };
@@ -22,9 +41,8 @@ function cause(avant, apres, journal) {
       .map((nom) => ({ nom, cpu: part(apres, nom), plus: part(apres, nom) - part(mesurees, nom) })).sort((x, y) => y.plus - x.plus)[0];
     if (gros?.plus >= 3) return { genre: 'fond', nom: gros.nom, cpu: gros.cpu };
   }
-  if (pa && pb && pa !== pb) return { genre: 'pilote', avant: pa, apres: pb };
-  const chg = journal.filter((c) => c.date >= avant.at(-1).debut && c.date <= apres[0].debut).at(-1);
-  if (chg) return { genre: chg.genre, ids: chg.ids };
+  const [change] = changes(avant, apres, journal);
+  if (change) return change;
   if (ta && tb - ta >= 8) return { genre: 'temperature', temp: Math.round(tb), plus: Math.round(tb - ta) };
   return null;
 }
@@ -42,7 +60,7 @@ export function baisse(sessions, journal = [], maintenant = Date.now() / 1000) {
       if (maintenant - l[i].debut > JOURS * 86400) break;
       const avant = l.slice(Math.max(0, i - 10), i), apres = l.slice(i), f = (x) => x.map((s) => s.moyenne), e = ecart(f(avant), f(apres)), niveau = moy(f(avant));
       if (!e?.net || e.pct > SEUIL || apres.some((s) => s.moyenne > niveau * 0.96)) continue;
-      if (!pire || e.pct < pire.pct) pire = { jeu: l[i].jeu, pct: e.pct, depuis: l[i].debut, avant: Math.round(niveau), apres: Math.round(moy(f(apres))), cause: cause(avant, apres, journal) };
+      if (!pire || e.pct < pire.pct) pire = { jeu: l[i].jeu, pct: e.pct, depuis: l[i].debut, avant: Math.round(niveau), apres: Math.round(moy(f(apres))), bonne: avant.at(-1).debut, jeuPareil: !!apres[0].maj_jeu && apres[0].maj_jeu === avant.at(-1).maj_jeu, cause: cause(avant, apres, journal), changes: changes(avant, apres, journal) };
     }
   }
   return pire;

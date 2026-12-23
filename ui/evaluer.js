@@ -11,7 +11,7 @@ const GO = 1024 ** 3;
 // Liste des problèmes détectés : gravite 'haute' | 'moyenne' | 'info'.
 // `correctif` renvoie à une optimisation que l'app peut appliquer elle-même.
 // `extra` : ce que l'analyse complète a trouvé en plus du matériel (tout est facultatif)
-//   nettoyable (octets), recommandeesInactives (nombre), applis (nombre), jeux (noms), attente (nombre)
+//   poussiere ({ jeu, avant, apres, mois }), nettoyable (octets), recommandeesInactives (nombre), applis (nombre), jeux (noms), attente (nombre)
 export function evaluer(info, { planPerso = null, maintenant = new Date(), extra = {} } = {}) {
   const pb = [];
   const ajoute = (id, gravite, titre, detail, correctif) => pb.push({ id, gravite, titre, detail, correctif });
@@ -128,6 +128,12 @@ export function evaluer(info, { planPerso = null, maintenant = new Date(), extra
   if (Number(info.tempGpu) >= 85) {
     ajoute('temp-gpu', 'haute', `Carte graphique à ${info.tempGpu} °C`,
       'Elle va baisser sa fréquence pour refroidir. Nettoie la poussière et vérifie la ventilation du boîtier.');
+  }
+
+  if (extra.poussiere) {
+    const p = extra.poussiere;
+    ajoute('poussiere', 'moyenne', 'Ta carte graphique chauffe plus qu\'avant',
+      `${p.apres} °C sur ${p.jeu}, contre ${p.avant} °C il y a ${p.mois} mois. C'est souvent la poussière : PC éteint, un coup d'air sec dans ses ventilateurs et ceux du boîtier.`);
   }
 
   // msconfig : « Nombre de processeurs » et « Mémoire maximale » brident Windows (fausse astuce des vidéos)

@@ -1074,7 +1074,7 @@ dependencies = [
 
 [[package]]
 name = "fps-cagoule"
-version = "0.71.0"
+version = "0.79.0"
 dependencies = [
  "serde",
  "serde_json",

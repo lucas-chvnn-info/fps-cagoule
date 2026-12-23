@@ -1,6 +1,10 @@
 // Fond animé de l'écran de démarrage : grille néon en perspective et étincelles.
 // Un seul canvas 2D, arrêté et retiré de la page dès que l'écran de démarrage disparaît.
 (() => {
+  // Du 15 décembre au 2 janvier : bonnet sur le logo et neige sur l'accueil (réglage « Ambiance de Noël »)
+  const j = new Date(), saison = (j.getMonth() === 11 && j.getDate() >= 15) || (j.getMonth() === 0 && j.getDate() <= 2);
+  document.documentElement.classList.toggle('saison-fetes', saison);
+  document.documentElement.classList.toggle('fetes', saison && localStorage.getItem('fetes') !== 'non');
   const canvas = document.getElementById('splash-fond');
   const ctx = canvas.getContext('2d');
   const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;

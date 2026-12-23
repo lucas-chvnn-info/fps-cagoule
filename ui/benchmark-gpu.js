@@ -56,8 +56,10 @@ export const POINTS_PAR_IMAGE = 2;
 /**
  * Lance le test sur `canvas` (1920 × 1080) pendant `duree` ms.
  * `progression(fraction)` est appelée à chaque image. Renvoie { images_s, points, gpu }.
+ * `suivi(images_s)` : si donné, appelé chaque seconde ; il renvoie faux pour arrêter là.
+ * `tranche` : temps de calcul d'affilée (ms) avant de rendre la main ; plus il est long, plus la carte est occupée.
  */
-export function testerGpu(canvas, duree, progression) {
+export function testerGpu(canvas, duree, progression, suivi = null, tranche = 12) {
   return new Promise((resoudre, rejeter) => {
     const gl = canvas.getContext('webgl2', { powerPreference: 'high-performance', antialias: false, preserveDrawingBuffer: false });
     if (!gl) return rejeter(new Error('WebGL 2 indisponible'));
@@ -93,6 +95,7 @@ export function testerGpu(canvas, duree, progression) {
     const debut = performance.now();
     let images = 0;
     let debutMesure = 0;
+    let seconde = { debut, images: 0 };
     const image = () => {
       const maintenant = performance.now();
       const ecoule = maintenant - debut;
@@ -102,7 +105,7 @@ export function testerGpu(canvas, duree, progression) {
         const images_s = images / secondes;
         return resoudre({ images_s, points: Math.round(images_s * POINTS_PAR_IMAGE), gpu });
       }
-      // Autant d'images que possible dans ~12 ms, puis on rend la main pour l'aperçu
+      // Autant d'images que possible dans la tranche, puis on rend la main pour l'aperçu
       do {
         const t0 = performance.now();
         dessiner(ecoule / 1000 + images * 0.01);
@@ -110,8 +113,14 @@ export function testerGpu(canvas, duree, progression) {
           if (!debutMesure) debutMesure = t0;
           images++;
         }
-      } while (performance.now() - maintenant < 12);
+      } while (performance.now() - maintenant < tranche);
       progression(Math.min(1, ecoule / (chauffe + duree)));
+      if (gl.isContextLost()) return rejeter(new Error('la carte graphique a lâché'));
+      if (suivi && maintenant - seconde.debut >= 1000) {
+        const continuer = suivi(((images - seconde.images) * 1000) / (maintenant - seconde.debut));
+        seconde = { debut: maintenant, images };
+        if (!continuer) return resoudre({ images_s: images / Math.max(0.001, (maintenant - debutMesure) / 1000), points: 0, gpu });
+      }
       requestAnimationFrame(image);
     };
     requestAnimationFrame(image);

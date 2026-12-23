@@ -30,3 +30,8 @@ test('effets : chaque changement comparé à ses voisins, le plus récent en pre
   assert.deepEqual(effets([], []), []);
   assert.equal(effets([], [{ date: 5, genre: 'overclocking', ids: ['+100 / +500'] }])[0].jeu, null);
 });
+
+test('effets : mise à jour de Windows reconnue', () => {
+  const l = effets([1, 2, 3].map((j) => s(j, 200, { windows: '26200.1' })).concat([4, 5, 6].map((j) => s(j, 190, { windows: '26200.2' }))), []);
+  assert.deepEqual(l.map((x) => [x.quoi[0].genre, x.quoi[0].ids, x.effet.net]), [['windows', ['26200.1', '26200.2'], true]]);
+});

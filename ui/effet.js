@@ -25,8 +25,10 @@ export const comparables = (sessions) => sessions.filter((s) => s.moyenne > 0 &&
 export function effets(sessions, journal) {
   const l = comparables(sessions), evts = journal.map((c) => ({ ...c }));
   l.forEach((s, i) => {
-    const p = l.slice(0, i).findLast((x) => x.pilote)?.pilote;
-    if (s.pilote && p && p !== s.pilote) evts.push({ date: s.debut, genre: 'pilote', ids: [p, s.pilote] });
+    for (const genre of ['pilote', 'windows']) {
+      const p = l.slice(0, i).findLast((x) => x[genre])?.[genre];
+      if (s[genre] && p && p !== s[genre]) evts.push({ date: s.debut, genre, ids: [p, s[genre]] });
+    }
   });
   evts.sort((a, b) => a.date - b.date);
   const groupes = [];

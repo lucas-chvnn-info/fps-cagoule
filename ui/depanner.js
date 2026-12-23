@@ -21,7 +21,7 @@ const PROBLEMES = {
   saccades: ['ram-pleine', 'ram-quantite', 'disque-hdd', 'disque-plein', 'disque-sante', 'game-dvr', 'ram-canal', 'pilote-gpu'],
   lag: [],
   souris: ['souris', 'ecran-hz'],
-  chaleur: ['temp-gpu'],
+  chaleur: ['temp-gpu', 'poussiere'],
   lent: ['msconfig', 'disque-sante', 'disque-hdd', 'disque-plein', 'ram-pleine', 'ram-quantite', 'redemarrer', 'redemarrage', 'demarrage', 'nettoyage-espace', 'applis'],
 };
 /** Optimisations qui aident vraiment pour chaque symptôme */

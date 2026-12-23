@@ -14,7 +14,7 @@
       <div class="splash-scene">
         <div class="splash-orbite o1"></div>
         <div class="splash-orbite o2"></div>
-        <div class="splash-logo3d"><img src="logo.png" alt="" class="couche" style="--i:1"><img src="logo.png" alt="" class="couche" style="--i:2"><img src="logo.png" alt="" class="couche" style="--i:3"><img src="logo.png" alt="" class="couche" style="--i:4"><img src="logo.png" alt="" class="couche" style="--i:5"><img src="logo.png" alt="" class="couche" style="--i:6"><img src="logo.png" alt="" class="couche" style="--i:7"><img src="logo.png" alt="" class="couche" style="--i:8"><img src="logo.png" alt="" class="face"></div>
+        <div class="splash-logo3d"><img src="logo.png" alt="" class="couche" style="--i:1"><img src="logo.png" alt="" class="couche" style="--i:2"><img src="logo.png" alt="" class="couche" style="--i:3"><img src="logo.png" alt="" class="couche" style="--i:4"><img src="logo.png" alt="" class="couche" style="--i:5"><img src="logo.png" alt="" class="couche" style="--i:6"><img src="logo.png" alt="" class="couche" style="--i:7"><img src="logo.png" alt="" class="couche" style="--i:8"><img src="logo.png" alt="" class="face"><svg class="bonnet" viewBox="0 0 64 44" aria-hidden="true"><path d="M7 34C9 15 24 4 41 6c9 1 15 8 16 16-5-5-10-7-14-6 5 4 9 11 10 18z" fill="#d23b46"/><path d="M24 12C17 17 13 25 12 33" stroke="#a82a36" stroke-width="2" fill="none"/><rect x="3" y="31" width="54" height="11" rx="5.500" fill="#f4f6fb"/><circle cx="57" cy="23" r="6" fill="#f4f6fb"/></svg></div>
       </div>
       <div class="splash-titre"><span>F</span><span>P</span><span>S</span><span class="espace"></span><span class="b">C</span><span class="b">a</span><span class="b">g</span><span class="b">o</span><span class="b">u</span><span class="b">l</span><span class="b">e</span></div>
       <div class="splash-sous-titre" id="splash-statut">Préparation de ton PC…</div>
@@ -25,6 +25,7 @@
   <aside class="menu">
     <div class="marque">
       <img src="icone.png" alt="" width="36" height="36">
+      <svg class="bonnet" viewBox="0 0 64 44" aria-hidden="true"><path d="M7 34C9 15 24 4 41 6c9 1 15 8 16 16-5-5-10-7-14-6 5 4 9 11 10 18z" fill="#d23b46"/><path d="M24 12C17 17 13 25 12 33" stroke="#a82a36" stroke-width="2" fill="none"/><rect x="3" y="31" width="54" height="11" rx="5.500" fill="#f4f6fb"/><circle cx="57" cy="23" r="6" fill="#f4f6fb"/></svg>
       <div><strong>FPS Cagoule</strong><span id="version"></span></div>
     </div>
     <button id="btn-menu" class="btn-menu" aria-expanded="false" title="Afficher le texte du menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Réduire le menu</span></button>
@@ -105,7 +106,7 @@
         </div>
         <div class="carte tb-r6c" id="carte-baisse" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6 6 4-4 8 9M21 11v6h-6"/></svg>
-          <div><h2 id="baisse-titre"></h2><p class="discret" id="baisse-texte"></p></div>
+          <div><h2 id="baisse-titre"></h2><p class="discret" id="baisse-texte"></p><div class="baisse-changes" id="baisse-changes" hidden></div></div>
           <div class="boutons"><button id="btn-baisse-ok" class="petit discret-btn" title="Ne plus me parler de cette baisse">C'est normal</button><button id="btn-baisse" class="principal">Voir</button></div>
         </div>
         <div class="carte tb-r6c" id="carte-r6-cagoule" hidden>
@@ -321,6 +322,11 @@
         <canvas id="bench-gpu" width="1920" height="1080" hidden></canvas>
       </div>
       <div id="bench-resultats" class="grille-bench"></div>
+      <div class="carte tb-r6c" id="endurance-carte">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a2 2 0 0 0-2 2v9.500a4 4 0 1 0 4 0V5a2 2 0 0 0-2-2zM12 9v8"/></svg>
+        <div><h2>Test d'endurance</h2><p class="discret">Cinq minutes à fond : ton PC tient, ou il ralentit en chauffant ?</p><p class="discret petit-texte" id="en-dernier"></p></div>
+        <div class="boutons"><button id="btn-endurance" class="principal">Lancer</button></div>
+      </div>
       <table class="tableau" id="bench-historique">
         <thead><tr><th>Date</th><th>Optimisations</th><th>Total</th><th>CPU 1 cœur</th><th>CPU multi</th><th>Mémoire</th><th>Disque</th><th>Carte graphique</th></tr></thead>
         <tbody></tbody>
@@ -439,6 +445,7 @@
         <div class="p3-scene" id="pc3d-pilotes" hidden></div>
         <div class="pil-gpu" id="carte-gpu" aria-live="polite"><h2>Carte graphique</h2><p class="discret">Recherche du dernier pilote…</p></div>
       </div>
+      <div class="carte" id="pilotes-fps" hidden></div>
       <div class="carte">
         <div class="entete-diagnostic"><h2>Autres pilotes</h2><button id="btn-wu" class="petit">Rechercher les mises à jour</button></div>
         <div id="wu-resultats"></div>
@@ -612,6 +619,7 @@
         </div>
         <div class="carte interrupteurs">
           <label class="bascule"><input type="checkbox" id="overlay"><span></span> Compteur FPS par-dessus le jeu</label>
+          <p class="discret touche-compteur" title="Marche en pleine partie, quand la mesure des FPS est activée">En jeu : <kbd>Ctrl</kbd> <kbd>Maj</kbd> <kbd>F9</kbd> pour l'afficher ou le cacher</p>
           <div class="compteur-reglage" id="ligne-overlay-details" hidden>
             <div class="cr-ecran" id="overlay-ecran" role="radiogroup" aria-label="Coin de l'écran">
               <button role="radio" data-coin="hg" aria-label="En haut à gauche"></button><button role="radio" data-coin="hd" aria-label="En haut à droite"></button>
@@ -638,6 +646,7 @@
             <div class="interrupteurs">
               <label class="bascule"><input type="checkbox" id="demarrage-auto"><span></span> Lancer avec Windows</label>
               <label class="bascule"><input type="checkbox" id="maj-auto"><span></span> Mises à jour automatiques</label>
+              <label class="bascule" id="ligne-fetes" title="Bonnet et neige, jusqu'au 2 janvier" hidden><input type="checkbox" id="fetes"><span></span> Ambiance de Noël</label>
             </div>
             <div class="ligne-carte">
               <div><h2>Mises à jour</h2><p id="maj-texte" class="discret"></p></div>
@@ -747,6 +756,26 @@
         <button id="nouveautes-passer" class="discret-btn">Passer</button>
         <button id="nouveautes-visite">Visite guidée</button>
         <button id="nouveautes-suivant" class="principal">Suivant</button>
+      </div>
+    </div>
+  </div>
+  <div id="place" role="dialog" aria-modal="true" aria-label="Ce qui prend la place" hidden>
+    <div id="pl-scene"></div>
+    <div class="pl-attente"><b id="pl-avance">0 %</b><div class="barre"><div id="pl-barre"></div></div><p class="discret" id="pl-compte"></p></div>
+    <aside class="pl-cote">
+      <div class="pl-tete"><nav id="pl-chemin" aria-label="Dossier"></nav><button id="pl-refaire" class="petit" title="Relire le disque">Actualiser</button><button id="pl-fermer" class="discret-btn" aria-label="Fermer" title="Fermer (Échap)">✕</button></div>
+      <div class="gros-chiffre" id="pl-total"></div>
+      <ul id="pl-liste"></ul>
+      <p class="discret" id="pl-conseil" aria-live="polite"></p>
+    </aside>
+  </div>
+  <div id="endurance" role="dialog" aria-modal="true" aria-labelledby="en-titre" hidden>
+    <div id="en-scene" aria-hidden="true"></div>
+    <div class="en-pied">
+      <div class="en-tete"><div aria-live="polite"><strong id="en-titre"></strong><p id="en-texte" class="discret"></p></div><b id="en-reste">5:00</b><button id="en-stop">Arrêter</button></div>
+      <div class="en-courbes">
+        <figure><figcaption>Température<span class="en-cle gpu">Carte graphique <b id="en-gpu">–</b></span><span class="en-cle cpu">Processeur <b id="en-cpu">–</b></span></figcaption><svg viewBox="0 0 600 120" preserveAspectRatio="none" aria-hidden="true"><path class="grille" d="M0,34.300H600M0,68.600H600M0,102.900H600"/><path id="en-c-gpu" class="gpu"/><path id="en-c-cpu" class="cpu"/></svg></figure>
+        <figure><figcaption>Vitesse par rapport au début</figcaption><svg viewBox="0 0 600 120" preserveAspectRatio="none" aria-hidden="true"><path class="grille cent" d="M0,20H600"/><path id="en-v-gpu" class="gpu"/><path id="en-v-cpu" class="cpu"/></svg></figure>
       </div>
     </div>
   </div>

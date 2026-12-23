@@ -14,6 +14,8 @@ pub struct EnCours {
     pub profil: String,
     pub exe: String,
     pub pid: u32,
+    /// Date du programme du jeu, lue au lancement
+    maj_jeu: Option<u64>,
     debut: Instant,
     debut_unix: u64,
     boost: bool,
@@ -244,6 +246,7 @@ fn demarrer(app: &AppHandle, etat: &Etat, profil: &crate::config::Profil, pid: u
         profil: profil.nom.clone(),
         exe: exe.to_string(),
         pid,
+        maj_jeu: systeme::date_exe(pid),
         debut: Instant::now(),
         debut_unix: SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs()),
         boost,
@@ -308,6 +311,10 @@ fn demarrer(app: &AppHandle, etat: &Etat, profil: &crate::config::Profil, pid: u
     if reglages.overlay && reglages.mesure_fps {
         crate::fenetres::ouvrir_overlay(app, &reglages);
     }
+    if reglages.mesure_fps {
+        let app = app.clone();
+        crate::raccourci::activer(move || crate::fenetres::basculer_overlay(&app));
+    }
     crate::fenetres::infobulle(app, &format!("FPS Cagoule : {}{}", profil.nom, if boost { " boosté" } else { "" }));
     let _ = app.emit("jeu", etat.info_jeu());
 }
@@ -323,6 +330,7 @@ fn habitude(sessions: &[Session], jeu: &str, boost: bool) -> Option<f64> {
 pub fn terminer(app: &AppHandle, etat: &Etat) -> Option<(Session, Option<f64>)> {
     let s = etat.session.lock().unwrap().take()?;
     let mut bilan = None;
+    crate::raccourci::couper();
     restaurer_plan(etat);
     restaurer_couleurs(etat);
     restaurer_resolution(etat);
@@ -370,6 +378,8 @@ pub fn terminer(app: &AppHandle, etat: &Etat) -> Option<(Session, Option<f64>)> 
                 connexion: s.connexion.and_then(crate::reseau::Veille::bilan),
                 saccades: Some(crate::config::Saccades { nombre: sac.nombre, pires: sac.pires, rythme: sac.rythme }),
                 pilote: systeme::pilote_graphique(),
+                windows: systeme::version_windows(),
+                maj_jeu: s.maj_jeu,
                 latence: s.latence.as_ref().and_then(fps::ReleveLatence::bilan),
                 temps: crate::limites::temperatures(&s.releves, 120),
                 plantage: systeme::plantage_du_jeu(s.debut.elapsed().as_secs() + 5, &s.exe),

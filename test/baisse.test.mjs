@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { baisse } from '../ui/baisse.js';
+import { baisse, installes } from '../ui/baisse.js';
 
 const J = 86400, T = 1000 * J;
 /** Une partie par jour, la dernière hier */
@@ -39,4 +39,23 @@ test('la cause la plus parlante', () => {
   // Parties d'avant jamais mesurées : on n'accuse personne
   assert.equal(voir(parties(chute, des({}, { fond: [{ nom: 'chrome.exe', cpu: 7 }] }))).cause, null);
   assert.equal(voir(parties(chute), [{ date: T - 3.5 * J, genre: 'annulations', ids: ['x'] }]).cause.genre, 'annulations');
+});
+
+test('tout ce qui a changé juste avant, la cause en premier', () => {
+  const l = parties(chute, (i) => (i < 5 ? { pilote: '581.80', windows: '26200.1', maj_jeu: 10 } : { pilote: '591.44', windows: '26200.2', maj_jeu: 20 }));
+  const b = voir(l, [{ date: T - 3.5 * J, genre: 'annulations', ids: ['x'] }, { date: T - 3.4 * J, genre: 'annulations', ids: ['y'] }, { date: T - 6 * J, genre: 'overclocking', ids: ['0'] }]);
+  assert.deepEqual(b.changes.map((c) => c.genre), ['pilote', 'jeu', 'windows', 'annulations']);
+  assert.deepEqual(b.changes[3].ids, ['y']);
+  assert.equal(b.cause.genre, 'pilote');
+  assert.equal(b.bonne, T - 4 * J);
+  assert.equal(voir(parties(chute, (i) => ({ maj_jeu: i < 5 ? 10 : 20 }))).cause.genre, 'jeu');
+  // Anciennes parties sans ces relevés : rien d'inventé
+  assert.deepEqual(voir(parties(chute, (i) => (i < 5 ? {} : { windows: '26200.2', maj_jeu: 20 }))).changes, []);
+});
+
+test('programmes installés entre deux jours, sans les composants de Windows', () => {
+  const s = (j, h) => new Date(2026, 11, j, h).getTime() / 1000, p = (nom, date) => ({ nom, date });
+  const l = [p('Discord', '20261212'), p('OBS', '20261210'), p('Vieux', '20261209'), p('Neuf', '20261213'), p('Microsoft Edge', '20261211'), p('Sans date', ''), p('Bizarre', '12/12/2026')];
+  assert.deepEqual(installes(l, s(10, 22), s(12, 1)), ['Discord', 'OBS']);
+  assert.deepEqual(installes([], 0, 1), []);
 });

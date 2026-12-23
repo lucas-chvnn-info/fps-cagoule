@@ -12,6 +12,11 @@ import { monterMicro } from './micro-carte.js';
 import { monterManette } from './manette-carte.js';
 import { monterBancs } from './bancs.js';
 import { dormeurs } from './dormeurs.js';
+import { comparerPilotes } from './pilotes-fps.js';
+import { plusChaud } from './poussiere.js';
+import { monterEndurance } from './endurance-carte.js';
+import { monterPlace } from './place-fenetre.js';
+import { creerNeige } from './neige.js';
 import { visiter } from './visite.js';
 import { classer } from './recherche.js';
 import { ouvrirDecollage } from './decollage.js';
@@ -26,7 +31,7 @@ import { conseilAchat } from './achat.js';
 import { jugerCharge } from './charge.js';
 import { avisSouris, cmParTour, convertir, frequenceSouris, JEUX_SENSI } from './souris.js';
 import { dessinerConfig, resumerConfig } from './carte-config.js';
-import { baisse } from './baisse.js';
+import { baisse, installes } from './baisse.js';
 import { SYMPTOMES, depanner } from './depanner.js';
 import { fluidite } from './bilan.js';
 import { expliquerModule } from './plantages.js';
@@ -65,12 +70,20 @@ function toast(texte, duree = 4000) {
   toast.minuteur = setTimeout(() => (t.hidden = true), duree);
 }
 
+/** Une lecture a échoué : la page ne reste pas sur « Chargement… ». Une liste encore en route remplacera ce texte. */
+function attenteFinie() {
+  for (const x of document.querySelectorAll('.page.actif .discret')) if (/^(Chargement|Analyse de ton PC)…$/.test(x.textContent.trim())) x.textContent = 'Pas de réponse de Windows. Rouvre cette page pour réessayer.';
+}
+// Même chose pour les lectures sans message d'erreur
+addEventListener('unhandledrejection', attenteFinie);
+
 async function appel(cmd, args, bouton) {
   bouton?.classList.add('chargement');
   try {
     return await invoke(cmd, args);
   } catch (e) {
     toast(`Erreur : ${e}`, 7000);
+    attenteFinie();
     throw e;
   } finally {
     bouton?.classList.remove('chargement');
@@ -143,7 +156,7 @@ document.querySelectorAll('button[data-page]').forEach((b) =>
       chargerApplis();
     }
     if (b.dataset.page === 'ecrans') chargerEcrans();
-    if (b.dataset.page === 'pilotes') chargerPilotes();
+    if (b.dataset.page === 'pilotes') { chargerPilotes(); afficherPilotesFps(); }
     if (b.dataset.page === 'fps') chargerSessions();
     if (b.dataset.page === 'trophees') chargerTrophees(); else fermerTrophees();
     if (b.dataset.page === 'tests') bancs.ouvrir(); else bancs.fermer();
@@ -1153,6 +1166,20 @@ const formatOctets = (o) => (o >= 1073741824 ? `${(o / 1073741824).toFixed(1).re
 
 /** Chaque disque en 3D : ce que prennent les jeux et le reste */
 let espaceLu = false;
+/* Fêtes de fin d'année : `splash.js` a déjà regardé la date */
+if (document.documentElement.classList.contains('saison-fetes')) {
+  const racine = document.documentElement.classList, relancer = creerNeige($('#carte-hero'), () => racine.contains('fetes'));
+  $('#ligne-fetes').hidden = false;
+  $('#fetes').checked = racine.contains('fetes');
+  $('#fetes').addEventListener('change', (e) => {
+    racine.toggle('fetes', e.target.checked);
+    localStorage.setItem('fetes', e.target.checked ? 'oui' : 'non');
+    relancer();
+  });
+}
+
+const place = monterPlace({ octets: formatOctets, signaler: toast });
+$('#espace').addEventListener('click', (e) => { const b = e.target.closest('[data-place]'); if (b) place.ouvrir(b.dataset.place, Number(b.dataset.utilise)); });
 async function afficherEspace() {
   espaceLu = true;
   const zone = $('#espace');
@@ -1175,7 +1202,7 @@ async function afficherEspace() {
     return `<div class="carte es-disque" style="--k:${k}">
       <div class="es-scene"><div class="es-plateau"><svg class="es-tranche" viewBox="-110 -110 220 220" aria-hidden="true"><path d="M0,-100A100,100 0 1 1 -0.01,-100L-0.01,-52A52,52 0 1 0 0,-52Z"/></svg><svg class="es-dessus" viewBox="-110 -110 220 220" role="img" aria-label="Disque ${esc(d.lettre)}, ${formatOctets(d.libre)} libres sur ${formatOctets(d.total)}">${arcs}</svg></div></div>
       <div class="es-infos"><h2>Disque ${esc(d.lettre)}</h2><p class="${plein ? 'alerte' : 'discret'}">${formatOctets(d.libre)} libres sur ${formatOctets(d.total)}${plein ? ' : presque plein' : ''}</p>
-        <ul class="es-legende">${parts.map(([id, nom, o]) => `<li><i class="${id}"></i>${nom}<b>${formatOctets(o)}</b></li>`).join('')}</ul></div>
+        <ul class="es-legende">${parts.map(([id, nom, o]) => `<li><i class="${id}"></i>${nom}<b>${formatOctets(o)}</b></li>`).join('')}</ul><button class="petit" data-place="${esc(d.lettre)}" data-utilise="${pris}">Voir ce qui prend la place</button></div>
       ${d.jeux.length ? `<ul class="es-jeux"><li class="discret">Jeux les plus lourds</li>${d.jeux.slice(0, 6).map((j) => `<li title="${esc(j.dossier)}"><span>${esc(j.nom)}</span><div class="barre"><div style="width:${((j.octets / max) * 100).toFixed(1)}%"></div></div><b>${formatOctets(j.octets)}</b></li>`).join('')}</ul>` : ''}
       ${d.partiel ? '<p class="discret es-partiel">Lecture arrêtée après 25 secondes : ces tailles sont des minimums.</p>' : ''}
     </div>`;
@@ -1293,7 +1320,8 @@ $('#btn-disques').addEventListener('click', async (e) => {
 let applis = [];
 
 async function chargerApplis() {
-  applis = await appel('applis_windows').catch(() => []);
+  const lues = await appel('applis_windows').catch(() => null);
+  applis = lues || [];
   $('#nb-applis').textContent = `(${applis.length})`;
   $('#applis-liste').innerHTML = applis.length
     ? applis
@@ -1302,7 +1330,7 @@ async function chargerApplis() {
             <span>${esc(a.nom)}${a.description ? `<small>${esc(a.description)}</small>` : ''}</span></label></li>`
         )
         .join('')
-    : '<li class="ok">Aucune appli préinstallée inutile : c\'est propre.</li>';
+    : lues ? '<li class="ok">Aucune appli préinstallée inutile : c\'est propre.</li>' : '<li class="discret">Pas de réponse de Windows. Rouvre cette page pour réessayer.</li>';
   majBoutonApplis();
 }
 
@@ -2233,19 +2261,44 @@ const CAUSES = {
   vram: () => 'Ta mémoire vidéo est pleine : baisse la qualité des textures.',
   fond: (c) => `${nomProgramme(c.nom)} prend ${nf(c.cpu, 1)} % du processeur pendant tes parties, ce n'était pas le cas avant.`,
   pilote: (c) => `Le pilote ${c.apres} est arrivé au même moment (avant : ${c.avant}).`,
+  jeu: (c) => `${c.jeu} a été mis à jour juste avant.`,
+  windows: () => 'Windows a été mis à jour juste avant.',
   annulations: (c) => `${c.ids.length > 1 ? `${c.ids.length} optimisations ont été annulées` : 'Une optimisation a été annulée'} juste avant.`,
   optimisations: (c) => `${c.ids.length > 1 ? `${c.ids.length} optimisations ont été activées` : 'Une optimisation a été activée'} juste avant.`,
   overclocking: (c) => c.ids.at(-1) === '0' ? 'Ton overclocking a été retiré juste avant.' : 'Ton overclocking a changé juste avant.',
   temperature: (c) => `Ta carte graphique est plus chaude qu'avant : ${c.temp} °C, soit ${c.plus} de plus.`,
 };
 function afficherBaisse(sessions, journal) {
+  extraAnalyse.poussiere = plusChaud(sessions, Date.now() / 1000);
   const b = baisse(sessions, journal), cle = b && `${b.jeu}|${b.depuis}`;
   baisseVue = b && localStorage.getItem('baisseIgnoree') !== cle ? { ...b, cle } : null;
   $('#carte-baisse').hidden = !baisseVue;
   if (!baisseVue) return;
-  const texte = CAUSES[b.cause?.genre]?.(b.cause) || 'Une mise à jour du jeu, ou des graphismes montés ?';
+  const texte = CAUSES[b.cause?.genre]?.(b.cause) || (b.jeuPareil ? 'Des graphismes montés dans le jeu ?' : 'Une mise à jour du jeu, ou des graphismes montés ?');
   $('#baisse-titre').textContent = `${Math.round(-b.pct)} % de FPS en moins sur ${b.jeu}`;
   $('#baisse-texte').textContent = `${b.avant} → ${b.apres} FPS depuis le ${new Date(b.depuis * 1000).toLocaleDateString('fr-CH', { day: 'numeric', month: 'long' })}. ${texte}`;
+  afficherChanges(b);
+}
+
+/** Pastilles « Aussi au même moment » : tout ce qui a changé, sauf la cause déjà dite */
+const PASTILLES = {
+  pilote: (c) => [`Pilote ${c.apres}`, `Avant : ${c.avant}`],
+  jeu: () => ['Mise à jour du jeu', ''],
+  windows: (c) => ['Mise à jour de Windows', `${c.avant} → ${c.apres}`],
+  optimisations: (c) => [`${c.ids.length} optimisation${c.ids.length > 1 ? 's' : ''} activée${c.ids.length > 1 ? 's' : ''}`, ''],
+  annulations: (c) => [`${c.ids.length} optimisation${c.ids.length > 1 ? 's' : ''} annulée${c.ids.length > 1 ? 's' : ''}`, ''],
+  overclocking: () => ['Overclocking', ''],
+};
+async function afficherChanges(b) {
+  const l = b.changes.filter((c) => c.genre !== b.cause?.genre).map((c) => PASTILLES[c.genre]?.(c)).filter(Boolean);
+  // Lus seulement quand il y a une baisse à expliquer
+  const noms = installes(await invoke('programmes_liste').catch(() => []), b.bonne, b.depuis);
+  if (baisseVue?.depuis !== b.depuis) return;
+  const montres = noms.length > 4 ? 3 : 4;
+  l.push(...noms.slice(0, montres).map((n) => [n, 'Installé ou mis à jour']));
+  if (noms.length > 4) l.push([`+ ${noms.length - 3} programmes`, noms.slice(3).join('\n')]);
+  $('#baisse-changes').hidden = !l.length;
+  $('#baisse-changes').innerHTML = `<small>${b.cause ? 'Aussi au même moment' : 'Changé au même moment'}</small>${l.map(([t, d]) => `<span title="${esc(d)}">${esc(t)}</span>`).join('')}`;
 }
 $('#btn-baisse-ok').addEventListener('click', () => {
   localStorage.setItem('baisseIgnoree', baisseVue.cle);
@@ -3298,6 +3351,18 @@ function suivreNvidia() {
   suiviNvidia = setInterval(maj, 1000);
 }
 
+/** Tes FPS avec chaque version du pilote graphique que tu as eue */
+async function afficherPilotesFps() {
+  const r = comparerPilotes(await invoke('sessions').catch(() => [])), zone = $('#pilotes-fps');
+  zone.hidden = !r;
+  if (!r) return;
+  // « 591.44 » : numérotation NVIDIA
+  const max = Math.max(...r.versions.map((v) => v.fps)), marque = /^\d{3}\.\d{2}$/.test(r.versions[0].version) ? 'nvidia' : 'amd';
+  zone.innerHTML = `<div class="pf-tete"><div><h2>Tes FPS selon le pilote</h2><p class="${r.verdict === 'moins' ? 'alerte' : 'discret'}">${esc(r.texte)}</p></div>${r.revenir ? `<button class="petit" data-lien="${marque}" title="Choisis la version ${esc(r.revenir)}">Page des pilotes</button>` : ''}</div>
+    <ul>${r.versions.map((v, k) => `<li class="${v.meilleur ? 'meilleur' : ''}" style="--k:${k};--l:${((v.fps / max) * 100).toFixed(1)}%"><span><b>${esc(v.version)}</b>${v.actuel ? '<em>Installé</em>' : ''}</span><i title="${v.parties} parties de ${esc(r.jeu)}"></i><strong>${v.fps}<small>FPS</small></strong></li>`).join('')}</ul>
+    <p class="discret petit-texte">Moyenne sur ${esc(r.jeu)}</p>`;
+}
+
 $('#page-pilotes').addEventListener('click', (e) => {
   const lien = e.target.closest('[data-lien]')?.dataset.lien;
   if (lien) appel('ouvrir_lien', { lien: LIENS[lien] });
@@ -3422,6 +3487,8 @@ async function chargerBenchmarks() {
   benchHistorique = await appel('benchmarks').catch(() => []);
   afficherBenchmark();
 }
+
+monterEndurance({ jeuOuvert: () => !!etat.jeu || benchEnCours, signaler: toast, occuper: (oui) => { benchEnCours = oui; pc3d.vue?.figer(oui); } });
 
 async function lancerBenchmark() {
   if (benchEnCours) return;
@@ -4185,11 +4252,12 @@ function afficherEffets(sessions, journal) {
   const l = effets(sessions, journal).slice(0, 6), pluriel = (n, m) => `${n} ${m}${n > 1 ? 's' : ''}`;
   const nom = (q) => ({
     pilote: () => `Pilote ${esc(q.ids[1])}`,
+    windows: () => 'Mise à jour de Windows',
     optimisations: () => `${pluriel(q.ids.length, 'optimisation')} activée${q.ids.length > 1 ? 's' : ''}`,
     annulations: () => `${pluriel(q.ids.length, 'optimisation')} annulée${q.ids.length > 1 ? 's' : ''}`,
     overclocking: () => (q.ids.at(-1) === '0' ? 'Overclocking retiré' : `Overclocking ${esc(q.ids.at(-1))} MHz`),
   })[q.genre]?.() || '';
-  const detail = (q) => (q.genre === 'pilote' ? `Avant : ${q.ids[0]}` : q.ids.map((id) => tweaks.find((t) => t.id === id)?.nom || '').filter(Boolean).join('\n'));
+  const detail = (q) => (['pilote', 'windows'].includes(q.genre) ? `Avant : ${q.ids[0]}` : q.ids.map((id) => tweaks.find((t) => t.id === id)?.nom || '').filter(Boolean).join('\n'));
   $('#effets').hidden = !l.length;
   $('#effets-liste').innerHTML = l.map((x) => {
     const m = (v) => Math.round(moyenne(v, (n) => n));
@@ -4507,6 +4575,8 @@ $('#btn-stats-jeux').addEventListener('click', () => allerA('jeux'));
 $('#btn-moniteur').addEventListener('click', async (e) => {
   if (!(await appel('moniteur_ouvrir', {}, e.target))) toast('Un seul écran trouvé : branche le deuxième, puis réessaie.');
 });
+// Compteur affiché ou caché au clavier pendant la partie
+listen('overlay_bascule', (e) => { reglages.overlay = $('#overlay').checked = e.payload; $('#ligne-overlay-details').hidden = !e.payload; });
 listen('bilan_coupe', () => { reglages.bilan_partie = $('#bilan-partie').checked = false; });
 listen('alerte_temp', async () => {
   etat = await invoke('etat_app');
@@ -4869,7 +4939,7 @@ async function init() {
     chargerTableau();
     appliquerMode();
     afficherAlertes();
-    invoke('demarrage_auto_get').then((v) => ($('#demarrage-auto').checked = v));
+    invoke('demarrage_auto_get').then((v) => ($('#demarrage-auto').checked = v)).catch(() => {});
     invoke('carte_graphique').then((c) => (carte = c)).catch(() => {});
     try {
       derniereAnalyse = JSON.parse(localStorage.getItem('analyse'));
@@ -4905,7 +4975,7 @@ async function init() {
       tweaks = t;
       afficherCategories();
       afficherScore();
-    });
+    }).catch(() => {});
   }
   majConso();
   setInterval(majConso, 3000);
@@ -4939,6 +5009,31 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.79.0': [
+    { icone: 'courbe', titre: 'Pourquoi tes FPS ont baissé', texte: 'L\'alerte montre tout ce qui a changé juste avant : jeu, Windows, pilote, programmes installés.' },
+  ],
+  '0.78.0': [
+    { icone: 'recherche', titre: 'Ton disque lu bien plus vite', texte: 'Nettoyage : l\'app lit directement l\'index du disque pour montrer ce qui le remplit.' },
+    { icone: 'reglages', titre: 'Plus de page bloquée', texte: 'Si Windows ne répond pas, la page le dit au lieu de rester sur « Chargement… ».' },
+  ],
+  '0.77.0': [
+    { icone: 'eclair', titre: 'Le compteur au clavier', texte: 'Ctrl + Maj + F9 en pleine partie : le compteur de FPS apparaît ou disparaît, sans quitter le jeu.' },
+  ],
+  '0.76.0': [
+    { icone: 'trophee', titre: 'Joyeuses fêtes', texte: 'Un bonnet et un peu de neige sur l\'accueil jusqu\'au 2 janvier. Tu peux l\'enlever dans les réglages.' },
+  ],
+  '0.75.0': [
+    { icone: 'dossier', grande: true, titre: 'Ce qui remplit ton disque', texte: 'Tes dossiers en blocs 3D : plus c\'est gros, plus ça prend de place. Clique pour entrer dedans. Page Nettoyage, sur chaque disque.' },
+  ],
+  '0.74.0': [
+    { icone: 'chaud', grande: true, titre: 'Test d\'endurance', texte: 'Cinq minutes à fond, et l\'app te dit si ton PC tient ou s\'il ralentit en chauffant. Dans Mon PC, onglet Benchmark.' },
+  ],
+  '0.73.0': [
+    { icone: 'chaud', titre: 'La poussière, repérée', texte: 'Si ta carte graphique chauffe nettement plus qu\'il y a quelques mois sur le même jeu, l\'accueil te le dit.' },
+  ],
+  '0.72.0': [
+    { icone: 'courbe', titre: 'Le bon pilote pour ton PC', texte: 'Page Pilotes : tes FPS avec chaque version que tu as eue, et s\'il vaut mieux revenir en arrière. Il faut trois parties par version.' },
+  ],
   '0.71.0': [
     { icone: 'recherche', titre: '« J\'ai un problème » écoute aussi le son', texte: 'On t\'entend mal, ou tu ne sais pas d\'où viennent les pas : l\'app te guide.' },
   ],
@@ -5426,6 +5521,7 @@ const ACTIONS = [
   { titre: 'Analyser mon PC', mots: 'score scan verifier', icone: 'accueil', debut: true, faire: () => { allerA('accueil'); $('#btn-analyser').click(); } },
   { titre: 'J\'ai un problème', mots: 'aide depannage saccades lag fps bas chauffe lent plante crash ecran bleu', icone: 'accueil', debut: true, faire: () => $('#btn-probleme').click() },
   { titre: 'Visite guidée', mots: 'aide tour ou trouver comprendre debut menu', icone: 'accueil', faire: () => visiter(allerA) },
+  { titre: 'Test d\'endurance', mots: 'stress stabilite chauffe temperature ventilateur tenir', icone: 'benchmark', page: 'benchmark', cible: '#endurance-carte' },
   { titre: 'Remonter le temps', mots: 'annuler revenir historique changements avant defaire', icone: 'optimisations', faire: () => { allerA('optimisations'); remonterTemps(); } },
   { titre: 'M\'échauffer à la visée', mots: 'aim trainer cibles reflexes entrainement', icone: 'tests', debut: true, page: 'tests', cible: '#visee-carte' },
   { titre: 'Tester mon écran', mots: 'hz frequence pixels morts trainees ghosting noirs', icone: 'ecrans', debut: true, faire: testerEcranPrincipal },
