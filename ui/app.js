@@ -14,6 +14,7 @@ import { jugerCharge } from './charge.js';
 import { avisSouris, cmParTour, convertir, frequenceSouris, JEUX_SENSI } from './souris.js';
 import { dessinerConfig, resumerConfig } from './carte-config.js';
 import { baisse } from './baisse.js';
+import { SYMPTOMES, depanner } from './depanner.js';
 import { comparables, ecart as ecartFps, effets } from './effet.js';
 import { NIVEAUX, calculer, comparer } from './trophees.js';
 import { creerCubes3d } from './cubes3d.js';
@@ -156,6 +157,7 @@ function reduireMenu(reduit) {
 $('#btn-menu').addEventListener('click', () => reduireMenu(!document.body.classList.contains('menu-reduit')));
 
 function allerA(page) {
+  $('#depannage').hidden = true;
   document.querySelector(`button[data-page="${page}"]`).click();
 }
 
@@ -267,20 +269,22 @@ function afficherScore() {
     $('#date-derniere').textContent = `Dernière analyse : ${min < 1 ? "à l'instant" : min < 60 ? `il y a ${min} min` : min < 1440 ? `il y a ${Math.round(min / 60)} h` : new Date(derniereAnalyse.date).toLocaleDateString('fr-CH')}`;
   }
 
-  const ids = new Set(tweaks.map((t) => t.id));
   $('#problemes').innerHTML = problemes.length
     ? problemes
         .map((p, i) => {
-          let bouton = '';
-          const b = BOUTONS_CORRECTIF[p.correctif];
-          if (b) bouton = `<button class="petit ${['nettoyer', 'optimiser', 'msconfig', 'redemarrer'].includes(b[1]) ? 'principal' : ''}" data-action="${b[1]}">${b[0]}</button>`;
-          else if (p.correctif && (ids.has(p.correctif) || !tweaks.length)) bouton = `<button class="petit principal" data-tweak="${esc(p.correctif)}">Corriger</button>`;
+          const bouton = boutonCorrectif(p.correctif);
           return `<li class="probleme" style="animation-delay:${i * 40}ms" title="${esc(p.detail)}"><span class="point ${p.gravite}"></span><div><strong>${esc(p.titre)}</strong></div>${bouton}</li>`;
         })
         .join('')
     : '<li class="ok">Rien à corriger</li>';
   $('#btn-tout-corriger').hidden = !correctifsAuto(problemes).length;
   afficherMateriel();
+}
+
+function boutonCorrectif(correctif) {
+  const b = BOUTONS_CORRECTIF[correctif];
+  if (b) return `<button class="petit ${['nettoyer', 'optimiser', 'msconfig', 'redemarrer'].includes(b[1]) ? 'principal' : ''}" data-action="${b[1]}">${b[0]}</button>`;
+  return correctif && (!tweaks.length || tweaks.some((t) => t.id === correctif)) ? `<button class="petit principal" data-tweak="${esc(correctif)}">Corriger</button>` : '';
 }
 
 /** Problèmes que l'app peut corriger seule, sans choix à faire */
@@ -301,7 +305,7 @@ async function reparerMsconfig(bouton) {
   if (r.length) toast('Limite msconfig retirée. Redémarre ton PC pour récupérer tous tes cœurs et ta mémoire.', 8000);
 }
 
-$('#problemes').addEventListener('click', async (e) => {
+async function cliquerCorrectif(e) {
   const b = e.target.closest('button');
   if (!b) return;
   const action = b.dataset.action;
@@ -338,6 +342,57 @@ $('#problemes').addEventListener('click', async (e) => {
     }
   } catch {}
   afficherScore();
+}
+$('#problemes').addEventListener('click', cliquerCorrectif);
+
+/* ---------- « J'ai un problème » : du symptôme à la cause, avec le bouton qui corrige ---------- */
+const depannage = { symptome: null, causes: [] };
+function ouvrirDepannage() {
+  depannage.symptome = null;
+  $('#dep-titre').textContent = 'Qu\'est-ce qui t\'embête ?';
+  $('#dep-retour').hidden = true;
+  $('#dep-contenu').innerHTML = `<div class="dep-choix">${SYMPTOMES.map((x) => `<button data-symptome="${x.id}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${x.icone}"/></svg>${esc(x.titre)}</button>`).join('')}</div>`;
+  $('#depannage').hidden = false;
+  $('#dep-contenu button').focus();
+}
+async function montrerCauses(symptome) {
+  depannage.symptome = symptome;
+  $('#dep-titre').textContent = SYMPTOMES.find((x) => x.id === symptome).titre;
+  $('#dep-retour').hidden = false;
+  if (!$('#dep-contenu .dep-causes')) $('#dep-contenu').innerHTML = '<div class="dep-scan"><i></i><p class="discret">Je regarde ton PC et tes dernières parties…</p></div>';
+  const [sessions, journal, direct] = await Promise.all([invoke('sessions').catch(() => []), invoke('changements').catch(() => []), symptome === 'chaleur' ? invoke('pc_direct').catch(() => null) : null, tweaks.length ? null : invoke('tweaks_liste').then((t) => { tweaks = t; }).catch(() => {})]);
+  const problemes = derniereAnalyse ? evaluer(demarrage ? { ...derniereAnalyse, demarrage: demarrage.filter((p) => p.actif) } : derniereAnalyse, { extra: calculerExtra() }).problemes : [];
+  if (depannage.symptome !== symptome) return;
+  const { parties, causes } = depanner(symptome, { sessions, problemes, tweaks, reglages, baisse: baisse(sessions, journal), nomProgramme, tempCpu: direct?.detail?.cpu?.temp });
+  depannage.causes = causes;
+  const bouton = (a, i) => !a ? '' : a.genre === 'probleme' ? boutonCorrectif(a.correctif)
+    : `<button class="petit ${a.genre === 'page' ? '' : 'principal'}" data-cause="${i}">${{ tweaks: 'Activer', fond: 'Passer après le jeu', reglage: a.eteindre ? 'Éteindre' : 'Activer', page: 'Voir' }[a.genre]}</button>`;
+  $('#dep-contenu').innerHTML = causes.length
+    ? `<ul class="dep-causes">${causes.map((c, i) => `<li class="${c.sur ? 'sur' : ''}" style="animation-delay:${i * 60}ms"><div><strong>${esc(c.titre)}</strong><p>${esc(c.texte)}</p></div>${bouton(c.action, i)}</li>`).join('')}</ul>${parties ? `<p class="discret dep-base">D'après ${parties > 1 ? `tes ${parties} dernières parties` : 'ta dernière partie'} et l'état de ton PC.</p>` : ''}`
+    : '<p class="ok dep-rien">Rien d\'anormal dans tes mesures.</p>';
+}
+$('#btn-probleme').addEventListener('click', ouvrirDepannage);
+$('#dep-retour').addEventListener('click', ouvrirDepannage);
+const fermerDepannage = () => { $('#depannage').hidden = true; $('#btn-probleme').focus(); };
+$('#dep-fermer').addEventListener('click', fermerDepannage);
+$('#depannage').addEventListener('click', (e) => e.target.id === 'depannage' && fermerDepannage());
+document.addEventListener('keydown', (e) => e.key === 'Escape' && !$('#depannage').hidden && $('#fenetre').hidden && fermerDepannage());
+$('#dep-contenu').addEventListener('click', async (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.symptome) return montrerCauses(b.dataset.symptome);
+  if (!b.dataset.cause) await cliquerCorrectif(e);
+  else {
+    const a = depannage.causes[b.dataset.cause].action;
+    if (a.genre === 'page') {
+      allerA(a.page);
+      return void (a.cible && setTimeout(() => $(a.cible)?.scrollIntoView({ behavior: calme() ? 'auto' : 'smooth', block: 'center' }), 200));
+    }
+    if (a.genre === 'tweaks') await appliquerTweaks(a.ids, b).catch(() => {});
+    else if (a.genre === 'reglage') $(`#${a.id}`).click();
+    else if (a.genre === 'fond') ralentirEnJeu(a.nom);
+  }
+  if (!$('#depannage').hidden && depannage.symptome) montrerCauses(depannage.symptome);
 });
 
 $('#btn-tout-corriger').addEventListener('click', async (e) => {
@@ -3651,12 +3706,16 @@ function lignesFond(s) {
 $('#courbe-partie').addEventListener('click', (e) => {
   const nom = e.target.closest('[data-fond]')?.dataset.fond;
   if (!nom) return;
+  ralentirEnJeu(nom);
+  e.target.closest('[data-fond]').outerHTML = '<em>Passe après le jeu</em>';
+});
+
+function ralentirEnJeu(nom) {
   reglages.priorite_basse = true;
   reglages.priorite_basse_applis.push(nom);
   sauverReglages();
-  e.target.closest('[data-fond]').outerHTML = '<em>Passe après le jeu</em>';
-  toast(`${nomProgramme(nom)} passera après le jeu dans tes parties boostées. À changer dans Réglages, En jeu.`);
-});
+  toast(`${nomProgramme(nom)} passera après le jeu dans tes parties boostées. À changer dans les réglages.`);
+}
 
 /** Saccades par minute et mot qui va avec */
 function fluidite(s) {
@@ -4590,6 +4649,10 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.48.0': [
+    { icone: 'recherche', titre: 'J\'ai un problème', texte: 'FPS bas, saccades, lag, chauffe… Sur l\'accueil, choisis ce qui t\'embête : l\'app cherche la cause dans tes mesures et te donne le bouton qui corrige.' },
+    { icone: 'courbe', titre: 'Statistiques par jeu', texte: 'Choisis un jeu en haut des statistiques, ou ouvre-les directement depuis Mes jeux.' },
+  ],
   '0.47.0': [
     { icone: 'dossier', titre: 'Tout est regroupé', texte: 'Quatre parties au lieu de onze pages : Accueil, Mes jeux, Optimiser et Mon PC. Le reste est en onglets, en haut.' },
     { icone: 'reglages', titre: 'Une seule page de réglages', texte: 'La roue dentée ouvre tout d\'un coup. Et sur l\'accueil, ce qu\'il faut corriger est juste sous ton PC.' },

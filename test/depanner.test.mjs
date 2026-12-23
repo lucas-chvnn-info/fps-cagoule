@@ -38,3 +38,9 @@ test('chaleur : carte saine, chaude, et seules les 5 dernières parties comptent
   assert.match(titres(depanner('chaleur', { sessions: [partie({ temp_gpu: 87 })] }))[0], /87 °C/);
   assert.match(titres(depanner('chaleur', { sessions: [partie({ temp_gpu: 95 }), ...Array(5).fill(partie({ temp_gpu: 68 }))] }))[0], /va bien/);
 });
+test('FPS bas : dit ce qui limite', () => {
+  const s = (genre) => [partie({ limite: { genre } })], r = { boost_auto: true };
+  assert.match(titres(depanner('fps', { sessions: s('gpu'), reglages: r }))[0], /carte graphique/);
+  assert.match(titres(depanner('fps', { sessions: s('cpu'), reglages: r }))[0], /processeur/);
+  assert.match(titres(depanner('fps', { sessions: s('plafond'), reglages: r }))[0], /limite de FPS/);
+});

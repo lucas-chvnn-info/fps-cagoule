@@ -56,6 +56,8 @@ export function depanner(symptome, { sessions = [], problemes = [], tweaks = [],
     if (limite('plafond')) ajoute(true, 'Une limite de FPS te bloque', 'Ton PC peut faire plus : regarde la limite et la synchronisation verticale dans le jeu.', { genre: 'page', page: 'jeux' });
     vram();
     fond(3);
+    if (limite('gpu')) ajoute(true, 'Ta carte graphique est à fond', 'Baisse les ombres, les reflets ou l\'échelle de rendu : ça se verra tout de suite.', { genre: 'page', page: 'jeux' });
+    else if (limite('cpu')) ajoute(true, 'Ton processeur limite tes FPS', 'Baisser les graphismes n\'y changera presque rien. Ferme ce que tu peux pendant tes parties.', { genre: 'page', page: 'analyse', cible: '#carte-achat' });
     if (reglages.boost_auto === false) ajoute(true, 'Le Boost auto est éteint', 'Il prépare le PC à chaque lancement de jeu, et remet tout après.', { genre: 'reglage', id: 'boost-auto' });
   } else if (symptome === 'saccades') {
     vram();
