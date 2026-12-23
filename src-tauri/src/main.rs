@@ -139,6 +139,27 @@ fn jeux_installes() -> Vec<bibliotheques::JeuTrouve> {
     bibliotheques::chercher()
 }
 
+/// Exécutables d'un jeu de la liste, le chemin complet d'abord s'il est connu
+fn exes_du_jeu(app: &AppHandle, jeu: &str) -> Vec<String> {
+    let etat = etat(app);
+    let donnees = etat.stock.donnees.lock().unwrap();
+    donnees.profils.iter().find(|p| p.nom == jeu).map(|p| p.chemin.iter().chain(&p.exes).cloned().collect()).unwrap_or_default()
+}
+
+/// Limite de FPS du pilote NVIDIA pour ce jeu ; erreur s'il ne peut pas en poser une (autre carte, jeu inconnu)
+#[tauri::command(async)]
+fn limite_fps(app: AppHandle, jeu: String) -> Result<Option<u32>, String> {
+    nvidia::limite_fps(&exes_du_jeu(&app, &jeu))
+}
+
+#[tauri::command(async)]
+fn limiter_fps(app: AppHandle, jeu: String, fps: Option<u32>) -> Result<Option<u32>, String> {
+    let exes = exes_du_jeu(&app, &jeu);
+    nvidia::limiter_fps(&exes, fps)?;
+    // Relue : c'est ce que le pilote a vraiment gardé
+    nvidia::limite_fps(&exes)
+}
+
 /// Jeux de la liste avec leur image (lecture du disque seulement)
 #[tauri::command(async)]
 fn jeux_cartes(app: AppHandle) -> Vec<images::Carte> {
@@ -1249,6 +1270,8 @@ fn main() {
             carte_graphique,
             jeux_installes,
             jeux_cartes,
+            limite_fps,
+            limiter_fps,
             jeux_images_chercher,
             jeu_image_choisir,
             jeu_lancer,
@@ -1501,6 +1524,7 @@ mod tests_windows {
         // Pas de carte NVIDIA sur le PC de GitHub : erreur propre, sans plantage
         assert!(nvidia::lire(0x007B_A09E).is_err());
         assert!(nvidia::lire_oc().is_err());
+        assert!(nvidia::limite_fps(&["RainbowSix.exe".into()]).is_err());
     }
 
     #[test]

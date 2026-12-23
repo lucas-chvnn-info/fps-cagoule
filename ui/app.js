@@ -36,6 +36,7 @@ import { fichesPc } from './composants.js';
 import { CHOIX, COULEURS, configurer, phraseDetection } from './monpc.js';
 import { adversaires, comparerParties, differences, etirer } from './comparer.js';
 import { conseilAchat } from './achat.js';
+import { conseilLimite } from './limitefps.js';
 import { choix as choixPieces, parDefaut, simuler } from './simuler.js';
 import { jugerCharge } from './charge.js';
 import { avisSouris, cmParTour, convertir, frequenceSouris, JEUX_SENSI } from './souris.js';
@@ -4213,6 +4214,29 @@ function ligneEcran(s) {
     <div class="sac-chiffres"><div><strong>${r.part} %</strong><small>du temps rempli</small></div>${r.part < 90 ? `<div><strong>${r.manque}</strong><small>FPS manquants</small></div>` : ''}</div></div>`;
 }
 
+/** Limite de FPS conseillée pour ce jeu ; posée d'un clic si le pilote NVIDIA connaît le jeu */
+function ligneConseilLimite(s) {
+  const c = conseilLimite(sessionsFps, s.jeu, hzEcran());
+  if (!c) return '';
+  majLimite(s.jeu, c.fps);
+  return `<div class="limite saccades" id="limite-conseil"><div><small title="D'après tes dernières parties sur ce jeu">Limite de FPS conseillée</small><strong>${c.titre}</strong><p>${c.texte}</p></div>
+    <div class="li-pose" title="Dans le jeu si l'option existe, sinon dans l'appli de ta carte graphique : « Fréquence d'images max »"><small>À régler dans le jeu</small></div></div>`;
+}
+/** `agir` : () => la limite relue après un changement ; sinon on la lit */
+async function majLimite(jeu, fps, agir) {
+  let actuelle;
+  // Pas de carte NVIDIA, ou jeu inconnu du pilote : le conseil écrit suffit
+  try { actuelle = await (agir ? agir() : invoke('limite_fps', { jeu })); } catch (e) { if (!agir) return; toast(String(e)); return majLimite(jeu, fps); }
+  const zone = $('#limite-conseil .li-pose');
+  if (!zone) return;
+  zone.removeAttribute('title');
+  zone.innerHTML = `${actuelle ? `<small>Limité à ${actuelle} FPS</small>` : ''}${actuelle === fps ? '' : `<button class="petit" data-limite="${fps}" title="Seulement pour ce jeu, dans le pilote NVIDIA. Relance le jeu ensuite.">Limiter à ${fps}</button>`}${actuelle ? '<button class="petit" data-limite="0">Enlever</button>' : ''}`;
+  zone.querySelectorAll('[data-limite]').forEach((b) => b.addEventListener('click', () => {
+    zone.querySelectorAll('button').forEach((x) => (x.disabled = true));
+    majLimite(jeu, fps, () => invoke('limiter_fps', { jeu, fps: Number(b.dataset.limite) || null }).then((r) => { toast(r ? `${jeu} : limité à ${r} FPS. Relance le jeu.` : `${jeu} : plus de limite. Relance le jeu.`); return r; }));
+  }));
+}
+
 /** Temps entre un clic (ou le début de l'image) et l'écran */
 function ligneLatence(s) {
   const r = jugerLatence(s);
@@ -4319,7 +4343,7 @@ function afficherCourbe(s, autre = null) {
         <rect class="capteur" x="${g}" y="0" width="${L - g - d}" height="${H}" tabindex="0" aria-label="Parcourir la courbe avec les flèches"/>
       </svg>
       <div class="infobulle-courbe" hidden><strong></strong><span></span></div>
-    </div>${autre ? blocComparaison(s, autre) : ''}${courbeChaleur(s, L, g, d)}${lignePlantage(s)}${ligneSaccades(s)}${ligneLatence(s)}${ligneEcran(s)}${ligneConnexion(s)}${ligneLimite(s.limite, s.fond)}${lignesFond(s)}`;
+    </div>${autre ? blocComparaison(s, autre) : ''}${courbeChaleur(s, L, g, d)}${lignePlantage(s)}${ligneSaccades(s)}${ligneLatence(s)}${ligneEcran(s)}${ligneConseilLimite(s)}${ligneConnexion(s)}${ligneLimite(s.limite, s.fond)}${lignesFond(s)}`;
   carte.querySelector('#comparer-a')?.addEventListener('change', (e) => { afficherCourbe(s, sessionsFps.find((x) => String(x.debut) === e.target.value) || null); $('#comparer-a')?.focus(); });
   const svg = carte.querySelector('svg.courbe');
   const survol = svg.querySelector('.survol');
@@ -5168,6 +5192,7 @@ const ICONES_NOUVEAUTES = {
 
 const NOUVEAUTES = {
   '0.94.0': [
+    { icone: 'courbe', titre: 'La bonne limite de FPS', texte: 'Pour chaque jeu, une limite que ton PC tient tout le temps. Avec une carte NVIDIA, tu la poses d\'un clic. Statistiques, en bas de la partie.' },
     { icone: 'analyse', titre: 'Et si je changeais de carte ?', texte: 'Choisis une carte graphique ou un processeur : l\'app estime tes FPS dans les jeux que tu as déjà joués. Mon PC, Composants.' },
     { icone: 'dossier', titre: 'Tes jeux sur le bon disque', texte: 'L\'analyse te prévient si un jeu est sur un vieux disque dur alors que ton SSD a de la place, et si ton câble réseau est bridé.' },
   ],

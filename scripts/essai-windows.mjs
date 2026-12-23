@@ -193,7 +193,7 @@ try {
 foreach ($e in 0, 2) { foreach ($k in 0x11, 0x10, 0x78) { [E.T]::keybd_event($k, 0, $e, [UIntPtr]::Zero) }; Start-Sleep -Milliseconds 80 }`);
   await p.evaluate(async () => { const c = window.__TAURI__.core; await c.invoke('profils_set', { profils: [...await c.invoke('profils_get'), { nom: 'Faux jeu', exes: ['FauxJeu.exe'], actif: true, boost: true, priorite_haute: true, gpu_perf: false, resolution: null, oc: false, compte_steam: null, chemin: null }] }); });
   const enJeu = () => p.evaluate(async () => (await window.__TAURI__.core.invoke('etat_app')).jeu);
-  const lance = spawn(jeu, ['50'], { stdio: 'inherit' });
+  const lance = spawn(jeu, ['60'], { stdio: 'inherit' });
   mesures.partie = { detecte: await jusqua('Jeu détecté', enJeu, 20000), planAvant };
   mesures.partie.fps = await jusqua('FPS en direct', async () => (await enJeu())?.fps, 20000);
   mesures.partie.plan = plan();
@@ -208,10 +208,14 @@ foreach ($e in 0, 2) { foreach ($k in 0x11, 0x10, 0x78) { [E.T]::keybd_event($k,
   // Une trentaine de clics dans le jeu pendant le relevé de réactivité
   ps(`Add-Type -Name S -Namespace E -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr i);'
 [void][E.S]::SetCursorPos(460, 310); foreach ($i in 1..36) { [E.S]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 40; [E.S]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 360 }`);
-  // Le même relevé que l'app, brut : dit si la machine de la CI peut mesurer la réactivité
-  const brut = spawnSync(fileURLToPath(new URL('../resources/PresentMon.exe', import.meta.url)), ['--process_name', 'FauxJeu.exe', '--output_stdout', '--no_console_stats', '--session_name', 'FPSCagouleEssai2', '--stop_existing_session', '--terminate_after_timed', '--timed', '4'], { encoding: 'utf8', timeout: 20000 });
-  const lb = (brut.stdout || '').split(/\r?\n/).filter(Boolean);
-  mesures.partie.brut = { code: brut.status, lignes: lb.length, entete: lb[0] ?? null, exemples: lb.slice(-4), erreur: (brut.stderr || '').slice(0, 400) };
+  // La réactivité, relevée brute de quatre façons : dit si c'est la machine de la CI ou notre façon de lancer l'outil
+  const pmExe = fileURLToPath(new URL('../resources/PresentMon.exe', import.meta.url)), duree = ['--terminate_after_timed', '--timed', '3'];
+  mesures.partie.brut = {};
+  for (const [nom, options, ms] of [['app', duree, 15000], ['sans affichage', ['--no_track_display', ...duree], 15000], ['ancien format', ['--v1_metrics', ...duree], 15000], ['sans duree', [], 3500]]) {
+    const r = spawnSync(pmExe, ['--process_name', 'FauxJeu.exe', '--output_stdout', '--no_console_stats', '--session_name', 'FPSCagouleEssai2', '--stop_existing_session', ...options], { encoding: 'utf8', timeout: ms });
+    const l = (r.stdout || '').split(/\r?\n/).filter(Boolean);
+    mesures.partie.brut[nom] = { code: r.status, lignes: l.length, entete: l[0] ?? null, exemples: l.slice(-2), erreur: (r.stderr || '').slice(0, 300) };
+  }
   const vrai = await jusqua('Bilan après le plantage', trouver('bilan.html'), 70000);
   suivre(vrai, 'vrai bilan');
   await pause(2500);
