@@ -31,7 +31,7 @@ import { conseilAchat } from './achat.js';
 import { jugerCharge } from './charge.js';
 import { avisSouris, cmParTour, convertir, frequenceSouris, JEUX_SENSI } from './souris.js';
 import { dessinerConfig, resumerConfig } from './carte-config.js';
-import { baisse } from './baisse.js';
+import { baisse, installes } from './baisse.js';
 import { SYMPTOMES, depanner } from './depanner.js';
 import { fluidite } from './bilan.js';
 import { expliquerModule } from './plantages.js';
@@ -2261,6 +2261,8 @@ const CAUSES = {
   vram: () => 'Ta mémoire vidéo est pleine : baisse la qualité des textures.',
   fond: (c) => `${nomProgramme(c.nom)} prend ${nf(c.cpu, 1)} % du processeur pendant tes parties, ce n'était pas le cas avant.`,
   pilote: (c) => `Le pilote ${c.apres} est arrivé au même moment (avant : ${c.avant}).`,
+  jeu: (c) => `${c.jeu} a été mis à jour juste avant.`,
+  windows: () => 'Windows a été mis à jour juste avant.',
   annulations: (c) => `${c.ids.length > 1 ? `${c.ids.length} optimisations ont été annulées` : 'Une optimisation a été annulée'} juste avant.`,
   optimisations: (c) => `${c.ids.length > 1 ? `${c.ids.length} optimisations ont été activées` : 'Une optimisation a été activée'} juste avant.`,
   overclocking: (c) => c.ids.at(-1) === '0' ? 'Ton overclocking a été retiré juste avant.' : 'Ton overclocking a changé juste avant.',
@@ -2272,9 +2274,31 @@ function afficherBaisse(sessions, journal) {
   baisseVue = b && localStorage.getItem('baisseIgnoree') !== cle ? { ...b, cle } : null;
   $('#carte-baisse').hidden = !baisseVue;
   if (!baisseVue) return;
-  const texte = CAUSES[b.cause?.genre]?.(b.cause) || 'Une mise à jour du jeu, ou des graphismes montés ?';
+  const texte = CAUSES[b.cause?.genre]?.(b.cause) || (b.jeuPareil ? 'Des graphismes montés dans le jeu ?' : 'Une mise à jour du jeu, ou des graphismes montés ?');
   $('#baisse-titre').textContent = `${Math.round(-b.pct)} % de FPS en moins sur ${b.jeu}`;
   $('#baisse-texte').textContent = `${b.avant} → ${b.apres} FPS depuis le ${new Date(b.depuis * 1000).toLocaleDateString('fr-CH', { day: 'numeric', month: 'long' })}. ${texte}`;
+  afficherChanges(b);
+}
+
+/** Pastilles « Aussi au même moment » : tout ce qui a changé, sauf la cause déjà dite */
+const PASTILLES = {
+  pilote: (c) => [`Pilote ${c.apres}`, `Avant : ${c.avant}`],
+  jeu: () => ['Mise à jour du jeu', ''],
+  windows: (c) => ['Mise à jour de Windows', `${c.avant} → ${c.apres}`],
+  optimisations: (c) => [`${c.ids.length} optimisation${c.ids.length > 1 ? 's' : ''} activée${c.ids.length > 1 ? 's' : ''}`, ''],
+  annulations: (c) => [`${c.ids.length} optimisation${c.ids.length > 1 ? 's' : ''} annulée${c.ids.length > 1 ? 's' : ''}`, ''],
+  overclocking: () => ['Overclocking', ''],
+};
+async function afficherChanges(b) {
+  const l = b.changes.filter((c) => c.genre !== b.cause?.genre).map((c) => PASTILLES[c.genre]?.(c)).filter(Boolean);
+  // Lus seulement quand il y a une baisse à expliquer
+  const noms = installes(await invoke('programmes_liste').catch(() => []), b.bonne, b.depuis);
+  if (baisseVue?.depuis !== b.depuis) return;
+  const montres = noms.length > 4 ? 3 : 4;
+  l.push(...noms.slice(0, montres).map((n) => [n, 'Installé ou mis à jour']));
+  if (noms.length > 4) l.push([`+ ${noms.length - 3} programmes`, noms.slice(3).join('\n')]);
+  $('#baisse-changes').hidden = !l.length;
+  $('#baisse-changes').innerHTML = `<small>${b.cause ? 'Aussi au même moment' : 'Changé au même moment'}</small>${l.map(([t, d]) => `<span title="${esc(d)}">${esc(t)}</span>`).join('')}`;
 }
 $('#btn-baisse-ok').addEventListener('click', () => {
   localStorage.setItem('baisseIgnoree', baisseVue.cle);
@@ -4228,11 +4252,12 @@ function afficherEffets(sessions, journal) {
   const l = effets(sessions, journal).slice(0, 6), pluriel = (n, m) => `${n} ${m}${n > 1 ? 's' : ''}`;
   const nom = (q) => ({
     pilote: () => `Pilote ${esc(q.ids[1])}`,
+    windows: () => 'Mise à jour de Windows',
     optimisations: () => `${pluriel(q.ids.length, 'optimisation')} activée${q.ids.length > 1 ? 's' : ''}`,
     annulations: () => `${pluriel(q.ids.length, 'optimisation')} annulée${q.ids.length > 1 ? 's' : ''}`,
     overclocking: () => (q.ids.at(-1) === '0' ? 'Overclocking retiré' : `Overclocking ${esc(q.ids.at(-1))} MHz`),
   })[q.genre]?.() || '';
-  const detail = (q) => (q.genre === 'pilote' ? `Avant : ${q.ids[0]}` : q.ids.map((id) => tweaks.find((t) => t.id === id)?.nom || '').filter(Boolean).join('\n'));
+  const detail = (q) => (['pilote', 'windows'].includes(q.genre) ? `Avant : ${q.ids[0]}` : q.ids.map((id) => tweaks.find((t) => t.id === id)?.nom || '').filter(Boolean).join('\n'));
   $('#effets').hidden = !l.length;
   $('#effets-liste').innerHTML = l.map((x) => {
     const m = (v) => Math.round(moyenne(v, (n) => n));
@@ -4984,6 +5009,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.79.0': [
+    { icone: 'courbe', titre: 'Pourquoi tes FPS ont baissé', texte: 'L\'alerte montre tout ce qui a changé juste avant : jeu, Windows, pilote, programmes installés.' },
+  ],
   '0.78.0': [
     { icone: 'recherche', titre: 'Ton disque lu bien plus vite', texte: 'Nettoyage : l\'app lit directement l\'index du disque pour montrer ce qui le remplit.' },
     { icone: 'reglages', titre: 'Plus de page bloquée', texte: 'Si Windows ne répond pas, la page le dit au lieu de rester sur « Chargement… ».' },

@@ -256,6 +256,12 @@ pub struct Session {
     /// Version du pilote graphique
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pilote: Option<String>,
+    /// Version de Windows (« 26200.7462 »)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub windows: Option<String>,
+    /// Date du programme du jeu (secondes Unix) : elle change à chaque mise à jour qui le touche
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub maj_jeu: Option<u64>,
     /// FPS moyen par tranche de `pas_s` secondes, pour la courbe de la partie
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub courbe: Vec<u16>,
