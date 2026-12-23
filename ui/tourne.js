@@ -106,12 +106,15 @@ export function juger(pc, min, rec) {
   const puissance = lignes.filter((l) => l.id !== 'ram');
   // Vieux jeu ou petit jeu : aucun modèle cité, et presque pas de mémoire demandée
   if (!puissance.length && lignes[0]?.min <= 4 && lignes[0].niveau >= 2) return { niveau: 3, titre: 'Ça tourne bien', detail: 'C\'est un jeu léger.', lignes, place };
-  if (!puissance.length) return { niveau: null, titre: 'Difficile à dire', detail: 'L\'éditeur ne cite aucun modèle précis.', lignes, place };
+  // Pièce citée par l'éditeur, mais la mienne n'est pas dans les tables : c'est l'app qui ne sait pas
+  const inconnue = (id) => !pc[id].note && !!(min?.[id]?.length || rec?.[id]?.length);
+  const inconnues = ['gpu', 'cpu'].filter(inconnue).map((id) => ({ gpu: 'ta carte graphique', cpu: 'ton processeur' }[id])).join(' ni ');
+  if (!puissance.length) return { niveau: null, titre: 'Difficile à dire', detail: inconnues ? `Je ne reconnais pas ${inconnues}.` : 'L\'éditeur ne cite aucun modèle précis.', lignes, place };
   const bas = Math.min(...lignes.map((l) => l.niveau)), coupable = lignes.find((l) => l.niveau === bas), gpu = lignes.find((l) => l.id === 'gpu');
   // « À fond » dépend surtout de la carte graphique
   const niveau = bas >= 3 && gpu ? gpu.niveau : Math.min(bas, 3);
   const titre = ['Ça va ramer', 'De justesse', 'Ça tourne', 'Ça tourne bien', 'Ça tourne à fond'][niveau];
   const detail = [`${PIECES[coupable.id]} est loin de ce qu'il faut.`, `${PIECES[coupable.id]} est un peu en dessous du minimum.`, 'Baisse un peu les graphismes.', 'Ton PC a ce que l\'éditeur recommande.', 'Ton PC a bien plus que le recommandé.'][niveau];
   const texte = niveau === 2 && coupable.niveau === 2 ? `${PIECES[coupable.id]} est entre le minimum et le recommandé : baisse un peu les graphismes.` : detail;
-  return { niveau, titre, detail: gpu ? texte : `${texte} La carte graphique demandée n'est pas précisée.`, lignes, place };
+  return { niveau, titre, detail: gpu ? texte : inconnue('gpu') ? `${texte} Mais je ne reconnais pas ta carte graphique.` : `${texte} La carte graphique demandée n'est pas précisée.`, lignes, place };
 }

@@ -365,7 +365,8 @@ pub fn terminer(app: &AppHandle, etat: &Etat) -> Option<(Session, Option<f64>)> 
     }
     *etat.fps_live.lock().unwrap() = None;
     crate::fenetres::fermer_overlay(app);
-    if etat.stock.donnees.lock().unwrap().reglages.moniteur_auto {
+    let (auto, reste) = { let d = etat.stock.donnees.lock().unwrap(); (d.reglages.moniteur_auto, d.reglages.moniteur_reste) };
+    if auto && !reste {
         crate::fenetres::fermer_moniteur(app);
     }
     crate::fenetres::infobulle(app, "FPS Cagoule");

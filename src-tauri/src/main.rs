@@ -1182,6 +1182,12 @@ fn main() {
                 fenetres::ouvrir_principale(app.handle());
             }
             jeux::lancer(app.handle().clone());
+            let garder = { let e = app.state::<Arc<Etat>>(); let d = e.stock.donnees.lock().unwrap(); d.reglages.moniteur_auto && d.reglages.moniteur_reste };
+            if garder {
+                let app2 = app.handle().clone();
+                // Au démarrage de Windows, le deuxième écran met un instant à apparaître
+                std::thread::spawn(move || (0..10).any(|_| { std::thread::sleep(std::time::Duration::from_secs(3)); fenetres::ouvrir_moniteur(&app2) }));
+            }
             let cle = app.state::<Arc<Etat>>().stock.donnees.lock().unwrap().telephone.clone();
             if let Some(cle) = cle {
                 let _ = lancer_telephone(app.handle(), &cle);

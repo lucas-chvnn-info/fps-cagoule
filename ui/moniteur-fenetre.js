@@ -21,9 +21,33 @@ function cote(nom, x) {
   $(`#${nom}-detail`).innerHTML = x.lignes.map(([n, v, alerte]) => `<dt>${n}</dt><dd class="${alerte ? 'alerte' : ''}">${echapper(v)}</dd>`).join('');
 }
 
+/* Rien à mesurer : le PC en 3D et l'heure en grand. La scène est détruite dès qu'un jeu démarre */
+let scene = null, ouverture = false, sans3d = !app;
+async function vitrine(oui, pc) {
+  if (!oui || sans3d) {
+    scene?.detruire();
+    scene = null;
+    document.body.classList.remove('vitrine');
+    return;
+  }
+  if (!scene && !ouverture) {
+    ouverture = true;
+    try {
+      const { creerPc3d } = await import('./pc3d.js'), lu = JSON.parse(localStorage.getItem('materiel3d') || 'null');
+      if (lu?.portable) throw new Error('Pas de tour à montrer');
+      document.body.classList.add('vitrine');
+      scene = creerPc3d($('#vitrine'), { materiel: lu ?? { barrettes: 2, nvme: 1, sata: 0, gpu: { ventilos: 3 }, portable: false }, simple: true, vitrine: true, surEchec: () => { sans3d = true; vitrine(false); } });
+    } catch { sans3d = true; document.body.classList.remove('vitrine'); }
+    ouverture = false;
+  }
+  scene?.mesures({ tempCpu: pc?.detail?.cpu?.temp, tempGpu: pc?.temp_gpu, chargeGpu: pc?.charge_gpu, chargeCpu: pc?.charge_cpu, memoire: pc?.memoire_totale ? 1 - pc.memoire_libre / pc.memoire_totale : null });
+}
+
 async function battre() {
   const heure = new Date().toLocaleTimeString('fr', { hour: '2-digit', minute: '2-digit' });
   ecrire('#heure', heure);
+  ecrire('#horloge b', heure);
+  ecrire('#horloge span', new Date().toLocaleDateString('fr', { weekday: 'long', day: 'numeric', month: 'long' }));
   // Une mesure lente ne doit pas en empiler d'autres
   if (occupe) return;
   occupe = true;
@@ -34,6 +58,7 @@ async function battre() {
     const x = lire(m, histoire), points = x.fin ? etaler(x.fin.courbe) : histoire.fps, plein = Math.max(60, (x.fin ? Math.max(...points, 0) : histoire.max) * 1.08), c = tracer(points, plein);
     document.body.classList.remove('perdu');
     document.body.classList.toggle('repose', x.fps == null);
+    vitrine(!m.jeu && !x.fin, m.pc);
     ecrire('#jeu', x.jeu ?? 'En attente d\'un jeu');
     ecrire('#duree', x.duree);
     ecrire('#fps', x.fps == null ? heure : String(x.fps));

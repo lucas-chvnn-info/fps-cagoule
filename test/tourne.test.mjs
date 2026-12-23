@@ -37,4 +37,9 @@ test('configs vagues ou absentes', () => {
   assert.equal(juger(moi, config('2 Ghz', '2 GB', '256 mb video memory', '500 MB'), null).detail, 'C\'est un jeu léger.');
   assert.match(juger(moi, config('Intel Core i5 750', '8 GB', 'DirectX 11', '85 GB'), null).detail, /pas précisée/);
   assert.equal(aAtteindre([], 'n'), null);
+  // Matériel inconnu de l'app : ne pas accuser l'éditeur
+  const c = config('Core i7-6700', '12 GB', 'GeForce GTX 1060 6GB', '70 GB');
+  assert.equal(juger(pc('Carte de demain', 'Puce de demain', 16), c, c).detail, 'Je ne reconnais pas ta carte graphique ni ton processeur.');
+  const v = juger(pc('Carte de demain', 'AMD Ryzen 7 7800X3D', 16), c, c);
+  assert.ok(v.niveau <= 3 && /Mais je ne reconnais pas ta carte graphique/.test(v.detail));
 });

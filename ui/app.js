@@ -704,6 +704,8 @@ function materielPc(a) {
   const materiel = a ? materiel3d(a) : { barrettes: 2, nvme: 1, sata: 0, gpu: { ventilos: 3 }, portable: false };
   const config = configurer(a, reglages?.pc3d);
   materiel.config = { ...config, couleur: COULEURS[config.lumiere] };
+  // Le deuxième écran montre le même PC
+  if (a) try { localStorage.setItem('materiel3d', JSON.stringify(materiel)); } catch {}
   return materiel;
 }
 
@@ -2149,6 +2151,8 @@ function afficherReglages() {
   $('#veille-connexion').checked = reglages.veille_connexion;
   $('#bilan-partie').checked = reglages.bilan_partie;
   $('#moniteur-auto').checked = reglages.moniteur_auto;
+  $('#moniteur-reste').checked = reglages.moniteur_reste;
+  $('#ligne-moniteur-reste').hidden = !reglages.moniteur_auto;
   $('#ligne-overlay-details').hidden = !reglages.overlay;
   afficherSauvegarde();
   $('#maj-auto').checked = reglages.maj_auto;
@@ -2165,11 +2169,13 @@ function afficherReglages() {
     : '<span class="discret">Aucun programme.</span>';
 }
 
-for (const [id, champ] of [['#boost-auto', 'boost_auto'], ['#boost-max', 'boost_max'], ['#mesure-fps', 'mesure_fps'], ['#overlay', 'overlay'], ['#overlay-details', 'overlay_details'], ['#moniteur-auto', 'moniteur_auto'], ['#overlay-courbe', 'overlay_courbe'], ['#veille-connexion', 'veille_connexion'], ['#bilan-partie', 'bilan_partie'], ['#maj-auto', 'maj_auto'], ['#nettoyage-auto', 'nettoyage_auto'], ['#couleurs-en-jeu', 'couleurs_en_jeu'], ['#priorite-basse', 'priorite_basse'], ['#discord', 'discord']]) {
+for (const [id, champ] of [['#boost-auto', 'boost_auto'], ['#boost-max', 'boost_max'], ['#mesure-fps', 'mesure_fps'], ['#overlay', 'overlay'], ['#overlay-details', 'overlay_details'], ['#moniteur-auto', 'moniteur_auto'], ['#moniteur-reste', 'moniteur_reste'], ['#overlay-courbe', 'overlay_courbe'], ['#veille-connexion', 'veille_connexion'], ['#bilan-partie', 'bilan_partie'], ['#maj-auto', 'maj_auto'], ['#nettoyage-auto', 'nettoyage_auto'], ['#couleurs-en-jeu', 'couleurs_en_jeu'], ['#priorite-basse', 'priorite_basse'], ['#discord', 'discord']]) {
   $(id).addEventListener('change', (e) => {
     reglages[champ] = e.target.checked;
     sauverReglages();
     if (champ === 'overlay') $('#ligne-overlay-details').hidden = !e.target.checked;
+    if (champ === 'moniteur_auto') { $('#ligne-moniteur-reste').hidden = !e.target.checked; if (!e.target.checked && reglages.moniteur_reste) invoke('moniteur_fermer'); }
+    if (champ === 'moniteur_reste') e.target.checked ? moniteurSiPossible() : invoke('moniteur_fermer');
     if (champ.startsWith('overlay')) afficherCompteur();
   });
 }
@@ -4657,6 +4663,7 @@ listen('aller', (e) => allerA(e.payload));
 $('#btn-stats-jeux').addEventListener('click', () => allerA('jeux'));
 const telephone = monterTelephone({ $, invoke, toast });
 monterReparer({ $, invoke, toast });
+const moniteurSiPossible = async () => { if (!(await invoke('moniteur_ouvrir'))) toast('Un seul écran trouvé : il s\'ouvrira quand le deuxième sera branché.'); };
 $('#btn-moniteur').addEventListener('click', async (e) => {
   if (!(await appel('moniteur_ouvrir', {}, e.target))) toast('Un seul écran trouvé : branche le deuxième, puis réessaie.');
 });
@@ -5130,6 +5137,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.93.0': [
+    { grande: true, icone: 'montage', titre: 'Ton PC en 3D sur le deuxième écran', texte: 'Sans jeu, le tableau de bord montre ton PC, l\'heure et tes températures. Pour le garder affiché : Réglages, Tableau de bord sur mon deuxième écran.' },
+  ],
   '0.92.0': [
     { grande: true, icone: 'courbe', titre: 'Le coupable du lag', texte: 'Un programme télécharge pendant ta partie ? Le bilan de fin te dit lequel, et si le lag venait de là.' },
   ],

@@ -2006,3 +2006,4 @@ body.menu-reduit nav button { padding: 13px 0; } body.menu-reduit nav svg { widt
 #to-place { margin: 14px 0 0; font-size: 13px; color: var(--discret); } #to-place.alerte { color: #ffb648; } #to-place:empty { display: none; } #tourne details { margin-top: 14px; font-size: 13px; color: var(--discret); } #tourne summary { cursor: pointer; } .to-config { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; padding-top: 10px; } .to-config p { white-space: pre-line; margin: 4px 0 0; } .to-config b { color: var(--texte); }
 @media (prefers-reduced-motion: reduce) { .to-barre i { transition: none; } #to-form i::after { animation: none; width: 100%; } }
 #qui-liste li:has(.mo) { display: grid; grid-template-columns: 250px 1fr 90px 74px; gap: 16px; align-items: center; } #qui-liste .mini-barre { width: auto; } #qui-liste .petit-texte { margin: 0; }
+.sous-bascule[hidden] { display: none; }

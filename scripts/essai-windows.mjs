@@ -169,7 +169,7 @@ try {
   suivre(m, 'moniteur');
   await pause(4000);
   await m.screenshot({ path: `${sortie}/90-deuxieme-ecran.png` });
-  mesures.moniteur = await m.evaluate(async () => ({ taille: [innerWidth, innerHeight], lu: await window.__TAURI__.core.invoke('moniteur_lire') }));
+  mesures.moniteur = await m.evaluate(async () => ({ taille: [innerWidth, innerHeight], vitrine: document.body.className, toile: !!document.querySelector('#vitrine canvas')?.width, lu: await window.__TAURI__.core.invoke('moniteur_lire') }));
   await m.evaluate(() => { document.querySelector('#fermer').click(); });
   await jusqua('Fermeture du deuxième écran', async () => !(await trouver('moniteur.html')()), 10000);
   // Test de l'écran : ouvert sur l'écran principal par son nom Windows, fréquence mesurée
