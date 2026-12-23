@@ -13,7 +13,7 @@ const partie = {
 };
 const debut = Date.now();
 const app = spawn(exe, [], {
-  env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}`, FPS_CAGOULE_ESSAI_BILAN: JSON.stringify({ partie, habitude: 150 }) },
+  env: { ...process.env, FPS_CAGOULE_ESSAI_PORT: String(PORT), FPS_CAGOULE_ESSAI_BILAN: JSON.stringify({ partie, habitude: 150 }) },
   stdio: 'inherit',
 });
 let fini = false;
