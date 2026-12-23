@@ -6,6 +6,7 @@ mod benchmark;
 mod bibliotheques;
 mod bios;
 mod capteurs;
+mod charge;
 mod config;
 mod connexion;
 mod cout_demarrage;
@@ -720,6 +721,15 @@ fn reseau_ping() -> Vec<reseau::ResultatPing> {
     reseau::tester()
 }
 
+/// Charge la connexion exprès : jamais pendant une partie
+#[tauri::command(async)]
+fn reseau_charge(app: AppHandle) -> Res<charge::Resultat> {
+    if etat(&app).session.lock().unwrap().is_some() {
+        return Err("Termine ta partie d'abord : ce test charge ta connexion.".into());
+    }
+    charge::tester(&app)
+}
+
 #[tauri::command(async)]
 fn reseau_cartes() -> Res<serde_json::Value> {
     reseau::cartes()
@@ -912,6 +922,7 @@ fn main() {
             couleurs_essayer,
             couleurs_retablir,
             reseau_ping,
+            reseau_charge,
             reseau_cartes,
             peripheriques,
             pilote_chercher_web,

@@ -1682,3 +1682,14 @@ nav button.tr-nouveau::before { content: ''; position: absolute; top: 7px; right
 .cp-lignes small { grid-column: 1 / -1; color: var(--discret); }
 .cp-lignes strong { font-size: 20px; } .cp-lignes span { font-size: 12.5px; grid-row: 3; } .cp-lignes b { align-self: center; grid-row: 2 / 4; grid-column: 2; }
 .cp-lignes .mieux { color: var(--vert); } .cp-lignes .moins { color: var(--orange); }
+
+/* Ping quand la connexion est chargée */
+.charge-verdict { margin: 4px 0 16px; } .charge-verdict strong { font-size: 19px; } .charge-verdict p { margin: 4px 0 0; }
+.charge-verdict .n0, .charge-verdict .n1 { color: var(--vert); } .charge-verdict .n2 { color: var(--orange); } .charge-verdict .n3 { color: var(--rouge); }
+.charge-courbe { display: block; width: 100%; height: 150px; }
+.charge-courbe polyline { fill: none; stroke: #6f9bff; stroke-width: 2; vector-effect: non-scaling-stroke; } .charge-courbe polygon { fill: rgba(63, 125, 255, .14); }
+.charge-courbe .ch-repos polyline { stroke: #8b8e97; } .charge-courbe .ch-repos polygon { fill: rgba(139, 142, 151, .12); }
+.charge-courbe .ch-sol { stroke: var(--bordure); vector-effect: non-scaling-stroke; } .charge-courbe .ch-perte { stroke: var(--rouge); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.charge-phases { display: grid; grid-template-columns: 16% 40% 40%; column-gap: 2%; margin-top: 10px; }
+.charge-phases small { color: var(--discret); font-size: 12px; } .charge-phases strong { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+.charge-phases strong small { margin-left: 10px; font-weight: 400; } .charge-phases .en-cours > small { color: #6f9bff; }
