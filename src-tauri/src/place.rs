@@ -1,7 +1,7 @@
 // Ce qui remplit un disque : parcours complet, à la demande, en gardant seulement les gros dossiers et les gros fichiers.
 // Rien n'est modifié ni supprimé.
 
-use serde::Serialize;
+use crate::mft::Index;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
@@ -10,14 +10,7 @@ const MO: u64 = 1024 * 1024;
 /// Au plus autant d'éléments gardés par dossier : le reste se déduit de la taille du dossier
 const PAR_DOSSIER: usize = 60;
 
-#[derive(Serialize, Debug, PartialEq)]
-pub struct Noeud {
-    pub nom: String,
-    pub octets: u64,
-    pub fichier: bool,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub dedans: Vec<Noeud>,
-}
+pub use crate::mft::Element as Noeud;
 
 pub struct Parcours {
     stop: AtomicBool,
@@ -98,6 +91,19 @@ fn mesurer(dossier: &Path, p: &Parcours) -> (u64, Vec<Noeud>) {
     (total, gardes)
 }
 
+/// `racine` : « C:\\ »
+fn par_index(racine: &Path, p: &Parcours) -> Option<Noeud> {
+    let lettre = racine.to_str()?.strip_suffix(":\\")?;
+    let mut disque = std::fs::File::open(format!(r"\\.\{lettre}:")).ok()?;
+    let index = Index::lire(&mut disque, p.mini, |octets, fichiers| {
+        p.octets.store(octets, Relaxed);
+        p.fichiers.store(fichiers, Relaxed);
+        !p.stop.load(Relaxed)
+    })?;
+    let r = index.arbre(p.mini, PAR_DOSSIER);
+    Some(Noeud { nom: racine.to_string_lossy().into_owned(), ..r })
+}
+
 /// `utilise` : octets occupés d'après Windows, pour régler le niveau de détail. Rien si le parcours est annulé.
 pub fn analyser(racine: &Path, utilise: u64) -> Option<Noeud> {
     annuler();
@@ -110,6 +116,12 @@ pub fn analyser(racine: &Path, utilise: u64) -> Option<Noeud> {
         mini: (utilise / 5000).max(20 * MO),
     });
     *EN_COURS.lock().unwrap() = Some(p.clone());
+    // L'index du disque d'abord ; les dossiers un par un s'il n'est pas lisible (pas NTFS, pas administrateur)
+    if let Some(r) = par_index(racine, &p) {
+        return Some(r);
+    }
+    p.octets.store(0, Relaxed);
+    p.fichiers.store(0, Relaxed);
     let (octets, dedans) = mesurer(racine, &p);
     (!p.stop.load(Relaxed)).then(|| Noeud { nom: racine.to_string_lossy().into_owned(), octets, fichier: false, dedans })
 }
@@ -164,9 +176,16 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn vrai_disque() {
-        let debut = std::time::Instant::now();
-        let r = analyser(Path::new(r"C:\"), 100 << 30).unwrap();
-        println!("place : {} Go en {} fichiers, {:.1} s ; {:?}", r.octets >> 30, avancement().1, debut.elapsed().as_secs_f32(), r.dedans.iter().take(5).map(|n| (&n.nom, n.octets >> 30)).collect::<Vec<_>>());
-        assert!(r.octets > 1 << 30 && !r.dedans.is_empty());
+        let nouveau = || Parcours { stop: AtomicBool::new(false), octets: AtomicU64::new(0), fichiers: AtomicU64::new(0), fils: AtomicIsize::new(3), mini: 5 * MO };
+        let (p, debut) = (nouveau(), std::time::Instant::now());
+        let r = par_index(Path::new(r"C:\"), &p).expect("index du disque illisible");
+        println!("place : {} Go en {} fichiers, {:.1} s ; {:?}", r.octets >> 30, p.fichiers.load(Relaxed), debut.elapsed().as_secs_f32(), r.dedans.iter().take(6).map(|n| (&n.nom, n.octets >> 30)).collect::<Vec<_>>());
+        // Le même dossier, mesuré des deux façons
+        let par_nom = |l: &[Noeud], n: &str| l.iter().position(|e| e.nom == n);
+        let pf = &r.dedans[par_nom(&r.dedans, "Program Files").unwrap()];
+        let dotnet = &pf.dedans[par_nom(&pf.dedans, "dotnet").unwrap()];
+        let (vrai, _) = mesurer(Path::new(r"C:\Program Files\dotnet"), &nouveau());
+        println!("place, dotnet : {} Mo par l'index, {} Mo par les dossiers", dotnet.octets / MO, vrai / MO);
+        assert!((0.9..1.25).contains(&(dotnet.octets as f64 / vrai as f64)));
     }
 }

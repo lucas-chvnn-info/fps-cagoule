@@ -41,6 +41,7 @@ mod ps;
 mod rampe;
 mod limites;
 mod mesures;
+mod mft;
 mod reseau;
 mod serveur;
 mod stats;

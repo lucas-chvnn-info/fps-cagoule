@@ -70,12 +70,20 @@ function toast(texte, duree = 4000) {
   toast.minuteur = setTimeout(() => (t.hidden = true), duree);
 }
 
+/** Une lecture a échoué : la page ne reste pas sur « Chargement… ». Une liste encore en route remplacera ce texte. */
+function attenteFinie() {
+  for (const x of document.querySelectorAll('.page.actif .discret')) if (/^(Chargement|Analyse de ton PC)…$/.test(x.textContent.trim())) x.textContent = 'Pas de réponse de Windows. Rouvre cette page pour réessayer.';
+}
+// Même chose pour les lectures sans message d'erreur
+addEventListener('unhandledrejection', attenteFinie);
+
 async function appel(cmd, args, bouton) {
   bouton?.classList.add('chargement');
   try {
     return await invoke(cmd, args);
   } catch (e) {
     toast(`Erreur : ${e}`, 7000);
+    attenteFinie();
     throw e;
   } finally {
     bouton?.classList.remove('chargement');
@@ -1312,7 +1320,8 @@ $('#btn-disques').addEventListener('click', async (e) => {
 let applis = [];
 
 async function chargerApplis() {
-  applis = await appel('applis_windows').catch(() => []);
+  const lues = await appel('applis_windows').catch(() => null);
+  applis = lues || [];
   $('#nb-applis').textContent = `(${applis.length})`;
   $('#applis-liste').innerHTML = applis.length
     ? applis
@@ -1321,7 +1330,7 @@ async function chargerApplis() {
             <span>${esc(a.nom)}${a.description ? `<small>${esc(a.description)}</small>` : ''}</span></label></li>`
         )
         .join('')
-    : '<li class="ok">Aucune appli préinstallée inutile : c\'est propre.</li>';
+    : lues ? '<li class="ok">Aucune appli préinstallée inutile : c\'est propre.</li>' : '<li class="discret">Pas de réponse de Windows. Rouvre cette page pour réessayer.</li>';
   majBoutonApplis();
 }
 
@@ -4905,7 +4914,7 @@ async function init() {
     chargerTableau();
     appliquerMode();
     afficherAlertes();
-    invoke('demarrage_auto_get').then((v) => ($('#demarrage-auto').checked = v));
+    invoke('demarrage_auto_get').then((v) => ($('#demarrage-auto').checked = v)).catch(() => {});
     invoke('carte_graphique').then((c) => (carte = c)).catch(() => {});
     try {
       derniereAnalyse = JSON.parse(localStorage.getItem('analyse'));
@@ -4941,7 +4950,7 @@ async function init() {
       tweaks = t;
       afficherCategories();
       afficherScore();
-    });
+    }).catch(() => {});
   }
   majConso();
   setInterval(majConso, 3000);
@@ -4975,6 +4984,10 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.78.0': [
+    { icone: 'recherche', titre: 'Ton disque lu bien plus vite', texte: 'Nettoyage : l\'app lit directement l\'index du disque pour montrer ce qui le remplit.' },
+    { icone: 'reglages', titre: 'Plus de page bloquée', texte: 'Si Windows ne répond pas, la page le dit au lieu de rester sur « Chargement… ».' },
+  ],
   '0.77.0': [
     { icone: 'eclair', titre: 'Le compteur au clavier', texte: 'Ctrl + Maj + F9 en pleine partie : le compteur de FPS apparaît ou disparaît, sans quitter le jeu.' },
   ],
