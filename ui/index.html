@@ -180,12 +180,23 @@
         <div class="entete-diagnostic"><h2>Serveur DNS</h2><button class="petit principal" id="btn-dns">Trouver le plus rapide</button></div>
         <div id="dns-resultats"></div>
       </div>
-      <div class="carte">
-        <h2>Test de ta souris</h2>
-        <p class="discret petit-texte">Bouge ta souris en rond dans la zone.</p>
-        <div id="zone-souris" class="zone-souris">
-          <div><span id="souris-hz">–</span><small>Hz</small></div>
-          <div><span id="souris-ms">–</span><small>ms entre deux positions</small></div>
+      <div class="grille-2">
+        <div class="carte">
+          <h2>Ta souris</h2>
+          <div id="zone-souris" class="zone-souris" title="Double-clic pour recommencer">
+            <canvas id="souris-trace" aria-hidden="true"></canvas>
+            <div class="souris-lu"><strong id="souris-hz">Bouge ta souris ici</strong><small id="souris-avis">vite et en rond, 2 secondes</small></div>
+          </div>
+        </div>
+        <div class="carte">
+          <h2>Ta sensibilité dans chaque jeu</h2>
+          <div class="sensi-choix">
+            <label>Jeu<select id="sensi-jeu"></select></label>
+            <label>Sensibilité<input id="sensi-valeur" inputmode="decimal" autocomplete="off"></label>
+            <label title="Réglé dans le logiciel de ta souris">DPI<input id="sensi-dpi" inputmode="numeric" autocomplete="off"></label>
+          </div>
+          <p id="sensi-tour" class="discret" aria-live="polite"></p>
+          <ul id="sensi-liste" class="sensi-liste"></ul>
         </div>
       </div>
     </section>
