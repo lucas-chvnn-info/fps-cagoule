@@ -73,19 +73,28 @@ pub struct ReleveLatence {
 const ATTENTE_LATENCE: Duration = Duration::from_secs(240);
 const DUREE_LATENCE: u32 = 30;
 
+/// Attente et durée du relevé. L'essai de la CI joue moins d'une minute
+fn temps_latence() -> (Duration, u32) {
+    #[cfg(debug_assertions)]
+    if std::env::var("FPS_CAGOULE_ESSAI_PORT").is_ok() {
+        return (Duration::from_secs(8), 15);
+    }
+    (ATTENTE_LATENCE, DUREE_LATENCE)
+}
+
 impl ReleveLatence {
     pub fn programmer(presentmon: &Path, exe: &str) -> Self {
         let r = Self { arret: Default::default(), resultat: Default::default() };
         let (arret, resultat, presentmon, exe) = (r.arret.clone(), r.resultat.clone(), presentmon.to_path_buf(), exe.to_string());
         let _ = thread::Builder::new().name("latence".into()).spawn(move || {
-            let debut = Instant::now();
-            while debut.elapsed() < ATTENTE_LATENCE {
+            let (debut, (attente, duree)) = (Instant::now(), temps_latence());
+            while debut.elapsed() < attente {
                 thread::sleep(Duration::from_secs(2));
                 if arret.load(Ordering::Relaxed) {
                     return;
                 }
             }
-            let l = relever_latence(&presentmon, Some(&exe), DUREE_LATENCE).bilan();
+            let l = relever_latence(&presentmon, Some(&exe), duree).bilan();
             *resultat.lock().unwrap() = l;
         });
         r

@@ -205,6 +205,9 @@ foreach ($e in 0, 2) { foreach ($k in 0x11, 0x10, 0x78) { [E.T]::keybd_event($k,
   ecran('92-compteur-en-jeu');
   touche();
   await jusqua('Compteur caché par Ctrl + Maj + F9', async () => !(await trouver('overlay.html')()), 10000);
+  // Une trentaine de clics dans le jeu pendant le relevé de réactivité
+  ps(`Add-Type -Name S -Namespace E -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr i);'
+[void][E.S]::SetCursorPos(460, 310); foreach ($i in 1..36) { [E.S]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 40; [E.S]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 360 }`);
   const vrai = await jusqua('Bilan après le plantage', trouver('bilan.html'), 70000);
   suivre(vrai, 'vrai bilan');
   await pause(2500);
