@@ -52,3 +52,11 @@ test('son : le dernier test du micro et du casque compte', () => {
   assert.match(titres(r)[1], /micro allait bien/);
   assert.ok(r.causes.every((c) => c.action.page === 'tests'));
 });
+test('saccades et chaleur : une limite de FPS pour le dernier jeu joué', () => {
+  const s = (x) => partie({ jeu: 'Cyberpunk', moyenne: 100, temp_gpu: 80, limite: { genre: 'gpu', gpu: 98 }, courbe: Array.from({ length: 60 }, (_, i) => 80 + (i % 40)), ...x });
+  const c = depanner('saccades', { sessions: [s(), s()], hz: 240 }).causes.find((x) => /^Limite Cyberpunk à \d+ FPS$/.test(x.titre));
+  assert.deepEqual(c?.action, { genre: 'page', page: 'fps', cible: '#limite-conseil' });
+  assert.ok(titres(depanner('chaleur', { sessions: [s(), s()], hz: 240 })).some((t) => /pour moins chauffer/.test(t)));
+  assert.ok(!titres(depanner('chaleur', { sessions: [s({ temp_gpu: 60 }), s({ temp_gpu: 60 })], hz: 240 })).some((t) => /Limite/.test(t)));
+  assert.ok(!titres(depanner('saccades', { sessions: [s(), s({ jeu: 'Autre' })], hz: 240 })).some((t) => /Limite/.test(t)), 'une seule partie du dernier jeu');
+});

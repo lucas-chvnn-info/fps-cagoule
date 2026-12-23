@@ -8,6 +8,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+use crate::secours::{ecrire_json, ecrire_texte, lire_json};
+
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Reglages {
@@ -330,34 +332,8 @@ const MAX_CHANGEMENTS: usize = 200;
 pub struct Stockage {
     dossier: PathBuf,
     pub donnees: Mutex<Donnees>,
-}
-
-fn lire_json<T: for<'de> Deserialize<'de> + Default>(chemin: &Path) -> T {
-    let Ok(texte) = fs::read_to_string(chemin) else {
-        // Fichier absent (ou disparu) : la copie de secours du dernier enregistrement, s'il y en a une
-        return fs::read_to_string(chemin.with_extension("json.bak")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
-    };
-    match serde_json::from_str(&texte) {
-        Ok(v) => v,
-        Err(_) => {
-            // Illisible : mis de côté (jamais écrasé par des valeurs vides), puis la copie de secours
-            let _ = fs::copy(chemin, chemin.with_extension("illisible.json"));
-            fs::read_to_string(chemin.with_extension("json.bak")).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
-        }
-    }
-}
-
-fn ecrire_json<T: Serialize>(chemin: &Path, valeur: &T) {
-    let tmp = chemin.with_extension("tmp");
-    if let Ok(texte) = serde_json::to_string_pretty(valeur) {
-        if fs::write(&tmp, texte).is_ok() {
-            // Copie de secours de la version précédente, si elle se relit bien
-            if fs::read_to_string(chemin).ok().is_some_and(|t| serde_json::from_str::<serde_json::Value>(&t).is_ok()) {
-                let _ = fs::copy(chemin, chemin.with_extension("json.bak"));
-            }
-            let _ = fs::rename(&tmp, chemin);
-        }
-    }
+    /// Une écriture à la fois, dans l'ordre. `donnees` reste libre pendant que le disque travaille
+    ecriture: Mutex<()>,
 }
 
 /// Les clips et Rainbow Six sont partis dans R6 Cagoule (0.38) : leurs réglages disparaîtraient de config.json au
@@ -393,7 +369,7 @@ impl Stockage {
         let _ = fs::create_dir_all(&dossier);
         garder_avant_separation(&dossier);
         let donnees = lire_json(&dossier.join("config.json"));
-        Self { dossier, donnees: Mutex::new(donnees) }
+        Self { dossier, donnees: Mutex::new(donnees), ecriture: Mutex::new(()) }
     }
 
     pub fn dossier(&self) -> &Path {
@@ -401,8 +377,11 @@ impl Stockage {
     }
 
     pub fn sauver(&self) {
-        let d = self.donnees.lock().unwrap();
-        ecrire_json(&self.dossier.join("config.json"), &*d);
+        let _tour = self.ecriture.lock().unwrap();
+        let texte = serde_json::to_string_pretty(&*self.donnees.lock().unwrap());
+        if let Ok(t) = texte {
+            ecrire_texte(&self.dossier.join("config.json"), &t);
+        }
     }
 
     pub fn sessions(&self) -> Vec<Session> {
@@ -418,12 +397,14 @@ impl Stockage {
             return;
         }
         let date = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+        let _tour = self.ecriture.lock().unwrap();
         let mut l = self.changements();
         ajouter_changement(&mut l, date, genre, ids);
         ecrire_json(&self.dossier.join("changements.json"), &l);
     }
 
     pub fn ajouter_session(&self, s: Session) {
+        let _tour = self.ecriture.lock().unwrap();
         let mut liste = self.sessions();
         liste.push(s);
         if liste.len() > MAX_SESSIONS {

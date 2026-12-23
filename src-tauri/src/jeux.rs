@@ -583,7 +583,8 @@ fn relever_charge(app: &AppHandle, etat: &Etat) {
 fn relever_fond(etat: &Etat, procs: &[systeme::Processus]) {
     let mut session = etat.session.lock().unwrap();
     let Some(s) = session.as_mut().filter(|s| s.capture.is_some() && s.releves.len() % 5 == 1) else { return };
-    s.fond.relever(procs.iter().filter(|p| p.pid > 4).filter_map(|p| Some((p.pid, p.nom.clone(), systeme::temps_cpu(p.pid)?))));
+    let miens = crate::gourmands::a_nous(std::process::id(), &procs.iter().map(|p| (p.pid, p.parent, p.nom.as_str())).collect::<Vec<_>>());
+    s.fond.relever(procs.iter().filter(|p| p.pid > 4 && !miens.contains(&p.pid)).filter_map(|p| Some((p.pid, p.nom.clone(), systeme::temps_cpu(p.pid)?))));
 }
 
 /// Après une partie avec overclocking : si le pilote graphique ou le jeu a planté, l'OC baisse d'un cran

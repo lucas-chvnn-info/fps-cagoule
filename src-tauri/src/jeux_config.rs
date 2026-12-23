@@ -417,7 +417,7 @@ fn ecrire_fichier(chemin: &Path, octets: &[u8]) -> Result<(), String> {
         changer(false);
     }
     let tmp = chemin.with_extension("fpscagoule.tmp");
-    let r = std::fs::write(&tmp, octets).and_then(|_| std::fs::rename(&tmp, chemin)).map_err(|e| format!("{} : {e}", chemin.display()));
+    let r = crate::secours::ecrire_sur(&tmp, octets).and_then(|_| std::fs::rename(&tmp, chemin)).map_err(|e| format!("{} : {e}", chemin.display()));
     if lecture_seule {
         changer(true);
     }

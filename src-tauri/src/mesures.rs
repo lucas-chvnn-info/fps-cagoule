@@ -36,6 +36,8 @@ pub struct Graphique {
     pub mhz: Option<u32>,
     pub mhz_memoire: Option<u32>,
     pub pcie: Option<String>,
+    /// Lignes PCIe possibles à cet emplacement : 16 ou 8 d'habitude, 4 dans un emplacement secondaire
+    pub lignes: Option<u32>,
     /// Ce qui bride la carte en ce moment : « puissance » ou « chaleur »
     pub bride: Option<&'static str>,
 }
@@ -232,6 +234,7 @@ impl Nvml {
             mhz: self.horloge(0),
             mhz_memoire: self.horloge(2),
             pcie,
+            lignes: self.u32(b"nvmlDeviceGetMaxPcieLinkWidth\0"),
             bride: if raisons & (0x20 | 0x40) != 0 { Some("chaleur") } else if raisons & 0x4 != 0 { Some("puissance") } else { None },
         }
     }

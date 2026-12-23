@@ -41,6 +41,7 @@ const suivre = (p, nom) => {
   p.on('console', (m) => { if (m.type() === 'error') erreurs.push(`${nom} (console) : ${m.text()}`); });
 };
 
+let p;
 try {
   const nav = await jusqua('Interface', () => puppeteer.connect({ browserURL: `http://127.0.0.1:${PORT}`, defaultViewport: null }));
   const trouver = (fichier) => async () => (await nav.pages()).find((p) => p.url().includes(fichier));
@@ -53,7 +54,7 @@ try {
   mesures.bilan = await bilan.evaluate(() => ({ jeu: document.querySelector('#jeu').textContent, fps: document.querySelector('#fps').textContent, deborde: document.documentElement.scrollHeight > innerHeight || document.documentElement.scrollWidth > innerWidth }));
 
   // Tauri enlève « index.html » de l'adresse
-  const p = await jusqua('Fenêtre principale', async () => (await nav.pages()).find((x) => /^https?:\/\/tauri\.localhost\/(index\.html)?([?#]|$)/.test(x.url())));
+  p = await jusqua('Fenêtre principale', async () => (await nav.pages()).find((x) => /^https?:\/\/tauri\.localhost\/(index\.html)?([?#]|$)/.test(x.url())));
   suivre(p, 'app');
   await jusqua('Menu', () => p.evaluate(() => !!document.querySelector('button[data-page]') && document.querySelector('#splash')?.classList.contains('fini') !== false));
   mesures.ouverture_ms = Date.now() - debut;
@@ -193,7 +194,8 @@ try {
 foreach ($e in 0, 2) { foreach ($k in 0x11, 0x10, 0x78) { [E.T]::keybd_event($k, 0, $e, [UIntPtr]::Zero) }; Start-Sleep -Milliseconds 80 }`);
   await p.evaluate(async () => { const c = window.__TAURI__.core; await c.invoke('profils_set', { profils: [...await c.invoke('profils_get'), { nom: 'Faux jeu', exes: ['FauxJeu.exe'], actif: true, boost: true, priorite_haute: true, gpu_perf: false, resolution: null, oc: false, compte_steam: null, chemin: null }] }); });
   const enJeu = () => p.evaluate(async () => (await window.__TAURI__.core.invoke('etat_app')).jeu);
-  const lance = spawn(jeu, ['50'], { stdio: 'inherit' });
+  // detached : sinon Node met le jeu dans un groupe où Windows ne note pas les plantages (DIE_ON_UNHANDLED_EXCEPTION)
+  const lance = spawn(jeu, ['60'], { stdio: 'ignore', detached: true });
   mesures.partie = { detecte: await jusqua('Jeu détecté', enJeu, 20000), planAvant };
   mesures.partie.fps = await jusqua('FPS en direct', async () => (await enJeu())?.fps, 20000);
   mesures.partie.plan = plan();
@@ -208,10 +210,14 @@ foreach ($e in 0, 2) { foreach ($k in 0x11, 0x10, 0x78) { [E.T]::keybd_event($k,
   // Une trentaine de clics dans le jeu pendant le relevé de réactivité
   ps(`Add-Type -Name S -Namespace E -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr i);'
 [void][E.S]::SetCursorPos(460, 310); foreach ($i in 1..36) { [E.S]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 40; [E.S]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 360 }`);
-  // Le même relevé que l'app, brut : dit si la machine de la CI peut mesurer la réactivité
-  const brut = spawnSync(fileURLToPath(new URL('../resources/PresentMon.exe', import.meta.url)), ['--process_name', 'FauxJeu.exe', '--output_stdout', '--no_console_stats', '--session_name', 'FPSCagouleEssai2', '--stop_existing_session', '--terminate_after_timed', '--timed', '4'], { encoding: 'utf8', timeout: 20000 });
-  const lb = (brut.stdout || '').split(/\r?\n/).filter(Boolean);
-  mesures.partie.brut = { code: brut.status, lignes: lb.length, entete: lb[0] ?? null, exemples: lb.slice(-4), erreur: (brut.stderr || '').slice(0, 400) };
+  // La réactivité, relevée brute de trois façons : dit si c'est la machine de la CI ou notre façon de lancer l'outil
+  const pmExe = fileURLToPath(new URL('../resources/PresentMon.exe', import.meta.url)), duree = ['--terminate_after_timed', '--timed', '3'];
+  mesures.partie.brut = {};
+  for (const [nom, options, ms] of [['app', duree, 15000], ['avec affichage', ['--no_track_gpu', '--no_track_input', ...duree], 15000], ['sans affichage', ['--no_track_gpu', '--no_track_input', '--no_track_display', ...duree], 15000]]) {
+    const r = spawnSync(pmExe, ['--process_name', 'FauxJeu.exe', '--output_stdout', '--no_console_stats', '--session_name', 'FPSCagouleEssai2', '--stop_existing_session', ...options], { encoding: 'utf8', timeout: ms });
+    const l = (r.stdout || '').split(/\r?\n/).filter(Boolean);
+    mesures.partie.brut[nom] = { code: r.status, lignes: l.length, entete: l[0] ?? null, exemples: l.slice(-2), erreur: (r.stderr || '').slice(0, 300) };
+  }
   const vrai = await jusqua('Bilan après le plantage', trouver('bilan.html'), 70000);
   suivre(vrai, 'vrai bilan');
   await pause(2500);
@@ -220,7 +226,7 @@ foreach ($e in 0, 2) { foreach ($k in 0x11, 0x10, 0x78) { [E.T]::keybd_event($k,
   mesures.partie.code = lance.exitCode;
   const { courbe, ...session } = await p.evaluate(async () => (await window.__TAURI__.core.invoke('sessions')).at(-1));
   Object.assign(mesures.partie, { session, points: courbe?.length, planApres: plan() });
-  if (session.jeu !== 'Faux jeu' || !(session.moyenne > 30) || !session.plantage || mesures.partie.planApres !== planAvant) erreurs.push('partie mal mesurée ou plan d\'alimentation pas remis (voir mesures.partie)');
+  if (session.jeu !== 'Faux jeu' || !(session.moyenne > 30) || !session.plantage?.module || mesures.partie.planApres !== planAvant) erreurs.push('partie mal mesurée ou plan d\'alimentation pas remis (voir mesures.partie)');
   await p.evaluate(async () => { const c = window.__TAURI__.core; await c.invoke('profils_set', { profils: (await c.invoke('profils_get')).filter((x) => x.nom !== 'Faux jeu') }); });
   // Quand Windows note-t-il le plantage, avec et sans ses rapports d'erreurs ?
   const note = (coupes) => ps(`$c = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\Windows Error Reporting'; Set-ItemProperty $c -Name Disabled -Value ${coupes}
@@ -270,6 +276,8 @@ if ($e) { 'noté, lu ' + [math]::Round(((Get-Date) - $f).TotalSeconds, 1) + ' s 
 } catch (e) {
   erreurs.push(e.message);
   try { ecran('98-echec'); } catch {}
+  // Les commandes lentes ou sans réponse disent où ça bloque
+  mesures.commandes = await Promise.race([pause(5000), p?.evaluate(async () => { const { suivi } = await import('./diagnostic.js'); return { perdues: suivi.perdues(), lentes: suivi.lentes(), erreurs: suivi.erreurs }; })]).catch((x) => String(x)) ?? 'page sans réponse';
 }
 mesures.erreurs = erreurs;
 writeFileSync(`${sortie}/essai.json`, JSON.stringify(mesures, null, 1));

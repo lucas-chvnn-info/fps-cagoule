@@ -17,6 +17,35 @@ export function jeuxLents(disques) {
   return ssd && noms.length ? { noms, ssd: ssd.lettre, libre: ssd.libre } : null;
 }
 
+/** Puce graphique du processeur, ou vraie carte. « Arc Graphics » tout court et les petites Vega sont des puces ; null si on ne sait pas */
+export function genreCarte(nom = '') {
+  const n = nom.replace(/\((R|TM)\)/gi, '').replace(/\s+/g, ' ');
+  if (/vega (3|6|7|8|10|11)\b/i.test(n)) return 'puce';
+  if (/geforce|quadro|\b[rg]tx\b|radeon (rx|r9|r7 \d{3}|pro)|\barc (pro )?[ab]\d/i.test(n)) return 'carte';
+  return /intel.*graphics|radeon (\d{3}m|graphics)/i.test(n) ? 'puce' : null;
+}
+
+/** Tour dont tous les écrans passent par la puce du processeur alors qu'une vraie carte est là : { carte }, ou null */
+export function ecranMalBranche(gpus, portable) {
+  if (portable) return null;
+  const l = (gpus || []).map((g) => ({ nom: g.nom, genre: genreCarte(g.nom), affiche: Number(g.largeur) > 0 })), carte = l.find((g) => g.genre === 'carte');
+  return carte && !l.some((g) => g.affiche && g.genre !== 'puce') && l.some((g) => g.affiche) ? { carte: carte.nom } : null;
+}
+
+/** Écran réglé sous sa fréquence, le principal d'abord : { nom, hz, max, principal }, ou null. Sans la liste des écrans, la carte graphique renseigne moins bien */
+export function ecranLent(ecrans, gpus) {
+  const l = ecrans?.length
+    ? ecrans.map((e) => ({ nom: ecrans.length > 1 ? e.nom : '', hz: e.hz, max: Math.max(0, ...(e.frequences || [])), principal: !!e.principal }))
+    : (gpus || []).map((g) => ({ nom: '', hz: Number(g.hz) || 0, max: Number(g.hzMax) || 0, principal: true }));
+  return l.sort((a, b) => b.principal - a.principal).find((e) => e.hz > 1 && e.max >= 100 && e.hz < e.max - 5) || null;
+}
+
+/** Resizable BAR éteint alors que la carte le prend en charge */
+export const carteBar = (nom) => /RTX\s*[345]0\d\d|RX\s*[6-9]\d\d\d|Arc/i.test(nom || '');
+export const barEteint = (b) => b?.barMo >= 200 && b.barMo <= 300 && carteBar(b.gpu);
+/** Intel de 13e ou 14e génération sans le microcode qui évite de l'abîmer, d'après l'âge du BIOS */
+export const microcodeManquant = (b) => /i[3579]-1[34]\d{3}/i.test(b?.cpu || '') && !!b.biosDate && b.biosDate < '2024-09-01';
+
 /** Câble réseau à 10 ou 100 Mb/s : un fil abîmé, un vieux câble ou une vieille prise */
 export const cableLent = (c) => !c.wifi && /^10{1,2}(\.0)? ?Mbps$/i.test(String(c.vitesse || '').trim());
 
@@ -61,14 +90,30 @@ export function evaluer(info, { planPerso = null, maintenant = new Date(), extra
   }
 
   // Écran
-  for (const g of info.gpus || []) {
-    const hz = Number(g.hz) || 0;
-    const max = Number(g.hzMax) || 0;
-    if (hz && max >= 100 && hz < max - 5) {
-      ajoute('ecran-hz', 'haute', `Écran à ${hz} Hz au lieu de ${max} Hz`,
-        "Ton écran peut afficher plus d'images par seconde que ce qui est réglé. Paramètres → Système → Écran → Paramètres d'affichage avancés → Fréquence d'actualisation.");
-      break;
-    }
+  const mal = ecranMalBranche(info.gpus, extra.portable);
+  if (mal) {
+    ajoute('ecran-carte-mere', 'haute', 'Ton écran est branché sur la carte mère',
+      `Les images de ta ${mal.carte.replace(/^(NVIDIA|AMD) /i, '')} font un détour par le processeur : FPS en moins et retard en plus. Derrière le PC, mets le câble de l'écran sur ses prises à elle, plus bas que celles de la carte mère.`);
+  }
+  const lent = ecranLent(extra.ecrans, info.gpus);
+  if (lent) {
+    ajoute('ecran-hz', lent.principal ? 'haute' : 'moyenne', `${lent.nom || 'Écran'} à ${lent.hz} Hz au lieu de ${lent.max} Hz`,
+      `Il peut afficher plus d'images par seconde que ce qui est réglé. Mon PC → Écrans : choisis ${lent.max} Hz.`, 'ecrans');
+  }
+
+  // Emplacement de la carte graphique : 1 à 4 lignes au lieu de 8 ou 16
+  if (extra.lignesPcie >= 1 && extra.lignesPcie <= 4 && !extra.portable) {
+    ajoute('carte-emplacement', 'haute', 'Ta carte graphique n\'est pas dans le bon emplacement',
+      `Elle échange avec le PC par ${extra.lignesPcie === 1 ? 'une seule voie' : `${extra.lignesPcie} voies`} au lieu de 8 ou 16. PC éteint et débranché, mets-la dans l'emplacement le plus proche du processeur, bien enfoncée.`);
+  }
+
+  // BIOS
+  if (microcodeManquant(extra.bios)) {
+    ajoute('bios-intel', 'haute', 'BIOS à mettre à jour pour ton processeur Intel',
+      'Les Intel de 13e et 14e génération peuvent s\'abîmer sans la correction sortie en septembre 2024. Prends le dernier BIOS sur le site de ta carte mère.', 'bios');
+  }
+  if (barEteint(extra.bios)) {
+    ajoute('resizable-bar', 'moyenne', 'Resizable BAR désactivé', 'Ta carte graphique le prend en charge : 0 à 10 % de FPS selon les jeux. Il s\'active dans le BIOS.', 'bios');
   }
 
   // Pilote graphique

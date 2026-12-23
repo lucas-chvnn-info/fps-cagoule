@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { evaluer, cableLent, jeuxLents } from '../ui/evaluer.js';
+import { evaluer, cableLent, jeuxLents, ecranLent, ecranMalBranche, genreCarte, barEteint, microcodeManquant } from '../ui/evaluer.js';
 
 const Go = 1024 ** 3;
 const pcSain = {
@@ -102,4 +102,53 @@ test('jeux sur un disque dur alors qu\'un SSD a de la place', () => {
 test('câble réseau bridé', () => {
   assert.deepEqual(['100 Mbps', '10 Mbps', '1 Gbps', '2.5 Gbps', '1000 Mbps', '', undefined].map((vitesse) => cableLent({ wifi: false, vitesse })), [true, true, false, false, false, false, false]);
   assert.equal(cableLent({ wifi: true, vitesse: '100 Mbps' }), false);
+});
+
+test('puce du processeur ou vraie carte graphique', () => {
+  for (const n of ['Intel(R) UHD Graphics 770', 'Intel(R) Iris(R) Xe Graphics', 'Intel(R) Arc(TM) Graphics', 'AMD Radeon(TM) Graphics', 'AMD Radeon(TM) RX Vega 11 Graphics', 'AMD Radeon 780M Graphics']) assert.equal(genreCarte(n), 'puce', n);
+  for (const n of ['NVIDIA GeForce RTX 5070', 'AMD Radeon RX 7800 XT', 'Intel(R) Arc(TM) B580 Graphics', 'NVIDIA GeForce GTX 1650', 'AMD Radeon RX Vega 56']) assert.equal(genreCarte(n), 'carte', n);
+  assert.equal(genreCarte('Parsec Virtual Display Adapter'), null);
+});
+
+test('écran branché sur la carte mère', () => {
+  const puce = { nom: 'AMD Radeon(TM) Graphics', largeur: 1920, hz: 60 }, carte = { nom: 'NVIDIA GeForce RTX 5070', largeur: null, hz: null };
+  assert.deepEqual(ecranMalBranche([puce, carte]), { carte: 'NVIDIA GeForce RTX 5070' });
+  assert.equal(ecranMalBranche([puce, carte], true), null, 'normal sur un portable');
+  assert.equal(ecranMalBranche([puce, { ...carte, largeur: 2560 }]), null, 'un écran sur chaque');
+  assert.equal(ecranMalBranche([{ ...puce, largeur: null }, { ...carte, largeur: 2560 }]), null);
+  assert.equal(ecranMalBranche([puce]), null, 'pas de vraie carte');
+  assert.equal(ecranMalBranche([{ ...puce, largeur: null }, carte]), null, 'aucun écran allumé');
+  assert.equal(ecranMalBranche([puce, carte, { nom: 'Parsec Virtual Display Adapter', largeur: 1920 }]), null, 'écran virtuel : on ne sait pas');
+  assert.equal(evaluer({ ...pcSain, gpus: [puce, { ...pcSain.gpus[0], hz: null }] }, { maintenant }).problemes[0].id, 'ecran-carte-mere');
+});
+
+test('carte graphique dans un emplacement secondaire', () => {
+  const ids = (extra) => evaluer(pcSain, { maintenant, extra }).problemes.map((p) => p.id);
+  assert.deepEqual(ids({ lignesPcie: 4 }), ['carte-emplacement']);
+  for (const extra of [{ lignesPcie: 16 }, { lignesPcie: 8 }, { lignesPcie: null }, { lignesPcie: 0 }, { lignesPcie: 4, portable: true }]) assert.deepEqual(ids(extra), []);
+});
+
+test('écran sous sa fréquence', () => {
+  const a = { nom: 'AOC', principal: true, hz: 144, frequences: [60, 120, 144] }, b = { nom: 'Dell', principal: false, hz: 60, frequences: [60, 75] };
+  assert.equal(ecranLent([a, b]), null, '75 Hz au lieu de 60 : pas de quoi alerter');
+  assert.deepEqual(ecranLent([b, { ...a, hz: 60 }]), { nom: 'AOC', hz: 60, max: 144, principal: true });
+  assert.deepEqual(ecranLent([{ ...a, hz: 60 }]).nom, '', 'un seul écran : inutile de le nommer');
+  assert.equal(ecranLent([a, { ...b, frequences: [60, 165] }]).principal, false);
+  assert.equal(ecranLent([{ ...a, hz: 143 }]), null, '143,98 Hz');
+  assert.equal(ecranLent([a], [{ hz: 60, hzMax: 240 }]), null, 'la vraie liste passe avant la carte graphique');
+  assert.equal(ecranLent([], [{ hz: 60, hzMax: 240 }]).max, 240);
+  assert.equal(ecranLent([{ ...a, hz: 1, frequences: [] }]), null, 'écran virtuel');
+});
+
+test('points du BIOS qui remontent à l\'accueil', () => {
+  const b = { gpu: 'NVIDIA GeForce RTX 5070', barMo: 256, cpu: 'AMD Ryzen 7 7800X3D', biosDate: '2023-01-01' };
+  const ids = (bios) => evaluer(pcSain, { maintenant, extra: { bios } }).problemes.map((p) => p.id);
+  assert.deepEqual(ids(b), ['resizable-bar']);
+  assert.deepEqual(ids({ ...b, barMo: 12288 }), []);
+  assert.equal(barEteint({ ...b, gpu: 'NVIDIA GeForce GTX 1660' }), false, 'carte trop ancienne');
+  assert.equal(barEteint({ ...b, barMo: null }), false);
+  assert.equal(barEteint(null), false);
+  assert.deepEqual(ids({ ...b, barMo: 12288, cpu: 'Intel(R) Core(TM) i7-13700K' }), ['bios-intel']);
+  assert.equal(microcodeManquant({ cpu: 'Intel(R) Core(TM) i7-13700K', biosDate: '2025-02-01' }), false);
+  assert.equal(microcodeManquant({ cpu: 'Intel(R) Core(TM) i5-12600K', biosDate: '2022-02-01' }), false);
 });

@@ -3,6 +3,7 @@
 
 import { fautif, nomReseau } from './debits.js';
 import { jugerLatence } from './latence.js';
+import { conseilLimite } from './limitefps.js';
 import { jugerPlantages } from './plantages.js';
 
 export const SYMPTOMES = [
@@ -18,10 +19,11 @@ export const SYMPTOMES = [
 
 /** Problèmes de l'analyse (evaluer.js) qui expliquent chaque symptôme */
 const PROBLEMES = {
-  fps: ['batterie', 'economiseur', 'msconfig', 'ram-canal', 'temp-gpu', 'ram-pleine', 'ram-xmp', 'pilote-gpu', 'optimisations', 'jeux', 'mode-jeu', 'game-dvr'],
-  saccades: ['ram-pleine', 'ram-quantite', 'disque-hdd', 'disque-plein', 'disque-sante', 'game-dvr', 'ram-canal', 'pilote-gpu'],
+  plante: ['bios-intel'],
+  fps: ['ecran-carte-mere', 'carte-emplacement', 'batterie', 'economiseur', 'msconfig', 'ram-canal', 'temp-gpu', 'ram-pleine', 'ram-xmp', 'resizable-bar', 'pilote-gpu', 'optimisations', 'jeux', 'mode-jeu', 'game-dvr'],
+  saccades: ['carte-emplacement', 'ram-pleine', 'ram-quantite', 'disque-hdd', 'jeux-lents', 'disque-plein', 'disque-sante', 'game-dvr', 'ram-canal', 'pilote-gpu'],
   lag: [],
-  souris: ['souris', 'ecran-hz'],
+  souris: ['ecran-carte-mere', 'souris', 'ecran-hz'],
   chaleur: ['temp-gpu', 'poussiere'],
   lent: ['msconfig', 'disque-sante', 'disque-hdd', 'disque-plein', 'ram-pleine', 'ram-quantite', 'redemarrer', 'redemarrage', 'demarrage', 'nettoyage-espace', 'applis'],
 };
@@ -36,11 +38,11 @@ const moitie = (l, f) => l.length > 0 && l.filter(f).length * 2 >= l.length;
 const moy = (l) => (l.length ? l.reduce((t, x) => t + x, 0) / l.length : 0);
 
 /**
- * `pc` : { essais: { micro, casque } (derniers résultats de la page Tests), sessions (de la plus ancienne à la plus récente), problemes, tweaks, reglages, baisse, nomProgramme, tempCpu, plantages: { evenements, jeux } }.
+ * `pc` : { hz (fréquence de l'écran), essais: { micro, casque } (derniers résultats de la page Tests), sessions (de la plus ancienne à la plus récente), problemes, tweaks, reglages, baisse, nomProgramme, tempCpu, plantages: { evenements, jeux } }.
  * Renvoie { parties (nombre de parties regardées), causes: [{ sur, titre, texte, action }] }.
  * action : { genre: 'probleme', correctif } | { genre: 'tweaks', ids } | { genre: 'fond', nom } | { genre: 'reglage', id } | { genre: 'page', page, cible } | null
  */
-export function depanner(symptome, { sessions = [], problemes = [], tweaks = [], reglages = {}, baisse = null, nomProgramme = (n) => n, tempCpu = null, plantages = null, essais = {} } = {}) {
+export function depanner(symptome, { sessions = [], problemes = [], tweaks = [], reglages = {}, baisse = null, nomProgramme = (n) => n, tempCpu = null, plantages = null, essais = {}, hz = 0 } = {}) {
   const l = sessions.filter((s) => s.duree_s >= 300 && s.courbe?.length).slice(-5), causes = [];
   const ajoute = (sur, titre, texte, action = null) => causes.push({ sur, titre, texte, action });
   const mesurer = (champ, id, quoi) => !reglages[champ] && ajoute(false, 'Pas encore de mesure', quoi, { genre: 'reglage', id });
@@ -55,6 +57,12 @@ export function depanner(symptome, { sessions = [], problemes = [], tweaks = [],
   const fond = (seuil) => gros?.cpu >= seuil && ajoute(true, `${nomProgramme(gros.nom)} tourne pendant tes parties`, `Il prend ${gros.cpu.toFixed(1).replace('.', ',')} % de ton processeur en moyenne.`, { genre: 'fond', nom: gros.nom });
   const vram = () => moitie(l.filter((s) => s.limite?.vram != null), (s) => s.limite.vram >= 97) && ajoute(true, 'Mémoire vidéo pleine', 'Baisse la qualité des textures dans le jeu.');
   const chaleur = () => limite('chaleur') && ajoute(true, 'Ta carte graphique ralentit à cause de la chaleur', 'Enlève la poussière du boîtier et vérifie que ses ventilateurs tournent.');
+
+  // Une limite de FPS bien choisie, pour le dernier jeu joué : sa carte est sur la page où mène le bouton
+  const limiter = (genres, titre) => {
+    const jeu = sessions.at(-1)?.jeu, c = jeu && conseilLimite(sessions, jeu, hz);
+    if (c && genres.includes(c.genre)) ajoute(false, titre(c.fps, jeu), c.texte, { genre: 'page', page: 'fps', cible: '#limite-conseil' });
+  };
 
   if (symptome === 'fps') {
     if (baisse) ajoute(true, `Tes FPS ont baissé sur ${baisse.jeu}`, `${baisse.apres} FPS au lieu de ${baisse.avant}. La carte de l'accueil dit ce qui a changé.`, { genre: 'page', page: 'accueil', cible: '#carte-baisse' });
@@ -71,6 +79,7 @@ export function depanner(symptome, { sessions = [], problemes = [], tweaks = [],
     if (rythme) ajoute(true, 'Les saccades reviennent à intervalle régulier', `Toutes les ${Math.round(rythme.saccades.rythme)} s environ : c'est souvent un programme de fond.`, { genre: 'page', page: 'fps' });
     fond(2);
     chaleur();
+    limiter(['chaleur', 'carte', 'regulier'], (n, jeu) => `Limite ${jeu} à ${n} FPS`);
     if (reglages.priorite_basse === false) ajoute(false, 'Les programmes de fond ne sont pas ralentis', 'Ils passent en même temps que le jeu au lieu d\'après.', { genre: 'reglage', id: 'priorite-basse' });
   } else if (symptome === 'lag') {
     const c = l.filter((s) => s.connexion), g = (x) => c.filter((s) => s.connexion.genre === x).length;
@@ -85,6 +94,7 @@ export function depanner(symptome, { sessions = [], problemes = [], tweaks = [],
     const lent = l.findLast((s) => s.latence), r = jugerLatence(lent);
     if (r?.bureau) ajoute(true, `${lent.jeu} passe par le bureau de Windows`, 'Ses images arrivent plus tard à l\'écran : choisis « Plein écran » dans les options du jeu.');
     else if (r?.classe) ajoute(true, `${lent.jeu} met ${r.ms} ms à réagir`, r.texte, { genre: 'page', page: 'fps' });
+    if (r?.classe) limiter(['chaleur', 'carte'], (n, jeu) => `Limite ${jeu} à ${n} FPS`);
     ajoute(false, 'Teste ta souris', 'L\'app mesure sa vraie fréquence en quelques secondes.', { genre: 'page', page: 'tests', cible: '#zone-souris' });
     ajoute(false, 'Tu as changé de jeu ?', 'Retrouve exactement la même sensibilité.', { genre: 'page', page: 'tests', cible: '#carte-sensibilite' });
   } else if (symptome === 'chaleur') {
@@ -92,6 +102,7 @@ export function depanner(symptome, { sessions = [], problemes = [], tweaks = [],
     chaleur();
     if (!limite('chaleur') && max >= 83) ajoute(true, `Carte graphique jusqu'à ${max} °C`, 'C\'est chaud. Enlève la poussière du boîtier et vérifie ses ventilateurs.');
     else if (t.length && max < 83) ajoute(true, 'Ta carte graphique va bien', `${max} °C au plus dans tes dernières parties : c'est normal.`);
+    if (max >= 78) limiter(['ecran', 'chaleur', 'carte', 'regulier'], (n, jeu) => `Limite ${jeu} à ${n} FPS pour moins chauffer`);
     if (tempCpu >= 90) ajoute(true, `Processeur à ${Math.round(tempCpu)} °C`, 'Trop chaud : vérifie son ventilateur ou ta pompe, et la pâte thermique.');
     if (reglages.boost_max) ajoute(true, 'Le Boost max fait chauffer un peu plus', 'Le Boost normal donne presque les mêmes FPS.', { genre: 'reglage', id: 'boost-max', eteindre: true });
     ajoute(false, 'Surveille les températures en direct', 'Clique sur chaque pièce de ton PC.', { genre: 'page', page: 'analyse' });

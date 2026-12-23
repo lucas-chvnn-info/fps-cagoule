@@ -40,6 +40,19 @@ impl Reglage {
     }
 }
 
+/// NVDRS_APPLICATION_V4 : 20 492 octets
+#[repr(C)]
+struct Application {
+    version: u32,
+    predefinie: u32,
+    /// Nom, nom affiché, lanceur, fichier voisin
+    noms: [[u16; 2048]; 4],
+    options: u32,
+    commande: [u16; 2048],
+}
+
+const _: () = assert!(std::mem::size_of::<Application>() == 20492);
+
 type Poignee = *mut c_void;
 
 struct Api {
@@ -51,6 +64,7 @@ struct Api {
     lire: unsafe extern "C" fn(Poignee, Poignee, u32, *mut Reglage) -> i32,
     ecrire: unsafe extern "C" fn(Poignee, Poignee, *mut Reglage) -> i32,
     effacer: unsafe extern "C" fn(Poignee, Poignee, u32) -> i32,
+    chercher: unsafe extern "C" fn(Poignee, *const u16, *mut Poignee, *mut Application) -> i32,
 }
 
 // Les pointeurs de fonctions de la DLL restent valides toute la vie du programme
@@ -83,6 +97,7 @@ fn api() -> Option<&'static Api> {
             lire: std::mem::transmute(f(0x73BF_8338)?),
             ecrire: std::mem::transmute(f(0x577D_D202)?),
             effacer: std::mem::transmute(f(0xE4A2_6362)?),
+            chercher: std::mem::transmute(f(0xEEE5_66B2)?),
         })
     })
     .as_ref()
@@ -90,22 +105,55 @@ fn api() -> Option<&'static Api> {
 
 /// Ouvre une session sur les profils du pilote, exécute `f` sur le profil global, puis ferme.
 fn avec_profil<T>(f: impl FnOnce(&Api, Poignee, Poignee) -> Result<T, String>) -> Result<T, String> {
+    avec_session(|a, session| {
+        let mut profil: Poignee = std::ptr::null_mut();
+        if unsafe { (a.profil_global)(session, &mut profil) } != NVAPI_OK {
+            return Err("Profil global NVIDIA introuvable".to_string());
+        }
+        f(a, session, profil)
+    })
+}
+
+/// Même chose sur le profil d'un jeu que le pilote connaît déjà. `exes` : chemins complets ou noms de fichiers
+fn avec_jeu<T>(exes: &[String], f: impl FnOnce(&Api, Poignee, Poignee) -> Result<T, String>) -> Result<T, String> {
+    avec_session(|a, session| {
+        for exe in exes {
+            // Le pilote attend un tableau de 2 048 lettres, et des barres « / »
+            let mut nom = [0u16; 2048];
+            for (n, c) in nom[..2047].iter_mut().zip(exe.replace('\\', "/").encode_utf16()) {
+                *n = c;
+            }
+            let mut app: Box<Application> = unsafe { Box::new(std::mem::zeroed()) };
+            app.version = std::mem::size_of::<Application>() as u32 | (4 << 16);
+            let mut profil: Poignee = std::ptr::null_mut();
+            if unsafe { (a.chercher)(session, nom.as_ptr(), &mut profil, &mut *app) } == NVAPI_OK && !profil.is_null() {
+                return f(a, session, profil);
+            }
+        }
+        Err("Le pilote NVIDIA ne connaît pas ce jeu".to_string())
+    })
+}
+
+/// « Fréquence d'images max » du pilote (FRL_FPS_ID) : 0 = pas de limite
+const LIMITE_FPS: u32 = 0x1083_5002;
+
+/// Limite de FPS posée pour ce jeu dans le pilote, None s'il n'y en a pas
+pub fn limite_fps(exes: &[String]) -> Result<Option<u32>, String> {
+    avec_jeu(exes, |a, session, profil| Ok(valeur(a, session, profil, LIMITE_FPS)?.filter(|v| *v > 0)))
+}
+
+pub fn limiter_fps(exes: &[String], fps: Option<u32>) -> Result<(), String> {
+    avec_jeu(exes, |a, session, profil| poser(a, session, profil, LIMITE_FPS, fps.map(|f| f.clamp(30, 1000))))
+}
+
+fn avec_session<T>(f: impl FnOnce(&Api, Poignee) -> Result<T, String>) -> Result<T, String> {
     let a = api().ok_or("Pas de carte NVIDIA (ou pilote NVIDIA absent)")?;
     unsafe {
         let mut session: Poignee = std::ptr::null_mut();
         if (a.creer_session)(&mut session) != NVAPI_OK {
             return Err("Le pilote NVIDIA refuse l'accès à ses réglages".into());
         }
-        let resultat = (|| {
-            if (a.charger)(session) != NVAPI_OK {
-                return Err("Lecture des réglages NVIDIA impossible".to_string());
-            }
-            let mut profil: Poignee = std::ptr::null_mut();
-            if (a.profil_global)(session, &mut profil) != NVAPI_OK {
-                return Err("Profil global NVIDIA introuvable".to_string());
-            }
-            f(a, session, profil)
-        })();
+        let resultat = if (a.charger)(session) == NVAPI_OK { f(a, session) } else { Err("Lecture des réglages NVIDIA impossible".to_string()) };
         (a.detruire_session)(session);
         resultat
     }
@@ -113,19 +161,25 @@ fn avec_profil<T>(f: impl FnOnce(&Api, Poignee, Poignee) -> Result<T, String>) -
 
 /// Valeur du réglage dans le profil global, None s'il est laissé par défaut.
 pub fn lire(id: u32) -> Result<Option<u32>, String> {
-    avec_profil(|a, session, profil| {
-        let mut r = Reglage::nouveau(id);
-        match unsafe { (a.lire)(session, profil, id, &mut *r) } {
-            NVAPI_OK => Ok(Some(u32::from_le_bytes([r.valeur[0], r.valeur[1], r.valeur[2], r.valeur[3]]))),
-            NVAPI_SETTING_NOT_FOUND => Ok(None),
-            code => Err(format!("Lecture du réglage NVIDIA refusée (code {code})")),
-        }
-    })
+    avec_profil(|a, session, profil| valeur(a, session, profil, id))
+}
+
+fn valeur(a: &Api, session: Poignee, profil: Poignee, id: u32) -> Result<Option<u32>, String> {
+    let mut r = Reglage::nouveau(id);
+    match unsafe { (a.lire)(session, profil, id, &mut *r) } {
+        NVAPI_OK => Ok(Some(u32::from_le_bytes([r.valeur[0], r.valeur[1], r.valeur[2], r.valeur[3]]))),
+        NVAPI_SETTING_NOT_FOUND => Ok(None),
+        code => Err(format!("Lecture du réglage NVIDIA refusée (code {code})")),
+    }
 }
 
 /// Écrit le réglage (None : le remet par défaut) et enregistre.
 pub fn ecrire(id: u32, valeur: Option<u32>) -> Result<(), String> {
-    avec_profil(|a, session, profil| unsafe {
+    avec_profil(|a, session, profil| poser(a, session, profil, id, valeur))
+}
+
+fn poser(a: &Api, session: Poignee, profil: Poignee, id: u32, valeur: Option<u32>) -> Result<(), String> {
+    unsafe {
         let code = match valeur {
             Some(v) => {
                 let mut r = Reglage::nouveau(id);
@@ -145,7 +199,7 @@ pub fn ecrire(id: u32, valeur: Option<u32>) -> Result<(), String> {
             NVAPI_OK => Ok(()),
             c => Err(format!("Enregistrement des réglages NVIDIA impossible (code {c})")),
         }
-    })
+    }
 }
 
 /* ---------- Overclocking : décalages de fréquence (P-states 2.0) et limite de puissance ----------

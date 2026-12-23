@@ -1,7 +1,7 @@
 import { lignesSuivi, rediger, suivi } from './diagnostic.js';
 import { resumerSemaine, dessinerSemaineCarte } from './carte-semaine.js';
 import { creerEcran3d } from './ecran3d.js';
-import { evaluer, cableLent, jeuxLents } from './evaluer.js';
+import { evaluer, cableLent, jeuxLents, barEteint, carteBar, microcodeManquant } from './evaluer.js';
 import { creerPc3d, materiel3d } from './pc3d.js';
 import { remplissage } from './remplissage.js';
 import { nouveautesManquees, trierNouveautes } from './nouveautes.js';
@@ -36,6 +36,7 @@ import { fichesPc } from './composants.js';
 import { CHOIX, COULEURS, configurer, phraseDetection } from './monpc.js';
 import { adversaires, comparerParties, differences, etirer } from './comparer.js';
 import { conseilAchat } from './achat.js';
+import { conseilLimite } from './limitefps.js';
 import { choix as choixPieces, parDefaut, simuler } from './simuler.js';
 import { jugerCharge } from './charge.js';
 import { avisSouris, cmParTour, convertir, frequenceSouris, JEUX_SENSI } from './souris.js';
@@ -213,6 +214,8 @@ function memoriserAnalyse(info) {
 }
 
 let extraAnalyse = {};
+/** Fréquences des écrans pour le score, sans leurs dizaines de résolutions */
+const noterEcrans = (l) => { if (l?.length) extraAnalyse.ecrans = l.map((e) => ({ nom: e.nom, principal: e.principal, hz: e.hz, frequences: e.frequences })); };
 let scoreAffiche = 0;
 let analyseEnCours = false;
 let nettoyageAnalyse = null;
@@ -223,6 +226,7 @@ function calculerExtra() {
   const ex = { ...extraAnalyse };
   ex.surBatterie = !!etat.alimentation?.sur_batterie;
   ex.economiseur = !!etat.alimentation?.economiseur;
+  ex.portable = !!etat.alimentation?.portable;
   if (tweaks.length) {
     ex.recommandeesInactives = tweaks.filter((t) => t.disponible && !t.actif && !t.attente && t.niveau === 'recommande').length;
     ex.attente = tweaks.filter((t) => t.attente).length;
@@ -263,6 +267,7 @@ const BOUTONS_CORRECTIF = {
   jeux: ['Voir', 'jeux'],
   memoire: ['Voir', 'memoire'],
   bios: ['Voir le guide', 'bios'],
+  ecrans: ['Régler', 'ecrans'],
 };
 
 /* Optimisations remises à zéro par Windows ou un pilote */
@@ -317,6 +322,8 @@ function afficherScore() {
     ? problemes
         .map((p, i) => {
           const bouton = boutonCorrectif(p.correctif);
+          // Rien à cliquer : la marche à suivre se déplie
+          if (!bouton && p.detail) return `<li class="probleme" style="animation-delay:${i * 40}ms"><span class="point ${p.gravite}"></span><div><strong>${esc(p.titre)}</strong><p class="discret" hidden>${esc(p.detail)}</p></div><button class="petit" data-expliquer aria-expanded="false">Comment faire ?</button></li>`;
           return `<li class="probleme" style="animation-delay:${i * 40}ms" title="${esc(p.detail)}"><span class="point ${p.gravite}"></span><div><strong>${esc(p.titre)}</strong></div>${bouton}</li>`;
         })
         .join('')
@@ -376,6 +383,7 @@ async function cliquerCorrectif(e) {
       return setTimeout(() => $('#carte-memoire').scrollIntoView({ behavior: 'smooth' }), 150);
     }
     else if (action === 'pilotes') return allerA('pilotes');
+    else if (action === 'ecrans') return allerA('ecrans');
     else if (action === 'bios') {
       allerA('analyse');
       return setTimeout(() => $('#carte-bios').scrollIntoView({ behavior: 'smooth' }), 150);
@@ -387,7 +395,14 @@ async function cliquerCorrectif(e) {
   } catch {}
   afficherScore();
 }
-$('#problemes').addEventListener('click', cliquerCorrectif);
+$('#problemes').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-expliquer]');
+  if (!b) return cliquerCorrectif(e);
+  const p = b.closest('li').querySelector('p');
+  p.hidden = !p.hidden;
+  b.setAttribute('aria-expanded', String(!p.hidden));
+  b.textContent = p.hidden ? 'Comment faire ?' : 'Fermer';
+});
 
 /* ---------- « J'ai un problème » : du symptôme à la cause, avec le bouton qui corrige ---------- */
 const depannage = { symptome: null, causes: [] };
@@ -399,6 +414,12 @@ function ouvrirDepannage() {
   $('#depannage').hidden = false;
   $('#dep-contenu button').focus();
 }
+/** Certaines cartes n'existent qu'une fois leur page chargée : on les attend un peu */
+function defilerVers(cible, essais = 12) {
+  const el = $(cible);
+  if (el?.offsetParent) el.scrollIntoView({ behavior: calme() ? 'auto' : 'smooth', block: 'center' });
+  else if (essais) setTimeout(() => defilerVers(cible, essais - 1), 200);
+}
 async function montrerCauses(symptome) {
   depannage.symptome = symptome;
   $('#dep-titre').textContent = SYMPTOMES.find((x) => x.id === symptome).titre;
@@ -407,7 +428,7 @@ async function montrerCauses(symptome) {
   const [plantages, sessions, journal, direct] = await Promise.all([symptome === 'plante' ? invoke('plantages_lire').catch(() => null) : [], invoke('sessions').catch(() => []), invoke('changements').catch(() => []), symptome === 'chaleur' ? invoke('pc_direct').catch(() => null) : null, tweaks.length ? null : invoke('tweaks_liste').then((t) => { tweaks = t; }).catch(() => {})]);
   const problemes = derniereAnalyse ? evaluer(demarrage ? { ...derniereAnalyse, demarrage: demarrage.filter((p) => p.actif) } : derniereAnalyse, { extra: calculerExtra() }).problemes : [];
   if (depannage.symptome !== symptome) return;
-  const { parties, causes } = depanner(symptome, { essais: bancs.resultats(), sessions, problemes, tweaks, reglages, baisse: baisse(sessions, journal), nomProgramme, tempCpu: direct?.detail?.cpu?.temp, plantages: { evenements: plantages || [], jeux: profils } });
+  const { parties, causes } = depanner(symptome, { hz: hzEcran(), essais: bancs.resultats(), sessions, problemes, tweaks, reglages, baisse: baisse(sessions, journal), nomProgramme, tempCpu: direct?.detail?.cpu?.temp, plantages: { evenements: plantages || [], jeux: profils } });
   depannage.causes = causes;
   const bouton = (a, i) => !a ? '' : a.genre === 'probleme' ? boutonCorrectif(a.correctif)
     : `<button class="petit ${a.genre === 'page' ? '' : 'principal'}" data-cause="${i}">${{ tweaks: 'Activer', fond: 'Passer après le jeu', reglage: a.eteindre ? 'Éteindre' : 'Activer', page: 'Voir' }[a.genre]}</button>`;
@@ -421,6 +442,8 @@ async function montrerCauses(symptome) {
 /* Prêt à jouer ? */
 const PRET_ATTENTE = ['Connexion', 'Téléchargements', 'Programmes ouverts', 'Mémoire libre', 'Écran', 'Carte graphique'];
 const pret = { points: [], tour: 0 };
+/** Une réponse avant `ms`, ou une erreur : jamais d'attente sans fin */
+const auPlus = (ms, promesse) => Promise.race([promesse, new Promise((_, non) => setTimeout(() => non('Windows met trop de temps à répondre. Réessaie dans un instant.'), ms))]);
 async function verifierPret() {
   const tour = ++pret.tour, liste = $('#pret-liste');
   $('#pret').hidden = false;
@@ -429,7 +452,7 @@ async function verifierPret() {
   liste.innerHTML = PRET_ATTENTE.map((n) => `<li class="attente"><i></i><div><strong>${n}</strong></div></li>`).join('');
   let j;
   try {
-    j = jugerPret(await invoke('pret_a_jouer'), nomProgramme);
+    j = jugerPret(await auPlus(20000, invoke('pret_a_jouer')), nomProgramme);
   } catch (err) {
     if (tour !== pret.tour) return;
     $('#pret-titre').textContent = 'La vérification n\'a pas marché';
@@ -476,8 +499,8 @@ $('#dep-contenu').addEventListener('click', async (e) => {
     const a = depannage.causes[b.dataset.cause].action;
     if (a.genre === 'page') {
       allerA(a.page);
-      bancs.pour($(a.cible));
-      return void (a.cible && setTimeout(() => $(a.cible)?.scrollIntoView({ behavior: calme() ? 'auto' : 'smooth', block: 'center' }), 200));
+      if ($(a.cible)) bancs.pour($(a.cible));
+      return void (a.cible && setTimeout(() => defilerVers(a.cible), 200));
     }
     if (a.genre === 'tweaks') await appliquerTweaks(a.ids, b).catch(() => {});
     else if (a.genre === 'reglage') $(`#${a.id}`).click();
@@ -545,21 +568,24 @@ async function analyserTout() {
   etapes.hidden = false;
   etapes.innerHTML = ETAPES.map(([, nom]) => `<li><span class="icone"></span>${nom}</li>`).join('');
   const lignes = etapes.querySelectorAll('li');
-  const disques = invoke('disques_rapides').catch(() => null);
+  const disques = auPlus(20000, invoke('disques_rapides')).catch(() => null), direct = auPlus(20000, invoke('pc_direct')).catch(() => null), listeEcrans = auPlus(20000, invoke('ecrans_liste')).catch(() => null), infosBios = auPlus(20000, lireBios()).catch(() => null), rates = [];
   try {
     const [info, t, n, d, a, j] = await Promise.all(
       ETAPES.map(([cmd], i) =>
-        invoke(cmd)
+        // Une étape muette ne bloque pas les autres : sans réponse en une minute, elle compte comme ratée
+        auPlus(60000, invoke(cmd))
           .then((r) => {
             lignes[i].classList.add('fait');
             return r;
           })
           .catch(() => {
             lignes[i].classList.add('echec');
+            rates.push(ETAPES[i][1]);
             return null;
           })
       )
     );
+    if (rates.length) toast(`Windows n'a pas répondu pour : ${rates.join(', ').toLowerCase()}`, 6000);
     if (info) memoriserAnalyse(info);
     if (t) tweaks = t;
     if (d) demarrage = d;
@@ -567,6 +593,10 @@ async function analyserTout() {
     if (a) applis = a;
     if (j) jeuxAnalyse = j;
     extraAnalyse.jeuxLents = jeuxLents(await disques);
+    noterEcrans(await listeEcrans);
+    const ib = await infosBios;
+    if (ib) extraAnalyse.bios = { gpu: ib.gpu, barMo: ib.barMo, cpu: ib.cpu, biosDate: ib.biosDate };
+    extraAnalyse.lignesPcie = (await direct)?.detail?.gpu?.lignes ?? null;
     await new Promise((r) => setTimeout(r, 400));
   } finally {
     analyseEnCours = false;
@@ -3152,6 +3182,9 @@ async function chargerEcrans() {
   const [ecrans, c] = await Promise.all([appel('ecrans_liste'), appel('couleurs_get')]);
   couleurs = c;
   ecransListe = ecrans;
+  // Une fréquence corrigée ici retire l'alerte de l'accueil
+  noterEcrans(ecrans);
+  if (derniereAnalyse) afficherScore();
   $('#ecrans').innerHTML = ecrans.length
     ? ecrans
         .map((e) => {
@@ -4213,6 +4246,29 @@ function ligneEcran(s) {
     <div class="sac-chiffres"><div><strong>${r.part} %</strong><small>du temps rempli</small></div>${r.part < 90 ? `<div><strong>${r.manque}</strong><small>FPS manquants</small></div>` : ''}</div></div>`;
 }
 
+/** Limite de FPS conseillée pour ce jeu ; posée d'un clic si le pilote NVIDIA connaît le jeu */
+function ligneConseilLimite(s) {
+  const c = conseilLimite(sessionsFps, s.jeu, hzEcran());
+  if (!c) return '';
+  majLimite(s.jeu, c.fps);
+  return `<div class="limite saccades" id="limite-conseil"><div><small title="D'après tes dernières parties sur ce jeu">Limite de FPS conseillée</small><strong>${c.titre}</strong><p>${c.texte}</p></div>
+    <div class="li-pose" title="Dans le jeu si l'option existe, sinon dans l'appli de ta carte graphique : « Fréquence d'images max »"><small>À régler dans le jeu</small></div></div>`;
+}
+/** `agir` : () => la limite relue après un changement ; sinon on la lit */
+async function majLimite(jeu, fps, agir) {
+  let actuelle;
+  // Pas de carte NVIDIA, ou jeu inconnu du pilote : le conseil écrit suffit
+  try { actuelle = await (agir ? agir() : invoke('limite_fps', { jeu })); } catch (e) { if (!agir) return; toast(String(e)); return majLimite(jeu, fps); }
+  const zone = $('#limite-conseil .li-pose');
+  if (!zone) return;
+  zone.removeAttribute('title');
+  zone.innerHTML = `${actuelle ? `<small>Limité à ${actuelle} FPS</small>` : ''}${actuelle === fps ? '' : `<button class="petit" data-limite="${fps}" title="Seulement pour ce jeu, dans le pilote NVIDIA. Relance le jeu ensuite.">Limiter à ${fps}</button>`}${actuelle ? '<button class="petit" data-limite="0">Enlever</button>' : ''}`;
+  zone.querySelectorAll('[data-limite]').forEach((b) => b.addEventListener('click', () => {
+    zone.querySelectorAll('button').forEach((x) => (x.disabled = true));
+    majLimite(jeu, fps, () => invoke('limiter_fps', { jeu, fps: Number(b.dataset.limite) || null }).then((r) => { toast(r ? `${jeu} : limité à ${r} FPS. Relance le jeu.` : `${jeu} : plus de limite. Relance le jeu.`); return r; }));
+  }));
+}
+
 /** Temps entre un clic (ou le début de l'image) et l'écran */
 function ligneLatence(s) {
   const r = jugerLatence(s);
@@ -4319,7 +4375,7 @@ function afficherCourbe(s, autre = null) {
         <rect class="capteur" x="${g}" y="0" width="${L - g - d}" height="${H}" tabindex="0" aria-label="Parcourir la courbe avec les flèches"/>
       </svg>
       <div class="infobulle-courbe" hidden><strong></strong><span></span></div>
-    </div>${autre ? blocComparaison(s, autre) : ''}${courbeChaleur(s, L, g, d)}${lignePlantage(s)}${ligneSaccades(s)}${ligneLatence(s)}${ligneEcran(s)}${ligneConnexion(s)}${ligneLimite(s.limite, s.fond)}${lignesFond(s)}`;
+    </div>${autre ? blocComparaison(s, autre) : ''}${courbeChaleur(s, L, g, d)}${lignePlantage(s)}${ligneSaccades(s)}${ligneLatence(s)}${ligneEcran(s)}${ligneConseilLimite(s)}${ligneConnexion(s)}${ligneLimite(s.limite, s.fond)}${lignesFond(s)}`;
   carte.querySelector('#comparer-a')?.addEventListener('change', (e) => { afficherCourbe(s, sessionsFps.find((x) => String(x.debut) === e.target.value) || null); $('#comparer-a')?.focus(); });
   const svg = carte.querySelector('svg.courbe');
   const survol = svg.querySelector('.survol');
@@ -4556,8 +4612,10 @@ const GUIDES_BIOS = [
 
 let bios = null;
 
+/** Une seule lecture par ouverture : le BIOS ne change pas sans redémarrer */
+const lireBios = async () => (bios ??= await invoke('bios_infos').catch(() => null));
 async function chargerBios() {
-  if (!bios) bios = await invoke('bios_infos').catch(() => null);
+  await lireBios();
   afficherBios();
 }
 
@@ -4582,12 +4640,11 @@ function etatsBios(b) {
   }
 
   const gpu = b.gpu || '';
-  const compatible = /RTX\s*[345]0\d\d|RX\s*[6-9]\d\d\d|Arc/i.test(gpu);
   if (b.barMo >= 1000) items.push({ statut: 'ok', titre: 'Resizable BAR', texte: `Actif : le processeur voit ${(b.barMo / 1024).toFixed(0)} Go de la mémoire de ta carte graphique d'un coup.` });
-  else if (b.barMo >= 200 && b.barMo <= 300 && compatible)
+  else if (barEteint(b))
     items.push({ statut: 'a-faire', titre: 'Resizable BAR', texte: `Désactivé alors que ta ${gpu} le prend en charge : 0 à 10 % de FPS selon les jeux. Il faut activer « Above 4G Decoding » puis « Re-Size BAR » (et que Windows démarre en mode UEFI).`, chemin: ou('rebar') });
   else if (b.barMo >= 200 && b.barMo <= 300) items.push({ statut: 'info', titre: 'Resizable BAR', texte: `Désactivé, mais ta carte graphique (${gpu || 'inconnue'}) ne le prend sans doute pas en charge : rien à faire.` });
-  else items.push({ statut: 'inconnu', titre: 'Resizable BAR', texte: 'Impossible à lire depuis Windows sur ton PC. Pour vérifier : panneau de configuration NVIDIA → Informations système → « Resizable BAR », ou AMD Adrenalin → Performances → Smart Access Memory.', chemin: compatible ? ou('rebar') : '' });
+  else items.push({ statut: 'inconnu', titre: 'Resizable BAR', texte: 'Impossible à lire depuis Windows sur ton PC. Pour vérifier : panneau de configuration NVIDIA → Informations système → « Resizable BAR », ou AMD Adrenalin → Performances → Smart Access Memory.', chemin: carteBar(gpu) ? ou('rebar') : '' });
 
   if (b.uefi === false) items.push({ statut: 'info', titre: 'Mode de démarrage ancien (CSM / Legacy)', texte: "Windows démarre en mode BIOS ancien : le Resizable BAR a besoin du mode UEFI. Le passage demande de convertir le disque système (outil mbr2gpt de Microsoft) : ne le fais que si tu es à l'aise, ou fais-toi aider." });
 
@@ -4603,8 +4660,7 @@ function etatsBios(b) {
       chemin: ou('pbo'),
     });
   }
-  const intel1314 = /i[3579]-1[34]\d{3}/i.test(cpu);
-  if (intel1314 && b.biosDate && b.biosDate < '2024-09-01')
+  if (microcodeManquant(b))
     items.push({ statut: 'a-faire', titre: 'Mise à jour du BIOS (Intel 13e / 14e génération)', texte: `Ton BIOS date du ${new Date(b.biosDate).toLocaleDateString('fr-CH')}. Ces processeurs ont besoin du microcode Intel 0x12B ou plus récent (BIOS de fin 2024) : sans lui, ils peuvent s'abîmer avec le temps et devenir instables. Télécharge le dernier BIOS sur le site de ta carte mère.` });
   else if (b.biosDate) {
     const ans = (Date.now() - new Date(b.biosDate)) / (365.25 * 864e5);
@@ -5167,6 +5223,10 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.95.0': [
+    { icone: 'ecrans', titre: 'Ton écran est-il bien branché ?', texte: 'L\'analyse te prévient si ton écran passe par la carte mère au lieu de ta carte graphique, si la carte est dans le mauvais emplacement, si un écran n\'est pas à sa vraie fréquence ou si le BIOS freine tes FPS.' },
+    { icone: 'courbe', titre: 'La bonne limite de FPS', texte: 'Pour chaque jeu, une limite que ton PC tient tout le temps. Avec une carte NVIDIA, tu la poses d\'un clic. Statistiques, en bas de la partie.' },
+  ],
   '0.94.0': [
     { icone: 'analyse', titre: 'Et si je changeais de carte ?', texte: 'Choisis une carte graphique ou un processeur : l\'app estime tes FPS dans les jeux que tu as déjà joués. Mon PC, Composants.' },
     { icone: 'dossier', titre: 'Tes jeux sur le bon disque', texte: 'L\'analyse te prévient si un jeu est sur un vieux disque dur alors que ton SSD a de la place, et si ton câble réseau est bridé.' },

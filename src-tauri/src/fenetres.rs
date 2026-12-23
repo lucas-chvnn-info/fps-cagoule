@@ -150,9 +150,9 @@ pub fn basculer_overlay(app: &AppHandle) {
         d.reglages.overlay = !d.reglages.overlay;
         d.reglages.overlay
     };
-    etat.stock.sauver();
     regler_overlay(app);
     let _ = app.emit("overlay_bascule", affiche);
+    etat.stock.sauver();
 }
 
 /// Température et charge, envoyées au compteur seulement s'il est affiché
