@@ -135,6 +135,13 @@ fn ouverture(hote: &str) -> Option<f64> {
     meilleur
 }
 
+/// Aller-retour vers Internet sans ping, pour les réseaux qui les bloquent : durée d'ouverture d'une connexion
+pub fn aller_retour() -> Option<u32> {
+    let debut = Instant::now();
+    std::net::TcpStream::connect_timeout(&(INTERNET, 443).into(), Duration::from_millis(800)).ok()?;
+    Some((debut.elapsed().as_secs_f64() * 1000.0).round().max(1.0) as u32)
+}
+
 /// Un ping, ou None sans réponse en une seconde
 fn ping(h: windows_sys::Win32::Foundation::HANDLE, ip: Ipv4Addr) -> Option<u32> {
     let donnees = *b"fps-cagoule-ping";

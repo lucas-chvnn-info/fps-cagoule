@@ -40,9 +40,19 @@ pub fn relever() -> Releve {
     temps_des_programmes(&mut suivi);
     let (debut, avant) = (Instant::now(), interface.and_then(charge::compteurs));
     let mut pings = Vec::new();
+    let mut bloques = false;
     for i in 1..=PASSES {
         if let Some(s) = &sonde {
-            pings.push(s.ping());
+            pings.push(if bloques { reseau::aller_retour() } else { s.ping() });
+        }
+        if pings.len() == 2 && pings.iter().all(Option::is_none) {
+            // Vraiment coupé : inutile d'attendre dix réponses qui ne viendront pas
+            if bloques {
+                break;
+            }
+            // Des réseaux bloquent les pings : une vraie connexion tranche
+            bloques = true;
+            pings.clear();
         }
         std::thread::sleep((PAS * i).saturating_sub(debut.elapsed()));
     }
