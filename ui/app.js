@@ -4842,6 +4842,7 @@ const ICONES_NOUVEAUTES = {
 const NOUVEAUTES = {
   '0.56.0': [
     { icone: 'trophee', grande: true, titre: 'Ton année de jeu en ville 3D', texte: 'Une tour par jour joué, tes chiffres un par un, et une image à partager. Sur l\'accueil, jusqu\'à fin janvier.' },
+    { icone: 'reglages', titre: 'Pages en pleine largeur', texte: 'Plus de bande vide à droite sur les grands écrans.' },
   ],
   '0.55.0': [
     { icone: 'jouer', grande: true, titre: 'Prêt à jouer ?', texte: 'Un clic avant ta partie : connexion, téléchargements, programmes gourmands, écran et chaleur vérifiés en 3 secondes. Sur l\'accueil, carte Jouer.' },

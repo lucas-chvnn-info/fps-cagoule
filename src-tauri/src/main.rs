@@ -1285,7 +1285,9 @@ mod tests_windows {
         let l = fps::relever_latence(outil, None, 4);
         println!("latence : en-tête {}, {} images, {:?}", l.entete_lu(), l.images(), l.bilan());
         // Et le programme d'aide s'arrête bien tout seul
-        assert!(systeme::processus().iter().all(|p| !p.nom.eq_ignore_ascii_case("PresentMon.exe")));
+        // (Windows le liste encore un instant après sa fermeture)
+        let parti = || systeme::processus().iter().all(|p| !p.nom.eq_ignore_ascii_case("PresentMon.exe"));
+        assert!((0..50).any(|_| parti() || { std::thread::sleep(std::time::Duration::from_millis(200)); false }));
     }
 
     #[test]
