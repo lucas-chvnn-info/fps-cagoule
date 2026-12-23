@@ -1936,3 +1936,7 @@ body.menu-reduit nav button { padding: 13px 0; } body.menu-reduit nav svg { widt
 #pl-conseil { margin: 14px 0 0; min-height: 2.8em; font-size: 13px; line-height: 1.4; } .es-infos [data-place] { margin-top: 14px; }
 .pl-attente { display: none; position: absolute; inset: 0; z-index: 1; background: radial-gradient(circle at 50% 45%, rgba(47, 111, 237, .16), #0b0c11 60%); align-content: center; justify-items: center; gap: 14px; } .cherche .pl-attente { display: grid; } .pl-attente b { font-size: 64px; font-variant-numeric: tabular-nums; } .pl-attente .barre { width: min(420px, 70vw); } .cherche .pl-cote { background: none; border: 0; z-index: 2; } .cherche #pl-refaire { display: none; }
 @media (max-width: 1100px) { #place { grid-template-columns: 1fr 320px; } }
+/* Fêtes de fin d'année */
+.bonnet { display: none; position: absolute; pointer-events: none; } .fetes .bonnet { display: block; } .marque { position: relative; } .fetes .marque .bonnet { width: 30px; left: 1px; top: -9px; transform: rotate(-9deg); }
+.fetes .splash-logo3d .bonnet { width: 104px; left: 8px; top: -34px; transform: translateZ(14px) rotate(-9deg); }
+.neige { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; } .saison-fetes .tb-hero > :not(.neige) { position: relative; z-index: 1; }

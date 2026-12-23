@@ -141,7 +141,8 @@ fn chercher_exe(dossier: &Path, noms: &[String]) -> Option<PathBuf> {
     let mut pile = vec![(dossier.to_path_buf(), 0u8)];
     let mut vus = 0usize;
     while let Some((d, profondeur)) = pile.pop() {
-        for e in std::fs::read_dir(&d).ok()?.flatten() {
+        // Un dossier illisible n'arrête pas la recherche
+        for e in std::fs::read_dir(&d).into_iter().flatten().flatten() {
             vus += 1;
             if vus > 20_000 {
                 return None;

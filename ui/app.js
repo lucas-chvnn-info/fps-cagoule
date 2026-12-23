@@ -16,6 +16,7 @@ import { comparerPilotes } from './pilotes-fps.js';
 import { plusChaud } from './poussiere.js';
 import { monterEndurance } from './endurance-carte.js';
 import { monterPlace } from './place-fenetre.js';
+import { creerNeige } from './neige.js';
 import { visiter } from './visite.js';
 import { classer } from './recherche.js';
 import { ouvrirDecollage } from './decollage.js';
@@ -1157,6 +1158,18 @@ const formatOctets = (o) => (o >= 1073741824 ? `${(o / 1073741824).toFixed(1).re
 
 /** Chaque disque en 3D : ce que prennent les jeux et le reste */
 let espaceLu = false;
+/* Fêtes de fin d'année : `splash.js` a déjà regardé la date */
+if (document.documentElement.classList.contains('saison-fetes')) {
+  const racine = document.documentElement.classList, relancer = creerNeige($('#carte-hero'), () => racine.contains('fetes'));
+  $('#ligne-fetes').hidden = false;
+  $('#fetes').checked = racine.contains('fetes');
+  $('#fetes').addEventListener('change', (e) => {
+    racine.toggle('fetes', e.target.checked);
+    localStorage.setItem('fetes', e.target.checked ? 'oui' : 'non');
+    relancer();
+  });
+}
+
 const place = monterPlace({ octets: formatOctets, signaler: toast });
 $('#espace').addEventListener('click', (e) => { const b = e.target.closest('[data-place]'); if (b) place.ouvrir(b.dataset.place, Number(b.dataset.utilise)); });
 async function afficherEspace() {
@@ -4960,6 +4973,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.76.0': [
+    { icone: 'trophee', titre: 'Joyeuses fêtes', texte: 'Un bonnet et un peu de neige sur l\'accueil jusqu\'au 2 janvier. Tu peux l\'enlever dans les réglages.' },
+  ],
   '0.75.0': [
     { icone: 'dossier', grande: true, titre: 'Ce qui remplit ton disque', texte: 'Tes dossiers en blocs 3D : plus c\'est gros, plus ça prend de place. Clique pour entrer dedans. Page Nettoyage, sur chaque disque.' },
   ],
