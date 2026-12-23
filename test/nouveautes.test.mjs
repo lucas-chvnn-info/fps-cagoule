@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nouveautesManquees } from '../ui/nouveautes.js';
+import { nouveautesManquees, trierNouveautes } from '../ui/nouveautes.js';
 
 const toutes = { '0.40.0': [{ titre: 'd' }], '0.39.0': [{ titre: 'c' }], '0.38.0': [{ titre: 'a' }, { titre: 'b' }] };
 const titres = (vue, actuelle) => nouveautesManquees(toutes, vue, actuelle).map((e) => e.titre).join('');
@@ -17,4 +17,13 @@ test('rien à revoir, version sans nouveautés, version inconnue', () => {
   assert.equal(titres(null, '0.39.0'), 'c');
   // Retour à une version plus ancienne
   assert.equal(titres('0.40.0', '0.38.0'), '');
+});
+test('résumé : les marquées d\'abord, sinon les plus récentes, rien de perdu', () => {
+  const l = ['a', 'b', 'c', 'd', 'e'].map((titre) => ({ titre, grande: titre === 'b' })), t = (x) => x.map((e) => e.titre).join('');
+  const r = trierNouveautes(l);
+  assert.equal(t(r.grandes), 'b');
+  assert.equal(t(r.autres), 'edca');
+  assert.equal(t(trierNouveautes(l.map((e) => ({ ...e, grande: true, premiere: e.titre === 'a' })), 3).grandes), 'aed');
+  assert.equal(t(trierNouveautes(l.map((e) => ({ titre: e.titre }))).grandes), 'edc');
+  assert.equal(t(trierNouveautes(l.map((e) => ({ ...e, grande: true })), 2).autres), 'cba');
 });

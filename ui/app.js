@@ -3,7 +3,7 @@ import { creerEcran3d } from './ecran3d.js';
 import { evaluer } from './evaluer.js';
 import { creerPc3d, materiel3d } from './pc3d.js';
 import { remplissage } from './remplissage.js';
-import { nouveautesManquees } from './nouveautes.js';
+import { nouveautesManquees, trierNouveautes } from './nouveautes.js';
 import { apresRemise, sautes } from './sautes.js';
 import { ouvrirSceneBoost } from './scene-boost.js';
 import { fichesPc } from './composants.js';
@@ -746,11 +746,24 @@ function ligneTweak(t) {
     t.niveau === 'risque' ? '<span class="badge rouge">Risqué</span>' : '',
     t.attente ? '<span class="badge orange" title="Redémarre ton PC pour terminer">↻ Redémarrage</span>' : '',
   ].join('');
-  return `<li class="tweak${coche ? ' actif' : ''}" data-id="${esc(t.id)}" title="${esc(t.description)}">
-      <div class="titre">${esc(t.titre)}</div>
+  const ouvert = tweaksOuverts.has(t.id);
+  return `<li class="tweak${coche ? ' actif' : ''}${ouvert ? ' ouvert' : ''}" data-id="${esc(t.id)}">
+      <div class="titre" role="button" tabindex="0" aria-expanded="${ouvert}" title="${esc(t.description)}">${esc(t.titre)}</div>
       <div class="badges">${badges}</div>
       <label class="bascule"><input type="checkbox" data-tweak-bascule="${esc(t.id)}" ${coche ? 'checked' : ''} ${coche && !t.annulable ? 'disabled' : ''} aria-label="${esc(t.titre)}"><span></span></label>
+      <p class="explication" ${ouvert ? '' : 'hidden'}>${esc(t.description)}${GAINS[t.gain] ? `<small>${GAINS[t.gain]}${t.redemarrage ? ' · Demande un redémarrage' : ''}</small>` : ''}</p>
     </li>`;
+}
+const tweaksOuverts = new Set(), GAINS = { fort: 'Gros gain', moyen: 'Gain moyen', faible: 'Petit gain' };
+/** Encore éteintes, sans risque et sans choix personnel (l'imprimante…) : le filtre « À activer » */
+const aActiver = (t) => t.disponible && !t.actif && !t.attente && ['recommande', 'max'].includes(t.niveau);
+/** Clic sur une optimisation (hors interrupteur) : son explication s'ouvre dessous */
+function basculerExplication(li) {
+  const ouvert = !tweaksOuverts.delete(li.dataset.id);
+  if (ouvert) tweaksOuverts.add(li.dataset.id);
+  li.classList.toggle('ouvert', ouvert);
+  li.querySelector('.titre').setAttribute('aria-expanded', ouvert);
+  li.querySelector('.explication').hidden = !ouvert;
 }
 
 const CATEGORIES_OPTI = [
@@ -778,19 +791,32 @@ function compteCategorie(id) {
 }
 
 function afficherCategories() {
-  $('#filtres-categories').innerHTML = [['', 'Toutes'], ...CATEGORIES_OPTI]
+  const reste = tweaks.filter(aActiver).length;
+  $('#filtres-categories').innerHTML = [['', 'Toutes'], ['a-activer', 'À activer'], ...CATEGORIES_OPTI]
     .map(([id, nom]) => {
+      if (id === 'a-activer') return `<button role="tab" data-cat="${id}" class="a-activer ${categorieChoisie === id ? 'actif' : ''}" aria-selected="${categorieChoisie === id}">${nom}<small>${reste}</small></button>`;
       const c = id ? compteCategorie(id) : null;
       return `<button role="tab" data-cat="${id}" class="${categorieChoisie === id ? 'actif' : ''}" aria-selected="${categorieChoisie === id}">${nom}${c ? `<small>${c[0]}/${c[1]}</small>` : ''}</button>`;
     })
     .join('');
   document.querySelectorAll('.categorie').forEach((sec) => {
-    sec.hidden = !!categorieChoisie && sec.dataset.categorie !== categorieChoisie;
+    const cat = sec.dataset.categorie;
+    sec.hidden = cat === 'a-activer' ? categorieChoisie !== cat || !reste : !!categorieChoisie && cat !== categorieChoisie;
+    if (cat === 'a-activer') return void (sec.querySelector('.tweaks').innerHTML = sec.hidden ? '' : tweaks.filter(aActiver).map(ligneTweak).join(''));
     const c = compteCategorie(sec.dataset.categorie);
     const mot = sec.dataset.categorie === 'demarrage' ? 'lancé' : 'active';
     sec.querySelector('.compte').textContent = c ? `${c[0]} ${mot}${c[0] > 1 ? 's' : ''} sur ${c[1]}` : '';
   });
+  $('#rien-a-activer').hidden = !(categorieChoisie === 'a-activer' && tweaks.length && !reste);
 }
+
+document.addEventListener('click', (e) => {
+  const li = e.target.closest('.tweaks > .tweak');
+  if (li && !e.target.closest('.bascule, button') && li.querySelector('.explication')) basculerExplication(li);
+});
+document.addEventListener('keydown', (e) => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.tweak .titre[role="button"]')) { e.preventDefault(); basculerExplication(e.target.closest('.tweak')); }
+});
 
 function choisirCategorie(id) {
   categorieChoisie = id;
@@ -841,7 +867,7 @@ $('#reacteur').addEventListener('click', (e) => {
 });
 
 function afficherTweaks() {
-  document.querySelectorAll('.tweaks[data-categorie]').forEach((ul) => {
+  document.querySelectorAll('.tweaks[data-categorie]:not([data-categorie="a-activer"])').forEach((ul) => {
     ul.innerHTML = tweaks.filter((t) => t.categorie === ul.dataset.categorie).map(ligneTweak).join('');
   });
   const dispo = tweaks.filter((t) => t.disponible);
@@ -2145,6 +2171,7 @@ function choisirTrophee(id) {
     <div class="tr-paliers">${t.paliers.map((p, i) => `<div class="n${i + 1}${t.niveau > i ? ' gagne' : ''}" title="${NIVEAUX[i]} : ${nombreTr(p)} ${esc(t.unite)}"><i style="--p:${t.niveau > i ? 100 : t.niveau === i ? Math.round(t.progres * 100) : 0}%"></i><span>${nombreTr(p)}</span></div>`).join('')}</div>
     <p class="discret">${t.prochain == null ? 'Niveau maximum atteint.' : `Encore ${nombreTr(Math.max(0, t.prochain - t.valeur))} pour le niveau ${NIVEAUX[t.niveau]}.`}</p></div>`;
 }
+const medaillesDessinees = new Map();
 async function chargerTrophees() {
   trophees.ouvert = true;
   pointTrophee(false);
@@ -2153,17 +2180,28 @@ async function chargerTrophees() {
   // Les plus beaux d'abord, puis ceux qui sont les plus proches
   trophees.etat = etat.sort((a, b) => b.niveau - a.niveau || b.progres - a.progres);
   $('#tr-total').textContent = `${etat.reduce((n, t) => n + t.niveau, 0)} sur ${etat.length * NIVEAUX.length}`;
-  $('#tr-grille').innerHTML = etat.map((t) => `<button class="tr-tuile n${t.niveau}" data-id="${t.id}" aria-pressed="false"><img alt="" width="92" height="92" hidden><strong>${esc(t.titre)}</strong><small>${t.prochain == null ? 'Niveau maximum' : `${nombreTr(t.valeur)} / ${nombreTr(t.prochain)}`}</small><i style="--p:${Math.round(t.progres * 100)}%"></i></button>`).join('');
+  $('#tr-grille').innerHTML = etat.map((t) => `<button class="tr-tuile n${t.niveau}" data-id="${t.id}" aria-pressed="false"><canvas width="180" height="180" aria-hidden="true"></canvas><strong>${esc(t.titre)}</strong><small>${t.prochain == null ? 'Niveau maximum' : `${nombreTr(t.valeur)} / ${nombreTr(t.prochain)}`}</small><i style="--p:${Math.round(t.progres * 100)}%"></i></button>`).join('');
   if (!trophees.scene) {
     try {
       const scene = await creerTrophees3d($('#tr-scene'), etat);
       if (!trophees.ouvert) return scene.detruire();
       trophees.scene?.detruire();
       trophees.scene = scene;
-    } catch { $('#tr-scene').hidden = true; }
+    } catch { $('#tr-scene').hidden = true; $('#tr-grille').classList.add('sans-3d'); }
   }
-  const images = trophees.scene?.vignettes(etat);
-  if (images) document.querySelectorAll('#tr-grille .tr-tuile').forEach((b) => { const i = b.querySelector('img'); i.src = images.get(b.dataset.id); i.hidden = false; });
+  // Petites médailles : gardées d'une ouverture à l'autre tant que le niveau n'a pas changé
+  const toiles = new Map([...document.querySelectorAll('#tr-grille .tr-tuile')].map((b) => [b.dataset.id, b.querySelector('canvas')]));
+  const copier = (t, source, y, c) => {
+    const toile = toiles.get(t.id);
+    toile.getContext('2d').drawImage(source, 0, y, c, c, 0, 0, toile.width, toile.height);
+    toile.classList.add('pret');
+  };
+  const connue = (t) => medaillesDessinees.get(t.id)?.niveau === t.niveau;
+  etat.filter(connue).forEach((t) => copier(t, medaillesDessinees.get(t.id).toile, 0, 180));
+  trophees.scene?.vignettes(etat.filter((t) => !connue(t)), (t, source, y, c) => {
+    copier(t, source, y, c);
+    medaillesDessinees.set(t.id, { niveau: t.niveau, toile: toiles.get(t.id) });
+  });
   choisirTrophee(trophees.choisi);
 }
 $('#tr-grille').addEventListener('click', (e) => { const b = e.target.closest('.tr-tuile'); if (b) choisirTrophee(b.dataset.id); });
@@ -4639,16 +4677,19 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.50.0': [
+    { icone: 'eclair', titre: 'Ce qu\'il reste à activer', texte: 'Dans Optimisations, le filtre « À activer » réunit tout ce qui est encore éteint. Et clique sur une optimisation pour savoir à quoi elle sert.' },
+  ],
   '0.49.0': [
-    { icone: 'courbe', titre: 'Le bilan de ta partie', texte: 'Quand tu quittes un jeu, une petite fenêtre te dit tes FPS, si c\'était fluide et ce qui a gêné. Elle se ferme seule, et se coupe dans les réglages.' },
+    { icone: 'courbe', grande: true, titre: 'Le bilan de ta partie', texte: 'Quand tu quittes un jeu, une petite fenêtre te dit tes FPS, si c\'était fluide et ce qui a gêné. Elle se ferme seule, et se coupe dans les réglages.' },
     { icone: 'jouer', titre: 'Tes jeux près de l\'horloge', texte: 'Clic droit sur l\'icône de FPS Cagoule : tes derniers jeux se lancent de là.' },
   ],
   '0.48.0': [
-    { icone: 'recherche', titre: 'J\'ai un problème', texte: 'FPS bas, saccades, lag, chauffe… Sur l\'accueil, choisis ce qui t\'embête : l\'app cherche la cause dans tes mesures et te donne le bouton qui corrige.' },
+    { icone: 'recherche', grande: true, titre: 'J\'ai un problème', texte: 'FPS bas, saccades, lag, chauffe… Sur l\'accueil, choisis ce qui t\'embête : l\'app cherche la cause dans tes mesures et te donne le bouton qui corrige.' },
     { icone: 'courbe', titre: 'Statistiques par jeu', texte: 'Choisis un jeu en haut des statistiques, ou ouvre-les directement depuis Mes jeux.' },
   ],
   '0.47.0': [
-    { icone: 'dossier', titre: 'Tout est regroupé', texte: 'Quatre parties au lieu de onze pages : Accueil, Mes jeux, Optimiser et Mon PC. Le reste est en onglets, en haut.' },
+    { icone: 'dossier', grande: true, titre: 'Tout est regroupé', texte: 'Quatre parties au lieu de onze pages : Accueil, Mes jeux, Optimiser et Mon PC. Le reste est en onglets, en haut.' },
     { icone: 'reglages', titre: 'Une seule page de réglages', texte: 'La roue dentée ouvre tout d\'un coup. Et sur l\'accueil, ce qu\'il faut corriger est juste sous ton PC.' },
   ],
   '0.46.0': [
@@ -4656,7 +4697,7 @@ const NOUVEAUTES = {
     { icone: 'recherche', titre: 'Test de souris refait', texte: 'Il reconnaît maintenant les souris jusqu\'à 8000 Hz et te dit si la tienne est bien réglée.' },
   ],
   '0.45.0': [
-    { icone: 'recherche', titre: 'Quelle pièce changer ?', texte: 'Mon PC, onglet Composants : d\'après tes vraies parties, la pièce à changer en premier. Ou aucune, si ton PC suffit déjà.' },
+    { icone: 'recherche', grande: true, titre: 'Quelle pièce changer ?', texte: 'Mon PC, onglet Composants : d\'après tes vraies parties, la pièce à changer en premier. Ou aucune, si ton PC suffit déjà.' },
   ],
   '0.44.0': [
     { icone: 'courbe', titre: 'Ton ping quand ça télécharge', texte: 'Mon PC, onglet Tests : 15 secondes pour savoir si tu lagues dès que quelqu\'un télécharge ou envoie chez toi, et quoi faire.' },
@@ -4671,7 +4712,7 @@ const NOUVEAUTES = {
   ],
   '0.41.0': [
     { icone: 'chaud', titre: 'La température sous la courbe', texte: 'Dans le détail d\'une partie, vois si tes FPS baissent quand ta carte graphique chauffe. Pour les parties jouées à partir de maintenant.' },
-    { icone: 'courbe', titre: 'Prévenu quand tes FPS baissent', texte: 'L\'accueil te le dit si un jeu tourne nettement moins bien qu\'avant, avec ce qui a changé au même moment : pilote, chaleur, programme de fond…' },
+    { icone: 'courbe', grande: true, titre: 'Prévenu quand tes FPS baissent', texte: 'L\'accueil te le dit si un jeu tourne nettement moins bien qu\'avant, avec ce qui a changé au même moment : pilote, chaleur, programme de fond…' },
   ],
   '0.40.0': [
     { icone: 'montage', titre: 'Tes parties en relief', texte: 'Page Statistiques FPS : une crête par partie, en 3D. Clique dessus pour l\'ouvrir, fais glisser pour tourner.' },
@@ -4683,7 +4724,7 @@ const NOUVEAUTES = {
     { icone: 'chaud', titre: 'Un Windows qui démarre plus vite', texte: 'Optimisations, Démarrage : la mémoire que prend chaque programme lancé avec Windows, ceux qui le ralentissent, et la durée de tes derniers démarrages.' },
   ],
   '0.38.0': [
-    { icone: 'jouer', titre: 'Deux apps, chacune son métier', texte: 'FPS Cagoule se concentre sur ton PC et tes FPS. Les clips et Rainbow Six ont maintenant leur app : R6 Cagoule. Installe-la depuis l\'accueil : elle reprend tes clips, tes comptes et ton historique.' },
+    { icone: 'jouer', grande: true, premiere: true, titre: 'Deux apps, chacune son métier', texte: 'FPS Cagoule se concentre sur ton PC et tes FPS. Les clips et Rainbow Six ont maintenant leur app : R6 Cagoule. Installe-la depuis l\'accueil : elle reprend tes clips, tes comptes et ton historique.' },
     { icone: 'courbe', titre: 'Qui mange tes FPS', texte: 'Page Statistiques FPS, après chaque partie : les saccades sur la courbe, les programmes de fond qui ont pris du processeur, et l\'effet réel de chaque pilote ou optimisation.' },
     { icone: 'eclair', titre: 'Optimisation en 3D', texte: 'Optimisation recommandée et Boost maximum montrent ton PC en 3D et chaque étape qui se valide.' },
     { icone: 'recherche', titre: 'D\'où vient le lag', texte: 'Pendant tes parties, l\'app surveille aussi ta connexion : elle te dit si ça venait de chez toi (box, Wi-Fi) ou d\'Internet. Se coupe dans Réglages, En jeu.' },
@@ -4706,6 +4747,19 @@ function afficherNouveautes() {
   $('#nouveautes-passer').hidden = nouveautes.etape === n - 1;
 }
 
+/** Beaucoup de versions sautées : tout sur un seul écran, les grandes nouveautés d'abord, le reste à déplier */
+const NOUVEAUTES_UNE_PAR_UNE = 4;
+function resumerNouveautes() {
+  const { grandes, autres } = trierNouveautes(nouveautes.liste), icone = (e) => ICONES_NOUVEAUTES[e.icone] || '';
+  $('.nouveautes-points').innerHTML = '';
+  $('#nouveautes-etape').innerHTML = `<h2 id="nouveautes-titre">${nouveautes.liste.length} nouveautés</h2>
+    <div class="nv-grandes">${grandes.map((e, i) => `<div class="nv-grande" style="animation-delay:${i * 70}ms">${icone(e)}<strong>${esc(e.titre)}</strong><p>${esc(e.texte)}</p></div>`).join('')}</div>
+    <details class="nv-reste"><summary>Voir les ${autres.length} autres</summary><div class="nv-autres">${autres.map((e) => `<details name="nouveaute"><summary>${icone(e)}${esc(e.titre)}</summary><p>${esc(e.texte)}</p></details>`).join('')}</div></details>`;
+  $('.nv-reste').hidden = !autres.length;
+  $('#nouveautes-suivant').textContent = 'C\'est parti';
+  $('#nouveautes-passer').hidden = true;
+}
+
 /** Une fois par mise à jour (versions sautées comprises), si ce n'est pas la première installation */
 function montrerNouveautes() {
   let vue = null;
@@ -4716,12 +4770,14 @@ function montrerNouveautes() {
   const liste = nouveautesManquees(NOUVEAUTES, vue, etat.version).filter((e) => e.icone !== 'discord' || etat.discord);
   if (!liste.length || vue === etat.version || !reglages?.assistant_fait) return;
   Object.assign(nouveautes, { liste, etape: 0 });
-  afficherNouveautes();
+  $('#nouveautes').classList.toggle('resume', liste.length > NOUVEAUTES_UNE_PAR_UNE);
+  if (liste.length > NOUVEAUTES_UNE_PAR_UNE) resumerNouveautes();
+  else afficherNouveautes();
   $('#nouveautes').hidden = false;
-  $('#nouveautes-suivant').focus();
+  $('#nouveautes-suivant').focus({ preventScroll: true });
 }
 $('#nouveautes-suivant').addEventListener('click', () => {
-  if (nouveautes.etape >= nouveautes.liste.length - 1) return ($('#nouveautes').hidden = true);
+  if (nouveautes.liste.length > NOUVEAUTES_UNE_PAR_UNE || nouveautes.etape >= nouveautes.liste.length - 1) return ($('#nouveautes').hidden = true);
   nouveautes.etape++;
   afficherNouveautes();
 });
