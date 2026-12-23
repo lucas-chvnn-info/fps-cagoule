@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { SYMPTOMES, depanner } from '../ui/depanner.js';
+const partie = (x = {}) => ({ duree_s: 1800, courbe: [200, 201], ...x });
+const titres = (r) => r.causes.map((c) => c.titre);
+
+test('sans aucune donnée, chaque symptôme répond sans planter', () => {
+  for (const s of SYMPTOMES) assert.ok(Array.isArray(depanner(s.id, {}).causes), s.id);
+  assert.deepEqual(titres(depanner('fps', { reglages: { mesure_fps: false, boost_auto: true } })), ['Pas encore de mesure']);
+  assert.deepEqual(titres(depanner('fps', { reglages: { mesure_fps: true, boost_auto: true } })), ['Joue une partie d\'abord']);
+});
+test('programme de fond : le plus gourmand, sauf s\'il est déjà ralenti ou protégé', () => {
+  const fond = [{ nom: 'chrome.exe', cpu: 6 }, { nom: 'MsMpEng.exe', cpu: 9, fixe: true }], sessions = [partie({ fond }), partie({ fond })];
+  const c = depanner('saccades', { sessions, reglages: { priorite_basse: true } }).causes[0];
+  assert.deepEqual(c.action, { genre: 'fond', nom: 'chrome.exe' });
+  assert.match(c.texte, /6,0 %/);
+  assert.deepEqual(depanner('saccades', { sessions, reglages: { priorite_basse: true, priorite_basse_applis: ['Chrome.exe'] } }).causes, []);
+});
+test('lag : la maison, Internet, ou une connexion stable', () => {
+  const s = (genre) => partie({ connexion: { genre } }), r = { veille_connexion: true };
+  assert.match(titres(depanner('lag', { sessions: [s('maison'), s('stable')], reglages: r }))[0], /ta box/);
+  assert.match(titres(depanner('lag', { sessions: [s('internet')], reglages: r }))[0], /Internet/);
+  assert.match(titres(depanner('lag', { sessions: [s('stable')], reglages: r }))[0], /stable/);
+  assert.equal(titres(depanner('lag', { reglages: {} }))[0], 'Pas encore de mesure');
+});
+test('les causes sûres passent avant les essais, les problèmes sans rapport sont ignorés', () => {
+  const problemes = [{ id: 'souris', gravite: 'moyenne', titre: 'Précision du pointeur activée', detail: '', correctif: 'souris' }, { id: 'disque-hdd', gravite: 'haute', titre: 'Disque dur', detail: '' }];
+  const r = depanner('souris', { problemes });
+  assert.deepEqual(r.causes[0].action, { genre: 'probleme', correctif: 'souris' });
+  assert.ok(!titres(r).includes('Disque dur'));
+});
+test('réglages : seulement ceux qui sont disponibles et éteints', () => {
+  const tweaks = [{ id: 'reseau-eco', titre: 'Éco', disponible: true, actif: false }, { id: 'partage-maj', titre: 'P2P', disponible: true, actif: true }, { id: 'limitation-reseau', titre: 'Lim', disponible: false }];
+  assert.deepEqual(depanner('lag', { tweaks, reglages: { veille_connexion: true } }).causes.at(-1).action, { genre: 'tweaks', ids: ['reseau-eco'] });
+});
+test('chaleur : carte saine, chaude, et seules les 5 dernières parties comptent', () => {
+  assert.match(titres(depanner('chaleur', { sessions: [partie({ temp_gpu: 70 })] }))[0], /va bien/);
+  assert.match(titres(depanner('chaleur', { sessions: [partie({ temp_gpu: 87 })] }))[0], /87 °C/);
+  assert.match(titres(depanner('chaleur', { sessions: [partie({ temp_gpu: 95 }), ...Array(5).fill(partie({ temp_gpu: 68 }))] }))[0], /va bien/);
+});
+test('FPS bas : dit ce qui limite', () => {
+  const s = (genre) => [partie({ limite: { genre } })], r = { boost_auto: true };
+  assert.match(titres(depanner('fps', { sessions: s('gpu'), reglages: r }))[0], /carte graphique/);
+  assert.match(titres(depanner('fps', { sessions: s('cpu'), reglages: r }))[0], /processeur/);
+  assert.match(titres(depanner('fps', { sessions: s('plafond'), reglages: r }))[0], /limite de FPS/);
+});
