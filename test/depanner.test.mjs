@@ -60,3 +60,12 @@ test('saccades et chaleur : une limite de FPS pour le dernier jeu joué', () => 
   assert.ok(!titres(depanner('chaleur', { sessions: [s({ temp_gpu: 60 }), s({ temp_gpu: 60 })], hz: 240 })).some((t) => /Limite/.test(t)));
   assert.ok(!titres(depanner('saccades', { sessions: [s(), s({ jeu: 'Autre' })], hz: 240 })).some((t) => /Limite/.test(t)), 'une seule partie du dernier jeu');
 });
+
+test('mémoire vive pleine : dans les saccades et les FPS bas, avec le chemin vers qui la prend', () => {
+  const s = (ram) => partie({ limite: { genre: 'gpu', gpu: 97, ram } });
+  for (const symptome of ['saccades', 'fps']) {
+    const c = depanner(symptome, { sessions: [s(95), s(96), s(70)], reglages: { priorite_basse: true, boost_auto: true, mesure_fps: true } }).causes.find((x) => /mémoire vive/.test(x.titre));
+    assert.equal(c.action.cible, '#carte-memoire', symptome);
+  }
+  assert.ok(!titres(depanner('saccades', { sessions: [s(80), s(70)] })).some((t) => /mémoire vive/.test(t)));
+});

@@ -1,6 +1,7 @@
 // Quelle pièce changer en premier ? D'après ce qui a vraiment limité les parties, et sans pousser à l'achat :
 // d'abord « rien à changer », puis ce qui est gratuit, et seulement ensuite une pièce.
 
+import { ramPleine } from './bilan.js';
 import { comparables } from './effet.js';
 import { remplissage } from './remplissage.js';
 
@@ -26,6 +27,9 @@ export function conseilAchat(sessions, { hz = 0, barrettes = 0 } = {}) {
   const jeux = Object.entries(parJeu).map(([jeu, t]) => ({ jeu, genre: plus(t)[0], n: Object.values(t).reduce((a, b) => a + b, 0) })).sort((a, b) => b.n - a.n).slice(0, 5);
   const rien = total.rien || 0, base = { sur: l.length, jeux };
   if (rien / l.length >= 0.8) return { genre: 'rien', gratuit: true, n: rien, ...base };
+  // Mémoire vive pleine : elle gêne quel que soit le reste, et coûte moins cher qu'une carte ou un processeur
+  const debordent = l.filter((s) => ramPleine(s.limite)).length;
+  if (debordent > l.length / 2) return { genre: 'ram-pleine', gratuit: false, n: debordent, ...base };
   delete total.rien;
   const [genre, n] = plus(total), freinees = l.length - rien;
   // Personne ne domine : changer une pièce déplacerait juste le problème sur l'autre

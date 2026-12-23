@@ -1,6 +1,7 @@
 // « J'ai un problème » : à partir d'un symptôme, les causes trouvées dans les mesures du PC et des parties,
 // de la plus sûre à la moins sûre, avec un bouton pour chacune. Rien n'est inventé : sans mesure, on propose de mesurer.
 
+import { ramPleine } from './bilan.js';
 import { fautif, nomReseau } from './debits.js';
 import { jugerLatence } from './latence.js';
 import { conseilLimite } from './limitefps.js';
@@ -56,6 +57,7 @@ export function depanner(symptome, { sessions = [], problemes = [], tweaks = [],
     .sort((a, b) => b.cpu - a.cpu)[0];
   const fond = (seuil) => gros?.cpu >= seuil && ajoute(true, `${nomProgramme(gros.nom)} tourne pendant tes parties`, `Il prend ${gros.cpu.toFixed(1).replace('.', ',')} % de ton processeur en moyenne.`, { genre: 'fond', nom: gros.nom });
   const vram = () => moitie(l.filter((s) => s.limite?.vram != null), (s) => s.limite.vram >= 97) && ajoute(true, 'Mémoire vidéo pleine', 'Baisse la qualité des textures dans le jeu.');
+  const ram = () => moitie(l.filter((s) => s.limite?.ram != null), (s) => ramPleine(s.limite)) && ajoute(true, 'Ta mémoire vive est pleine pendant tes parties', 'Windows se rabat sur le disque, et ça saccade. Regarde qui la prend, et ferme-le avant de jouer.', { genre: 'page', page: 'analyse', cible: '#carte-memoire' });
   const chaleur = () => limite('chaleur') && ajoute(true, 'Ta carte graphique ralentit à cause de la chaleur', 'Enlève la poussière du boîtier et vérifie que ses ventilateurs tournent.');
 
   // Une limite de FPS bien choisie, pour le dernier jeu joué : sa carte est sur la page où mène le bouton
@@ -69,12 +71,14 @@ export function depanner(symptome, { sessions = [], problemes = [], tweaks = [],
     chaleur();
     if (limite('plafond')) ajoute(true, 'Une limite de FPS te bloque', 'Ton PC peut faire plus : regarde la limite et la synchronisation verticale dans le jeu.', { genre: 'page', page: 'jeux' });
     vram();
+    ram();
     fond(3);
     if (limite('gpu')) ajoute(true, 'Ta carte graphique est à fond', 'Baisse les ombres, les reflets ou l\'échelle de rendu : ça se verra tout de suite.', { genre: 'page', page: 'jeux' });
     else if (limite('cpu')) ajoute(true, 'Ton processeur limite tes FPS', 'Baisser les graphismes n\'y changera presque rien. Ferme ce que tu peux pendant tes parties.', { genre: 'page', page: 'analyse', cible: '#carte-achat' });
     if (reglages.boost_auto === false) ajoute(true, 'Le Boost auto est éteint', 'Il prépare le PC à chaque lancement de jeu, et remet tout après.', { genre: 'reglage', id: 'boost-auto' });
   } else if (symptome === 'saccades') {
     vram();
+    ram();
     const s = l.filter((x) => x.saccades), rythme = s.findLast((x) => x.saccades.rythme);
     if (rythme) ajoute(true, 'Les saccades reviennent à intervalle régulier', `Toutes les ${Math.round(rythme.saccades.rythme)} s environ : c'est souvent un programme de fond.`, { genre: 'page', page: 'fps' });
     fond(2);
