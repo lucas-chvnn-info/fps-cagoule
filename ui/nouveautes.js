@@ -9,3 +9,11 @@ export function nouveautesManquees(toutes, vue, actuelle) {
     .sort((a, b) => rang(a) - rang(b))
     .flatMap((version) => toutes[version].map((e) => ({ ...e, version })));
 }
+
+/** Pour le résumé : `grandes` (marquées, 6 au plus, `premiere` en tête puis les plus récentes) et `autres` (les plus récentes d'abord) */
+export function trierNouveautes(liste, max = 6) {
+  const l = [...liste].reverse(), grandes = l.filter((e) => e.grande).sort((a, b) => !!b.premiere - !!a.premiere).slice(0, max);
+  // Sans nouveauté marquée, les plus récentes en tiennent lieu
+  if (!grandes.length) grandes.push(...l.slice(0, 3));
+  return { grandes, autres: l.filter((e) => !grandes.includes(e)) };
+}

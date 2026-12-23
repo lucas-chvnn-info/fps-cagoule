@@ -3,7 +3,7 @@ import { creerEcran3d } from './ecran3d.js';
 import { evaluer } from './evaluer.js';
 import { creerPc3d, materiel3d } from './pc3d.js';
 import { remplissage } from './remplissage.js';
-import { nouveautesManquees } from './nouveautes.js';
+import { nouveautesManquees, trierNouveautes } from './nouveautes.js';
 import { apresRemise, sautes } from './sautes.js';
 import { ouvrirSceneBoost } from './scene-boost.js';
 import { fichesPc } from './composants.js';
@@ -4681,15 +4681,15 @@ const NOUVEAUTES = {
     { icone: 'eclair', titre: 'Ce qu\'il reste à activer', texte: 'Dans Optimisations, le filtre « À activer » réunit tout ce qui est encore éteint. Et clique sur une optimisation pour savoir à quoi elle sert.' },
   ],
   '0.49.0': [
-    { icone: 'courbe', titre: 'Le bilan de ta partie', texte: 'Quand tu quittes un jeu, une petite fenêtre te dit tes FPS, si c\'était fluide et ce qui a gêné. Elle se ferme seule, et se coupe dans les réglages.' },
+    { icone: 'courbe', grande: true, titre: 'Le bilan de ta partie', texte: 'Quand tu quittes un jeu, une petite fenêtre te dit tes FPS, si c\'était fluide et ce qui a gêné. Elle se ferme seule, et se coupe dans les réglages.' },
     { icone: 'jouer', titre: 'Tes jeux près de l\'horloge', texte: 'Clic droit sur l\'icône de FPS Cagoule : tes derniers jeux se lancent de là.' },
   ],
   '0.48.0': [
-    { icone: 'recherche', titre: 'J\'ai un problème', texte: 'FPS bas, saccades, lag, chauffe… Sur l\'accueil, choisis ce qui t\'embête : l\'app cherche la cause dans tes mesures et te donne le bouton qui corrige.' },
+    { icone: 'recherche', grande: true, titre: 'J\'ai un problème', texte: 'FPS bas, saccades, lag, chauffe… Sur l\'accueil, choisis ce qui t\'embête : l\'app cherche la cause dans tes mesures et te donne le bouton qui corrige.' },
     { icone: 'courbe', titre: 'Statistiques par jeu', texte: 'Choisis un jeu en haut des statistiques, ou ouvre-les directement depuis Mes jeux.' },
   ],
   '0.47.0': [
-    { icone: 'dossier', titre: 'Tout est regroupé', texte: 'Quatre parties au lieu de onze pages : Accueil, Mes jeux, Optimiser et Mon PC. Le reste est en onglets, en haut.' },
+    { icone: 'dossier', grande: true, titre: 'Tout est regroupé', texte: 'Quatre parties au lieu de onze pages : Accueil, Mes jeux, Optimiser et Mon PC. Le reste est en onglets, en haut.' },
     { icone: 'reglages', titre: 'Une seule page de réglages', texte: 'La roue dentée ouvre tout d\'un coup. Et sur l\'accueil, ce qu\'il faut corriger est juste sous ton PC.' },
   ],
   '0.46.0': [
@@ -4697,7 +4697,7 @@ const NOUVEAUTES = {
     { icone: 'recherche', titre: 'Test de souris refait', texte: 'Il reconnaît maintenant les souris jusqu\'à 8000 Hz et te dit si la tienne est bien réglée.' },
   ],
   '0.45.0': [
-    { icone: 'recherche', titre: 'Quelle pièce changer ?', texte: 'Mon PC, onglet Composants : d\'après tes vraies parties, la pièce à changer en premier. Ou aucune, si ton PC suffit déjà.' },
+    { icone: 'recherche', grande: true, titre: 'Quelle pièce changer ?', texte: 'Mon PC, onglet Composants : d\'après tes vraies parties, la pièce à changer en premier. Ou aucune, si ton PC suffit déjà.' },
   ],
   '0.44.0': [
     { icone: 'courbe', titre: 'Ton ping quand ça télécharge', texte: 'Mon PC, onglet Tests : 15 secondes pour savoir si tu lagues dès que quelqu\'un télécharge ou envoie chez toi, et quoi faire.' },
@@ -4712,7 +4712,7 @@ const NOUVEAUTES = {
   ],
   '0.41.0': [
     { icone: 'chaud', titre: 'La température sous la courbe', texte: 'Dans le détail d\'une partie, vois si tes FPS baissent quand ta carte graphique chauffe. Pour les parties jouées à partir de maintenant.' },
-    { icone: 'courbe', titre: 'Prévenu quand tes FPS baissent', texte: 'L\'accueil te le dit si un jeu tourne nettement moins bien qu\'avant, avec ce qui a changé au même moment : pilote, chaleur, programme de fond…' },
+    { icone: 'courbe', grande: true, titre: 'Prévenu quand tes FPS baissent', texte: 'L\'accueil te le dit si un jeu tourne nettement moins bien qu\'avant, avec ce qui a changé au même moment : pilote, chaleur, programme de fond…' },
   ],
   '0.40.0': [
     { icone: 'montage', titre: 'Tes parties en relief', texte: 'Page Statistiques FPS : une crête par partie, en 3D. Clique dessus pour l\'ouvrir, fais glisser pour tourner.' },
@@ -4724,7 +4724,7 @@ const NOUVEAUTES = {
     { icone: 'chaud', titre: 'Un Windows qui démarre plus vite', texte: 'Optimisations, Démarrage : la mémoire que prend chaque programme lancé avec Windows, ceux qui le ralentissent, et la durée de tes derniers démarrages.' },
   ],
   '0.38.0': [
-    { icone: 'jouer', titre: 'Deux apps, chacune son métier', texte: 'FPS Cagoule se concentre sur ton PC et tes FPS. Les clips et Rainbow Six ont maintenant leur app : R6 Cagoule. Installe-la depuis l\'accueil : elle reprend tes clips, tes comptes et ton historique.' },
+    { icone: 'jouer', grande: true, premiere: true, titre: 'Deux apps, chacune son métier', texte: 'FPS Cagoule se concentre sur ton PC et tes FPS. Les clips et Rainbow Six ont maintenant leur app : R6 Cagoule. Installe-la depuis l\'accueil : elle reprend tes clips, tes comptes et ton historique.' },
     { icone: 'courbe', titre: 'Qui mange tes FPS', texte: 'Page Statistiques FPS, après chaque partie : les saccades sur la courbe, les programmes de fond qui ont pris du processeur, et l\'effet réel de chaque pilote ou optimisation.' },
     { icone: 'eclair', titre: 'Optimisation en 3D', texte: 'Optimisation recommandée et Boost maximum montrent ton PC en 3D et chaque étape qui se valide.' },
     { icone: 'recherche', titre: 'D\'où vient le lag', texte: 'Pendant tes parties, l\'app surveille aussi ta connexion : elle te dit si ça venait de chez toi (box, Wi-Fi) ou d\'Internet. Se coupe dans Réglages, En jeu.' },
@@ -4747,6 +4747,19 @@ function afficherNouveautes() {
   $('#nouveautes-passer').hidden = nouveautes.etape === n - 1;
 }
 
+/** Beaucoup de versions sautées : tout sur un seul écran, les grandes nouveautés d'abord, le reste à déplier */
+const NOUVEAUTES_UNE_PAR_UNE = 4;
+function resumerNouveautes() {
+  const { grandes, autres } = trierNouveautes(nouveautes.liste), icone = (e) => ICONES_NOUVEAUTES[e.icone] || '';
+  $('.nouveautes-points').innerHTML = '';
+  $('#nouveautes-etape').innerHTML = `<h2 id="nouveautes-titre">${nouveautes.liste.length} nouveautés</h2>
+    <div class="nv-grandes">${grandes.map((e, i) => `<div class="nv-grande" style="animation-delay:${i * 70}ms">${icone(e)}<strong>${esc(e.titre)}</strong><p>${esc(e.texte)}</p></div>`).join('')}</div>
+    <details class="nv-reste"><summary>Voir les ${autres.length} autres</summary><div class="nv-autres">${autres.map((e) => `<details name="nouveaute"><summary>${icone(e)}${esc(e.titre)}</summary><p>${esc(e.texte)}</p></details>`).join('')}</div></details>`;
+  $('.nv-reste').hidden = !autres.length;
+  $('#nouveautes-suivant').textContent = 'C\'est parti';
+  $('#nouveautes-passer').hidden = true;
+}
+
 /** Une fois par mise à jour (versions sautées comprises), si ce n'est pas la première installation */
 function montrerNouveautes() {
   let vue = null;
@@ -4757,12 +4770,14 @@ function montrerNouveautes() {
   const liste = nouveautesManquees(NOUVEAUTES, vue, etat.version).filter((e) => e.icone !== 'discord' || etat.discord);
   if (!liste.length || vue === etat.version || !reglages?.assistant_fait) return;
   Object.assign(nouveautes, { liste, etape: 0 });
-  afficherNouveautes();
+  $('#nouveautes').classList.toggle('resume', liste.length > NOUVEAUTES_UNE_PAR_UNE);
+  if (liste.length > NOUVEAUTES_UNE_PAR_UNE) resumerNouveautes();
+  else afficherNouveautes();
   $('#nouveautes').hidden = false;
-  $('#nouveautes-suivant').focus();
+  $('#nouveautes-suivant').focus({ preventScroll: true });
 }
 $('#nouveautes-suivant').addEventListener('click', () => {
-  if (nouveautes.etape >= nouveautes.liste.length - 1) return ($('#nouveautes').hidden = true);
+  if (nouveautes.liste.length > NOUVEAUTES_UNE_PAR_UNE || nouveautes.etape >= nouveautes.liste.length - 1) return ($('#nouveautes').hidden = true);
   nouveautes.etape++;
   afficherNouveautes();
 });
