@@ -64,7 +64,8 @@ fn decouper(commande: &str) -> (String, String) {
             return (reste[..fin].to_string(), reste[fin + 1..].trim().to_string());
         }
     }
-    match c.to_lowercase().find(".exe") {
+    // ASCII seulement : la position doit rester valable dans le texte d'origine
+    match c.to_ascii_lowercase().find(".exe") {
         Some(i) => (c[..i + 4].to_string(), c[i + 4..].trim().to_string()),
         None => (c.to_string(), String::new()),
     }

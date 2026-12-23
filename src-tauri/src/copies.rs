@@ -16,6 +16,8 @@ pub struct Copie {
     pub t: u64,
     /// Lignes différentes des réglages actuels
     pub differences: usize,
+    /// Lignes en tout dans les réglages actuels
+    pub lignes: usize,
 }
 
 fn sous_dossier(dossier: &Path, fichier: &Path) -> PathBuf {
@@ -98,10 +100,11 @@ pub fn liste(dossier: &Path) -> Vec<Copie> {
     let texte = |p: &Path| std::fs::read(p).map(|o| crate::edition::decoder(&o).0).unwrap_or_default();
     let actuels: Vec<String> = gardes.iter().map(|(f, _)| texte(f)).collect();
     let temps: BTreeSet<u64> = gardes.iter().flat_map(|(_, s)| heures(s)).collect();
+    let lignes = actuels.iter().map(|a| a.lines().filter(|l| !l.trim().is_empty()).count()).sum();
     temps
         .into_iter()
         .rev()
-        .map(|t| Copie { t, differences: gardes.iter().zip(&actuels).filter_map(|((_, s), a)| Some(differences(&texte(&etat_a(s, t)?), a))).sum() })
+        .map(|t| Copie { t, differences: gardes.iter().zip(&actuels).filter_map(|((_, s), a)| Some(differences(&texte(&etat_a(s, t)?), a))).sum(), lignes })
         .filter(|c| c.differences > 0)
         .collect()
 }
@@ -147,14 +150,14 @@ mod tests {
         assert!(liste(&c).is_empty(), "identique : rien à proposer");
         // Le jeu remet tout à zéro
         std::fs::write(&f, "a=0\r\nb=0\r\nc=3\r\n").unwrap();
-        assert_eq!(liste(&c), [Copie { t: 100, differences: 2 }]);
+        assert_eq!(liste(&c), [Copie { t: 100, differences: 2, lignes: 4 }]);
         garder(&c, &tous, 300);
-        assert_eq!(liste(&c), [Copie { t: 100, differences: 2 }]);
+        assert_eq!(liste(&c), [Copie { t: 100, differences: 2, lignes: 4 }]);
         assert_eq!(remettre(&c, 100, |_| true, ecrire), Ok(1));
         assert_eq!(std::fs::read_to_string(&f).unwrap(), "a=1\r\nb=2\r\nc=3\r\n");
         // L'état d'avant reste récupérable, et l'ancien redevient le plus récent sans doublon
         garder(&c, &tous, 400);
-        assert_eq!(liste(&c), [Copie { t: 300, differences: 2 }]);
+        assert_eq!(liste(&c), [Copie { t: 300, differences: 2, lignes: 4 }]);
         assert!(remettre(&c, 300, |_| false, ecrire).is_err(), "un fichier étranger au jeu n'est jamais écrit");
         std::fs::remove_file(&f).unwrap();
         assert_eq!(remettre(&c, 400, |_| true, ecrire), Ok(1), "fichier disparu : il revient");

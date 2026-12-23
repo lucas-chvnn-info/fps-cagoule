@@ -13,6 +13,7 @@ import { monterMicro } from './micro-carte.js';
 import { monterManette } from './manette-carte.js';
 import { monterBancs } from './bancs.js';
 import { dormeurs } from './dormeurs.js';
+import { remiseAZero, vuJusqua } from './remise-zero.js';
 import { comparerPilotes } from './pilotes-fps.js';
 import { plusChaud } from './poussiere.js';
 import { monterEndurance } from './endurance-carte.js';
@@ -2338,7 +2339,32 @@ async function chargerTableau() {
   afficherAnnee(sessions);
   afficherBaisse(sessions, await invoke('changements').catch(() => []));
   annoncerTrophees(sessions);
+  afficherRemise(await invoke('jeux_configs').catch(() => []));
 }
+
+/* ---------- Un jeu a perdu ses réglages ---------- */
+let remise = null;
+const remisesVues = () => { try { return JSON.parse(localStorage.getItem('remisesVues')) || {}; } catch { return {}; } };
+const noterRemise = (id, t) => localStorage.setItem('remisesVues', JSON.stringify({ ...remisesVues(), [id]: t }));
+function afficherRemise(configs) {
+  remise = remiseAZero(configs, remisesVues());
+  $('#carte-remise').hidden = !remise;
+  if (!remise) return;
+  $('#remise-titre').textContent = `${remise.nom} a changé ${remise.differences} réglages d'un coup`;
+  $('#remise-texte').textContent = `Une mise à jour les a sûrement remis à zéro. Les tiens du ${dateCourte(remise.t)} sont gardés.`;
+}
+$('#btn-remise-ok').addEventListener('click', () => {
+  noterRemise(remise.id, remise.t);
+  $('#carte-remise').hidden = true;
+});
+$('#btn-remise').addEventListener('click', async (e) => {
+  const { id, t, nom } = remise;
+  await appel('jeux_config_remettre', { id, t }, e.currentTarget);
+  toast(`Tes réglages de ${nom} sont revenus.`);
+  configsJeux = await invoke('jeux_configs').catch(() => configsJeux);
+  noterRemise(id, Math.max(t, vuJusqua(configsJeux.find((c) => c.id === id))));
+  afficherRemise(configsJeux);
+});
 
 /* ---------- Trophées ---------- */
 const trophees = { scene: null, etat: [], choisi: null };
@@ -5061,6 +5087,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.86.0': [
+    { icone: 'sauvegarde', titre: 'Un jeu a perdu tes réglages ?', texte: 'L\'accueil te prévient, et tu les remets en un clic.' },
+  ],
   '0.85.0': [
     { icone: 'recherche', titre: 'Un truc ne marche pas ?', texte: 'Réglages, Copier le diagnostic : l\'app note ses erreurs, tu n\'as plus qu\'à coller.' },
   ],
