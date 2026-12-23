@@ -24,6 +24,12 @@ const ecran = (nom) => execFileSync('powershell', ['-NoProfile', '-Command', `Ad
 $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
 [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $i.Save('${sortie}\\${nom}.png')`]);
 
+const ps = (script) => execFileSync('powershell', ['-NoProfile', '-Command', script]).toString().trim();
+/** Mémoire (Mo) et processeur (% de tout le PC, sur `s` secondes) de l'app et de ses fenêtres */
+const poids = (s) => JSON.parse(ps(`function Lire { $tous = Get-CimInstance Win32_Process; $ids = @(${app.pid}); do { $n = $ids.Count; $ids = @($ids + ($tous | Where-Object { $ids -contains $_.ParentProcessId } | ForEach-Object ProcessId) | Select-Object -Unique) } while ($ids.Count -gt $n); Get-Process -Id $ids -ErrorAction SilentlyContinue }
+$a = Lire; $t = [Diagnostics.Stopwatch]::StartNew(); $c = ($a | Measure-Object CPU -Sum).Sum; Start-Sleep ${s}; $b = Lire
+@{ mo = [math]::Round(($b | Measure-Object PrivateMemorySize64 -Sum).Sum / 1MB, 1); processus = @($b).Count; cpu = [math]::Round(100 * (($b | Measure-Object CPU -Sum).Sum - $c) / $t.Elapsed.TotalSeconds / $env:NUMBER_OF_PROCESSORS, 2) } | ConvertTo-Json -Compress`));
+
 async function jusqua(quoi, essai, ms = 60000) {
   for (const fin = Date.now() + ms; Date.now() < fin; await pause(300)) { const r = await essai().catch(() => null); if (r) return r; }
   throw new Error(`${quoi} : rien au bout de ${ms / 1000} s`);
@@ -63,6 +69,12 @@ try {
   mesures.messages = await p.evaluate(() => [...document.querySelectorAll('.toast, #toast')].map((t) => t.textContent.trim()).filter(Boolean));
   await jusqua('Fermeture du bilan', async () => !(await trouver('bilan.html')()), 30000);
   ecran('99-ecran');
+  mesures.fenetre_ouverte = poids(10);
+  // Fenêtre fermée : l'app reste près de l'horloge et ne doit presque rien prendre
+  ps(`(Get-Process -Id ${app.pid}).CloseMainWindow()`);
+  await pause(15000);
+  mesures.fenetre_fermee = poids(20);
+  if (mesures.fenetre_fermee.mo > 60 || mesures.fenetre_fermee.cpu > 1) erreurs.push('trop lourde une fois fermée');
 } catch (e) {
   erreurs.push(e.message);
   try { ecran('98-echec'); } catch {}
