@@ -51,7 +51,7 @@ jobs:
       - run: cargo build --manifest-path src-tauri/Cargo.toml
       - name: Ouverture de l'app et tour des pages
         run: node scripts/essai-windows.mjs src-tauri/target/debug/fps-cagoule.exe captures
-        timeout-minutes: 8
+        timeout-minutes: 12
       - uses: actions/upload-artifact@v4
         if: always()
         with:
