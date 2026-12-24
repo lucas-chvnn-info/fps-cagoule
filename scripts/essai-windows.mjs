@@ -400,8 +400,20 @@ try {
   const jalons = readFileSync(`${process.env.APPDATA}/ch.lucas-chvnn.fps-cagoule/blocages.txt`, 'utf8').split('\n').filter((l) => l.startsWith('jalon')).map((l) => l.trim().split(' '));
   mesures.jalons = jalons.map(([, ms, ...nom]) => [nom.join(' '), Number(ms) - Number(jalons[0][1])]);
 } catch (e) { mesures.blocages = String(e).slice(0, 120); }
-writeFileSync(`${sortie}/essai.json`, JSON.stringify(mesures, null, 1));
-console.log(JSON.stringify(mesures, null, 1));
+// Deuxième et troisième lancements : ceux de tous les jours, quand le moteur de la fenêtre a déjà servi une fois
 fini = true;
 app.kill();
+mesures.relances = [];
+for (let i = 0; i < 2; i++) {
+  try {
+    await pause(4000);
+    const { FPS_CAGOULE_ESSAI_BILAN, ...env } = process.env, encore = spawn(exe, [], { env: { ...env, FPS_CAGOULE_ESSAI_PORT: String(PORT), FPS_CAGOULE_ESSAI_BLOCAGES: '1' }, stdio: 'ignore' });
+    await pause(16000);
+    const l = readFileSync(`${process.env.APPDATA}/ch.lucas-chvnn.fps-cagoule/blocages.txt`, 'utf8').split('\n').filter((x) => x.startsWith('jalon')).map((x) => x.trim().split(' '));
+    mesures.relances.push(Object.fromEntries(l.map(([, ms, ...nom]) => [nom.join(' '), Number(ms) - Number(l[0][1])])));
+    encore.kill();
+  } catch (e) { mesures.relances.push(String(e).slice(0, 120)); }
+}
+writeFileSync(`${sortie}/essai.json`, JSON.stringify(mesures, null, 1));
+console.log(JSON.stringify(mesures, null, 1));
 process.exit(erreurs.length ? 1 : 0);
