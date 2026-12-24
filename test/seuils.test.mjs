@@ -16,3 +16,9 @@ test('mêmes seuils de chaleur partout', () => {
   assert.deepEqual(compteur('cpu'), accueil('cpu'));
   assert.deepEqual(ecran('chaleurCpu'), accueil('cpu'));
 });
+
+test('l\'alerte de fin de partie et le conseil d\'achat jugent le processeur pareil', async () => {
+  const { CPU_BRIDE } = await import('../ui/achat.js');
+  const rust = readFileSync(new URL('../src-tauri/src/jeux.rs', import.meta.url), 'utf8');
+  assert.equal(Number(rust.match(/SEUIL_TEMP_CPU: i32 = (\d+)/)[1]), CPU_BRIDE);
+});

@@ -112,7 +112,7 @@ struct EtatApp {
     alimentation: systeme::Alimentation,
     /// Message de baisse automatique de l'OC après un plantage (montré une fois)
     oc_baisse_auto: Option<String>,
-    /// Carte graphique trop chaude pendant la dernière partie (montré une fois)
+    /// Carte graphique ou processeur trop chaud pendant la dernière partie (montré une fois)
     alerte_temp: Option<config::AlerteTemp>,
     /// Statut Discord possible (application Discord configurée)
     discord: bool,

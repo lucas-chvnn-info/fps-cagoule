@@ -5170,16 +5170,20 @@ function afficherAlertes() {
   }
   if (etat.alerte_temp) {
     const a = etat.alerte_temp;
-    alertes.push(`<div class="carte banniere alerte-chaud"><p><strong>${a.temp} °C</strong> : ta carte graphique a beaucoup chauffé pendant ${esc(a.jeu)}.</p><div class="boutons"><button class="petit" data-alerte-temp>Que faire ?</button><button class="petit discret-btn" data-alerte-fermer>OK</button></div></div>`);
+    alertes.push(`<div class="carte banniere alerte-chaud"><p><strong>${a.temp} °C</strong> : ${a.cpu ? 'ton processeur' : 'ta carte graphique'} a beaucoup chauffé pendant ${esc(a.jeu)}.</p><div class="boutons"><button class="petit" data-alerte-temp="${a.cpu ? 'cpu' : 'gpu'}">Que faire ?</button><button class="petit discret-btn" data-alerte-fermer>OK</button></div></div>`);
   }
   $('#alertes').innerHTML = alertes.join('');
 }
 
-function conseilsTemperature() {
+function conseilsTemperature(cpu) {
+  const propres = cpu ? `
+      <li><strong>Dépoussière</strong> le ventirad ou le radiateur du processeur.</li>
+      <li><strong>Watercooling</strong> : vérifie que la pompe tourne.</li>
+      <li><strong>Pâte thermique</strong> : après quelques années, elle sèche. En remettre peut tout changer.</li>` : `
+      <li><strong>Dépoussière</strong> les ventilateurs du PC et de la carte graphique.</li>`;
   confirmer(
-    'Carte graphique trop chaude',
-    `<ul class="conseils-chaud">
-      <li><strong>Dépoussière</strong> les ventilateurs du PC et de la carte graphique.</li>
+    cpu ? 'Processeur trop chaud' : 'Carte graphique trop chaude',
+    `<ul class="conseils-chaud">${propres}
       <li><strong>Laisse respirer le boîtier</strong> : pas collé au mur ni enfermé dans un meuble.</li>
       <li><strong>Limite tes FPS</strong> juste au-dessus de la fréquence de ton écran, dans le jeu.</li>
       <li><strong>Overclocking</strong> : si tu en utilises un, baisse-le d'un cran.</li>
@@ -5193,7 +5197,7 @@ $('#alertes').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.hasAttribute('data-alerte-oc')) allerA('oc');
-  if (b.hasAttribute('data-alerte-temp')) return conseilsTemperature();
+  if (b.hasAttribute('data-alerte-temp')) return conseilsTemperature(b.dataset.alerteTemp === 'cpu');
   b.closest('.banniere').remove();
 });
 
@@ -5213,7 +5217,7 @@ listen('bilan_coupe', () => { reglages.bilan_partie = $('#bilan-partie').checked
 listen('alerte_temp', async () => {
   etat = await invoke('etat_app');
   afficherAlertes();
-  if (etat.alerte_temp) toast(`Ta carte graphique a atteint ${etat.alerte_temp.temp} °C pendant ${etat.alerte_temp.jeu}.`, 8000);
+  if (etat.alerte_temp) toast(`${etat.alerte_temp.cpu ? 'Ton processeur' : 'Ta carte graphique'} a atteint ${etat.alerte_temp.temp} °C pendant ${etat.alerte_temp.jeu}.`, 8000);
 });
 
 // OC baissé tout seul à la fin d'une partie, pendant que l'interface est ouverte
