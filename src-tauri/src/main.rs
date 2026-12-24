@@ -1552,13 +1552,17 @@ mod tests_windows {
 
     #[test]
     fn boutique_steam() {
-        let l = boutique::chercher("cyberpunk").expect("recherche Steam");
+        // Steam ne répond pas toujours du premier coup au PC de GitHub
+        fn patient<T>(f: impl Fn() -> Result<T, String>) -> Result<T, String> {
+            (0..3).find_map(|_| f().ok().or_else(|| { std::thread::sleep(std::time::Duration::from_secs(8)); None })).map_or_else(f, Ok)
+        }
+        let l = patient(|| boutique::chercher("cyberpunk")).expect("recherche Steam");
         let j = l.as_array().and_then(|l| l.iter().find(|j| j["id"] == 1091500)).expect("jeu trouvé");
         assert!(j["image"].as_str().unwrap_or("").starts_with("data:image/jpeg;base64,"), "{j}");
-        let j = boutique::jeu(1091500).expect("fiche Steam");
+        let j = patient(|| boutique::jeu(1091500)).expect("fiche Steam");
         assert!(j["min"].as_str().unwrap_or("").contains("Graphics") && j["nom"] == "Cyberpunk 2077", "{j}");
         // Aucun résultat : une liste vide, pas une erreur ni un objet
-        assert_eq!(boutique::chercher("zzqqxxjeuinexistant'\"").expect("recherche vide"), serde_json::json!([]));
+        assert_eq!(patient(|| boutique::chercher("zzqqxxjeuinexistant'\"")).expect("recherche vide"), serde_json::json!([]));
     }
 
     #[test]

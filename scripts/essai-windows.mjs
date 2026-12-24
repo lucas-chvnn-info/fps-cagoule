@@ -85,6 +85,11 @@ try {
     mesures.pages[nom] = await p.evaluate((n) => { const z = document.querySelector(`#page-${n}`); return { visible: !!z && z.offsetHeight > 0, deborde: document.documentElement.scrollWidth > innerWidth + 1 }; }, nom);
     if (!mesures.pages[nom].visible) erreurs.push(`page ${nom} invisible`);
   }
+  // Vue thermique du PC en 3D
+  await p.evaluate(() => { document.querySelector('button[data-page="analyse"]').click(); document.querySelector('#pc3d-therm').click(); });
+  await pause(3500);
+  await p.screenshot({ path: `${sortie}/68-thermique.png` });
+  await p.evaluate(() => document.querySelector('#pc3d-therm').click());
   // Les images de l'app elle-même, vues par PresentMon : l'en-tête doit avoir les colonnes que l'app lit
   const pm = spawnSync(fileURLToPath(new URL('../resources/PresentMon.exe', import.meta.url)), ['--output_stdout', '--no_console_stats', '--session_name', 'FPSCagouleEssai', '--stop_existing_session', '--terminate_after_timed', '--timed', '5'], { encoding: 'utf8', timeout: 30000 });
   const lignesPm = (pm.stdout || '').split(/\r?\n/).filter(Boolean);

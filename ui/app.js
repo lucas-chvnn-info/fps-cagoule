@@ -776,6 +776,7 @@ function actualiserPc3d() {
   if (!pc3d.vue || !derniereAnalyse) return;
   const surAnalyse = $('#page-analyse').classList.contains('actif'), d = pc3d.direct, fiches = fichesPc(derniereAnalyse, d);
   pc3d.vue.etiqueter(fiches);
+  $('#pc3d-inconnu').hidden = (d?.detail?.cpu?.temp ?? d?.cpu?.temp) != null;
   pc3d.vue.mesures({ tempCpu: d?.detail?.cpu?.temp ?? d?.cpu?.temp, tempGpu: d?.temp_gpu ?? derniereAnalyse.tempGpu, chargeGpu: d?.charge_gpu, chargeCpu: d?.charge_cpu ?? derniereAnalyse.cpu?.charge, memoire: fiches.ram.jauge != null ? fiches.ram.jauge / 100 : null });
   if (surAnalyse) afficherFichePc(fiches);
   $('#oc-hud-temp').textContent = d?.temp_gpu != null ? `${d.temp_gpu} °C` : '–';
@@ -835,6 +836,7 @@ function afficherPc3d(a) {
     if (analyseEnCours) pc3d.vue.scanner(true);
     $('#pc3d-eclater').setAttribute('aria-pressed', 'false');
     $('#pc3d-eclater').textContent = 'Vue éclatée';
+    if ($('#pc3d-therm').getAttribute('aria-pressed') === 'true') pc3d.vue?.thermique(true);
   }
   actualiserPc3d();
   suivrePc3d();
@@ -862,6 +864,13 @@ async function suivrePc3d() {
   clearTimeout(pc3d.minuteur);
   pc3d.minuteur = setTimeout(suivrePc3d, 2000);
 }
+// Vue thermique : caméra infrarouge et circulation de l'air
+$('#pc3d-therm').addEventListener('click', (e) => {
+  const oui = e.currentTarget.getAttribute('aria-pressed') !== 'true';
+  e.currentTarget.setAttribute('aria-pressed', String(oui));
+  $('#pc3d-legende').hidden = !oui;
+  pc3d.vue?.thermique(oui);
+});
 $('#pc3d-eclater').addEventListener('click', (e) => {
   const oui = e.currentTarget.getAttribute('aria-pressed') !== 'true';
   e.currentTarget.setAttribute('aria-pressed', oui);
