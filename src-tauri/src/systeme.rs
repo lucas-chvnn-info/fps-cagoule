@@ -276,10 +276,15 @@ fn filetime(f: &FILETIME) -> u64 {
     ((f.dwHighDateTime as u64) << 32) | f.dwLowDateTime as u64
 }
 
-/// Heure de lancement d'un programme (centaines de nanosecondes)
+/// Heure de lancement d'un programme encore ouvert (centaines de nanosecondes)
 pub fn depart(pid: u32) -> Option<u64> {
     let h = Poignee::ouvrir(PROCESS_QUERY_LIMITED_INFORMATION, pid)?;
     unsafe {
+        // Windows garde la fiche d'un programme fermé tant que quelqu'un la regarde ; 259 : toujours en marche
+        let mut code = 0;
+        if windows_sys::Win32::System::Threading::GetExitCodeProcess(h.0, &mut code) == 0 || code != 259 {
+            return None;
+        }
         let (mut a, mut b, mut k, mut u): (FILETIME, FILETIME, FILETIME, FILETIME) = std::mem::zeroed();
         (GetProcessTimes(h.0, &mut a, &mut b, &mut k, &mut u) != 0).then(|| filetime(&a))
     }
