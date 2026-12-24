@@ -39,6 +39,7 @@ pub fn ouvrir_sur(app: &AppHandle, page: Option<&'static str>) {
     }
     let app2 = app.clone();
     let _ = app.run_on_main_thread(move || {
+        crate::jalon("création de la fenêtre");
         // Cachée et sur fond sombre jusqu'au chargement de la page : pas d'éclair blanc avant l'écran de démarrage
         let _ = fenetre(&app2, "main", WebviewUrl::App("index.html".into()))
             // Test du micro : c'est l'utilisateur qui le lance, et seules les pages de l'app s'affichent ici
@@ -57,6 +58,7 @@ pub fn ouvrir_sur(app: &AppHandle, page: Option<&'static str>) {
             // Fond du thème (--fond)
             .background_color(Color(21, 22, 24, 255))
             .on_page_load(|f, p| {
+                crate::jalon(if p.event() == PageLoadEvent::Finished { "page chargée" } else { "page commencée" });
                 if p.event() == PageLoadEvent::Finished {
                     // Ouverte agrandie sur tout l'écran
                     let _ = f.maximize();
@@ -65,6 +67,7 @@ pub fn ouvrir_sur(app: &AppHandle, page: Option<&'static str>) {
                 }
             })
             .build();
+        crate::jalon("fenêtre");
     });
 }
 

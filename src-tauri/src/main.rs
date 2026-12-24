@@ -888,7 +888,14 @@ fn surveiller_fil(app: AppHandle) {
         let Ok(dossier) = app.path().app_data_dir() else { return };
         let Ok(mut f) = std::fs::File::create(dossier.join("blocages.txt")) else { return };
         let debut = Instant::now();
+        let mut jalons = false;
         loop {
+            if !jalons && debut.elapsed().as_secs() >= 12 {
+                jalons = true;
+                for (nom, ms) in JALONS.lock().unwrap().iter() {
+                    let _ = writeln!(f, "jalon {ms} {nom}");
+                }
+            }
             let avant = Instant::now();
             std::thread::sleep(Duration::from_millis(40));
             let retard = avant.elapsed().as_millis().saturating_sub(40);
@@ -1267,6 +1274,14 @@ fn r6_cagoule_installee() -> bool {
 
 /// Les commandes lentes (lectures de Windows) occupent chacune un fil jusqu'au bout. Par défaut il n'y en a qu'un par cœur :
 /// au démarrage, les commandes rapides attendaient derrière. Un fil qui dort ne coûte presque rien.
+/// Essai de la CI : l'heure de chaque étape du lancement
+#[cfg(debug_assertions)]
+static JALONS: Mutex<Vec<(&str, u128)>> = Mutex::new(Vec::new());
+pub fn jalon(_nom: &'static str) {
+    #[cfg(debug_assertions)]
+    JALONS.lock().unwrap().push((_nom, std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis())));
+}
+
 fn preparer_commandes() {
     static FILS: std::sync::OnceLock<tokio::runtime::Runtime> = std::sync::OnceLock::new();
     let n = std::thread::available_parallelism().map_or(1, |n| n.get()).max(16);
@@ -1276,11 +1291,13 @@ fn preparer_commandes() {
 }
 
 fn main() {
+    jalon("programme");
     preparer_commandes();
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _dossier| fenetres::ouvrir_principale(app)))
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
+            jalon("moteur");
             let dossier = app.path().app_data_dir()?;
             diagnostic::installer(dossier.clone());
             let presentmon = app.path().resource_dir()?.join("PresentMon.exe");
@@ -1290,12 +1307,14 @@ fn main() {
                 fps_live: Arc::new(Mutex::new(None)),
                 presentmon,
             });
+            jalon("réglages");
             // L'app a été coupée en pleine partie : on remet le plan d'alimentation d'avant
             jeux::restaurer_plan(&etat);
             jeux::restaurer_couleurs(&etat);
             jeux::restaurer_resolution(&etat);
             jeux::synchroniser_priorites(&etat.stock);
             jeux::oc_au_demarrage(&etat);
+            jalon("parties");
             // Compteur de FPS resté ouvert par une version d'avant : il prenait de la mémoire
             let presentmon = etat.presentmon.clone();
             std::thread::spawn(move || systeme::arreter_orphelins(&presentmon));
@@ -1307,6 +1326,7 @@ fn main() {
             if annonce || !std::env::args().any(|a| a == "--cache") {
                 fenetres::ouvrir_principale(app.handle());
             }
+            jalon("icône");
             jeux::lancer(app.handle().clone());
             let garder = { let e = app.state::<Arc<Etat>>(); let d = e.stock.donnees.lock().unwrap(); d.reglages.moniteur_auto && d.reglages.moniteur_reste };
             if garder {
@@ -1332,6 +1352,7 @@ fn main() {
             std::thread::spawn(move || fenetres::maj_menu(&app2));
             entretien::lancer(app.handle().clone());
             maj::lancer(app.handle().clone());
+            jalon("prêt");
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

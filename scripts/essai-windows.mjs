@@ -358,7 +358,10 @@ if ($e) { 'noté, lu ' + [math]::Round(((Get-Date) - $f).TotalSeconds, 1) + ' s 
 mesures.erreurs = erreurs;
 // Attentes du fil principal de plus de 150 ms : [instant, attente, retard du témoin] en ms
 try {
-  mesures.blocages = readFileSync(`${process.env.APPDATA}/ch.lucas-chvnn.fps-cagoule/blocages.txt`, 'utf8').trim().split('\n').filter(Boolean).map((l) => l.trim().split(' ').map(Number));
+  mesures.blocages = readFileSync(`${process.env.APPDATA}/ch.lucas-chvnn.fps-cagoule/blocages.txt`, 'utf8').trim().split('\n').filter((l) => l && !l.startsWith('jalon')).map((l) => l.trim().split(' ').map(Number));
+  // Étapes du lancement, en ms depuis le début du programme
+  const jalons = readFileSync(`${process.env.APPDATA}/ch.lucas-chvnn.fps-cagoule/blocages.txt`, 'utf8').split('\n').filter((l) => l.startsWith('jalon')).map((l) => l.trim().split(' '));
+  mesures.jalons = jalons.map(([, ms, ...nom]) => [nom.join(' '), Number(ms) - Number(jalons[0][1])]);
 } catch (e) { mesures.blocages = String(e).slice(0, 120); }
 writeFileSync(`${sortie}/essai.json`, JSON.stringify(mesures, null, 1));
 console.log(JSON.stringify(mesures, null, 1));
