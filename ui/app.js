@@ -5419,6 +5419,10 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.104.0': [
+    { icone: 'ecrans', titre: 'Tableau de bord du téléphone réparé', texte: 'Il restait vide depuis quelques versions. Tes FPS et tes températures y sont de retour.' },
+    { icone: 'courbe', titre: 'Pourquoi ça a saccadé', texte: 'L\'app sait si c\'est ta première partie depuis un nouveau pilote ou une mise à jour du jeu : là, c\'est normal et ça passe.' },
+  ],
   '0.103.0': [
     { icone: 'jouer', titre: 'La réactivité de tes jeux, pour de vrai', texte: 'Le délai entre ton clic et l\'écran n\'était pas relevé pendant les parties : c\'est réparé. Il s\'affiche après ta prochaine partie de plus de 5 minutes.' },
     { icone: 'courbe', titre: 'Tes pilotes surveillés en jeu', texte: 'Pendant chaque partie, l\'app repère toute seule le pilote qui bloque ton processeur. La fiche de la partie dit lequel, et quoi faire.' },
