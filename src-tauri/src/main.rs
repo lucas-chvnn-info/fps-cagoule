@@ -1697,6 +1697,8 @@ mod tests_windows {
         let _ = systeme::plantage_depuis(3600, "RainbowSix.exe");
         assert!(systeme::plantage_depuis_test());
         assert_eq!(jeux::baisser(100, 25), 75);
+        let s = std::time::Duration::from_secs;
+        assert!(jeux::a_dormi(s(3600), 4) && !jeux::a_dormi(s(5), 4) && !jeux::a_dormi(s(20), 19), "sortie de veille");
         assert_eq!(jeux::baisser(10, 25), 0);
         assert_eq!(jeux::baisser(-50, 25), -50);
     }

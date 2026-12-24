@@ -26,6 +26,9 @@ export const ICONES = {
 };
 
 export const NOUVEAUTES = {
+  '0.130.0': [
+    { icone: 'eclair', titre: 'Overclocking gardé après la veille', texte: 'Certains pilotes NVIDIA l\'oublient quand le PC sort de veille. S\'il est réglé pour le démarrage, l\'app le remet.' },
+  ],
   '0.129.0': [
     { icone: 'courbe', titre: 'Jeu laissé ouvert, PC en veille', texte: 'La veille n\'est plus comptée comme du temps de jeu, et ne fait plus chuter tes FPS moyens. Pareil quand un jeu reste réduit longtemps.' },
   ],

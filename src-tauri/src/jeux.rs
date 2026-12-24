@@ -89,11 +89,41 @@ impl Etat {
 pub fn lancer(app: AppHandle) {
     thread::Builder::new()
         .name("surveillance-jeux".into())
-        .spawn(move || loop {
-            let en_jeu = verifier(&app);
-            thread::sleep(Duration::from_secs(if en_jeu { 3 } else { 4 }));
+        .spawn(move || {
+            let mut avant = (Instant::now(), systeme::marche_s());
+            loop {
+                let en_jeu = verifier(&app);
+                thread::sleep(Duration::from_secs(if en_jeu { 3 } else { 4 }));
+                let maintenant = (Instant::now(), systeme::marche_s());
+                if a_dormi(maintenant.0 - avant.0, maintenant.1.saturating_sub(avant.1)) && !en_jeu {
+                    // Le pilote graphique met quelques secondes à revenir
+                    thread::sleep(Duration::from_secs(8));
+                    oc_au_reveil(&app.state::<Arc<Etat>>());
+                }
+                avant = (Instant::now(), systeme::marche_s());
+            }
         })
         .expect("fil de surveillance");
+}
+
+/// L'horloge a avancé bien plus que le PC n'a marché : il sort de veille
+pub fn a_dormi(horloge: Duration, marche_s: u64) -> bool {
+    horloge.as_secs() > marche_s + 30
+}
+
+/// Certains pilotes oublient l'overclocking pendant la veille : remis s'il est voulu au démarrage et qu'il a disparu
+fn oc_au_reveil(etat: &Etat) {
+    let voulu = etat.stock.donnees.lock().unwrap().oc.clone().filter(|o| o.au_demarrage && (o.coeur_mhz != 0 || o.memoire_mhz != 0));
+    if let Some(oc) = voulu.filter(|_| crate::nvidia::oc_actuel() == Some((0, 0))) {
+        remettre_oc(&oc);
+    }
+}
+
+fn remettre_oc(oc: &crate::config::ReglageOc) {
+    let _ = crate::nvidia::appliquer_oc(oc.coeur_mhz, oc.memoire_mhz);
+    if let Some(p) = oc.puissance_pct {
+        let _ = crate::nvidia::appliquer_puissance(p);
+    }
 }
 
 static DERNIER_BILAN: Mutex<Option<(Instant, serde_json::Value)>> = Mutex::new(None);
@@ -746,9 +776,6 @@ pub fn oc_au_demarrage(etat: &Etat) {
     let oc = d.oc.clone();
     drop(d);
     if let Some(oc) = oc.filter(|o| o.au_demarrage) {
-        let _ = crate::nvidia::appliquer_oc(oc.coeur_mhz, oc.memoire_mhz);
-        if let Some(p) = oc.puissance_pct {
-            let _ = crate::nvidia::appliquer_puissance(p);
-        }
+        remettre_oc(&oc);
     }
 }
