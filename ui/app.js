@@ -925,11 +925,11 @@ function suivreDisques() {
   const cle = l.map((d) => d.nom + d.lettres).join();
   if (disques3d.cle !== cle) {
     disques3d.cle = cle;
-    $('#disques-noms').innerHTML = l.map((d, i) => { const reste = resteDisque(tous[i]); return `<div><b title="${esc(d.nom)}">${esc(d.nom)}</b><span data-place></span><span class="debits"><span title="Lu en ce moment"><i></i><em data-lu></em></span><span title="Écrit en ce moment"><i class="ecrit"></i><em data-ecrit></em></span></span>${reste ? `<small title="Estimé avec l'usure et les heures déjà faites, à 8 h par jour">Durée de vie restante : ${reste}</small>` : ''}</div>`; }).join('');
+    $('#disques-noms').innerHTML = l.map((d, i) => { const reste = resteDisque(tous[i]); return `<div><b title="${esc(d.nom)}">${esc(d.nom)}</b><span data-libre></span><span class="debits"><span title="Lu en ce moment"><i></i><em data-lu></em></span><span title="Écrit en ce moment"><i class="ecrit"></i><em data-ecrit></em></span></span>${reste ? `<small title="Estimé avec l'usure et les heures déjà faites, à 8 h par jour">Durée de vie restante : ${reste}</small>` : ''}</div>`; }).join('');
   }
   [...$('#disques-noms').children].forEach((z, i) => {
     const d = l[i], poser = (q, t) => { const x = z.querySelector(q); if (x.textContent !== t) x.textContent = t; };
-    poser('[data-place]', [d.lettres.join(' '), d.libre != null && `${tailleDisque(d.libre)} libres`, d.temp != null && `${d.temp} °C`].filter(Boolean).join(' · '));
+    poser('[data-libre]', [d.lettres.join(' '), d.libre != null && `${tailleDisque(d.libre)} libres`, d.temp != null && `${d.temp} °C`].filter(Boolean).join(' · '));
     poser('[data-lu]', m ? debitDisque(d.lecture) : '–'); poser('[data-ecrit]', m ? debitDisque(d.ecriture) : '–');
   });
 }
