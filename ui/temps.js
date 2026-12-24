@@ -40,9 +40,9 @@ function fpsEntre(sessions, debut, fin) {
  * `journal` et `sessions` sont triés du plus ancien au plus récent.
  */
 export function etapes(journal, sessions, tweaks) {
-  if (!journal.length) return [];
+  if (!journal.some((x) => x.genre !== 'reparations')) return [];
   const titre = (id) => tweaks.find((t) => t.id === id)?.titre || id, jours = [];
-  for (const c of journal) {
+  for (const c of journal.filter((x) => x.genre !== 'reparations')) {
     const cle = cleJour(c.date);
     if (jours.at(-1)?.cle !== cle) jours.push({ cle, debut: c.date, changements: [] });
     Object.assign(jours.at(-1), { fin: c.date }).changements.push(c);

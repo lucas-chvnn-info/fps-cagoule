@@ -16,7 +16,11 @@ pub struct Valeur {
     pub nom: String,
     #[serde(rename = "type")]
     pub type_: String,
+    /// Valeur voulue. null : effacer (réparations seulement)
     pub valeur: Value,
+    /// Réparations (astuces.json) : valeurs qui abîment Windows
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mauvais: Vec<Value>,
 }
 
 impl Valeur {
@@ -97,7 +101,11 @@ pub struct Resultat {
 
 fn definitions() -> &'static [Tweak] {
     static DEFS: OnceLock<Vec<Tweak>> = OnceLock::new();
-    DEFS.get_or_init(|| serde_json::from_str(include_str!("tweaks.json")).expect("tweaks.json invalide"))
+    DEFS.get_or_init(|| {
+        let mut l: Vec<Tweak> = serde_json::from_str(include_str!("tweaks.json")).expect("tweaks.json invalide");
+        l.extend(serde_json::from_str::<Vec<Tweak>>(include_str!("astuces.json")).expect("astuces.json invalide"));
+        l
+    })
 }
 
 fn ruche(v: &Valeur) -> RegKey {
@@ -106,6 +114,9 @@ fn ruche(v: &Valeur) -> RegKey {
 
 fn lire(v: &Valeur) -> Option<Value> {
     let cle = ruche(v).open_subkey_with_flags(&v.chemin, KEY_READ).ok()?;
+    if v.type_ == "multi" {
+        return cle.get_value::<Vec<String>, _>(&v.nom).ok().map(|l| json!(l.into_iter().filter(|x| !x.trim().is_empty()).collect::<Vec<_>>()));
+    }
     if let Ok(n) = cle.get_value::<u32, _>(&v.nom) {
         return Some(json!(n));
     }
@@ -117,6 +128,7 @@ fn ecrire(v: &Valeur, valeur: &Value) -> Result<(), String> {
         let (cle, _) = ruche(v).create_subkey(&v.chemin).map_err(|e| format!("{} : {e}", v.chemin))?;
         match v.type_.as_str() {
             "dword" => cle.set_value(&v.nom, &(valeur.as_u64().unwrap_or(0) as u32)),
+            "multi" => cle.set_value(&v.nom, &valeur.as_array().map(|l| l.iter().filter_map(|x| x.as_str().map(str::to_string)).collect::<Vec<_>>()).unwrap_or_default()),
             _ => cle.set_value(&v.nom, &valeur.as_str().map(str::to_string).unwrap_or_else(|| valeur.to_string())),
         }
         .map_err(|e| format!("{} : {e}", v.nom))
@@ -203,7 +215,7 @@ fn valeurs_nagle() -> Vec<Valeur> {
             continue;
         }
         for cle in ["TcpAckFrequency", "TCPNoDelay"] {
-            v.push(Valeur { ruche: "HKLM".into(), chemin: format!(r"{BASE}\{nom}"), nom: cle.into(), type_: "dword".into(), valeur: json!(1) });
+            v.push(Valeur { ruche: "HKLM".into(), chemin: format!(r"{BASE}\{nom}"), nom: cle.into(), type_: "dword".into(), valeur: json!(1), mauvais: vec![] });
         }
     }
     v
@@ -527,6 +539,7 @@ pub fn liste(stock: &Stockage) -> Vec<TweakEtat> {
     });
     definitions()
         .iter()
+        .filter(|t| t.categorie != REPARATION)
         .map(|t| {
             // Réglages d'alimentation retirés de l'app : on ne les lit plus (une quarantaine de powercfg en moins)
             if t.categorie == "alimentation" {
@@ -598,6 +611,87 @@ pub fn liste(stock: &Stockage) -> Vec<TweakEtat> {
         .collect()
 }
 
+/* ---------- Mauvaises astuces : des réglages trouvés sur Internet qui ralentissent ou cassent Windows (astuces.json) ---------- */
+
+const REPARATION: &str = "reparation";
+
+/// Réglage automatique du débit : Normal, Disabled, Restricted… (toujours en anglais)
+fn lire_autotuning() -> Option<String> {
+    ps::executer("[string](Get-NetTCPSetting -SettingName Internet -ErrorAction Stop).AutoTuningLevelLocal").ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
+}
+
+fn ecrire_autotuning(niveau: &str) -> Result<(), String> {
+    if niveau.is_empty() || !niveau.chars().all(|c| c.is_ascii_alphabetic()) {
+        return Err("Niveau de débit inconnu".into());
+    }
+    let sortie = systeme::executer("netsh", &["int", "tcp", "set", "global", &format!("autotuninglevel={}", niveau.to_lowercase())]).map_err(|e| e.to_string())?;
+    if sortie.status.success() { Ok(()) } else { Err(format!("netsh : {}", String::from_utf8_lossy(&sortie.stdout).trim())) }
+}
+
+/// Valeur qui abîme Windows, exactement comme écrite dans astuces.json
+fn est_mauvaise(v: &Valeur, lue: &Option<Value>) -> bool {
+    lue.as_ref().is_some_and(|l| v.mauvais.contains(l))
+}
+
+/// « yes » en anglais, « Oui » en français… : tout sauf un non (No, Non, Nein, Não…) ; absent : normal
+fn bcd_force(lu: Option<String>) -> bool {
+    lu.is_some_and(|v| !v.is_empty() && !v.to_lowercase().starts_with('n'))
+}
+
+/// Les mauvaises astuces : `disponible` si elle est là (ou réparée par l'app et annulable), `actif` quand tout est normal
+pub fn astuces(stock: &Stockage) -> Vec<TweakEtat> {
+    let (sauvegardes, attentes) = {
+        let d = stock.donnees.lock().unwrap();
+        (d.sauvegardes.clone(), d.redemarrage.clone())
+    };
+    let (bcd, debit) = std::thread::scope(|s| {
+        let b = s.spawn(lire_bcd_tout);
+        let d = s.spawn(lire_autotuning);
+        (b.join().ok().flatten(), d.join().ok().flatten())
+    });
+    definitions()
+        .iter()
+        .filter(|t| t.categorie == REPARATION)
+        .map(|t| {
+            let mauvaise = match t.special.as_deref() {
+                Some("bcd") => bcd_force(bcd.as_deref().and_then(|b| bcd_dans(b, &t.parametre))),
+                Some("autotuning") => debit.as_deref().is_some_and(|d| !d.eq_ignore_ascii_case("Normal")),
+                _ => t.valeurs.iter().any(|v| est_mauvaise(v, &lire(v))),
+            };
+            let annulable = sauvegardes.contains_key(&t.id);
+            let attente = attentes.get(&t.id).map(|e| if e.annulation { "annulation" } else { "activation" });
+            TweakEtat { tweak: t.clone(), actif: !mauvaise, annulable, disponible: mauvaise || annulable, attente }
+        })
+        .collect()
+}
+
+/// Remet la valeur normale de Windows, et seulement là où elle est mauvaise. L'ancienne est gardée.
+fn reparer(stock: &Stockage, t: &Tweak) -> Result<(), String> {
+    let garder = |avant: Value| {
+        stock.donnees.lock().unwrap().sauvegardes.entry(t.id.clone()).or_insert(avant);
+    };
+    match t.special.as_deref() {
+        Some("bcd") => {
+            let Some(avant) = lire_bcd(&t.parametre) else { return Ok(()) };
+            // Le mot affiché dépend de la langue (Oui, Ja…) : bcdedit n'accepte que yes et no
+            garder(json!(if bcd_force(Some(avant)) { "yes" } else { "no" }));
+            ecrire_bcd(&t.parametre, None)
+        }
+        Some("autotuning") => {
+            garder(json!(lire_autotuning().ok_or("Réglage du débit illisible")?));
+            ecrire_autotuning("Normal")
+        }
+        _ => {
+            let abimees: Vec<(&Valeur, Value)> = t.valeurs.iter().filter_map(|v| lire(v).filter(|l| v.mauvais.contains(l)).map(|l| (v, l))).collect();
+            garder(Value::Object(abimees.iter().map(|(v, l)| (v.cle(), l.clone())).collect()));
+            for (v, _) in abimees {
+                if v.valeur.is_null() { effacer(v) } else { ecrire(v, &v.valeur)? }
+            }
+            Ok(())
+        }
+    }
+}
+
 fn service_existe(t: &Tweak) -> bool {
     !t.valeurs.is_empty() && t.valeurs.iter().all(|v| ruche(v).open_subkey_with_flags(&v.chemin, KEY_READ).is_ok())
 }
@@ -605,6 +699,9 @@ fn service_existe(t: &Tweak) -> bool {
 fn appliquer_un(stock: &Stockage, t: &Tweak) -> Result<(), String> {
     if t.categorie == "alimentation" {
         return Err("Réglage d'alimentation retiré de FPS Cagoule : à régler dans Windows si besoin".into());
+    }
+    if t.categorie == REPARATION {
+        return reparer(stock, t);
     }
     // Ne jamais créer la clé d'un service absent : on change seulement son démarrage
     if t.special.as_deref() == Some("service") && !service_existe(t) {
@@ -789,6 +886,11 @@ fn annuler_un(stock: &Stockage, t: &Tweak) -> Result<(), String> {
             crate::amd::avec(|s| s.ecrire(&t.parametre, origine.as_i64().unwrap_or(0) as i32))?;
             d = stock.donnees.lock().unwrap();
         }
+        Some("autotuning") => {
+            drop(d);
+            ecrire_autotuning(origine.as_str().unwrap_or("Normal"))?;
+            d = stock.donnees.lock().unwrap();
+        }
         Some("veille-prolongee") => {
             drop(d);
             if origine.as_bool().unwrap_or(true) {
@@ -929,6 +1031,69 @@ Register-ScheduledTask -TaskName {} -Action $a -Trigger $t -Settings $s -Princip
 
 pub fn demarrage_auto_actif() -> bool {
     systeme::executer("schtasks", &["/Query", "/TN", TACHE]).is_ok_and(|s| s.status.success())
+}
+
+#[cfg(test)]
+mod tests_astuces {
+    use super::*;
+
+    #[test]
+    fn oui_et_non_dans_toutes_les_langues() {
+        assert!(bcd_force(Some("Yes".into())) && bcd_force(Some("Oui".into())) && bcd_force(Some("Ja".into())) && bcd_force(Some("Sí".into())));
+        assert!(!bcd_force(None) && !bcd_force(Some("No".into())) && !bcd_force(Some("Non".into())) && !bcd_force(Some("Nein".into())));
+    }
+
+    #[test]
+    fn liste_complete() {
+        let l: Vec<_> = definitions().iter().filter(|t| t.categorie == REPARATION).collect();
+        assert!(l.len() >= 16);
+        for t in l {
+            assert!(t.id.starts_with("astuce-") && !t.description.is_empty(), "{}", t.id);
+            assert!(matches!(t.special.as_deref(), Some("bcd" | "autotuning")) || (!t.valeurs.is_empty() && t.valeurs.iter().all(|v| !v.mauvais.is_empty() && !v.mauvais.contains(&v.valeur))), "{}", t.id);
+        }
+    }
+
+    /// Vrai Windows (PC de GitHub, administrateur) : rien de mauvais au départ, puis on abîme, on répare, on annule, on remet
+    #[test]
+    fn abimer_reparer_annuler() {
+        let dossier = std::env::temp_dir().join(format!("fps-astuces-{}", std::process::id()));
+        std::fs::create_dir_all(&dossier).unwrap();
+        let stock = Stockage::ouvrir(dossier.clone());
+        let depart = astuces(&stock);
+        for t in &depart {
+            println!("ASTUCE {} : {}", t.tweak.id, if t.actif { "normal" } else { "MAUVAIS" });
+            for v in &t.tweak.valeurs {
+                println!("   {} = {:?} (réparé : {})", v.cle(), lire(v), v.valeur);
+            }
+        }
+        println!("   débit : {:?}", lire_autotuning());
+        // Seulement des réglages sans effet immédiat sur la machine de test
+        for id in ["astuce-trim", "astuce-secours-carte", "astuce-cache-systeme", "astuce-ipv6", "astuce-xbox", "astuce-echange", "astuce-debit"] {
+            let t = definitions().iter().find(|t| t.id == id).unwrap();
+            let avant: Vec<Option<Value>> = t.valeurs.iter().map(lire).collect();
+            let etat = |s: &Stockage| astuces(s).into_iter().find(|x| x.tweak.id == id).unwrap();
+            for v in t.valeurs.iter().filter(|v| service_de(v).is_none() || lire(v).is_some()) {
+                ecrire(v, &v.mauvais[0]).unwrap();
+            }
+            if id == "astuce-debit" {
+                ecrire_autotuning("disabled").unwrap();
+            }
+            assert!(!etat(&stock).actif && etat(&stock).disponible, "{id} pas vu : {:?}", t.valeurs.iter().map(lire).collect::<Vec<_>>());
+            assert!(appliquer(&stock, &[id.to_string()])[0].ok);
+            assert!(etat(&stock).actif && etat(&stock).annulable, "{id} pas réparé");
+            assert!(annuler(&stock, &[id.to_string()])[0].ok);
+            assert!(!etat(&stock).actif && !etat(&stock).annulable, "{id} pas annulé");
+            // La machine est rendue comme elle était
+            for (v, o) in t.valeurs.iter().zip(&avant) {
+                match o { Some(o) => ecrire(v, o).unwrap(), None => effacer(v) }
+            }
+            if id == "astuce-debit" {
+                ecrire_autotuning("normal").unwrap();
+            }
+        }
+        assert!(liste(&stock).iter().all(|t| t.tweak.categorie != REPARATION));
+        let _ = std::fs::remove_dir_all(dossier);
+    }
 }
 
 #[cfg(test)]

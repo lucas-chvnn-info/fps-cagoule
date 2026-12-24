@@ -23,6 +23,7 @@ import { fpsParJeu } from './duel.js';
 import { monterExtinction } from './extinction.js';
 import { monterTourne } from './tourne-fenetre.js';
 import { monterDuel } from './duel-fenetre.js';
+import { conseilAstuces, monterAstuces } from './astuces.js';
 import { monterReparer } from './reparer.js';
 import { creerNeige } from './neige.js';
 import { visiter } from './visite.js';
@@ -220,6 +221,7 @@ let scoreAffiche = 0;
 let analyseEnCours = false;
 let nettoyageAnalyse = null;
 let jeuxAnalyse = null;
+const astuces = monterAstuces({ $, esc, invoke, toast, change: () => afficherScore() });
 
 /** Ce que l'analyse complète ajoute au score (voir evaluer.js) */
 function calculerExtra() {
@@ -231,6 +233,7 @@ function calculerExtra() {
     ex.recommandeesInactives = tweaks.filter((t) => t.disponible && !t.actif && !t.attente && t.niveau === 'recommande').length;
     ex.attente = tweaks.filter((t) => t.attente).length;
   }
+  if (astuces.liste()) ex.astuces = conseilAstuces(astuces.liste());
   if (nettoyageAnalyse) ex.nettoyable = nettoyageAnalyse.filter((c) => c.defaut).reduce((t, c) => t + c.octets, 0);
   if (applis.length || nettoyageAnalyse) ex.applis = applis.filter((a) => a.defaut).length;
   if (jeuxAnalyse) ex.jeux = jeuxAnalyse.filter((j) => j.fichiers && !j.optimise && j.reglages.length).map((j) => j.nom);
@@ -268,6 +271,7 @@ const BOUTONS_CORRECTIF = {
   memoire: ['Voir', 'memoire'],
   bios: ['Voir le guide', 'bios'],
   ecrans: ['Régler', 'ecrans'],
+  astuces: ['Réparer', 'astuces'],
 };
 
 /* Optimisations remises à zéro par Windows ou un pilote */
@@ -391,6 +395,7 @@ async function cliquerCorrectif(e) {
     }
     else if (action === 'pilotes') return allerA('pilotes');
     else if (action === 'ecrans') return allerA('ecrans');
+    else if (action === 'astuces') { allerA('optimisations'); return defilerVers('#carte-astuces'); }
     else if (action === 'bios') {
       allerA('analyse');
       return setTimeout(() => $('#carte-bios').scrollIntoView({ behavior: 'smooth' }), 150);
@@ -440,7 +445,7 @@ async function montrerCauses(symptome) {
   const [plantages, sessions, journal, direct] = await Promise.all([symptome === 'plante' ? invoke('plantages_lire').catch(() => null) : [], invoke('sessions').catch(() => []), invoke('changements').catch(() => []), symptome === 'chaleur' ? invoke('pc_direct').catch(() => null) : null, tweaks.length ? null : invoke('tweaks_liste').then((t) => { tweaks = t; }).catch(() => {})]);
   const problemes = derniereAnalyse ? evaluer(demarrage ? { ...derniereAnalyse, demarrage: demarrage.filter((p) => p.actif) } : derniereAnalyse, { extra: calculerExtra() }).problemes : [];
   if (depannage.symptome !== symptome) return;
-  const { parties, causes } = depanner(symptome, { hz: hzEcran(), essais: bancs.resultats(), sessions, problemes, tweaks, reglages, baisse: baisse(sessions, journal), nomProgramme, tempCpu: direct?.detail?.cpu?.temp, plantages: { evenements: plantages || [], jeux: profils } });
+  const { parties, causes } = depanner(symptome, { astuces: astuces.liste(), hz: hzEcran(), essais: bancs.resultats(), sessions, problemes, tweaks, reglages, baisse: baisse(sessions, journal), nomProgramme, tempCpu: direct?.detail?.cpu?.temp, plantages: { evenements: plantages || [], jeux: profils } });
   depannage.causes = causes;
   const bouton = (a, i) => !a ? '' : a.genre === 'probleme' ? boutonCorrectif(a.correctif)
     : `<button class="petit ${a.genre === 'page' ? '' : 'principal'}" data-cause="${i}">${{ tweaks: 'Activer', fond: 'Passer après le jeu', reglage: a.eteindre ? 'Éteindre' : 'Activer', page: 'Voir' }[a.genre]}</button>`;
@@ -553,6 +558,7 @@ $('#btn-tout-corriger').addEventListener('click', async (e) => {
 const ETAPES = [
   ['analyser', 'Matériel et Windows'],
   ['tweaks_liste', 'Optimisations'],
+  ['astuces_lire', 'Mauvaises astuces'],
   ['nettoyage_analyser', 'Fichiers à nettoyer'],
   ['demarrage_liste', 'Programmes au démarrage'],
   ['applis_windows', 'Applis préinstallées'],
@@ -582,7 +588,7 @@ async function analyserTout() {
   const lignes = etapes.querySelectorAll('li');
   const disques = auPlus(20000, invoke('disques_rapides')).catch(() => null), direct = auPlus(20000, invoke('pc_direct')).catch(() => null), listeEcrans = auPlus(20000, invoke('ecrans_liste')).catch(() => null), infosBios = auPlus(20000, lireBios()).catch(() => null), rates = [];
   try {
-    const [info, t, n, d, a, j] = await Promise.all(
+    const [info, t, mauvais, n, d, a, j] = await Promise.all(
       ETAPES.map(([cmd], i) =>
         // Une étape muette ne bloque pas les autres : sans réponse en une minute, elle compte comme ratée
         auPlus(60000, invoke(cmd))
@@ -600,6 +606,7 @@ async function analyserTout() {
     if (rates.length) toast(`Windows n'a pas répondu pour : ${rates.join(', ').toLowerCase()}`, 6000);
     if (info) memoriserAnalyse(info);
     if (t) tweaks = t;
+    if (mauvais) astuces.recevoir(mauvais);
     if (d) demarrage = d;
     if (n) nettoyageAnalyse = n;
     if (a) applis = a;
@@ -996,6 +1003,7 @@ $('#filtres-categories').addEventListener('click', (e) => {
 /** Liste connue affichée tout de suite, puis relue (Windows peut mettre quelques secondes à répondre) */
 async function chargerTweaks() {
   if (tweaks.length) afficherTweaks();
+  astuces.charger().then(afficherScore);
   tweaks = await appel('tweaks_liste');
   afficherTweaks();
 }
@@ -4444,6 +4452,7 @@ function afficherEffets(sessions, journal) {
     windows: () => 'Mise à jour de Windows',
     optimisations: () => `${pluriel(q.ids.length, 'optimisation')} activée${q.ids.length > 1 ? 's' : ''}`,
     annulations: () => `${pluriel(q.ids.length, 'optimisation')} annulée${q.ids.length > 1 ? 's' : ''}`,
+    reparations: () => `${pluriel(q.ids.length, 'réglage')} de Windows réparé${q.ids.length > 1 ? 's' : ''}`,
     overclocking: () => (q.ids.at(-1) === '0' ? 'Overclocking retiré' : `Overclocking ${esc(q.ids.at(-1))} MHz`),
   })[q.genre]?.() || '';
   const detail = (q) => (['pilote', 'windows'].includes(q.genre) ? `Avant : ${q.ids[0]}` : q.ids.map((id) => tweaks.find((t) => t.id === id)?.nom || '').filter(Boolean).join('\n'));
@@ -5237,6 +5246,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.98.0': [
+    { icone: 'reglages', grande: true, titre: 'Mauvaises astuces réparées', texte: 'Beaucoup de réglages conseillés sur Internet abîment Windows : horloge lente, téléchargements bridés, son qui craque… L\'app les trouve et remet les valeurs normales. Dans Optimisations.' },
+  ],
   '0.97.1': [
     { icone: 'montage', titre: 'Ton PC en 3D, plus propre', texte: 'Le ventilateur arrière, la carte mère et les tuyaux du watercooling ne se traversent plus.' },
   ],
