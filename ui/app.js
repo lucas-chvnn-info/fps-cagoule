@@ -65,6 +65,7 @@ import { expliquerModule } from './plantages.js';
 import { nomProgramme } from './noms.js';
 import { fautif, nomReseau, phraseTelecharge } from './debits.js';
 import { creerTemps } from './temps-fenetre.js';
+import { creerPret3d } from './pret3d.js';
 import { jugerPret } from './pret.js';
 import { anneeARaconter } from './annee.js';
 import { dessinerAnnee, monterAnnee } from './annee-fenetre.js';
@@ -494,7 +495,7 @@ async function montrerCauses(symptome) {
 
 /* Prêt à jouer ? */
 const PRET_ATTENTE = ['Connexion', 'Téléchargements', 'Programmes ouverts', 'Mémoire libre', 'Écran', 'Carte graphique'];
-const pret = { points: [], tour: 0 };
+const pret = { points: [], tour: 0, vue: null };
 /** Une réponse avant `ms`, ou une erreur : jamais d'attente sans fin */
 const auPlus = (ms, promesse) => Promise.race([promesse, new Promise((_, non) => setTimeout(() => non('Windows met trop de temps à répondre. Réessaie dans un instant.'), ms))]);
 async function verifierPret() {
@@ -502,6 +503,8 @@ async function verifierPret() {
   $('#pret').hidden = false;
   $('#pret-titre').textContent = 'Vérification…';
   $('#pret-encore').disabled = true;
+  try { pret.vue ||= creerPret3d($('#pret-3d'), { surEchec: () => { pret.vue = null; } }); } catch { $('#pret-3d').replaceChildren(); }
+  pret.vue?.attendre(PRET_ATTENTE.length);
   liste.innerHTML = PRET_ATTENTE.map((n) => `<li class="attente"><i></i><div><strong>${n}</strong></div></li>`).join('');
   let j;
   try {
@@ -516,12 +519,13 @@ async function verifierPret() {
   // Fenêtre fermée ou relancée entre-temps
   if (tour !== pret.tour) return;
   pret.points = j.points;
+  pret.vue?.poser(j.points.map((p) => p.etat));
   liste.innerHTML = j.points.map((p, i) => `<li class="${p.etat}" style="--i:${i}"><i></i><div><strong>${esc(p.nom)}</strong>${p.texte ? `<p>${esc(p.texte)}</p>` : ''}</div><b>${esc(p.valeur)}</b>${p.action ? `<button class="petit" data-pret="${i}">${p.action.genre === 'fermer' ? 'Fermer' : 'Voir'}</button>` : ''}</li>`).join('');
   const n = j.points.filter((p) => p.etat !== 'ok').length;
   $('#pret-titre').textContent = j.verdict === 'ok' ? 'Tout est bon. Bonne partie !' : `${n} chose${n > 1 ? 's' : ''} à régler avant de jouer`;
   $('#pret-encore').disabled = false;
 }
-const fermerPret = () => { pret.tour++; $('#pret').hidden = true; $('#btn-pret').focus(); };
+const fermerPret = () => { pret.tour++; pret.vue?.detruire(); pret.vue = null; $('#pret').hidden = true; $('#btn-pret').focus(); };
 $('#btn-pret').addEventListener('click', verifierPret);
 $('#pret-encore').addEventListener('click', verifierPret);
 $('#pret-fermer').addEventListener('click', fermerPret);
