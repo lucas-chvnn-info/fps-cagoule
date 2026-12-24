@@ -5483,6 +5483,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.112.0': [
+    { icone: 'jeux', titre: 'Des cœurs réservés à ton jeu', texte: 'Pendant tes parties, les programmes de fond n\'ont droit qu\'à quelques cœurs du processeur. Tout redevient normal à la fin.' },
+  ],
   '0.111.0': [
     { icone: 'eclair', titre: 'Analyse presque instantanée', texte: 'Ton PC, son BIOS et tes applis sont lus directement, sans attendre Windows.' },
     { icone: 'tests', titre: 'Wi-Fi plus stable en jeu', texte: 'Pendant tes parties, Windows arrête de chercher d\'autres réseaux : moins de pics de ping.' },
