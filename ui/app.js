@@ -783,15 +783,26 @@ function courbeDirecte(piece) {
   return `<svg class="p3-courbe" viewBox="0 0 250 60" preserveAspectRatio="none" role="img" aria-label="Deux dernières minutes, ${Math.round(h.at(-1))} maintenant"><path d="M${pts[0].split(',')[0]},60 L${pts.join(' L')} L250,60Z"/><polyline points="${pts.join(' ')}"/></svg>`;
 }
 
+function montrerCarte(cible) {
+  const c = $(cible);
+  c.scrollIntoView({ behavior: calme() ? 'auto' : 'smooth', block: 'center' });
+  c.classList.remove('trouve');
+  requestAnimationFrame(() => c.classList.add('trouve'));
+}
+/** Cartes de la page qui montrent une pièce en direct */
+const DIRECT = { cpu: ['#carte-puce', 'Voir tes cœurs en direct'], ram: ['#carte-memoire', 'Voir qui utilise ta mémoire'], disques: ['#carte-disques', 'Voir tes disques en direct'], 'carte-mere': ['#carte-bios', 'Voir les réglages du BIOS'] };
 function afficherFichePc(fiches) {
   if (pc3d.perso) return;
   const f = fiches[pc3d.piece] || fiches.cpu;
   const html = `<small>${esc(f.titre)}</small><h2>${esc(f.nom || '')}</h2>${f.jauge != null ? `<div class="p3-jauge"><i style="width:${Math.min(100, Math.max(0, f.jauge)).toFixed(0)}%"></i></div>` : ''}${courbeDirecte(pc3d.piece)}${f.coeurs ? `<div class="p3-coeurs" role="img" aria-label="Charge des ${f.coeurs.length} threads" title="Charge de chaque thread">${f.coeurs.map((c) => `<i style="--c:${c}%"></i>`).join('')}</div>` : ''}${f.alerte ? `<p class="p3-alerte">${esc(f.alerte)}</p>` : ''}${f.lignes.map((l) => ligne(...l)).join('')}`;
+  const lien = DIRECT[pc3d.piece], direct = lien ? `<button class="petit p3-direct" data-direct="${lien[0]}">${lien[1]}</button>` : '';
   const zone = $('#pc3d-fiche');
   if (zone.dataset.piece !== pc3d.piece) {
     zone.dataset.piece = pc3d.piece;
-    zone.innerHTML = `<div class="p3-entre">${html}</div>`;
+    zone.innerHTML = `<div class="p3-entre">${html}</div>${direct}`;
   } else zone.firstElementChild.innerHTML = html;
+  // La carte arrive parfois après la fiche
+  if (lien) zone.lastElementChild.hidden = $(lien[0]).hidden;
 }
 
 /** Analyse faite par une ancienne version : refaite une fois en fond pour les nouveaux détails (cache, usure, emplacements) */
@@ -980,6 +991,8 @@ $('#pc3d-perso').addEventListener('click', (e) => {
   if (pc3d.perso) afficherPersoPc(); else actualiserPc3d();
 });
 $('#pc3d-fiche').addEventListener('click', async (e) => {
+  const vers = e.target.closest('[data-direct]');
+  if (vers) return montrerCarte(vers.dataset.direct);
   const b = e.target.closest('[data-cle], [data-auto]');
   if (!b || !pc3d.perso) return;
   if (b.dataset.auto != null) reglages.pc3d = null;
@@ -6224,6 +6237,9 @@ const ACTIONS = [
   { titre: 'Tester mon casque', mots: 'son audio pas gauche droite ecouteurs', icone: 'tests', page: 'tests', cible: '#ecoute-carte' },
   { titre: 'Tester mon micro', mots: 'voix son discord vocal gresille bruit volume entendre', icone: 'tests', page: 'tests', cible: '#micro-carte' },
   { titre: 'Tester ma manette', mots: 'gamepad joystick stick drift derive zone morte xbox dualsense vibration', icone: 'tests', page: 'tests', cible: '#manette-carte' },
+  { titre: 'Mes disques en direct', mots: 'ssd nvme disque dur place vitesse debit usure temperature duree de vie', icone: 'analyse', page: 'analyse', cible: '#carte-disques' },
+  { titre: 'Mes cœurs en direct', mots: 'processeur cpu charge threads coeur', icone: 'analyse', page: 'analyse', cible: '#carte-puce' },
+  { titre: 'Secure Boot et TPM 2.0', mots: 'anti triche anticheat faceit valorant call of duty battlefield legende ranked bios hvci integrite memoire', icone: 'analyse', page: 'analyse', cible: '#carte-bios' },
   { titre: 'Quel pilote me fait saccader', mots: 'saccade latence dpc latencymon micro coupure freeze stutter pilote', icone: 'tests', page: 'tests', cible: '#carte-coupures' },
   { titre: 'Tester mon clavier', mots: 'touches double frappe ghosting', icone: 'tests', page: 'tests', cible: '#clavier-carte' },
   { titre: 'Tester ma connexion', mots: 'ping internet lag box wifi', icone: 'tests', faire: () => { allerA('tests'); bancs.montrer('connexion'); $('#btn-ping').click(); $('#btn-ping').scrollIntoView({ block: 'center' }); } },
