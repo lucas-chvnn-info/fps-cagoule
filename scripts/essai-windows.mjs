@@ -69,6 +69,17 @@ try {
   suivre(p, 'app');
   await jusqua('Menu', () => p.evaluate(() => !!document.querySelector('button[data-page]') && document.querySelector('#splash')?.classList.contains('fini') !== false));
   mesures.ouverture_ms = Date.now() - debut;
+  // Ce que voit l'utilisateur : la page elle-même, ouverte deux fois (la première remplit le cache de Windows)
+  const ouverture = () => p.evaluate(() => {
+    const n = performance.getEntriesByType('navigation')[0], js = performance.getEntriesByType('resource').filter((x) => /\.js/.test(x.name)), r = Math.round;
+    return { html: r(n.responseEnd), scripts: [js.length, r(Math.min(...js.map((x) => x.startTime))), r(Math.max(...js.map((x) => x.responseEnd)))], prete: r(n.domContentLoadedEventEnd), image: r(performance.getEntriesByName('first-contentful-paint')[0]?.startTime || 0) };
+  });
+  mesures.ouverture = { premiere: await ouverture() };
+  for (const tour of ['deuxieme', 'troisieme']) {
+    await p.reload();
+    await jusqua('Menu après rechargement', () => p.evaluate(() => !!document.querySelector('button[data-page]') && document.querySelector('#splash')?.classList.contains('fini') !== false));
+    mesures.ouverture[tour] = await ouverture();
+  }
   await pause(1500);
   await p.screenshot({ path: `${sortie}/01-premiere-ouverture.png` });
   await p.evaluate(() => document.querySelectorAll('.fenetre').forEach((f) => (f.hidden = true)));
