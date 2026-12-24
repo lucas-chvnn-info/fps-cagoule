@@ -2,7 +2,7 @@
 // Gestionnaire des tâches (clés StartupApproved). Rien n'est supprimé : tout se réactive.
 
 use crate::cout_demarrage::{self, Demarrage, Lent};
-use crate::{ps, systeme};
+use crate::systeme;
 use serde::Serialize;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -37,23 +37,14 @@ pub struct Durees {
 
 /// Journal « Diagnostics-Performance » de Windows : 100 = un démarrage, 101 = un programme qui l'a ralenti
 pub fn durees() -> Result<Durees, String> {
-    let v = ps::lire_json(
-        "function Lus($id, $n) {
-  try { Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Diagnostics-Performance/Operational'; Id = $id } -MaxEvents $n -ErrorAction Stop | ForEach-Object {
-    $d = @{}; ([xml]$_.ToXml()).Event.EventData.Data | ForEach-Object { $d[$_.Name] = $_.'#text' }
-    [pscustomobject]@{ date = [DateTimeOffset]::new($_.TimeCreated).ToUnixTimeSeconds(); d = $d } } } catch { }
-}
-$b = @(Lus 100 15 | ForEach-Object { ,@([long]$_.date, [long]$_.d.BootTime, [long]$_.d.MainPathBootTime) })
-$l = @(Lus 101 60 | ForEach-Object { [ordered]@{ nom = [string]$_.d.Name; ms = [long]$_.d.DegradationTime } })
-ConvertTo-Json -Compress -Depth 4 -InputObject ([ordered]@{ b = $b; l = $l })",
-    )?;
-    let nombre = |v: &serde_json::Value| v.as_u64().unwrap_or(0);
-    let mut demarrages: Vec<Demarrage> = v["b"].as_array().into_iter().flatten()
-        .map(|x| Demarrage { date: nombre(&x[0]), total: nombre(&x[1]) as f32 / 1000.0, bureau: nombre(&x[2]) as f32 / 1000.0 })
+    let l = |id, max| crate::journal::lire("Microsoft-Windows-Diagnostics-Performance/Operational", None, &[id], None, max);
+    let nombre = |e: &crate::journal::Entree, nom: &str| e.nomme(nom).parse::<u64>().unwrap_or(0);
+    let mut demarrages: Vec<Demarrage> = l(100, 15).iter()
+        .map(|e| Demarrage { date: e.date, total: nombre(e, "BootTime") as f32 / 1000.0, bureau: nombre(e, "MainPathBootTime") as f32 / 1000.0 })
         .filter(|d| d.total > 0.0)
         .collect();
     demarrages.sort_by_key(|d| d.date);
-    let ralentis: Vec<(String, u64)> = v["l"].as_array().into_iter().flatten().filter_map(|x| Some((x["nom"].as_str().filter(|n| !n.is_empty())?.to_string(), nombre(&x["ms"])))).collect();
+    let ralentis: Vec<(String, u64)> = l(101, 60).iter().filter(|e| !e.nomme("Name").is_empty()).map(|e| (e.nomme("Name").to_string(), nombre(e, "DegradationTime"))).collect();
     Ok(Durees { demarrages, lents: cout_demarrage::lents(&ralentis) })
 }
 

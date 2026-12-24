@@ -34,6 +34,7 @@ mod gpu;
 mod images;
 mod lancement;
 mod jeux;
+mod journal;
 mod latence;
 mod jeux_config;
 mod nettoyage;

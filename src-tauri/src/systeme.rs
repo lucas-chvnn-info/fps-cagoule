@@ -770,7 +770,7 @@ fn lire_plantage(xml: &str) -> crate::config::Plantage {
 }
 
 /// Texte complet des derniers événements qui répondent à la requête, le plus récent d'abord
-fn evenements_xml(journal: &str, requete: &str, max: usize) -> Vec<String> {
+pub(crate) fn evenements_xml(journal: &str, requete: &str, max: usize) -> Vec<String> {
     use windows_sys::Win32::System::EventLog::{EvtClose, EvtNext, EvtQuery, EvtQueryChannelPath, EvtQueryReverseDirection, EvtRender, EvtRenderEventXml};
     let j: Vec<u16> = journal.encode_utf16().chain([0]).collect();
     let r: Vec<u16> = requete.encode_utf16().chain([0]).collect();
