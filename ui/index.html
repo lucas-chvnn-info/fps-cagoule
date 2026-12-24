@@ -193,6 +193,7 @@
       <header><h1>Tests</h1></header>
       <div id="bancs" class="bancs" role="tablist" aria-label="Tests">
         <button role="tab" data-banc="connexion" aria-controls="banc-connexion"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9a14 14 0 0 1 19 0M6 12.7a9 9 0 0 1 12 0M9.3 16.3a4.2 4.2 0 0 1 5.4 0M12 19.6v.01"/></svg><span>Connexion<small></small></span></button>
+        <button role="tab" data-banc="saccades" aria-controls="banc-saccades"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 13h4l2.500-7 3.500 13 3-9 1.500 3H22"/></svg><span>Saccades<small></small></span></button>
         <button role="tab" data-banc="souris" aria-controls="banc-souris"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0-6 6v6a6 6 0 0 0 12 0V9a6 6 0 0 0-6-6zM12 7v4"/></svg><span>Souris<small></small></span></button>
         <button role="tab" data-banc="visee" aria-controls="banc-visee"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 1.500v5M12 17.500v5M1.500 12h5M17.500 12h5"/></svg><span>Visée<small></small></span></button>
         <button role="tab" data-banc="casque" aria-controls="banc-casque"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H5.500A1.500 1.500 0 0 1 4 18.500zM20 14h-3v6h1.500a1.500 1.500 0 0 0 1.500-1.500z"/></svg><span>Casque<small></small></span></button>
@@ -237,6 +238,17 @@
         <div class="entete-diagnostic"><h2>Ton ping quand ça télécharge</h2><button class="petit principal" id="btn-charge" title="Dure 15 secondes. Remplit ta connexion exprès : jusqu'à quelques Go sur une fibre rapide, à éviter en partage de connexion.">Lancer le test</button></div>
         <div id="charge-resultat"></div>
       </div>
+      </div>
+      <div class="banc" id="banc-saccades" role="tabpanel" hidden>
+        <h2 class="section">Saccades</h2>
+        <div class="carte" id="carte-coupures">
+          <div class="entete-diagnostic"><h2 title="Pendant qu'un pilote garde la main, ton jeu attend. Windows note lui-même chaque passage : rien n'est installé ni changé.">Quel pilote te fait saccader ?</h2><div class="trajet-choix"><select id="cp-duree" aria-label="Durée de la mesure"><option value="15">15 secondes</option><option value="30">30 secondes</option><option value="60">1 minute</option></select><button class="petit principal" id="btn-coupures">Mesurer</button></div></div>
+          <div class="cp-zone"><div id="cp-scene"></div><div id="cp-noms"></div><span id="cp-seuil" class="globe-nom">1 ms</span></div>
+          <div class="cp-bas">
+            <div id="cp-verdict" aria-live="polite"><h3 id="cp-titre">Encore mieux pendant une partie</h3><p id="cp-texte" class="discret">Lance la mesure, puis retourne dans ton jeu. Une barre qui traverse la nappe rouge, c'est une image en retard.</p><button class="petit" id="cp-aller" hidden></button></div>
+            <ul id="cp-liste" class="cp-liste"></ul>
+          </div>
+        </div>
       </div>
       <div class="banc" id="banc-souris" role="tabpanel" hidden>
         <h2 class="section">Souris</h2>

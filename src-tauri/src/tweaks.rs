@@ -269,10 +269,46 @@ fn valeurs_nagle() -> Vec<Valeur> {
     v
 }
 
-/* ---------- Tâches planifiées et stockage réservé (une seule lecture PowerShell pour les deux) ---------- */
+/* ---------- Lectures lentes de Windows qui ne changent presque jamais ---------- */
 
-/// État des tâches (chemin → activée ?) et du stockage réservé (Some(true) = activé, None = inconnu)
-fn lire_taches_reserve(taches: &[String]) -> (std::collections::HashMap<String, bool>, Option<bool>) {
+/// Gardée dix minutes, et oubliée dès que l'app change le réglage
+struct Lente<T>(Mutex<Option<(std::time::Instant, T)>>);
+
+impl<T: Clone> Lente<T> {
+    const fn new() -> Self {
+        Self(Mutex::new(None))
+    }
+
+    /// Une lecture ratée (None) n'est pas gardée
+    fn lire(&self, frais: impl FnOnce() -> Option<T>) -> Option<T> {
+        if let Some((t, v)) = &*self.0.lock().unwrap() {
+            if t.elapsed().as_secs() < 600 {
+                return Some(v.clone());
+            }
+        }
+        let v = frais()?;
+        *self.0.lock().unwrap() = Some((std::time::Instant::now(), v.clone()));
+        Some(v)
+    }
+
+    fn oublier(&self) {
+        *self.0.lock().unwrap() = None;
+    }
+}
+
+static RESERVE: Lente<bool> = Lente::new();
+static DEBIT: Lente<String> = Lente::new();
+
+/// Stockage réservé : Some(true) = activé, None = inconnu
+fn lire_reserve() -> Option<bool> {
+    let s = ps::lire("[string](Get-WindowsReservedStorageState -ErrorAction Stop).ReservedStorageState").ok()?;
+    (!s.trim().is_empty()).then(|| s.trim() == "Enabled")
+}
+
+/* ---------- Tâches planifiées ---------- */
+
+/// État des tâches : chemin → activée ?
+fn lire_taches(taches: &[String]) -> std::collections::HashMap<String, bool> {
     let liste = taches.iter().map(|t| ps::chaine(t)).collect::<Vec<_>>().join(",");
     let script = format!(
         r#"$t = @{{}}
@@ -283,14 +319,10 @@ foreach ($p in @({liste})) {{
   # État 1 : désactivée. Une tâche absente lève une erreur
   try {{ $t[$p] = ($s.GetFolder($p.Substring(0, [Math]::Max($i, 1))).GetTask($p.Substring($i + 1)).State -ne 1) }} catch {{}}
 }}
-$r = $null
-try {{ $r = ([string](Get-WindowsReservedStorageState -ErrorAction Stop).ReservedStorageState) -eq 'Enabled' }} catch {{}}
-@{{ taches = $t; reserve = $r }} | ConvertTo-Json -Compress"#
+ConvertTo-Json -Compress -InputObject $t"#
     );
-    let Ok(sortie) = ps::lire(&script) else { return (Default::default(), None) };
-    let v: Value = serde_json::from_str(&sortie).unwrap_or_default();
-    let taches = v["taches"].as_object().map(|m| m.iter().filter_map(|(k, b)| Some((k.clone(), b.as_bool()?))).collect()).unwrap_or_default();
-    (taches, v["reserve"].as_bool())
+    let v = ps::lire_json(&script).unwrap_or_default();
+    v.as_object().map(|m| m.iter().filter_map(|(k, b)| Some((k.clone(), b.as_bool()?))).collect()).unwrap_or_default()
 }
 
 /// Active ou désactive des tâches planifiées (celles absentes sont ignorées)
@@ -313,6 +345,7 @@ if ($ko.Count) {{ throw ('Tâches non modifiées : ' + ($ko -join ', ')) }}"#
 }
 
 fn reserve(activer: bool) -> Result<(), String> {
+    RESERVE.oublier();
     let etat = if activer { "Enabled" } else { "Disabled" };
     ps::executer(&format!("Set-WindowsReservedStorageState -State {etat} -ErrorAction Stop | Out-Null"))
         .map(|_| ())
@@ -580,15 +613,17 @@ fn lire_liste(stock: &Stockage) -> Vec<TweakEtat> {
     // Les lectures lentes (PowerShell, bcdedit, powercfg) partent en même temps : la page s'ouvre bien plus vite
     let mots: Vec<String> = definitions().iter().flat_map(|t| t.mots_cles.clone()).collect();
     let toutes_taches: Vec<String> = definitions().iter().flat_map(|t| t.taches.clone()).collect();
-    let (cartes, (etat_taches, etat_reserve), defender, bcd, plans) = std::thread::scope(|s| {
+    let (cartes, etat_taches, etat_reserve, defender, bcd, plans) = std::thread::scope(|s| {
         let cartes = s.spawn(|| lire_cartes(&mots));
-        let taches = s.spawn(|| lire_taches_reserve(&toutes_taches));
+        let taches = s.spawn(|| lire_taches(&toutes_taches));
+        let reserve = s.spawn(|| RESERVE.lire(lire_reserve));
         let defender = s.spawn(lire_defender);
         let bcd = s.spawn(lire_bcd_tout);
         let plans = s.spawn(|| plans_alimentation(&persos));
         (
             cartes.join().unwrap_or_default(),
             taches.join().unwrap_or_default(),
+            reserve.join().ok().flatten(),
             defender.join().unwrap_or_else(|_| Err("lecture impossible".into())),
             bcd.join().ok().flatten(),
             plans.join().unwrap_or_default(),
@@ -689,6 +724,7 @@ fn lire_autotuning() -> Option<String> {
 }
 
 fn ecrire_autotuning(niveau: &str) -> Result<(), String> {
+    DEBIT.oublier();
     if niveau.is_empty() || !niveau.chars().all(|c| c.is_ascii_alphabetic()) {
         return Err("Niveau de débit inconnu".into());
     }
@@ -714,7 +750,7 @@ pub fn astuces(stock: &Stockage) -> Vec<TweakEtat> {
     };
     let (bcd, debit) = std::thread::scope(|s| {
         let b = s.spawn(lire_bcd_tout);
-        let d = s.spawn(lire_autotuning);
+        let d = s.spawn(|| DEBIT.lire(lire_autotuning));
         (b.join().ok().flatten(), d.join().ok().flatten())
     });
     definitions()
@@ -828,7 +864,7 @@ fn appliquer_un(stock: &Stockage, t: &Tweak) -> Result<(), String> {
         Some("taches") => {
             drop(d);
             // Sauvegarde : les tâches qui étaient actives (seules elles seront réactivées)
-            let (etat, _) = lire_taches_reserve(&t.taches);
+            let etat = lire_taches(&t.taches);
             let actives: Vec<String> = t.taches.iter().filter(|p| etat.get(*p) == Some(&true)).cloned().collect();
             if etat.is_empty() {
                 return Err("Aucune de ces tâches n'existe sur ton PC".into());
@@ -846,8 +882,7 @@ fn appliquer_un(stock: &Stockage, t: &Tweak) -> Result<(), String> {
         }
         Some("reserve") => {
             drop(d);
-            let (_, avant) = lire_taches_reserve(&[]);
-            let avant = avant.ok_or("Ce réglage n'existe pas sur ton Windows")?;
+            let avant = lire_reserve().ok_or("Ce réglage n'existe pas sur ton Windows")?;
             if !deja {
                 stock.donnees.lock().unwrap().sauvegardes.insert(t.id.clone(), json!(avant));
             }
@@ -1184,7 +1219,7 @@ mod tests_lectures {
         let mots: Vec<String> = definitions().iter().flat_map(|t| t.mots_cles.clone()).collect();
         let mut taches: Vec<String> = definitions().iter().flat_map(|t| t.taches.clone()).collect();
         taches.push(r"\Tache-Qui-N-Existe-Pas".into());
-        let (etat, _) = chrono("taches + reserve", || lire_taches_reserve(&taches));
+        let etat = chrono("taches", || lire_taches(&taches));
         chrono("reserve seule", || ps::executer("[string](Get-WindowsReservedStorageState -ErrorAction SilentlyContinue).ReservedStorageState").ok());
         chrono("cartes", || lire_cartes(&mots).len());
         chrono("defender", || lire_defender().is_ok());
@@ -1220,7 +1255,7 @@ mod tests_services {
         // Lecture seule : les tâches de télémétrie existent sur un Windows normal
         let toutes: Vec<String> = definitions().iter().flat_map(|t| t.taches.clone()).collect();
         assert!(toutes.len() >= 5);
-        let (taches, reserve) = lire_taches_reserve(&toutes);
+        let (taches, reserve) = (lire_taches(&toutes), lire_reserve());
         println!("tâches trouvées : {taches:?}, stockage réservé : {reserve:?}");
         assert!(taches.keys().all(|k| toutes.contains(k)));
         assert!(definitions().iter().any(|t| t.id == "recherche-webview" && t.valeurs.len() == 5));
@@ -1248,6 +1283,16 @@ mod tests_options {
     use super::*;
 
     /// Vrai Windows : les options voisines (HDR automatique) survivent, et celles que la 0.99 avait effacées reviennent
+    #[test]
+    fn lecture_lente_gardee_puis_oubliee() {
+        let l: super::Lente<u8> = super::Lente::new();
+        assert_eq!(l.lire(|| None), None);
+        assert_eq!(l.lire(|| Some(1)), Some(1));
+        assert_eq!(l.lire(|| panic!("déjà lue")), Some(1));
+        l.oublier();
+        assert_eq!(l.lire(|| Some(2)), Some(2));
+    }
+
     #[test]
     fn jeux_en_fenetre_garde_le_reste() {
         let dossier = std::env::temp_dir().join(format!("fps-options-{}", std::process::id()));

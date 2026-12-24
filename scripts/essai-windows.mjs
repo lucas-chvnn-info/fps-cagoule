@@ -97,6 +97,15 @@ try {
   await pause(6000);
   mesures.trajet = await p.evaluate(() => document.querySelector('#trajet-verdict').textContent);
   await p.screenshot({ path: `${sortie}/69-trajet.png` });
+  // Quel pilote bloque le processeur : une vraie mesure de 15 s, avec la scène 3D
+  await p.evaluate(() => { document.querySelector('[data-banc="saccades"]').click(); });
+  await pause(1500);
+  await p.evaluate(() => { document.querySelector('#btn-coupures').click(); document.querySelector('#carte-coupures').scrollIntoView({ block: 'center' }); });
+  await pause(9000);
+  await p.screenshot({ path: `${sortie}/70-coupures.png` });
+  await pause(9000);
+  mesures.coupures = await p.evaluate(() => ({ titre: document.querySelector('#cp-titre').textContent, texte: document.querySelector('#cp-texte').textContent, liste: [...document.querySelectorAll('#cp-liste li')].map((l) => l.textContent) }));
+  await p.screenshot({ path: `${sortie}/71-coupures-bilan.png` });
   // Les images de l'app elle-même, vues par PresentMon : l'en-tête doit avoir les colonnes que l'app lit
   const pm = spawnSync(fileURLToPath(new URL('../resources/PresentMon.exe', import.meta.url)), ['--output_stdout', '--no_console_stats', '--session_name', 'FPSCagouleEssai', '--stop_existing_session', '--terminate_after_timed', '--timed', '5'], { encoding: 'utf8', timeout: 30000 });
   const lignesPm = (pm.stdout || '').split(/\r?\n/).filter(Boolean);

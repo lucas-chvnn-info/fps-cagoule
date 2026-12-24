@@ -7,6 +7,7 @@ import { remplissage } from './remplissage.js';
 import { nouveautesManquees, trierNouveautes } from './nouveautes.js';
 import { creerGlobe3d } from './globe3d.js';
 import { creerTrajet3d } from './trajet3d.js';
+import { monterCoupures } from './coupures-carte.js';
 import { analyser as analyserTrajet, minimum, verdict as verdictTrajet, zones as zonesTrajet } from './trajet.js';
 import { monterVisee } from './visee-carte.js';
 import { monterClavier } from './clavier-carte.js';
@@ -115,6 +116,8 @@ document.addEventListener('visibilitychange', sommeil);
 
 // Navigation : quelques grandes parties dans le menu, leurs pages en onglets dans l'en-tête
 const groupeDe = (page) => document.querySelector(`.onglets-page button[data-page="${page}"]`)?.closest('.onglets-page');
+/** Toutes les pages, dans l'ordre du menu puis des onglets */
+const ordrePages = () => [...document.querySelectorAll('nav button')].flatMap((n) => (n.dataset.groupe ? [...document.querySelectorAll(`.onglets-page[data-groupe="${n.dataset.groupe}"] button`)].map((x) => x.dataset.page) : [n.dataset.page]));
 /** Dernier onglet ouvert de chaque partie : on y revient en cliquant dans le menu */
 const dernierOnglet = {};
 function placerOnglets(page) {
@@ -142,9 +145,13 @@ document.querySelectorAll('.onglets-page').forEach((barre) => barre.addEventList
 }));
 document.querySelectorAll('button[data-page]').forEach((b) =>
   b.addEventListener('click', () => {
+    const avant = document.querySelector('.page.actif')?.id.slice(5), page = $(`#page-${b.dataset.page}`), ordre = ordrePages();
+    // Les blocs arrivent du côté où l'on va ; même partie : seuls les blocs bougent, pas les onglets
+    page.style.setProperty('--sens', Math.sign(ordre.indexOf(b.dataset.page) - ordre.indexOf(avant)) || 0);
     document.querySelectorAll('button[data-page], .page').forEach((e) => e.classList.remove('actif'));
     b.classList.add('actif');
-    $(`#page-${b.dataset.page}`).classList.add('actif');
+    page.classList.toggle('meme-partie', !!avant && avant !== b.dataset.page && !!groupeDe(avant) && groupeDe(avant) === groupeDe(b.dataset.page));
+    page.classList.add('actif');
     placerOnglets(b.dataset.page);
     $('main').scrollTop = 0;
     afficherPc3d(derniereAnalyse);
@@ -3251,6 +3258,7 @@ $('#btn-ping').addEventListener('click', async (e) => {
   const vide = { ouvrir() {}, fermer() {} };
   bancs = monterBancs({
     connexion: { ouvrir: ouvrirGlobe, fermer: fermerGlobe }, souris: vide, visee,
+    saccades: monterCoupures({ noter: noter('saccades'), appel, listen, aller: allerA, hz: () => derniereAnalyse?.gpus?.[0]?.hz || 0 }),
     casque: monterEcoute({ noter: noter('casque') }), micro: monterMicro({ noter: noter('micro') }), clavier: monterClavier({ noter: noter('clavier') }), manette: monterManette({ noter: noter('manette') }),
   });
   visee.noterRecord();
@@ -5367,6 +5375,10 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.101.0': [
+    { icone: 'courbe', grande: true, titre: 'Quel pilote te fait saccader ?', texte: 'Dans les tests, l\'app mesure en direct et en 3D combien de temps chaque pilote bloque ton processeur. Lance-la, retourne jouer, et elle te dit lequel et quoi faire.' },
+    { icone: 'eclair', titre: 'Des pages plus rapides', texte: 'Les optimisations se rouvrent sans tout relire, et chaque page glisse dans le bon sens.' },
+  ],
   '0.100.0': [
     { icone: 'chaud', grande: true, titre: 'Ton PC en vue thermique', texte: 'Tes pièces prennent la couleur de leur vraie température, et tu vois l\'air entrer, chauffer et ressortir. Page Composants, « Vue thermique ».' },
     { icone: 'courbe', grande: true, titre: 'Où part ton ping', texte: 'Le trajet jusqu\'au serveur en 3D : ta box, ton opérateur, puis Internet. Tu vois d\'un coup d\'œil où se perd le temps. Onglet Tests, Connexion.' },
@@ -5966,6 +5978,7 @@ const ACTIONS = [
   { titre: 'Tester mon casque', mots: 'son audio pas gauche droite ecouteurs', icone: 'tests', page: 'tests', cible: '#ecoute-carte' },
   { titre: 'Tester mon micro', mots: 'voix son discord vocal gresille bruit volume entendre', icone: 'tests', page: 'tests', cible: '#micro-carte' },
   { titre: 'Tester ma manette', mots: 'gamepad joystick stick drift derive zone morte xbox dualsense vibration', icone: 'tests', page: 'tests', cible: '#manette-carte' },
+  { titre: 'Quel pilote me fait saccader', mots: 'saccade latence dpc latencymon micro coupure freeze stutter pilote', icone: 'tests', page: 'tests', cible: '#carte-coupures' },
   { titre: 'Tester mon clavier', mots: 'touches double frappe ghosting', icone: 'tests', page: 'tests', cible: '#clavier-carte' },
   { titre: 'Tester ma connexion', mots: 'ping internet lag box wifi', icone: 'tests', faire: () => { allerA('tests'); bancs.montrer('connexion'); $('#btn-ping').click(); $('#btn-ping').scrollIntoView({ block: 'center' }); } },
   { titre: 'Tableau de bord sur mon deuxième écran', mots: 'moniteur fps temperatures', icone: 'ecrans', faire: () => $('#btn-moniteur').click() },
