@@ -1,8 +1,6 @@
+# Ancienne lecture du matériel : ne sert plus qu'aux tests, pour comparer avec materiel.rs
 function Essai([scriptblock]$bloc) { try { & $bloc } catch { $null } }
 function Jour($d) { if ($d) { ([datetime]$d).ToString('yyyy-MM-dd') } else { $null } }
-
-# Trois parties lues en même temps par l'app (analyse.rs), puis réunies : les disques et les périphériques sont les plus lents à répondre
-#=== partie
 $os = Get-CimInstance Win32_OperatingSystem
 # Sans LoadPercentage : Windows observe le processeur une bonne seconde pour la donner, et l'app la mesure déjà en direct
 $cpu = Get-CimInstance Win32_Processor -Property Name, NumberOfCores, NumberOfLogicalProcessors, MaxClockSpeed, SocketDesignation, L2CacheSize, L3CacheSize, VirtualizationFirmwareEnabled | Select-Object -First 1
@@ -57,18 +55,6 @@ $mode = Lire 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes' 'A
   portable = [bool](Essai { Get-CimInstance Win32_Battery })
   date = (Get-Date).ToString('s')
 } | ConvertTo-Json -Depth 6 -Compress
-#=== partie
-$disques = @(Essai { Get-PhysicalDisk | ForEach-Object {
-  $d = $_
-  # Compteurs du disque : usure (%), heures de marche, température ; beaucoup de disques n'en donnent qu'une partie
-  $c = Essai { $d | Get-StorageReliabilityCounter -ErrorAction Stop }
-  [ordered]@{ nom = $d.FriendlyName; type = "$($d.MediaType)"; bus = "$($d.BusType)"; taille = $d.Size; sante = "$($d.HealthStatus)"
-    numero = "$($d.DeviceId)"; usure = $c.Wear; heures = $c.PowerOnHours; temperature = $c.Temperature }
-} })
-$systeme = $env:SystemDrive
-$disqueSysteme = Essai { (Get-Partition -DriveLetter $systeme[0] | Get-Disk | Get-PhysicalDisk | Select-Object -First 1).MediaType }
-
-[ordered]@{ disques = $disques; lecteurSysteme = $systeme; typeDisqueSysteme = "$disqueSysteme" } | ConvertTo-Json -Depth 6 -Compress
 #=== partie
 $demarrage = @(Essai { Get-CimInstance Win32_StartupCommand | ForEach-Object {
   [ordered]@{ nom = $_.Name; commande = $_.Command; emplacement = $_.Location }

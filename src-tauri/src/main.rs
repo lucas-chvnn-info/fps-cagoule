@@ -51,12 +51,14 @@ mod programmes;
 mod ps;
 mod rampe;
 mod limites;
+mod materiel;
 mod mesures;
 mod options_dx;
 mod mft;
 mod reseau;
 mod secours;
 mod serveur;
+mod smbios;
 mod stats;
 mod steam_comptes;
 mod systeme;
@@ -80,14 +82,20 @@ fn etat(app: &AppHandle) -> Arc<Etat> {
 }
 
 #[tauri::command(async)]
-fn analyser() -> Res<serde_json::Value> {
-    let mut a = analyse::lire()?;
-    if let (Some(o), Some((nombre, pompe))) = (a.as_object_mut(), mesures::ventilos()) {
-        o.insert("ventilos".into(), serde_json::json!({ "nombre": nombre, "pompe": pompe }));
+fn analyser() -> serde_json::Value {
+    let mut a = analyse::lire();
+    a["tempGpu"] = serde_json::json!(temperature_gpu());
+    if let Some((nombre, pompe)) = mesures::ventilos() {
+        a["ventilos"] = serde_json::json!({ "nombre": nombre, "pompe": pompe });
     }
     let directs: Vec<_> = a["volumes"].as_array().into_iter().flatten().filter_map(|v| acces_direct::lire(v["lettre"].as_str()?)).collect();
     a["direct"] = serde_json::json!(directs);
-    Ok(a)
+    a
+}
+
+#[tauri::command(async)]
+fn analyser_disques() -> Res<serde_json::Value> {
+    analyse::disques()
 }
 
 #[derive(Serialize)]
@@ -131,7 +139,7 @@ fn etat_app(app: AppHandle) -> EtatApp {
 
 #[tauri::command(async)]
 fn bios_infos() -> Res<serde_json::Value> {
-    bios::infos()
+    Ok(bios::infos())
 }
 
 #[tauri::command]
@@ -232,7 +240,7 @@ fn bilan_fermer(app: AppHandle, quoi: Option<String>) {
         }
         _ => {}
     }
-    fenetres::fermer_bilan(&app);
+    fenetres::fermer_en_douceur(&app, "bilan");
 }
 
 #[tauri::command(async)]
@@ -880,7 +888,14 @@ fn surveiller_fil(app: AppHandle) {
         let Ok(dossier) = app.path().app_data_dir() else { return };
         let Ok(mut f) = std::fs::File::create(dossier.join("blocages.txt")) else { return };
         let debut = Instant::now();
+        let mut jalons = false;
         loop {
+            if !jalons && debut.elapsed().as_secs() >= 12 {
+                jalons = true;
+                for (nom, ms) in JALONS.lock().unwrap().iter() {
+                    let _ = writeln!(f, "jalon {ms} {nom}");
+                }
+            }
             let avant = Instant::now();
             std::thread::sleep(Duration::from_millis(40));
             let retard = avant.elapsed().as_millis().saturating_sub(40);
@@ -904,6 +919,7 @@ fn fichier_telephone(nom: &str) -> Option<(&'static str, &'static [u8])> {
         "" => ("text/html", include_bytes!("../../ui/moniteur.html")),
         "moniteur.css" => ("text/css", include_bytes!("../../ui/moniteur.css")),
         "moniteur.js" => ("text/javascript", include_bytes!("../../ui/moniteur.js")),
+        "relance.js" => ("text/javascript", include_bytes!("../../ui/relance.js")),
         "moniteur-fenetre.js" => ("text/javascript", include_bytes!("../../ui/moniteur-fenetre.js")),
         "bilan.js" => ("text/javascript", include_bytes!("../../ui/bilan.js")),
         "coupures.js" => ("text/javascript", include_bytes!("../../ui/coupures.js")),
@@ -988,7 +1004,7 @@ fn essai_ecran_ouvrir(app: AppHandle, id: String, nom: String, hz: u32, max: u32
 
 #[tauri::command(async)]
 fn essai_ecran_fermer(app: AppHandle) {
-    fenetres::fermer_essai_ecran(&app);
+    fenetres::fermer_en_douceur(&app, "essai-ecran");
 }
 
 /// « Prêt à jouer ? » : relevé de 2 à 3 secondes
@@ -1259,6 +1275,14 @@ fn r6_cagoule_installee() -> bool {
 
 /// Les commandes lentes (lectures de Windows) occupent chacune un fil jusqu'au bout. Par défaut il n'y en a qu'un par cœur :
 /// au démarrage, les commandes rapides attendaient derrière. Un fil qui dort ne coûte presque rien.
+/// Essai de la CI : l'heure de chaque étape du lancement
+#[cfg(debug_assertions)]
+static JALONS: Mutex<Vec<(&str, u128)>> = Mutex::new(Vec::new());
+pub fn jalon(_nom: &'static str) {
+    #[cfg(debug_assertions)]
+    JALONS.lock().unwrap().push((_nom, std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis())));
+}
+
 fn preparer_commandes() {
     static FILS: std::sync::OnceLock<tokio::runtime::Runtime> = std::sync::OnceLock::new();
     let n = std::thread::available_parallelism().map_or(1, |n| n.get()).max(16);
@@ -1268,11 +1292,13 @@ fn preparer_commandes() {
 }
 
 fn main() {
+    jalon("programme");
     preparer_commandes();
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _dossier| fenetres::ouvrir_principale(app)))
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
+            jalon("moteur");
             let dossier = app.path().app_data_dir()?;
             diagnostic::installer(dossier.clone());
             let presentmon = app.path().resource_dir()?.join("PresentMon.exe");
@@ -1282,12 +1308,14 @@ fn main() {
                 fps_live: Arc::new(Mutex::new(None)),
                 presentmon,
             });
+            jalon("réglages");
             // L'app a été coupée en pleine partie : on remet le plan d'alimentation d'avant
             jeux::restaurer_plan(&etat);
             jeux::restaurer_couleurs(&etat);
             jeux::restaurer_resolution(&etat);
             jeux::synchroniser_priorites(&etat.stock);
             jeux::oc_au_demarrage(&etat);
+            jalon("parties");
             // Compteur de FPS resté ouvert par une version d'avant : il prenait de la mémoire
             let presentmon = etat.presentmon.clone();
             std::thread::spawn(move || systeme::arreter_orphelins(&presentmon));
@@ -1299,6 +1327,7 @@ fn main() {
             if annonce || !std::env::args().any(|a| a == "--cache") {
                 fenetres::ouvrir_principale(app.handle());
             }
+            jalon("icône");
             jeux::lancer(app.handle().clone());
             let garder = { let e = app.state::<Arc<Etat>>(); let d = e.stock.donnees.lock().unwrap(); d.reglages.moniteur_auto && d.reglages.moniteur_reste };
             if garder {
@@ -1324,10 +1353,12 @@ fn main() {
             std::thread::spawn(move || fenetres::maj_menu(&app2));
             entretien::lancer(app.handle().clone());
             maj::lancer(app.handle().clone());
+            jalon("prêt");
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             analyser,
+            analyser_disques,
             etat_app,
             tweaks_liste,
             astuces_lire,
@@ -1487,7 +1518,8 @@ mod tests_windows {
 
     #[test]
     fn analyse_reelle() {
-        let info = analyse::lire().expect("analyse PowerShell");
+        let mut info = analyse::lire();
+        info.as_object_mut().unwrap().extend(analyse::disques().expect("disques").as_object().unwrap().clone());
         for cle in ["os", "cpu", "gpus", "ram", "volumes", "plan", "reglages"] {
             assert!(info.get(cle).is_some(), "clé {cle} absente");
         }
@@ -1571,6 +1603,10 @@ mod tests_windows {
         let avant = systeme::priorite_basse(enfant.id()).expect("priorité basse");
         assert!(systeme::priorite_basse(enfant.id()).is_none(), "déjà en priorité basse : pas touché deux fois");
         assert!(systeme::remettre_priorite(enfant.id(), avant));
+        assert!(systeme::economiser(enfant.id()), "mode efficacité");
+        assert!(!systeme::economiser(enfant.id()), "déjà réglé : pas touché deux fois");
+        assert!(systeme::ne_plus_economiser(enfant.id()));
+        assert!(systeme::economiser(enfant.id()), "remis comme avant");
         let _ = enfant.kill();
         let a = systeme::alimentation();
         assert!(!a.sur_batterie || a.portable);
@@ -1713,7 +1749,7 @@ mod tests_windows {
 
     #[test]
     fn bios() {
-        let b = bios::infos().expect("infos du BIOS");
+        let b = bios::infos();
         assert!(b["biosVersion"].is_string() && b["ram"].is_array(), "{b}");
         std::fs::write(concat!(env!("CARGO_MANIFEST_DIR"), "/target/bios.json"), b.to_string()).unwrap();
     }

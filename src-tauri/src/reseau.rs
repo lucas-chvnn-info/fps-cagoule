@@ -1,6 +1,6 @@
 // Connexion internet : test de ping (API ICMP de Windows, sans console) et carte réseau utilisée.
 
-use crate::{ps, stats};
+use crate::stats;
 use serde::Serialize;
 use std::net::Ipv4Addr;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -347,6 +347,7 @@ pub fn cartes() -> Result<Vec<CarteReseau>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ps;
     use std::process::{Command, Stdio};
 
     #[test]

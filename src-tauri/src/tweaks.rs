@@ -307,22 +307,19 @@ fn lire_reserve() -> Option<bool> {
 
 /* ---------- Tâches planifiées ---------- */
 
-/// État des tâches : chemin → activée ?
+/// État des tâches : chemin → activée ? Celles qui n'existent pas sont absentes
 fn lire_taches(taches: &[String]) -> std::collections::HashMap<String, bool> {
-    let liste = taches.iter().map(|t| ps::chaine(t)).collect::<Vec<_>>().join(",");
-    let script = format!(
-        r#"$t = @{{}}
-# Le planificateur lu directement : Get-ScheduledTask met bien plus longtemps, et il fallait l'appeler pour chaque tâche
-$s = New-Object -ComObject Schedule.Service; $s.Connect()
-foreach ($p in @({liste})) {{
-  $i = $p.LastIndexOf('\')
-  # État 1 : désactivée. Une tâche absente lève une erreur
-  try {{ $t[$p] = ($s.GetFolder($p.Substring(0, [Math]::Max($i, 1))).GetTask($p.Substring($i + 1)).State -ne 1) }} catch {{}}
-}}
-ConvertTo-Json -Compress -InputObject $t"#
-    );
-    let v = ps::lire_json(&script).unwrap_or_default();
-    v.as_object().map(|m| m.iter().filter_map(|(k, b)| Some((k.clone(), b.as_bool()?))).collect()).unwrap_or_default()
+    let dossier = std::path::PathBuf::from(std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into())).join(r"System32\Tasks");
+    taches.iter().filter_map(|t| {
+        let octets = std::fs::read(dossier.join(t.trim_start_matches('\\'))).ok()?;
+        Some((t.clone(), tache_activee(&crate::edition::decoder(&octets).0)))
+    }).collect()
+}
+
+/// Dans la définition d'une tâche, les déclencheurs ont aussi un « Enabled » : seul celui des réglages compte
+fn tache_activee(xml: &str) -> bool {
+    let reglages = xml.split_once("<Settings>").and_then(|x| x.1.split_once("</Settings>")).map_or("", |x| x.0);
+    !reglages.split_once("<Enabled>").is_some_and(|x| x.1.trim_start().starts_with("false"))
 }
 
 /// Active ou désactive des tâches planifiées (celles absentes sont ignorées)
@@ -464,6 +461,12 @@ fn lire_bcd_tout() -> Option<String> {
 }
 
 /// Valeur d'un paramètre dans la sortie de « bcdedit /enum {current} »
+/// Limites posées dans msconfig (Démarrer → Options avancées) : nombre de processeurs, mémoire maximale
+pub fn limites_demarrage() -> Vec<(&'static str, String)> {
+    let b = lire_bcd_tout().unwrap_or_default();
+    ["numproc", "truncatememory", "removememory"].into_iter().filter_map(|c| Some((c, bcd_dans(&b, c)?))).collect()
+}
+
 fn bcd_dans(texte: &str, cle: &str) -> Option<String> {
     texte.lines().find_map(|l| {
         let mut mots = l.split_whitespace();
@@ -1268,6 +1271,13 @@ mod tests_lectures {
     }
 
     #[test]
+    fn tache_desactivee() {
+        assert!(tache_activee("<Task><Triggers><LogonTrigger><Enabled>false</Enabled></LogonTrigger></Triggers><Settings><Hidden>true</Hidden></Settings></Task>"));
+        assert!(tache_activee("<Task><Settings><Enabled>true</Enabled></Settings></Task>"));
+        assert!(!tache_activee("<Task><Triggers/><Settings><Enabled>false</Enabled></Settings></Task>"));
+    }
+
+    #[test]
     fn taches_lues_comme_get_scheduledtask_et_durees() {
         let mots: Vec<String> = definitions().iter().flat_map(|t| t.mots_cles.clone()).collect();
         let mut taches: Vec<String> = definitions().iter().flat_map(|t| t.taches.clone()).collect();
@@ -1294,11 +1304,11 @@ mod tests_lectures {
         if !existait { let _ = std::fs::remove_dir(&jeux); }
         chrono("bcd", || lire_bcd_tout().is_some());
         chrono("plans", || plans_alimentation(&[None, None]).len());
-        let a = chrono("analyse du matériel", || crate::analyse::lire()).unwrap();
+        let a = chrono("analyse du matériel", || crate::analyse::lire());
         assert!(a["cpu"]["nom"].as_str().is_some_and(|n| !n.is_empty()) && a["cpu"]["threads"].as_u64() > Some(0) && a["cpu"]["mhz"].as_u64() > Some(0), "{}", a["cpu"]);
         chrono("processeur, tout", || ps::executer("(Get-CimInstance Win32_Processor).Name").ok());
         chrono("processeur, le nécessaire", || ps::executer("(Get-CimInstance Win32_Processor -Property Name).Name").ok());
-        chrono("bios", || crate::bios::infos().is_ok());
+        chrono("bios", || crate::bios::infos().is_object());
         chrono("powershell vide", || ps::executer("1").ok());
         let liste = taches.iter().map(|t| ps::chaine(t)).collect::<Vec<_>>().join(",");
         let v = chrono("taches, ancienne facon", || ps::json(&format!(

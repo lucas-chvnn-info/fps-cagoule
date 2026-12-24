@@ -84,7 +84,20 @@ pub fn desinstaller(id: &str) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::decouper;
+    use super::{applis_windows, connues, decouper, paquets_installes};
+
+    /// Le registre donne les mêmes applis que Get-AppxPackage
+    #[test]
+    fn applis_comme_powershell() {
+        let debut = std::time::Instant::now();
+        let n: Vec<String> = applis_windows().unwrap().into_iter().map(|a| a.paquet).collect();
+        let ms = debut.elapsed().as_millis();
+        let l = crate::ps::lire_json("ConvertTo-Json -Compress -InputObject @(Get-AppxPackage | Where-Object { -not $_.NonRemovable } | ForEach-Object { $_.Name } | Sort-Object -Unique)").unwrap();
+        let noms: Vec<String> = serde_json::from_value(l).unwrap();
+        let a: Vec<String> = connues(&noms).into_iter().map(|a| a.paquet).collect();
+        println!("LECTURE applis : {ms} ms, {} connues sur {} paquets (PowerShell : {} sur {})", n.len(), paquets_installes().unwrap().len(), a.len(), noms.len());
+        assert_eq!(n, a);
+    }
 
     #[test]
     fn commandes_de_desinstallation() {
@@ -147,10 +160,22 @@ pub struct AppliWindows {
     pub defaut: bool,
 }
 
+/// Noms des paquets installés pour ce compte, comme Get-AppxPackage
+fn paquets_installes() -> windows::core::Result<Vec<String>> {
+    let l = windows::Management::Deployment::PackageManager::new()?.FindPackagesByUserSecurityId(&windows::core::HSTRING::new())?;
+    let mut l: Vec<String> = l.into_iter().filter_map(|p| Some(p.Id().ok()?.Name().ok()?.to_string())).collect();
+    l.sort_unstable();
+    l.dedup();
+    Ok(l)
+}
+
 pub fn applis_windows() -> Result<Vec<AppliWindows>, String> {
-    let installees = crate::ps::lire_json("ConvertTo-Json -Compress -InputObject @(Get-AppxPackage | Where-Object { -not $_.NonRemovable } | ForEach-Object { $_.Name } | Sort-Object -Unique)")?;
-    let noms: Vec<String> = serde_json::from_value(installees).unwrap_or_default();
-    Ok(APPLIS_CONNUES
+    let noms = paquets_installes().map_err(|e| format!("Applis de Windows illisibles : {e}"))?;
+    Ok(connues(&noms))
+}
+
+fn connues(noms: &[String]) -> Vec<AppliWindows> {
+    APPLIS_CONNUES
         .iter()
         .flat_map(|&(motif, nom, description, defaut)| {
             noms.iter().filter(move |n| n.starts_with(motif)).map(move |n| AppliWindows {
@@ -160,7 +185,7 @@ pub fn applis_windows() -> Result<Vec<AppliWindows>, String> {
                 defaut,
             })
         })
-        .collect())
+        .collect()
 }
 
 /// Désinstalle pour l'utilisateur et retire du modèle de Windows (pour les nouveaux comptes et

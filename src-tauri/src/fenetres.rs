@@ -39,6 +39,7 @@ pub fn ouvrir_sur(app: &AppHandle, page: Option<&'static str>) {
     }
     let app2 = app.clone();
     let _ = app.run_on_main_thread(move || {
+        crate::jalon("création de la fenêtre");
         // Cachée et sur fond sombre jusqu'au chargement de la page : pas d'éclair blanc avant l'écran de démarrage
         let _ = fenetre(&app2, "main", WebviewUrl::App("index.html".into()))
             // Test du micro : c'est l'utilisateur qui le lance, et seules les pages de l'app s'affichent ici
@@ -57,6 +58,7 @@ pub fn ouvrir_sur(app: &AppHandle, page: Option<&'static str>) {
             // Fond du thème (--fond)
             .background_color(Color(21, 22, 24, 255))
             .on_page_load(|f, p| {
+                crate::jalon(if p.event() == PageLoadEvent::Finished { "page chargée" } else { "page commencée" });
                 if p.event() == PageLoadEvent::Finished {
                     // Ouverte agrandie sur tout l'écran
                     let _ = f.maximize();
@@ -65,6 +67,7 @@ pub fn ouvrir_sur(app: &AppHandle, page: Option<&'static str>) {
                 }
             })
             .build();
+        crate::jalon("fenêtre");
     });
 }
 
@@ -162,6 +165,23 @@ pub fn details_overlay(app: &AppHandle, details: serde_json::Value) {
     }
 }
 
+/// Ferme une fenêtre qui attend peut-être une réponse : cachée tout de suite, détruite une fois la réponse partie.
+/// Détruite avant, la réponse n'arrive jamais, et le moteur web peut ne plus répondre aux autres fenêtres.
+pub fn fermer_en_douceur(app: &AppHandle, nom: &str) {
+    let Some(f) = app.get_webview_window(nom) else { return };
+    let _ = f.hide();
+    // Le tableau de bord demande ses mesures sans arrêt : il s'arrête là
+    let _ = f.eval("window.FERMEE = true");
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(400));
+        let _ = f.destroy();
+        if f.label() == "moniteur" {
+            // La vue 3D du PC, si elle est affichée, rouvre les mesures toute seule
+            crate::mesures::fermer();
+        }
+    });
+}
+
 pub fn fermer_overlay(app: &AppHandle) {
     if let Some(f) = app.get_webview_window("overlay") {
         let _ = f.destroy();
@@ -210,11 +230,7 @@ fn second_ecran(app: &AppHandle) -> Option<tauri::Monitor> {
 }
 
 pub fn fermer_moniteur(app: &AppHandle) {
-    if let Some(f) = app.get_webview_window("moniteur") {
-        let _ = f.destroy();
-        // La vue 3D du PC, si elle est affichée, rouvre les mesures toute seule
-        crate::mesures::fermer();
-    }
+    fermer_en_douceur(app, "moniteur");
 }
 
 /// Test de l'écran `id` (nom Windows, comme dans `ecrans`), par-dessus tout. Renvoie faux si l'écran n'est plus là.
@@ -245,7 +261,7 @@ pub fn ouvrir_essai_ecran(app: &AppHandle, id: &str, donnees: serde_json::Value)
     true
 }
 
-pub fn fermer_essai_ecran(app: &AppHandle) {
+fn fermer_essai_ecran(app: &AppHandle) {
     if let Some(f) = app.get_webview_window("essai-ecran") {
         let _ = f.destroy();
     }

@@ -127,7 +127,7 @@ try {
   await jusqua('Première analyse', () => p.evaluate(() => !document.querySelector('#btn-analyser').classList.contains('chargement')), 90000);
   mesures.analyse = await p.evaluate(async () => {
     const { invoke } = window.__TAURI__.core, ms = {};
-    for (const c of ['analyser', 'tweaks_liste', 'nettoyage_analyser', 'demarrage_liste', 'applis_windows', 'jeux_configs', 'disques_rapides', 'pc_direct', 'ecrans_liste', 'bios_infos']) {
+    for (const c of ['analyser', 'analyser_disques', 'tweaks_liste', 'nettoyage_analyser', 'demarrage_liste', 'applis_windows', 'jeux_configs', 'disques_rapides', 'pc_direct', 'ecrans_liste', 'bios_infos']) {
       const d = performance.now();
       ms[c] = await invoke(c).then(() => Math.round(performance.now() - d), (e) => `raté : ${e}`);
     }
@@ -358,7 +358,10 @@ if ($e) { 'noté, lu ' + [math]::Round(((Get-Date) - $f).TotalSeconds, 1) + ' s 
 mesures.erreurs = erreurs;
 // Attentes du fil principal de plus de 150 ms : [instant, attente, retard du témoin] en ms
 try {
-  mesures.blocages = readFileSync(`${process.env.APPDATA}/ch.lucas-chvnn.fps-cagoule/blocages.txt`, 'utf8').trim().split('\n').filter(Boolean).map((l) => l.trim().split(' ').map(Number));
+  mesures.blocages = readFileSync(`${process.env.APPDATA}/ch.lucas-chvnn.fps-cagoule/blocages.txt`, 'utf8').trim().split('\n').filter((l) => l && !l.startsWith('jalon')).map((l) => l.trim().split(' ').map(Number));
+  // Étapes du lancement, en ms depuis le début du programme
+  const jalons = readFileSync(`${process.env.APPDATA}/ch.lucas-chvnn.fps-cagoule/blocages.txt`, 'utf8').split('\n').filter((l) => l.startsWith('jalon')).map((l) => l.trim().split(' '));
+  mesures.jalons = jalons.map(([, ms, ...nom]) => [nom.join(' '), Number(ms) - Number(jalons[0][1])]);
 } catch (e) { mesures.blocages = String(e).slice(0, 120); }
 writeFileSync(`${sortie}/essai.json`, JSON.stringify(mesures, null, 1));
 console.log(JSON.stringify(mesures, null, 1));

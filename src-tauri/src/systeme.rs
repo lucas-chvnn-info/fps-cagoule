@@ -84,6 +84,30 @@ pub fn remettre_priorite(pid: u32, classe: u32) -> bool {
     Poignee::ouvrir(PROCESS_SET_INFORMATION, pid).map_or(false, |h| unsafe { SetPriorityClass(h.0, classe) != 0 })
 }
 
+/// Mode efficacité de Windows : le programme tourne à basse fréquence, sur les cœurs économes s'il y en a.
+/// Faux si le programme a déjà choisi lui-même (les navigateurs le font) : on n'y touche pas.
+pub fn economiser(pid: u32) -> bool {
+    let Some(h) = Poignee::ouvrir(PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION, pid) else { return false };
+    lire_economie(&h).is_some_and(|e| e.ControlMask == 0) && ecrire_economie(&h, 1)
+}
+
+/// Windows décide à nouveau seul de la vitesse du programme
+pub fn ne_plus_economiser(pid: u32) -> bool {
+    Poignee::ouvrir(PROCESS_SET_INFORMATION, pid).is_some_and(|h| ecrire_economie(&h, 0))
+}
+
+fn lire_economie(h: &Poignee) -> Option<windows_sys::Win32::System::Threading::PROCESS_POWER_THROTTLING_STATE> {
+    use windows_sys::Win32::System::Threading::{GetProcessInformation, ProcessPowerThrottling, PROCESS_POWER_THROTTLING_STATE};
+    let mut e = PROCESS_POWER_THROTTLING_STATE { Version: 1, ControlMask: 0, StateMask: 0 };
+    (unsafe { GetProcessInformation(h.0, ProcessPowerThrottling, &mut e as *mut _ as *mut _, std::mem::size_of_val(&e) as u32) } != 0).then_some(e)
+}
+
+fn ecrire_economie(h: &Poignee, masque: u32) -> bool {
+    use windows_sys::Win32::System::Threading::{ProcessPowerThrottling, SetProcessInformation, PROCESS_POWER_THROTTLING_STATE};
+    let e = PROCESS_POWER_THROTTLING_STATE { Version: 1, ControlMask: masque, StateMask: masque };
+    unsafe { SetProcessInformation(h.0, ProcessPowerThrottling, &e as *const _ as *const _, std::mem::size_of_val(&e) as u32) != 0 }
+}
+
 /// Groupe de processus (« job » Windows) fermé avec l'app : tout outil qu'on y rattache (FFmpeg, PresentMon)
 /// est arrêté par Windows quand FPS Cagoule se ferme, plante ou se met à jour. Rien d'autre n'y est mis
 /// (les jeux et l'installateur des mises à jour doivent survivre à l'app).
@@ -272,8 +296,19 @@ pub fn plans_existants() -> Vec<String> {
 }
 
 pub fn plan_actif() -> Option<String> {
-    let sortie = executer("powercfg", &["/getactivescheme"]).ok()?;
-    extraire_guid(&String::from_utf8_lossy(&sortie.stdout))
+    plan_actuel().map(|p| p.1)
+}
+
+/// Le plan actif, et son identifiant en texte
+pub fn plan_actuel() -> Option<(windows_sys::core::GUID, String)> {
+    use windows_sys::Win32::{Foundation::LocalFree, System::Power::PowerGetActiveScheme};
+    let mut p = std::ptr::null_mut();
+    if unsafe { PowerGetActiveScheme(std::ptr::null_mut(), &mut p) } != 0 || p.is_null() {
+        return None;
+    }
+    let g = unsafe { *p };
+    unsafe { LocalFree(p.cast()) };
+    Some((g, depuis_guid(&g)))
 }
 
 /// Première ligne non vide de la réponse d'un programme (pour expliquer un refus).
