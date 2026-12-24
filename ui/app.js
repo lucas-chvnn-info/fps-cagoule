@@ -52,6 +52,7 @@ import { CHOIX, COULEURS, configurer, phraseDetection } from './monpc.js';
 import { adversaires, comparerParties, differences, etirer } from './comparer.js';
 import { conseilAchat } from './achat.js';
 import { conseilLimite } from './limitefps.js';
+import { lireTechnos } from './technos.js';
 import { choix as choixPieces, parDefaut, simuler } from './simuler.js';
 import { jugerCharge } from './charge.js';
 import { avisSouris, cmParTour, convertir, frequenceSouris, JEUX_SENSI } from './souris.js';
@@ -2013,12 +2014,31 @@ let jeuOuvert = null;
 function ouvrirFenetreJeu(i) {
   jeuOuvert = profils[i];
   afficherFenetreJeu();
+  chargerTechnos(jeuOuvert);
   $('#fenetre-jeu').hidden = false;
   $('#fenetre-jeu [data-fermer]')?.focus();
 }
 function fermerFenetreJeu() {
   $('#fenetre-jeu').hidden = true;
   jeuOuvert = null;
+}
+
+/** DLSS, FSR, Reflex… : cherchés dans les fichiers du jeu une fois par ouverture de l'app */
+const technosJeux = new Map();
+async function chargerTechnos(p) {
+  if (technosJeux.has(p.nom)) return;
+  const [liste, sessions] = await Promise.all([invoke('jeu_technos', { nom: p.nom }).catch(() => null), invoke('sessions').catch(() => [])]);
+  if (!liste) return;
+  const carte = (derniereAnalyse?.gpus || []).map((g) => g.nom).sort((a, b) => /rtx|arc|\brx\b/i.test(b) - /rtx|arc|\brx\b/i.test(a))[0] || '';
+  technosJeux.set(p.nom, lireTechnos(liste, carte, sessions, p.nom));
+  if (jeuOuvert === p) afficherTechnos(p, true);
+}
+function afficherTechnos(p, neuf = false) {
+  const t = technosJeux.get(p.nom), zone = $('#fj-technos');
+  if (!t || !zone) return;
+  zone.hidden = false;
+  zone.classList.toggle('neuf', neuf);
+  zone.innerHTML = `<div class="jeu-config-entete"><strong>Dans ce jeu</strong></div><ul>${t.pastilles.map((x, k) => `<li style="--k:${k}" title="${esc(x.texte)}${x.detail ? ` Version ${esc(x.detail)}.` : ''}">${esc(x.nom)}</li>`).join('')}</ul>${t.conseil ? `<p class="note">${esc(t.conseil)}</p>` : ''}`;
 }
 
 function afficherFenetreJeu() {
@@ -2078,10 +2098,12 @@ function afficherFenetreJeu() {
     </div>
     <label class="fj-resolution"><span>Résolution pendant la partie</span><select data-resolution aria-label="Résolution pendant ${esc(p.nom)}">${optionsResolution(p)}</select></label>
     ${config}
+    <div id="fj-technos" class="fj-section" hidden></div>
     <div class="boutons fj-pied">
       <button class="discret-btn danger" data-retirer>Retirer de la liste</button>
       <button class="principal" data-fermer>Fermer</button>
     </div>`;
+  afficherTechnos(p);
 }
 
 /** Réduit l'image choisie (400 × 600, recadrée au centre) avant de l'envoyer */
@@ -5518,6 +5540,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.115.0': [
+    { icone: 'jeux', titre: 'DLSS, FSR, Reflex : ton jeu les a ?', texte: 'Dans la fiche de chaque jeu, avec quoi activer selon ta carte et ce qui limite tes parties.' },
+  ],
   '0.114.0': [
     { icone: 'recherche', titre: 'Pilotes sans attente', texte: 'La dernière liste s\'affiche tout de suite pendant que Windows Update cherche.' },
   ],

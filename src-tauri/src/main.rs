@@ -64,6 +64,7 @@ mod stats;
 mod steam_comptes;
 mod systeme;
 mod trajet;
+mod technos;
 mod tweaks;
 mod usb;
 mod wifi;
@@ -202,6 +203,17 @@ fn jeux_images_chercher(app: AppHandle, forcer: Option<String>) -> Vec<images::C
 fn jeu_choisir_exe(app: AppHandle) -> Res<Option<lancement::JeuChoisi>> {
     let fenetre = app.get_webview_window("main").and_then(|f| f.hwnd().ok()).map_or(0, |h| h.0 as isize);
     lancement::choisir_exe(fenetre)
+}
+
+/// DLSS, FSR, XeSS, Reflex… trouvés dans les fichiers d'un jeu
+#[tauri::command(async)]
+fn jeu_technos(app: AppHandle, nom: String) -> Option<Vec<technos::Techno>> {
+    let profil = etat(&app).stock.donnees.lock().unwrap().profils.iter().find(|p| p.nom == nom)?.clone();
+    let dossier = match &profil.chemin {
+        Some(c) => technos::racine(std::path::Path::new(c))?,
+        None => images::meilleur(&profil, &bibliotheques::sources(false)).filter(|j| !j.dossier.is_empty())?.dossier.clone().into(),
+    };
+    Some(technos::chercher(&dossier, technos::version_fichier))
 }
 
 /// Analyse Windows Defender d'un jeu ajouté à la main
@@ -1412,6 +1424,7 @@ fn main() {
             jeu_lancer,
             jeu_choisir_exe,
             jeu_analyser_exe,
+            jeu_technos,
             sauvegarde_envoyer,
             sauvegarde_lire,
             sante_pc,
