@@ -5210,6 +5210,9 @@ async function executerAssistant() {
 async function init() {
   const debutSplash = performance.now();
   const etape = (f, t) => window.splashEtape?.(f, t);
+  const jour = new Date().toDateString(), court = localStorage.getItem('intro') === jour;
+  localStorage.setItem('intro', jour);
+  if (court) for (const a of $('#splash').getAnimations({ subtree: true })) a.playbackRate = 2.5;
   etape(0.15, 'Connexion au moteur…');
   try {
     etat = await appel('etat_app');
@@ -5233,10 +5236,10 @@ async function init() {
       extraAnalyse = JSON.parse(localStorage.getItem('extra')) || {};
     } catch {}
   } finally {
-    // L'intro reste au moins 2 s, le temps de son animation (un clic la passe)
+    // L'intro entière une fois par jour (2 s, un clic la passe), en accéléré les fois suivantes
     etape(1, 'Prêt');
     const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const reste = (calme ? 600 : 2000) - (performance.now() - debutSplash);
+    const reste = (calme ? 600 : court ? 800 : 2000) - (performance.now() - debutSplash);
     let fini = false;
     const finir = () => {
       if (fini) return;
@@ -5254,6 +5257,10 @@ async function init() {
   if (vieille) {
     setTimeout(analyser, 700);
   } else {
+    // Le dernier état connu tout de suite, puis le vrai
+    demarrage ??= souvenirs.lire('demarrage');
+    if (!tweaks.length) tweaks = souvenirs.lire('tweaks') || [];
+    if (demarrage) afficherCategories();
     afficherScore();
     Promise.all([invoke('demarrage_liste'), invoke('tweaks_liste')]).then(([d, t]) => {
       demarrage = d;
@@ -5294,6 +5301,10 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.99.0': [
+    { icone: 'optimisations', grande: true, titre: 'Le réacteur de ton PC', texte: 'Chaque optimisation est une cellule en 3D. Active-la : elle s\'allume et envoie son énergie au cœur. Clique sur une cellule pour voir son réglage.' },
+    { icone: 'eclair', titre: 'Pages instantanées', texte: 'Tes pages s\'ouvrent déjà remplies, sans attendre Windows. L\'intro est plus courte à partir de la deuxième ouverture du jour.' },
+  ],
   '0.98.0': [
     { icone: 'reglages', grande: true, titre: 'Mauvaises astuces réparées', texte: 'Beaucoup de réglages conseillés sur Internet abîment Windows : horloge lente, téléchargements bridés, son qui craque… L\'app les trouve et remet les valeurs normales. Dans Optimisations.' },
   ],
