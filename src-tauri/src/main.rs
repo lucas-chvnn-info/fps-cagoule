@@ -82,14 +82,20 @@ fn etat(app: &AppHandle) -> Arc<Etat> {
 }
 
 #[tauri::command(async)]
-fn analyser() -> Res<serde_json::Value> {
-    let mut a = analyse::lire()?;
-    if let (Some(o), Some((nombre, pompe))) = (a.as_object_mut(), mesures::ventilos()) {
-        o.insert("ventilos".into(), serde_json::json!({ "nombre": nombre, "pompe": pompe }));
+fn analyser() -> serde_json::Value {
+    let mut a = analyse::lire();
+    a["tempGpu"] = serde_json::json!(temperature_gpu());
+    if let Some((nombre, pompe)) = mesures::ventilos() {
+        a["ventilos"] = serde_json::json!({ "nombre": nombre, "pompe": pompe });
     }
     let directs: Vec<_> = a["volumes"].as_array().into_iter().flatten().filter_map(|v| acces_direct::lire(v["lettre"].as_str()?)).collect();
     a["direct"] = serde_json::json!(directs);
-    Ok(a)
+    a
+}
+
+#[tauri::command(async)]
+fn analyser_disques() -> Res<serde_json::Value> {
+    analyse::disques()
 }
 
 #[derive(Serialize)]
@@ -1330,6 +1336,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             analyser,
+            analyser_disques,
             etat_app,
             tweaks_liste,
             astuces_lire,
@@ -1489,7 +1496,8 @@ mod tests_windows {
 
     #[test]
     fn analyse_reelle() {
-        let info = analyse::lire().expect("analyse PowerShell");
+        let mut info = analyse::lire();
+        info.as_object_mut().unwrap().extend(analyse::disques().expect("disques").as_object().unwrap().clone());
         for cle in ["os", "cpu", "gpus", "ram", "volumes", "plan", "reglages"] {
             assert!(info.get(cle).is_some(), "clé {cle} absente");
         }

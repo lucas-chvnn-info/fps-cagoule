@@ -127,7 +127,7 @@ try {
   await jusqua('Première analyse', () => p.evaluate(() => !document.querySelector('#btn-analyser').classList.contains('chargement')), 90000);
   mesures.analyse = await p.evaluate(async () => {
     const { invoke } = window.__TAURI__.core, ms = {};
-    for (const c of ['analyser', 'tweaks_liste', 'nettoyage_analyser', 'demarrage_liste', 'applis_windows', 'jeux_configs', 'disques_rapides', 'pc_direct', 'ecrans_liste', 'bios_infos']) {
+    for (const c of ['analyser', 'analyser_disques', 'tweaks_liste', 'nettoyage_analyser', 'demarrage_liste', 'applis_windows', 'jeux_configs', 'disques_rapides', 'pc_direct', 'ecrans_liste', 'bios_infos']) {
       const d = performance.now();
       ms[c] = await invoke(c).then(() => Math.round(performance.now() - d), (e) => `raté : ${e}`);
     }

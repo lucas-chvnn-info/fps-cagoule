@@ -236,6 +236,13 @@ function memoriserAnalyse(info) {
   try { localStorage.setItem('analyse', JSON.stringify(info)); } catch {}
 }
 
+/** Matériel et Windows arrivent tout de suite ; la santé des disques, plus lente, complète ensuite. Entre-temps, celle d'avant reste affichée */
+async function relireAnalyse() {
+  const info = await invoke('analyser'), { disques, lecteurSysteme, typeDisqueSysteme } = derniereAnalyse || {};
+  memoriserAnalyse({ disques, lecteurSysteme, typeDisqueSysteme, ...info });
+  invoke('analyser_disques').then((d) => { memoriserAnalyse({ ...derniereAnalyse, ...d }); afficherMateriel(); afficherScore(); }).catch(() => {});
+}
+
 let extraAnalyse = {};
 /** Fréquences des écrans pour le score, sans leurs dizaines de résolutions */
 const noterEcrans = (l) => { if (l?.length) extraAnalyse.ecrans = l.map((e) => ({ nom: e.nom, principal: e.principal, hz: e.hz, frequences: e.frequences })); };
@@ -404,7 +411,7 @@ async function cliquerCorrectif(e) {
     } else if (action === 'msconfig') {
       if (!(await confirmer('Retirer la limite msconfig', "<p>L'option « Nombre de processeurs » ou « Mémoire maximale » de msconfig va être retirée : Windows utilisera de nouveau tout ton PC après un redémarrage. BitLocker est suspendu le temps de ce redémarrage.</p>", 'Retirer'))) return;
       await reparerMsconfig(b);
-      memoriserAnalyse(await invoke('analyser'));
+      await relireAnalyse();
     } else if (action === 'redemarrer') {
       return $('#btn-redemarrer').click();
     } else if (action === 'demarrage') {
@@ -426,7 +433,7 @@ async function cliquerCorrectif(e) {
     }
     else if (b.dataset.tweak) {
       await appliquerTweaks([b.dataset.tweak], b);
-      memoriserAnalyse(await invoke('analyser'));
+      await relireAnalyse();
     }
   } catch {}
   afficherScore();
@@ -581,6 +588,7 @@ $('#btn-tout-corriger').addEventListener('click', async (e) => {
 
 const ETAPES = [
   ['analyser', 'Matériel et Windows'],
+  ['analyser_disques', 'Santé des disques'],
   ['tweaks_liste', 'Optimisations'],
   ['astuces_lire', 'Mauvaises astuces'],
   ['nettoyage_analyser', 'Fichiers à nettoyer'],
@@ -613,7 +621,7 @@ async function analyserTout() {
   const prises = auPlus(20000, invoke('usb_lire')).catch(() => null);
   const disques = auPlus(20000, invoke('disques_rapides')).catch(() => null), direct = auPlus(20000, invoke('pc_direct')).catch(() => null), listeEcrans = auPlus(20000, invoke('ecrans_liste')).catch(() => null), infosBios = auPlus(20000, lireBios()).catch(() => null), rates = [];
   try {
-    const [info, t, mauvais, n, d, a, j] = await Promise.all(
+    const [info, sante, t, mauvais, n, d, a, j] = await Promise.all(
       ETAPES.map(([cmd], i) =>
         // Une étape muette ne bloque pas les autres : sans réponse en une minute, elle compte comme ratée
         auPlus(60000, invoke(cmd))
@@ -629,7 +637,7 @@ async function analyserTout() {
       )
     );
     if (rates.length) toast(`Windows n'a pas répondu pour : ${rates.join(', ').toLowerCase()}`, 6000);
-    if (info) memoriserAnalyse(info);
+    if (info || (sante && derniereAnalyse)) memoriserAnalyse({ ...derniereAnalyse, ...info, ...sante });
     if (t) tweaks = t;
     if (mauvais) astuces.recevoir(mauvais);
     if (d) demarrage = d;
@@ -788,10 +796,7 @@ let detailDemande = false;
 async function completerAnalyse() {
   if (detailDemande || !derniereAnalyse || derniereAnalyse.detail >= 3) return;
   detailDemande = true;
-  const info = await invoke('analyser').catch(() => null);
-  if (!info) return;
-  memoriserAnalyse(info);
-  afficherMateriel();
+  if (await relireAnalyse().then(() => true, () => false)) afficherMateriel();
 }
 
 function actualiserPc3d() {

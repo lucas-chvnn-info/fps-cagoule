@@ -464,6 +464,12 @@ fn lire_bcd_tout() -> Option<String> {
 }
 
 /// Valeur d'un paramètre dans la sortie de « bcdedit /enum {current} »
+/// Limites posées dans msconfig (Démarrer → Options avancées) : nombre de processeurs, mémoire maximale
+pub fn limites_demarrage() -> Vec<(&'static str, String)> {
+    let b = lire_bcd_tout().unwrap_or_default();
+    ["numproc", "truncatememory", "removememory"].into_iter().filter_map(|c| Some((c, bcd_dans(&b, c)?))).collect()
+}
+
 fn bcd_dans(texte: &str, cle: &str) -> Option<String> {
     texte.lines().find_map(|l| {
         let mut mots = l.split_whitespace();
@@ -1294,7 +1300,7 @@ mod tests_lectures {
         if !existait { let _ = std::fs::remove_dir(&jeux); }
         chrono("bcd", || lire_bcd_tout().is_some());
         chrono("plans", || plans_alimentation(&[None, None]).len());
-        let a = chrono("analyse du matériel", || crate::analyse::lire()).unwrap();
+        let a = chrono("analyse du matériel", || crate::analyse::lire());
         assert!(a["cpu"]["nom"].as_str().is_some_and(|n| !n.is_empty()) && a["cpu"]["threads"].as_u64() > Some(0) && a["cpu"]["mhz"].as_u64() > Some(0), "{}", a["cpu"]);
         chrono("processeur, tout", || ps::executer("(Get-CimInstance Win32_Processor).Name").ok());
         chrono("processeur, le nécessaire", || ps::executer("(Get-CimInstance Win32_Processor -Property Name).Name").ok());
