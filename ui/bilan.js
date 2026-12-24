@@ -2,6 +2,7 @@
 
 import { juger } from './coupures.js';
 import { fautif, nomReseau } from './debits.js';
+import { conseilFatigue, fatigue } from './fatigue.js';
 import { nomProgramme } from './noms.js';
 import { expliquerModule } from './plantages.js';
 
@@ -41,6 +42,7 @@ export function resumerPartie(partie, habitude = null) {
     : partie.pilotes && juger(partie.pilotes).etat === 'mauvais' ? `${juger(partie.pilotes).titre}. ${juger(partie.pilotes).conseil}`
     : f?.classe && partie.saccades.rythme ? `Des saccades toutes les ${Math.round(partie.saccades.rythme)} s : sûrement un programme de fond.`
     : gros ? `${nomProgramme(gros.nom)} prenait ${gros.cpu.toFixed(1).replace('.', ',')} % de ton processeur.`
+    : fatigue(partie) ? `Le jeu a ralenti petit à petit. ${conseilFatigue(fatigue(partie))}`
     : ecart != null && ecart <= -8 ? 'Moins de FPS que d\'habitude.'
     : partie.temp_gpu >= 85 ? `Carte graphique jusqu'à ${partie.temp_gpu} °C : c'est chaud.`
     : 'Rien à signaler, ton PC a bien tourné.';

@@ -235,7 +235,11 @@ mod windows {
         let depart = Instant::now();
         // `collecte` vit plus longtemps que le fil : la portée attend sa fin
         let perdus = std::thread::scope(|s| {
-            let fil = s.spawn(move || unsafe { ProcessTrace(&lecture, 1, std::ptr::null(), std::ptr::null()) });
+            let fil = s.spawn(move || unsafe {
+                ProcessTrace(&lecture, 1, std::ptr::null(), std::ptr::null());
+                #[cfg(test)]
+                println!("LECTURE coût des coupures : {:.0} ms de processeur", crate::systeme::temps_fil_ms());
+            });
             let mut envoyees = 0;
             while depart.elapsed() < duree && !arret.load(Ordering::Relaxed) && !fil.is_finished() {
                 std::thread::sleep(Duration::from_millis(TRANCHE_MS));
@@ -328,10 +332,7 @@ mod tests {
     fn vraie_mesure() {
         use std::sync::atomic::AtomicBool;
         let mut tranches = vec![];
-        let cpu = || crate::systeme::temps_cpu(std::process::id()).unwrap_or(0);
-        let avant = cpu();
         let b = mesurer(std::time::Duration::from_secs(4), &AtomicBool::new(false), |i, l| tranches.push((i, l.len()))).expect("mesure");
-        println!("LECTURE coût des coupures : {} ms de processeur pour 4 s (autres tests compris)", (cpu() - avant) / 10_000);
         println!("LECTURE coupures : {:.1} s, {} perdus, {:?}", b.secondes, b.perdus, b.pilotes.iter().map(|p| (&p.nom, p.passages, p.max_us.round(), p.longs)).collect::<Vec<_>>());
         println!("LECTURE tranches : {tranches:?}");
         assert!(b.pilotes.iter().any(|p| p.nom.ends_with(".sys") || p.nom.ends_with(".exe")));

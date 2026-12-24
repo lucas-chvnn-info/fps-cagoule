@@ -5,6 +5,7 @@ import { astucesPour } from './astuces.js';
 import { ramPleine } from './bilan.js';
 import { fautif, nomReseau } from './debits.js';
 import { duree, juger } from './coupures.js';
+import { conseilFatigue, fatigueHabituelle } from './fatigue.js';
 import { jugerLatence } from './latence.js';
 import { conseilLimite } from './limitefps.js';
 import { jugerPlantages } from './plantages.js';
@@ -74,6 +75,8 @@ export function depanner(symptome, { sessions = [], problemes = [], tweaks = [],
   if (symptome === 'fps') {
     if (baisse) ajoute(true, `Tes FPS ont baissé sur ${baisse.jeu}`, `${baisse.apres} FPS au lieu de ${baisse.avant}. La carte de l'accueil dit ce qui a changé.`, { genre: 'page', page: 'accueil', cible: '#carte-baisse' });
     chaleur();
+    const use = fatigueHabituelle(sessions);
+    if (use) ajoute(true, `${use.jeu} ralentit au fil de la partie`, `−${use.pct} % après ${use.minute} minutes environ. ${conseilFatigue(use)}`, use.chaleur ? { genre: 'page', page: 'analyse' } : { genre: 'page', page: 'fps' });
     if (limite('plafond')) ajoute(true, 'Une limite de FPS te bloque', 'Ton PC peut faire plus : regarde la limite et la synchronisation verticale dans le jeu.', { genre: 'page', page: 'jeux' });
     vram();
     ram();

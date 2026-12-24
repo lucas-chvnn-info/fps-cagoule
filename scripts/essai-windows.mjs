@@ -305,6 +305,11 @@ if ($e) { 'noté, lu ' + [math]::Round(((Get-Date) - $f).TotalSeconds, 1) + ' s 
   mesures.partie.journal = { normal: note(0), rapportsCoupes: note(1) };
   ps(`Remove-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\Windows Error Reporting' -Name Disabled`);
   // Qui utilise la connexion : relevé réel pendant que rien de spécial ne tourne, il doit au moins répondre
+  // La forme des vraies réponses (noms et types, aucune valeur), pour vérifier que les données du banc leur ressemblent
+  mesures.formes = await p.evaluate(async (noms) => {
+    const forme = (v, n = 0) => (v === null ? 'null' : Array.isArray(v) ? (v.length ? [n > 5 ? '…' : forme(v.at(-1), n + 1)] : []) : typeof v === 'object' ? (n > 5 ? '…' : Object.fromEntries(Object.entries(v).slice(0, 60).map(([k, x]) => [k, forme(x, n + 1)]))) : typeof v);
+    return Object.fromEntries(await Promise.all(noms.map(async (c) => [c, await window.__TAURI__.core.invoke(c).then(forme, (e) => `raté : ${String(e).slice(0, 80)}`)])));
+  }, ['analyser', 'etat_app', 'bios_infos', 'jeux_installes', 'jeux_cartes', 'carte_graphique', 'dns_etat', 'tweaks_liste', 'astuces_lire', 'changements', 'espace_disques', 'disques_rapides', 'nettoyage_analyser', 'nettoyage_dernier', 'applis_windows', 'diagnostic_moteur', 'jeux_configs', 'benchmarks', 'oc_etat', 'memoire_programmes', 'processeur', 'programmes_liste', 'demarrage_liste', 'plantages_lire', 'demarrage_durees', 'profils_get', 'reseau_programmes', 'reglages_get', 'sessions', 'sante_pc', 'pc_direct', 'endurance_lire', 'reparer_etat', 'pret_a_jouer', 'moniteur_lire', 'conso', 'ecrans_liste', 'couleurs_get', 'reseau_ping', 'reseau_cartes', 'peripheriques', 'maj_verifier']);
   mesures.reseau = await p.evaluate(() => window.__TAURI__.core.invoke('reseau_programmes'));
   // Ça tourne chez moi ? : vraie recherche Steam, vrai verdict
   await p.evaluate(() => { document.querySelector('button[data-page="jeux"]').click(); document.querySelector('#btn-tourne').click(); const c = document.querySelector('#to-cherche'); c.value = 'cyberpunk 2077'; c.dispatchEvent(new Event('input')); });

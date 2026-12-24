@@ -473,6 +473,17 @@ pub fn memoire_totale() -> u64 {
     }
 }
 
+/// Temps de processeur pris par le fil en cours, en ms (tests)
+#[cfg(test)]
+pub fn temps_fil_ms() -> f64 {
+    use windows_sys::Win32::System::Threading::{GetCurrentThread, GetThreadTimes};
+    unsafe {
+        let (mut a, mut b, mut k, mut u): (FILETIME, FILETIME, FILETIME, FILETIME) = std::mem::zeroed();
+        GetThreadTimes(GetCurrentThread(), &mut a, &mut b, &mut k, &mut u);
+        (filetime(&k) + filetime(&u)) as f64 / 10_000.0
+    }
+}
+
 /// Un droit est-il allumé en ce moment ? (tests)
 #[cfg(test)]
 pub fn droit_actif(droit: &str) -> Option<bool> {
