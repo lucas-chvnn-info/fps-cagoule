@@ -782,7 +782,7 @@
     "categorie": "risque",
     "niveau": "risque",
     "titre": "Désactiver l'isolation du noyau (VBS)",
-    "description": "Coupe la sécurité basée sur la virtualisation et l'intégrité de la mémoire : 5 à 10 % de FPS en plus sur certains PC. Les pilotes malveillants ne sont plus bloqués. Certains anti-triches (FACEIT, Vanguard) peuvent l'exiger : si un jeu refuse de se lancer, annule ce réglage. Sans effet si l'isolation est verrouillée par le BIOS (PC d'entreprise).",
+    "description": "Coupe la sécurité basée sur la virtualisation et l'intégrité de la mémoire : 5 à 10 % de FPS en plus sur certains PC. Les pilotes malveillants ne sont plus bloqués. La division Légende de Rainbow Six l'exige, et certains anti-triches (FACEIT, Vanguard) aussi : si un jeu refuse de se lancer, annule ce réglage. Sans effet si l'isolation est verrouillée par le BIOS (PC d'entreprise).",
     "gain": "moyen",
     "redemarrage": true,
     "valeurs": [
