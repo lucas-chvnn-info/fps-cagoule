@@ -27,7 +27,7 @@ import { monterManette } from './manette-carte.js';
 import { monterBancs } from './bancs.js';
 import { dormeurs } from './dormeurs.js';
 import { remiseAZero, vuJusqua } from './remise-zero.js';
-import { comparerPilotes } from './pilotes-fps.js';
+import { comparerPilotes, dejaMoinsBon } from './pilotes-fps.js';
 import { plusChaud } from './poussiere.js';
 import { monterEndurance } from './endurance-carte.js';
 import { monterPlace } from './place-fenetre.js';
@@ -2551,6 +2551,7 @@ const CAUSES = {
   overclocking: (c) => c.ids.at(-1) === '0' ? 'Ton overclocking a été retiré juste avant.' : 'Ton overclocking a changé juste avant.',
   temperature: (c) => `Ta carte graphique est plus chaude qu'avant : ${c.temp} °C, soit ${c.plus} de plus.`,
 };
+const gpuPortable = () => (derniereAnalyse?.gpus || []).some((g) => /nvidia.*(laptop|notebook|max-q)/i.test(g.nom));
 function afficherBaisse(sessions, journal) {
   extraAnalyse.poussiere = plusChaud(sessions, Date.now() / 1000);
   const b = baisse(sessions, journal), cle = b && `${b.jeu}|${b.depuis}`;
@@ -2560,7 +2561,7 @@ function afficherBaisse(sessions, journal) {
   const texte = CAUSES[b.cause?.genre]?.(b.cause) || (b.jeuPareil ? 'Des graphismes montés dans le jeu ?' : 'Une mise à jour du jeu, ou des graphismes montés ?');
   $('#baisse-titre').textContent = `${Math.round(-b.pct)} % de FPS en moins sur ${b.jeu}`;
   $('#baisse-texte').textContent = `${b.avant} → ${b.apres} FPS depuis le ${new Date(b.depuis * 1000).toLocaleDateString('fr-CH', { day: 'numeric', month: 'long' })}. ${texte}`;
-  const ancien = pilotePrecedent(b.cause, (derniereAnalyse?.gpus || []).some((g) => /nvidia.*(laptop|notebook|max-q)/i.test(g.nom)));
+  const ancien = pilotePrecedent(b.cause, gpuPortable());
   $('#btn-baisse-pilote').hidden = !ancien || (!$('#baisse-pilote').hidden && !$('#baisse-pilote .alerte'));
   $('#btn-baisse').classList.toggle('principal', !ancien);
   if (ancien) $('#btn-baisse-pilote').textContent = `Remettre le ${ancien.version}`;
@@ -3598,7 +3599,7 @@ const LIENS = {
   nvidia: 'https://www.nvidia.com/fr-fr/drivers/',
 };
 const Mo = (o) => `${(o / 1048576).toFixed(0)} Mo`;
-let suiviNvidia = null;
+const suivisNvidia = new WeakMap();
 
 // Catégories Windows (PNPClass) → libellés ; les composants internes sont masqués par défaut
 const CATEGORIES = {
@@ -3721,12 +3722,13 @@ async function chargerGpu() {
     return;
   }
   const aJour = !nv.derniere || nv.installe === nv.derniere;
-  carte.innerHTML = `<span class="tb-verdict ${!nv.derniere ? '' : aJour ? 'ok' : 'attention'}">${!nv.derniere ? 'Non vérifié' : aJour ? 'À jour' : 'Nouveau pilote'}</span>
+  const essaye = aJour ? null : dejaMoinsBon(await invoke('sessions').catch(() => []), nv.installe, nv.derniere);
+  carte.innerHTML = `<span class="tb-verdict ${!nv.derniere ? '' : aJour || essaye ? 'ok' : 'attention'}">${!nv.derniere ? 'Non vérifié' : aJour ? 'À jour' : essaye ? 'Garde le tien' : 'Nouveau pilote'}</span>
     <h2>${esc(nv.gpu)}</h2>
     <div class="pil-versions"><div><small>Installé</small><strong>${esc(nv.installe)}</strong></div>${nv.derniere && !aJour ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg><div class="neuf"><small>Du ${esc(nv.date)}</small><strong>${esc(nv.derniere)}</strong></div>` : ''}</div>
     ${nv.derniere ? '' : '<p class="discret">Modèle introuvable dans le catalogue NVIDIA.</p>'}
-    ${!aJour ? `<p class="discret" title="À l'installation, choisis « Personnalisée » pour décocher NVIDIA App si tu n'en veux pas, et coche « Installation propre » en cas de souci.">${esc(nv.taille)}, direct de NVIDIA, sans NVIDIA App.</p>
-      <button class="principal" id="btn-nvidia">Télécharger le pilote ${esc(nv.derniere)}</button>
+    ${!aJour ? `<p class="discret" title="À l'installation, choisis « Personnalisée » pour décocher NVIDIA App si tu n'en veux pas, et coche « Installation propre » en cas de souci.">${essaye ? `Tu as déjà essayé le ${esc(nv.derniere)} : ${essaye.pct} % de FPS en moins sur ${esc(essaye.jeu)}.` : `${esc(nv.taille)}, direct de NVIDIA, sans NVIDIA App.`}</p>
+      <button class="${essaye ? 'petit' : 'principal'}" id="btn-nvidia">Télécharger le pilote ${esc(nv.derniere)}</button>
       <div id="nvidia-progression" hidden><div class="barre"><div></div></div><span class="discret"></span></div>` : ''}
     ${!nv.derniere ? `<button data-lien="nvidia">Ouvrir la page des pilotes NVIDIA</button>` : ''}`;
   $('#btn-nvidia')?.addEventListener('click', async (e) => {
@@ -3742,21 +3744,22 @@ async function chargerGpu() {
   }
 }
 
+/** Chaque barre a son propre suivi : l'accueil et la page Pilotes peuvent montrer le même téléchargement */
 function suivreNvidia(bloc = $('#nvidia-progression')) {
-  clearInterval(suiviNvidia);
+  clearInterval(suivisNvidia.get(bloc));
   bloc.hidden = false;
   const maj = async () => {
     const t = await invoke('pilote_nvidia_progression');
-    if (!t || !document.body.contains(bloc)) return clearInterval(suiviNvidia);
+    if (!t || !document.body.contains(bloc)) return clearInterval(suivisNvidia.get(bloc));
     const pct = t.total ? Math.min(100, (t.recu / t.total) * 100) : 0;
     bloc.querySelector('.barre div').style.width = `${t.fini && !t.erreur ? 100 : pct}%`;
     const texte = bloc.querySelector('span');
     if (t.erreur) {
-      clearInterval(suiviNvidia);
+      clearInterval(suivisNvidia.get(bloc));
       texte.textContent = t.erreur;
       texte.className = 'alerte';
     } else if (t.fini) {
-      clearInterval(suiviNvidia);
+      clearInterval(suivisNvidia.get(bloc));
       texte.innerHTML = '';
       const b = document.createElement('button');
       b.className = 'principal';
@@ -3768,7 +3771,7 @@ function suivreNvidia(bloc = $('#nvidia-progression')) {
     }
   };
   maj();
-  suiviNvidia = setInterval(maj, 1000);
+  suivisNvidia.set(bloc, setInterval(maj, 1000));
 }
 
 /** Tes FPS avec chaque version du pilote graphique que tu as eue */
@@ -3778,9 +3781,14 @@ async function afficherPilotesFps() {
   if (!r) return;
   // « 591.44 » : numérotation NVIDIA
   const max = Math.max(...r.versions.map((v) => v.fps)), marque = /^\d{3}\.\d{2}$/.test(r.versions[0].version) ? 'nvidia' : 'amd';
-  zone.innerHTML = `<div class="pf-tete"><div><h2>Tes FPS selon le pilote</h2><p class="${r.verdict === 'moins' ? 'alerte' : 'discret'}">${esc(r.texte)}</p></div>${r.revenir ? `<button class="petit" data-lien="${marque}" title="Choisis la version ${esc(r.revenir)}">Page des pilotes</button>` : ''}</div>
+  const ancien = pilotePrecedent({ genre: 'pilote', avant: r.revenir }, gpuPortable()), cours = ancien && (await invoke('pilote_nvidia_progression').catch(() => null));
+  zone.innerHTML = `<div class="pf-tete"><div><h2>Tes FPS selon le pilote</h2><p class="${r.verdict === 'moins' ? 'alerte' : 'discret'}">${esc(r.texte)}</p></div>${ancien ? `<button class="petit principal" id="btn-pf-ancien" title="Téléchargé chez NVIDIA. Tu lances l'installation quand tu veux.">Remettre le ${esc(ancien.version)}</button>` : r.revenir ? `<button class="petit" data-lien="${marque}" title="Choisis la version ${esc(r.revenir)}">Page des pilotes</button>` : ''}</div>
+    <div id="pf-pilote" class="baisse-pilote" hidden><div class="barre"><div></div></div><span class="discret"></span></div>
     <ul>${r.versions.map((v, k) => `<li class="${v.meilleur ? 'meilleur' : ''}" style="--k:${k};--l:${((v.fps / max) * 100).toFixed(1)}%"><span><b>${esc(v.version)}</b>${v.actuel ? '<em>Installé</em>' : ''}</span><i title="${v.parties} parties de ${esc(r.jeu)}"></i><strong>${v.fps}<small>FPS</small></strong></li>`).join('')}</ul>
     <p class="discret petit-texte">Moyenne sur ${esc(r.jeu)}</p>`;
+  const b = $('#btn-pf-ancien'), suivre = () => { b.hidden = true; suivreNvidia($('#pf-pilote')); };
+  b?.addEventListener('click', () => appel('pilote_nvidia_telecharger', ancien, b).then(suivre, () => {}));
+  if (cours?.version === ancien?.version && cours && !cours.erreur) suivre();
 }
 
 $('#page-pilotes').addEventListener('click', (e) => {

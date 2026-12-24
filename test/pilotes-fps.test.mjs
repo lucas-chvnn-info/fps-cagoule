@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { comparerPilotes } from '../ui/pilotes-fps.js';
+import { comparerPilotes, dejaMoinsBon } from '../ui/pilotes-fps.js';
 
 let t = 0;
 const serie = (pilote, fps, x = {}) => fps.map((moyenne) => ({ jeu: 'R6', boost: true, duree_s: 1800, debut: ++t, pilote, moyenne, ...x }));
@@ -25,4 +25,11 @@ test('le nouveau pilote est meilleur, pire, ou pareil', () => {
 test('le jeu choisi a été joué avec le pilote actuel', () => {
   const l = [...serie('A', A, { jeu: 'Vieux' }), ...serie('B', B, { jeu: 'Vieux' }), ...serie('C', B, { jeu: 'Neuf' })];
   assert.equal(comparerPilotes(l), null);
+});
+test('un pilote déjà essayé et moins bon n\'est plus conseillé', () => {
+  const l = [...serie('591.44', B), ...serie('595.10', A)];
+  assert.deepEqual(dejaMoinsBon(l, '591.44', '595.10'), { jeu: 'R6', pct: 9 });
+  assert.equal(dejaMoinsBon(l, '595.10', '591.44'), null);
+  assert.equal(dejaMoinsBon(l, '591.44', '600.00'), null, 'jamais essayé');
+  assert.equal(dejaMoinsBon([...serie('591.44', B), ...serie('595.10', [221, 220, 223])], '591.44', '595.10'), null, 'pas de vraie différence');
 });

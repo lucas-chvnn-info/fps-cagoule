@@ -36,3 +36,17 @@ export function comparerPilotes(sessions) {
   const haut = mieux ? mieux.x : verdict === 'mieux' ? ici : null;
   return { jeu, verdict, texte, revenir: mieux?.x.version ?? null, versions: versions.map((x) => ({ version: x.version, fps: Math.round(moy(x.fps)), parties: x.fps.length, actuel: x === ici, meilleur: x === haut })) };
 }
+
+/** Le pilote proposé a déjà été essayé et faisait moins bien que celui en place : le jeu et le % perdu, ou null */
+export function dejaMoinsBon(sessions, installe, propose) {
+  let pire = null;
+  const cles = new Set(comparables(sessions).map((s) => `${s.boost ? 1 : 0}${s.jeu}`));
+  for (const cle of cles) {
+    const de = (v) => comparables(sessions).filter((s) => s.pilote === v && `${s.boost ? 1 : 0}${s.jeu}` === cle).map((s) => s.moyenne);
+    const [a, b] = [de(installe), de(propose)];
+    if (a.length < MIN || b.length < MIN) continue;
+    const e = ecart(a, b);
+    if (e.net && e.pct < 0 && (!pire || -e.pct > pire.pct)) pire = { jeu: cle.slice(1), pct: Math.round(-e.pct) };
+  }
+  return pire;
+}
