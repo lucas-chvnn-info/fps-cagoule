@@ -68,6 +68,18 @@ function tuyau(o, a, b, c, d, r, coul, N = 18, C = 8) {
   }
   for (let i = 0; i < N; i++) for (let k = 0; k < C; k++) for (const [u, v] of [[i, k], [i + 1, k], [i + 1, k + 1], [i, k], [i + 1, k + 1], [i, k + 1]]) o.push(...anneaux[u][v][0], ...anneaux[u][v][1], ...coul, 0);
 }
+/* Guirlande des fêtes : quatre boucles devant la vitre, deux sur la façade, et ses ampoules */
+const BOUCLES = [...[-22, -11, 0, 11].map((x) => [[x, -11.5, 46.4], [x + 11, -11.5, 46.4]]), [[22, -11.5, 46.4], [23.3, 0, 46.4]], [[23.3, 0, 46.4], [23.3, 10.4, 46.4]]];
+const AMPOULES = [[1, 0.2, 0.18], [0.25, 0.9, 0.35], [1, 0.72, 0.2], [0.35, 0.62, 1]];
+function guirlande() {
+  const fil = [], ampoules = [];
+  for (const [a, d] of BOUCLES) {
+    const bas = (p) => [p[0], p[1], p[2] - 4.4], b = bas(a.map((v, i) => v + (d[i] - v) * 0.3)), c = bas(a.map((v, i) => v + (d[i] - v) * 0.7));
+    tuyau(fil, a, b, c, d, 0.09, [0.05, 0.13, 0.07], 12, 5);
+    for (const t of [0, 0.2, 0.4, 0.6, 0.8]) { const u = 1 - t; ampoules.push([0, 1, 2].map((k) => u * u * u * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t * t * t * d[k] - (k === 2 ? 0.35 : 0))); }
+  }
+  return { fil: new Float32Array(fil), ampoules };
+}
 /** Déplace des sommets déjà construits (position et normale) */
 function poser(o, m, src) {
   for (let i = 0; i < src.length; i += 10) {
@@ -267,6 +279,7 @@ export function creerPc3d(zone, { materiel, surChoix, arrivee = false, simple = 
   const carre = tampon(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0]), [[0, 3]]);
   const sol = tampon(new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]), [[0, 3]]);
 
+  let fete = null;
   const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const e = { tour: seul ? -1.32 : -1.12, pente: seul ? 0.16 : 0.24, balance: 0, ecart: seul ? 0.2 : arrivee ? 1.25 : 0, voulu: seul ? 1 : 0, lent: arrivee, scan: null, eclat: 0, therm: 0, thermVoulu: 0, temp: { cpu: null, gpu: null }, choisi: null, survol: null, visible: true, main: false, temps: 1.5, demande: 0, dernier: 0, detruit: false, allure: { cpu: 0.4, gpu: 0.4, autres: 0.4 } };
   // Vitrine : le deuxième écran n'a jamais le focus, la scène y tourne quand même, plus lentement
@@ -410,6 +423,13 @@ export function creerPc3d(zone, { materiel, surChoix, arrivee = false, simple = 
         halos.push([appliquer(base, [0, 0, 0]), Math.hypot(base[0], base[1], base[2]) * 1.9, g.lum]);
       }
     }
+    // Ambiance de Noël : l'interrupteur des réglages agit tout de suite
+    const noel = !seul && e.ecart < 0.5 && !(e.therm > 0.02) && document.documentElement.classList.contains('fetes');
+    if (noel) {
+      fete ??= (() => { const g = guirlande(); return { fil: tampon(g.fil, champs), ampoules: g.ampoules }; })();
+      gl.uniform1f(pObj.u.choix, 0);
+      tracer(fete.fil, deplacer(0, 0, 0));
+    }
     // Halo de lumière autour des ventilateurs
     gl.depthMask(false);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
@@ -425,6 +445,13 @@ export function creerPc3d(zone, { materiel, surChoix, arrivee = false, simple = 
       gl.uniform3fv(pVerre.u.lum, lum);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
+    if (noel) fete.ampoules.forEach((c, i) => {
+      const vive = calme ? 0.8 : 0.62 + 0.38 * Math.sin(e.temps * 1.7 + i * 2.4);
+      gl.uniform3fv(pVerre.u.centre, c);
+      gl.uniform3fv(pVerre.u.lum, AMPOULES[i % 4]);
+      // Le halo, puis l'ampoule
+      for (const [r, a] of [[2.6, 0.5 * vive], [0.95, 0.7 + vive]]) { gl.uniform4f(pVerre.u.zone, r, 0, 0, 0); gl.uniform1f(pVerre.u.a, a * (1 - e.ecart * 2)); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+    });
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(true);
     // L'air : il entre par la façade, chauffe sur les pièces et ressort
