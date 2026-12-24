@@ -9,6 +9,7 @@ import { creerGlobe3d } from './globe3d.js';
 import { creerTrajet3d } from './trajet3d.js';
 import { monterCoupures } from './coupures-carte.js';
 import { chemin } from './chemin.js';
+import { conseilFatigue, fatigue } from './fatigue.js';
 import { duree as dureeBlocage, juger as jugerPilotes } from './coupures.js';
 import { creerChemin3d } from './chemin3d.js';
 import { analyser as analyserTrajet, minimum, verdict as verdictTrajet, zones as zonesTrajet } from './trajet.js';
@@ -4384,6 +4385,14 @@ function ligneSaccades(s) {
     <div class="sac-chiffres"><div><strong>${c.nombre}</strong><small>saccade${c.nombre > 1 ? 's' : ''}</small></div><div><strong>${nf(parMin, 1)}</strong><small>par minute</small></div>${pire ? `<div><strong>${pire} ms</strong><small>la plus longue</small></div>` : ''}</div></div>`;
 }
 
+/** Les FPS ont fondu petit à petit pendant la partie */
+function ligneFatigue(s) {
+  const f = fatigue(s);
+  if (!f) return '';
+  return `<div class="limite saccades"><div><small title="FPS du dernier quart de la partie, comparés au premier">Sur la durée</small><strong class="alerte">Le jeu a ralenti petit à petit</strong><p>${conseilFatigue(f)}</p></div>
+    <div class="sac-chiffres"><div><strong>−${f.pct} %</strong><small>de FPS à la fin</small></div><div><strong>${f.minute} min</strong><small>avant que ça baisse</small></div></div></div>`;
+}
+
 /** Le pilote qui bloquait le processeur pendant la partie ; s'il n'y en a pas, on ne le dit que quand ça a saccadé */
 function lignePilotes(s) {
   const v = s.pilotes && jugerPilotes(s.pilotes, hzEcran());
@@ -4531,7 +4540,7 @@ function afficherCourbe(s, autre = null) {
         <rect class="capteur" x="${g}" y="0" width="${L - g - d}" height="${H}" tabindex="0" aria-label="Parcourir la courbe avec les flèches"/>
       </svg>
       <div class="infobulle-courbe" hidden><strong></strong><span></span></div>
-    </div>${autre ? blocComparaison(s, autre) : ''}${courbeChaleur(s, L, g, d)}${lignePlantage(s)}${ligneSaccades(s)}${lignePilotes(s)}${ligneLatence(s)}${ligneEcran(s)}${ligneConseilLimite(s)}${ligneConnexion(s)}${ligneLimite(s.limite, s.fond)}${lignesFond(s)}`;
+    </div>${autre ? blocComparaison(s, autre) : ''}${courbeChaleur(s, L, g, d)}${lignePlantage(s)}${ligneFatigue(s)}${ligneSaccades(s)}${lignePilotes(s)}${ligneLatence(s)}${ligneEcran(s)}${ligneConseilLimite(s)}${ligneConnexion(s)}${ligneLimite(s.limite, s.fond)}${lignesFond(s)}`;
   carte.querySelector('#comparer-a')?.addEventListener('change', (e) => { afficherCourbe(s, sessionsFps.find((x) => String(x.debut) === e.target.value) || null); $('#comparer-a')?.focus(); });
   const svg = carte.querySelector('svg.courbe');
   const survol = svg.querySelector('.survol');
@@ -5419,6 +5428,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.105.0': [
+    { icone: 'courbe', titre: 'Un jeu qui ralentit avec le temps', texte: 'Si tes FPS fondent au fil d\'une longue partie, l\'app te dit au bout de combien de minutes, et quoi faire.' },
+  ],
   '0.104.0': [
     { icone: 'ecrans', titre: 'Tableau de bord du téléphone réparé', texte: 'Il restait vide depuis quelques versions. Tes FPS et tes températures y sont de retour.' },
     { icone: 'courbe', titre: 'Pourquoi ça a saccadé', texte: 'L\'app sait si c\'est ta première partie depuis un nouveau pilote ou une mise à jour du jeu : là, c\'est normal et ça passe.' },
