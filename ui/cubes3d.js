@@ -1,7 +1,7 @@
 // L'espace à libérer en cubes 3D (WebGL2, sans bibliothèque) : un cube = une quantité ronde de fichiers.
 // Bleu : sera nettoyé. Gris : laissé. Au nettoyage, les cubes supprimés s'envolent et se dissolvent.
 
-import { mul, perspective, programmeGl, regarder } from './math3d.js';
+import { cube, mul, perspective, programmeGl, regarder } from './math3d.js';
 
 const COLONNES = 30, RANGS = 13, MAX = COLONNES * RANGS, Mo = 1048576;
 
@@ -39,16 +39,6 @@ export function cadrer(large, aspect) {
   const zoom = Math.min(1.8 / (gx[1] - gx[0]), 1.5 / (gy[1] - gy[0]), 2.4), dx = (-(gx[0] + gx[1]) / 2) * zoom, dy = (-(gy[0] + gy[1]) / 2) * zoom - 0.08;
   for (let c = 0; c < 4; c++) { const w = vp[c * 4 + 3]; vp[c * 4] = vp[c * 4] * zoom + dx * w; vp[c * 4 + 1] = vp[c * 4 + 1] * zoom + dy * w; }
   return vp;
-}
-
-function cube() {
-  const o = [];
-  for (let f = 0; f < 6; f++) {
-    const s = f % 2 ? 1 : -1, x = f >> 1, u = (x + 1) % 3, v = (x + 2) % 3, coin = (a, b) => { const q = [0, 0, 0]; q[x] = s / 2; q[u] = a / 2; q[v] = b / 2; return q; }, n = [0, 0, 0];
-    n[x] = s;
-    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) o.push(...coin(a, b), ...n);
-  }
-  return new Float32Array(o);
 }
 
 export function creerCubes3d(zone, { surEchec } = {}) {

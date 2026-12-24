@@ -8,6 +8,8 @@ import { nouveautesManquees, trierNouveautes } from './nouveautes.js';
 import { creerGlobe3d } from './globe3d.js';
 import { creerTrajet3d } from './trajet3d.js';
 import { monterCoupures } from './coupures-carte.js';
+import { chemin } from './chemin.js';
+import { creerChemin3d } from './chemin3d.js';
 import { analyser as analyserTrajet, minimum, verdict as verdictTrajet, zones as zonesTrajet } from './trajet.js';
 import { monterVisee } from './visee-carte.js';
 import { monterClavier } from './clavier-carte.js';
@@ -4587,6 +4589,36 @@ function afficherEffets(sessions, journal) {
   }).join('');
 }
 
+/** Le chemin d'un clic en 3D, d'après la dernière partie relevée */
+const trajetClic = { vue: null, panne: false, cle: '' };
+function afficherChemin(sessions) {
+  const s = sessions.find((x) => x.latence?.image), souris = parseInt(String(bancs.resultats().souris?.texte || '').replace(/\D/g, ''), 10) || 0, c = chemin(s, { souris, ecran: hzEcran() });
+  $('#chemin').hidden = !c;
+  if (!c) return;
+  const cle = JSON.stringify([s.debut, c]);
+  if (cle === trajetClic.cle) return;
+  trajetClic.cle = cle;
+  const lent = c.etapes.reduce((a, b) => (b.ms > a.ms ? b : a)), virgule = (v) => (v >= 9.95 ? String(Math.round(v)) : String(v).replace('.', ','));
+  $('#chemin-jeu').textContent = `${s.jeu} · ${dateCourte(s.debut)}`;
+  $('#chemin-noms').innerHTML = c.etapes.map((e) => `<span title="${esc(e.aide)}" class="${e === lent ? 'lent' : ''}"><b>${virgule(e.ms)} ms</b>${e.nom}</span>`).join('');
+  const action = { souris: ['Tester ma souris', 'tests', '#zone-souris'], ecrans: ['Mes écrans', 'ecrans', ''] }[c.conseil?.action] || (souris ? null : ['Ajouter ma souris', 'tests', '#zone-souris']);
+  $('#chemin-conseil').innerHTML = `<div><strong>${esc(c.conseil?.titre || 'Rien à gagner facilement')}</strong><p class="discret">${esc(c.conseil?.texte || 'Chaque étape est déjà rapide.')}</p></div>${action ? `<button class="petit" data-page-vers="${action[1]}" data-cible="${action[2]}">${action[0]}</button>` : ''}`;
+  $('#chemin-conseil button')?.addEventListener('click', (x) => { const { pageVers, cible } = x.currentTarget.dataset; allerA(pageVers); if (cible) { bancs.pour($(cible)); setTimeout(() => defilerVers(cible), 200); } });
+  const panne = () => { Object.assign(trajetClic, { vue: null, panne: true }); $('#chemin').classList.add('sans-3d'); };
+  if (!trajetClic.vue && !trajetClic.panne) {
+    try {
+      trajetClic.vue = creerChemin3d($('#chemin-3d'), {
+        surEchec: panne,
+        surImage(ms, places, ici) {
+          $('#chemin-ms').textContent = `${Math.round(ms)} ms`;
+          [...$('#chemin-noms').children].forEach((n, i) => { if (!places[i]) return; n.style.transform = `translate(${places[i][0].toFixed(1)}px, ${places[i][1].toFixed(1)}px) translate(-50%, 0)`; n.classList.toggle('ici', i === ici); });
+        },
+      });
+    } catch { panne(); }
+  }
+  trajetClic.vue?.montrer(c, lent.id);
+}
+
 /** Les parties du jeu choisi en relief 3D : une crête par partie, cliquable */
 const relief = { vue: null, panne: false, parties: [], cle: '' };
 function afficherRelief(s) {
@@ -4667,6 +4699,7 @@ function afficherStats() {
         .join('')
     : '';
   afficherCourbe(sessions.find((s) => s.courbe?.length));
+  afficherChemin(sessions);
 
   // Comparaison avec / sans boost, par jeu (parties d'au moins 5 minutes)
   const parJeu = {};
@@ -5375,6 +5408,10 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.102.0': [
+    { icone: 'jouer', grande: true, titre: 'De ta souris à l\'écran', texte: 'Dans les statistiques, suis ton clic en 3D : le temps perdu dans la souris, le jeu, le processeur, la carte et l\'écran, et ce qui t\'en ferait gagner le plus.' },
+    { icone: 'eclair', titre: 'Tests plus rapides', texte: 'La page des tests ne t\'attend plus : ta connexion s\'affiche tout de suite.' },
+  ],
   '0.101.0': [
     { icone: 'courbe', grande: true, titre: 'Quel pilote te fait saccader ?', texte: 'Dans les tests, l\'app mesure en direct et en 3D combien de temps chaque pilote bloque ton processeur. Lance-la, retourne jouer, et elle te dit lequel et quoi faire.' },
     { icone: 'eclair', titre: 'Des pages plus rapides', texte: 'Les optimisations se rouvrent sans tout relire, et chaque page glisse dans le bon sens.' },
