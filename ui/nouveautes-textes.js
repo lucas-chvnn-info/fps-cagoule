@@ -26,6 +26,9 @@ export const ICONES = {
 };
 
 export const NOUVEAUTES = {
+  '0.134.0': [
+    { icone: 'analyse', titre: 'Encore plus de capteurs', texte: 'Clique sur une pièce du PC en 3D : point chaud et mémoire de la carte graphique, mémoire vive, carte mère, watts du processeur et vitesse des ventilateurs.' },
+  ],
   '0.133.0': [
     { icone: 'chaud', titre: 'La température du processeur, partie par partie', texte: 'Sa courbe est à côté de celle de la carte graphique dans les statistiques, et l\'app te prévient s\'il chauffe trop en jeu.' },
   ],

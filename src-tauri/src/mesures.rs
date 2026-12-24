@@ -81,6 +81,8 @@ pub struct Mesures {
     pub lecture: Option<f64>,
     pub ecriture: Option<f64>,
     pub debits: Vec<Debit>,
+    /// Tout ce que HWiNFO ajoute, s'il est ouvert
+    pub plus: Option<crate::capteurs::Plus>,
 }
 
 // --- Compteurs de performance de Windows ---
@@ -329,7 +331,7 @@ fn temp_disque(numero: u32) -> Option<i32> {
     }
 }
 
-fn temp_hwinfo() -> Option<f64> {
+fn plus() -> Option<crate::capteurs::Plus> {
     let secondes = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
     memoire_partagee(r"Global\HWiNFO_SENS_SM2", |b| crate::capteurs::hwinfo(b, secondes))
 }
@@ -340,7 +342,7 @@ pub fn hwinfo_ouvert() -> bool {
 
 /// Température du processeur donnée par HWiNFO ou Core Temp, s'ils sont ouverts
 pub fn temp_cpu() -> Option<f64> {
-    temp_hwinfo().or_else(|| memoire_partagee("CoreTempMappingObjectEx", crate::capteurs::core_temp).map(|t| t.0))
+    plus().and_then(|p| p.cpu).or_else(|| memoire_partagee("CoreTempMappingObjectEx", crate::capteurs::core_temp).map(|t| t.0))
 }
 
 /// Ventilateurs vus par HWiNFO, s'il est ouvert : combien tournent, et si une pompe tourne (watercooling)
@@ -367,11 +369,15 @@ pub fn lire() -> Mesures {
     let s = verrou.get_or_insert_with(|| Session { compteurs: Compteurs::ouvrir(true), nvml: Nvml::ouvrir(), zone: None, disques: vec![], disques_lus: None });
     let mut m = Mesures { gpu: s.nvml.as_ref().map(Nvml::lire).unwrap_or_default(), ..Default::default() };
 
-    if let Some(t) = temp_hwinfo() {
-        (m.cpu.temp, m.cpu.source) = (Some(t), Some("HWiNFO"));
+    m.plus = plus();
+    if let Some(p) = &m.plus {
+        m.cpu.watts = p.cpu_watts;
+        if p.cpu.is_some() {
+            (m.cpu.temp, m.cpu.source) = (p.cpu, Some("HWiNFO"));
+        }
     }
     if let Some((t, w)) = memoire_partagee("CoreTempMappingObjectEx", crate::capteurs::core_temp) {
-        m.cpu.watts = w;
+        m.cpu.watts = m.cpu.watts.or(w);
         if m.cpu.temp.is_none() {
             (m.cpu.temp, m.cpu.source) = (Some(t), Some("Core Temp"));
         }

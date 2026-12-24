@@ -18,8 +18,24 @@ fn plausible(t: f64) -> Option<f64> {
 /// Libellés de HWiNFO, du plus représentatif au moins : AMD (Tctl/Tdie), Intel (Package), puis la moyenne
 const LIBELLES: [&str; 6] = ["cpu (tctl/tdie)", "cpu die (average)", "cpu package", "cpu (tctl)", "core max", "cpu"];
 
-/// Température du processeur dans « Global\HWiNFO_SENS_SM2 ». `maintenant` : secondes depuis 1970.
-pub fn hwinfo(b: &[u8], maintenant: i64) -> Option<f64> {
+/// Ce que HWiNFO mesure en plus de Windows ; vide si le capteur n'existe pas sur ce PC
+#[derive(Default, Clone, PartialEq, Debug, serde::Serialize)]
+pub struct Plus {
+    pub cpu: Option<f64>,
+    pub cpu_watts: Option<f64>,
+    /// Endroit le plus chaud de la puce graphique, et sa mémoire
+    pub gpu_point: Option<f64>,
+    pub gpu_memoire: Option<f64>,
+    pub ram: Option<f64>,
+    pub carte_mere: Option<f64>,
+    pub vrm: Option<f64>,
+    pub chipset: Option<f64>,
+    /// Nom et tours par minute, sans ceux de la carte graphique ; 0 = branché mais arrêté, ou prise vide
+    pub ventilos: Vec<(String, u32)>,
+}
+
+/// Mesures de « Global\HWiNFO_SENS_SM2 » : genre (1 température, 3 tours par minute, 5 watts), nom d'origine en anglais, valeur
+fn mesures_hwinfo(b: &[u8], maintenant: i64) -> Option<Vec<(u32, String, f64)>> {
     if !matches!(b.get(..4)?, b"HWiS" | b"SiWH") {
         return None;
     }
@@ -32,51 +48,54 @@ pub fn hwinfo(b: &[u8], maintenant: i64) -> Option<f64> {
     if taille < 292 || nombre > 20_000 {
         return None;
     }
-    let mut meilleur: Option<(usize, f64)> = None;
+    let mut l = vec![];
     for i in 0..nombre {
         let Some(e) = debut.checked_add(i * taille).and_then(|d| b.get(d..d + 292)) else { break };
-        // Type 1 : température
-        if u32_a(e, 0) != Some(1) {
+        let genre = u32_a(e, 0)?;
+        if !matches!(genre, 1 | 3 | 5) {
             continue;
         }
-        let nom = texte(&e[12..140]).to_lowercase();
-        let Some(rang) = LIBELLES.iter().position(|l| nom == *l) else { continue };
         let mut v = f64::from_le_bytes(e[284..292].try_into().unwrap());
-        if texte(&e[268..284]).contains('F') {
+        if genre == 1 && texte(&e[268..284]).contains('F') {
             v = (v - 32.0) / 1.8;
         }
-        if let Some(v) = plausible(v).filter(|_| meilleur.is_none_or(|m| rang < m.0)) {
-            meilleur = Some((rang, v));
+        if v.is_finite() {
+            l.push((genre, texte(&e[12..140]), v));
         }
     }
-    meilleur.map(|m| m.1)
+    (!l.is_empty()).then_some(l)
+}
+
+/// Toutes les mesures utiles de HWiNFO. `maintenant` : secondes depuis 1970.
+pub fn hwinfo(b: &[u8], maintenant: i64) -> Option<Plus> {
+    let l = mesures_hwinfo(b, maintenant)?;
+    let temps: Vec<(String, f64)> = l.iter().filter(|m| m.0 == 1).filter_map(|m| Some((m.1.to_lowercase(), plausible(m.2)?))).collect();
+    // Le plus chaud des capteurs de ce nom : deux barrettes, deux cartes
+    let max = |ok: &dyn Fn(&str) -> bool| temps.iter().filter(|t| ok(&t.0)).map(|t| t.1).fold(None, |m: Option<f64>, t| Some(m.map_or(t, |m| m.max(t))));
+    let mut ventilos: Vec<(String, u32)> = vec![];
+    for (_, nom, v) in l.iter().filter(|m| m.0 == 3 && (0.0..=9000.0).contains(&m.2) && !m.1.to_lowercase().contains("gpu")) {
+        if ventilos.iter().all(|x| x.0 != *nom) {
+            ventilos.push((nom.clone(), v.round() as u32));
+        }
+    }
+    Some(Plus {
+        cpu: LIBELLES.iter().find_map(|n| temps.iter().find(|t| t.0 == *n)).map(|t| t.1),
+        cpu_watts: l.iter().find(|m| m.0 == 5 && m.1.eq_ignore_ascii_case("cpu package power")).map(|m| m.2).filter(|w| (0.5..1000.0).contains(w)),
+        gpu_point: max(&|n| n.starts_with("gpu hot spot")),
+        gpu_memoire: max(&|n| n.starts_with("gpu memory junction")),
+        ram: max(&|n| n.starts_with("spd hub") || n.starts_with("dimm")),
+        carte_mere: max(&|n| n == "motherboard"),
+        vrm: max(&|n| n.starts_with("vrm") || n == "mos"),
+        chipset: max(&|n| n == "chipset" || n.starts_with("pch")),
+        ventilos,
+    })
 }
 
 /// Ventilateurs du boîtier et du processeur qui tournent d'après HWiNFO (sans la carte graphique), et présence d'une pompe
 pub fn hwinfo_ventilos(b: &[u8], maintenant: i64) -> Option<(usize, bool)> {
-    if !matches!(b.get(..4)?, b"HWiS" | b"SiWH") || (maintenant - i64::from_le_bytes(b.get(12..20)?.try_into().ok()?)).abs() > 60 {
-        return None;
-    }
-    let (debut, taille, nombre) = (u32_a(b, 32)? as usize, u32_a(b, 36)? as usize, u32_a(b, 40)? as usize);
-    if taille < 292 || nombre > 20_000 {
-        return None;
-    }
-    let (mut noms, mut pompe) = (std::collections::BTreeSet::new(), false);
-    for i in 0..nombre {
-        let Some(e) = debut.checked_add(i * taille).and_then(|d| b.get(d..d + 292)) else { break };
-        // Type 3 : tours par minute
-        let v = f64::from_le_bytes(e[284..292].try_into().unwrap());
-        if u32_a(e, 0) != Some(3) || !(150.0..=9000.0).contains(&v) {
-            continue;
-        }
-        let nom = texte(&e[12..140]).to_lowercase();
-        if nom.contains("pump") || nom.contains("aio") {
-            pompe = true;
-        } else if !nom.contains("gpu") {
-            noms.insert(nom);
-        }
-    }
-    (pompe || !noms.is_empty()).then_some((noms.len(), pompe))
+    let tournent = hwinfo(b, maintenant)?.ventilos.into_iter().filter(|v| v.1 >= 150);
+    let (pompes, autres): (Vec<_>, Vec<_>) = tournent.map(|v| v.0.to_lowercase()).partition(|n| n.contains("pump") || n.contains("aio"));
+    (!pompes.is_empty() || !autres.is_empty()).then_some((autres.len(), !pompes.is_empty()))
 }
 
 /// Core Temp (« CoreTempMappingObjectEx ») : le cœur le plus chaud, et les watts du processeur s'ils sont donnés
@@ -122,12 +141,25 @@ mod tests {
     #[test]
     fn hwinfo_prend_le_bon_capteur() {
         let b = faux_hwinfo(&[(1, "CPU", "C", 40.0), (3, "CPU (Tctl/Tdie)", "V", 1.2), (1, "CPU (Tctl/Tdie)", "C", 71.5), (1, "GPU Temperature", "C", 60.0)], 1000);
-        assert_eq!(hwinfo(&b, 1010), Some(71.5));
+        assert_eq!(hwinfo(&b, 1010).unwrap().cpu, Some(71.5));
         // Relevé trop vieux, fichier coupé, signature fausse
         assert_eq!(hwinfo(&b, 2000), None);
         assert_eq!(hwinfo(&b[..80], 1010), None);
         assert_eq!(hwinfo(&[0; 400], 0), None);
-        assert_eq!(hwinfo(&faux_hwinfo(&[(1, "CPU Package", "F", 158.0)], 1000), 1000).map(f64::round), Some(70.0));
+        assert_eq!(hwinfo(&faux_hwinfo(&[(1, "CPU Package", "F", 158.0)], 1000), 1000).unwrap().cpu.map(f64::round), Some(70.0));
+    }
+
+    #[test]
+    fn hwinfo_le_reste_du_pc() {
+        let b = faux_hwinfo(&[
+            (5, "CPU Package Power", "W", 88.4), (5, "GPU Power", "W", 210.0), (1, "GPU Temperature", "C", 60.0), (1, "GPU Hot Spot Temperature", "C", 74.0), (1, "GPU Memory Junction Temperature", "C", 82.0),
+            (1, "SPD Hub Temperature", "C", 44.0), (1, "SPD Hub Temperature", "C", 46.5), (1, "Motherboard", "C", 38.0), (1, "VRM MOS", "C", 55.0), (1, "Chipset", "C", 200.0),
+            (3, "CPU", "RPM", 912.6), (3, "Chassis1", "RPM", 0.0), (3, "GPU Fan1", "RPM", 1200.0), (3, "CPU", "RPM", 1.0),
+        ], 1000);
+        let p = hwinfo(&b, 1000).unwrap();
+        assert_eq!((p.cpu, p.cpu_watts, p.gpu_point, p.gpu_memoire), (None, Some(88.4), Some(74.0), Some(82.0)));
+        assert_eq!((p.ram, p.carte_mere, p.vrm, p.chipset), (Some(46.5), Some(38.0), Some(55.0), None), "200 °C n'est pas une vraie mesure");
+        assert_eq!(p.ventilos, vec![("CPU".to_string(), 913), ("Chassis1".to_string(), 0)]);
     }
 
     #[test]

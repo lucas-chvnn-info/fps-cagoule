@@ -211,7 +211,7 @@ const VS = `#version 300 es
 in vec3 p; in vec3 n; in vec3 c; in float e; uniform mat4 vp; uniform mat4 m; out vec3 nn; out vec3 w; out vec3 k; out float l;
 void main(){ vec4 q = m * vec4(p, 1.); w = q.xyz; nn = mat3(m) * n; k = c; l = e; gl_Position = vp * q; }`;
 const FS = `#version 300 es
-precision highp float; in vec3 nn; in vec3 w; in vec3 k; in float l; uniform vec3 oeil; uniform vec3 lum; uniform float niveau; uniform float choix; uniform float fond; uniform float scan; uniform float eclat; uniform float therm; uniform vec4 source[3]; out vec4 o;
+precision highp float; in vec3 nn; in vec3 w; in vec3 k; in float l; uniform vec3 oeil; uniform vec3 lum; uniform float niveau; uniform float choix; uniform float fond; uniform float scan; uniform float eclat; uniform float therm; uniform vec4 source[5]; out vec4 o;
 ${PALETTE_GLSL}
 void main(){ vec3 n = normalize(nn), v = normalize(oeil - w); if (dot(n, v) < 0.) n = -n;
  vec3 a = normalize(vec3(.35, -.75, .7)), b = normalize(vec3(-.8, -.3, .25));
@@ -221,7 +221,7 @@ void main(){ vec3 n = normalize(nn), v = normalize(oeil - w); if (dot(n, v) < 0.
  if (l > 1.5) c = l - 2. < niveau ? lum * (1.05 + .25 * r) : k * .55; else if (l > .5) c = lum * (1. + .3 * r);
  if (scan > -50.) { float h = w.z - scan, b = exp(-h * h * .9), t = h < 0. ? exp(h * .16) * .28 : 0.; vec2 q = abs(fract(vec2(w.x + w.y, w.z) * .55) - .5); c += vec3(.3, .6, 1.) * (b * 1.5 + t * (.35 + step(.44, max(q.x, q.y)) * 1.6)); }
  c += vec3(.25, .5, 1.) * eclat * (.35 + r);
- if (therm > 0.) { float ch = .07; for (int i = 0; i < 3; i++) { vec3 q = w - source[i].xyz; ch = max(ch, source[i].w * exp(-dot(q, q) / 260.)); }
+ if (therm > 0.) { float ch = .07; for (int i = 0; i < 5; i++) { vec3 q = w - source[i].xyz; ch = max(ch, source[i].w * exp(-dot(q, q) / 260.)); }
   c = mix(c, infra(ch) * (.5 + .75 * d + .2 * d2) + infra(ch + .12) * r * .3 + choix * vec3(.05, .09, .2), therm); }
  o = vec4(mix(c, vec3(.1, .105, .12), fond), 1.); }`;
 const VS_V = `#version 300 es
@@ -407,8 +407,8 @@ export function creerPc3d(zone, { materiel, surChoix, arrivee = false, simple = 
     gl.uniform1f(pObj.u.therm, e.photo ? 0 : e.therm);
     if (e.therm) {
       // Chaque source suit sa pièce dans la vue éclatée ; le radiateur chauffe un peu moins que le processeur
-      const chaleur = { cpu: part(e.temp.cpu), radiateur: e.temp.cpu == null ? null : part(e.temp.cpu - 12), gpu: part(e.temp.gpu) }, s = [];
-      for (const id of ['cpu', 'gpu', 'radiateur']) { const g = groupes.find((x) => x.id === id && x.forme); s.push(...(g ? appliquer(deplacer(...g.ecart.map((x) => x * e.ecart)), id === 'cpu' ? [-9.4, 1, 35] : [0, 1, 2].map((k) => (g.lo[k] + g.hi[k]) / 2)) : [0, 0, 0]), (g && chaleur[id]) || 0); }
+      const chaleur = { cpu: part(e.temp.cpu), radiateur: e.temp.cpu == null ? null : part(e.temp.cpu - 12), gpu: part(e.temp.gpu), ram: part(e.temp.ram), disques: part(e.temp.disques) }, s = [];
+      for (const id of ['cpu', 'gpu', 'radiateur', 'ram', 'disques']) { const g = groupes.find((x) => x.id === id && x.forme); s.push(...(g ? appliquer(deplacer(...g.ecart.map((x) => x * e.ecart)), id === 'cpu' ? [-9.4, 1, 35] : [0, 1, 2].map((k) => (g.lo[k] + g.hi[k]) / 2)) : [0, 0, 0]), (g && chaleur[id]) || 0); }
       gl.uniform4fv(pObj.u['source[0]'], s);
     }
     const tracer = (forme, m) => { gl.uniformMatrix4fv(pObj.u.m, false, m); gl.bindVertexArray(forme.v); gl.drawArrays(gl.TRIANGLES, 0, forme.n); };
@@ -565,15 +565,20 @@ export function creerPc3d(zone, { materiel, surChoix, arrivee = false, simple = 
       dessiner();
     },
     /** Mesures en direct : la carte graphique se colore avec la chaleur, la mémoire se remplit, les ventilateurs suivent la charge */
-    mesures({ tempCpu, tempGpu, chargeGpu, chargeCpu, memoire }) {
+    /** `tours` : { cpu, boitier } en tours par minute, si HWiNFO les donne */
+    mesures({ tempCpu, tempGpu, tempRam, tempDisques, chargeGpu, chargeCpu, memoire, tours }) {
       const g = (id) => groupes.find((x) => x.id === id);
-      e.temp = { cpu: tempCpu ?? null, gpu: tempGpu ?? null };
+      e.temp = { cpu: tempCpu ?? null, gpu: tempGpu ?? null, ram: tempRam ?? null, disques: tempDisques ?? null };
       if (g('gpu')) g('gpu').lum = couleurChaleur(tempGpu, TEINTE_());
       for (const id of ['cpu', 'radiateur']) if (g(id) && tempCpu != null) g(id).lum = couleurChaleur(tempCpu, TEINTE_());
       if (g('ram') && memoire != null) g('ram').niveau = memoire;
       if (chargeCpu != null) e.allure.cpu = e.allure.radiateur = chargeCpu / 100;
       e.allure.gpu = chargeGpu != null ? chargeGpu / 100 : tempGpu != null ? Math.max(0, (tempGpu - 40) / 45) : 0.4;
       e.allure.autres = Math.max(e.allure.cpu, e.allure.gpu) * 0.7;
+      // Les vraies vitesses quand on les a : à 2200 tr/min, un ventilateur de boîtier est à fond
+      const allure = (t) => Math.min(1, t / 2200);
+      if (tours?.cpu > 0) e.allure.cpu = e.allure.radiateur = allure(tours.cpu);
+      if (tours?.boitier > 0) e.allure.autres = allure(tours.boitier);
       dessiner();
     },
     detruire() {

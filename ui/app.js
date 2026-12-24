@@ -48,7 +48,7 @@ import { REGIONS, classerRegions, depart } from './regions.js';
 import { jugerLatence } from './latence.js';
 import { apresRemise, sautes } from './sautes.js';
 import { ouvrirSceneBoost } from './scene-boost.js';
-import { debit as debitDisque, fichesPc, resteDisque, taille as tailleDisque } from './composants.js';
+import { debit as debitDisque, fichesPc, resteDisque, taille as tailleDisque, toursVentilos } from './composants.js';
 import { CHOIX, COULEURS, configurer, phraseDetection } from './monpc.js';
 import { adversaires, comparerParties, differences, etirer } from './comparer.js';
 import { conseilAchat } from './achat.js';
@@ -873,7 +873,8 @@ function actualiserPc3d() {
   const surAnalyse = $('#page-analyse').classList.contains('actif'), d = pc3d.direct, fiches = fichesPc(derniereAnalyse, d);
   pc3d.vue.etiqueter(fiches);
   $('#pc3d-inconnu').hidden = (d?.detail?.cpu?.temp ?? d?.cpu?.temp) != null;
-  pc3d.vue.mesures({ tempCpu: d?.detail?.cpu?.temp ?? d?.cpu?.temp, tempGpu: d?.temp_gpu ?? derniereAnalyse.tempGpu, chargeGpu: d?.charge_gpu, chargeCpu: d?.charge_cpu ?? derniereAnalyse.cpu?.charge, memoire: fiches.ram.jauge != null ? fiches.ram.jauge / 100 : null });
+  const plus = d?.detail?.plus, disques = (d?.detail?.disques || []).map((x) => x.temp).filter((t) => t > 0);
+  pc3d.vue.mesures({ tempRam: plus?.ram, tempDisques: disques.length ? Math.max(...disques) : null, tours: toursVentilos(plus?.ventilos), tempCpu: d?.detail?.cpu?.temp ?? d?.cpu?.temp, tempGpu: d?.temp_gpu ?? derniereAnalyse.tempGpu, chargeGpu: d?.charge_gpu, chargeCpu: d?.charge_cpu ?? derniereAnalyse.cpu?.charge, memoire: fiches.ram.jauge != null ? fiches.ram.jauge / 100 : null });
   if (surAnalyse) afficherFichePc(fiches);
   $('#oc-hud-temp').textContent = d?.temp_gpu != null ? `${d.temp_gpu} °C` : '–';
   $('#oc-hud-charge').textContent = d?.charge_gpu != null ? `${d.charge_gpu} %` : '–';

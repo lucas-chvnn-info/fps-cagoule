@@ -10,7 +10,25 @@ export const debit = (o) => (o == null ? null : o >= 1e6 ? `${nombre(o / 1e6, o 
 const jour = (d) => d && String(d).slice(0, 10).split('-').reverse().join('.');
 
 /** Au-delà, la pièce chauffe trop (°C) */
-export const CHAUD = { cpu: 90, gpu: 85, disque: 70 };
+export const CHAUD = { cpu: 90, gpu: 85, disque: 70, gpuMemoire: 105, vrm: 100, ram: 80 };
+
+/** Nom d'un ventilateur donné par HWiNFO, en anglais, dit simplement */
+export function nomVentilo(n) {
+  const num = n.match(/(\d+)\s*$/)?.[1], suite = num ? ` ${num}` : '';
+  if (/pump|aio/i.test(n)) return `Pompe${suite}`;
+  if (/^cpu/i.test(n)) return /opt/i.test(n) ? 'Ventilo processeur 2' : `Ventilo processeur${suite}`;
+  if (/^(chassis|system|sys|case|cha)/i.test(n)) return `Ventilo boîtier${suite}`;
+  return n;
+}
+
+/** Vitesse des ventilateurs du processeur et du boîtier (moyenne de ceux qui tournent), ou null */
+export function toursVentilos(ventilos) {
+  const moyenne = (debut) => {
+    const l = (ventilos || []).filter(([n, v]) => v > 0 && nomVentilo(n).startsWith(debut)).map((x) => x[1]);
+    return l.length ? Math.round(l.reduce((s, v) => s + v, 0) / l.length) : null;
+  };
+  return { cpu: moyenne('Ventilo processeur'), boitier: moyenne('Ventilo boîtier') };
+}
 
 /** Durée de vie qui reste à un SSD NVMe s'il continue comme avant, ou null. Sous 3 % d'usure ou 500 h, trop tôt pour le dire */
 export function resteDisque(x, parJour = 8) {
@@ -29,7 +47,7 @@ export function ligneDirect(x) {
 }
 
 export function fichesPc(a, d) {
-  const ram = liste(a.ram), disques = liste(a.disques), volumes = liste(a.volumes), m = d?.detail || {}, cpu = m.cpu || {}, g = m.gpu || {};
+  const ram = liste(a.ram), disques = liste(a.disques), volumes = liste(a.volumes), m = d?.detail || {}, cpu = m.cpu || {}, g = m.gpu || {}, p = m.plus || {}, degres = (t) => t != null && `${Math.round(t)} °C`;
   const total = d?.memoire_totale || ram.reduce((s, b) => s + Number(b.capacite || 0), 0);
   const libre = d?.memoire_libre ?? (a.os?.ramLibreKo || 0) * 1024;
   const temp = d?.temp_gpu ?? a.tempGpu, lente = ram.some((b) => b.vitesseReelle && b.vitesse && b.vitesseReelle < b.vitesse * 0.95);
@@ -63,9 +81,11 @@ export function fichesPc(a, d) {
     ...(gpu && {
       gpu: {
         titre: 'Carte graphique', valeur: temp != null ? `${temp} °C` : '', nom: gpu.nom, jauge: d?.charge_gpu,
-        alerte: (temp >= CHAUD.gpu || g.bride === 'chaleur') && 'Elle chauffe et ralentit : vérifie la poussière et les ventilateurs.',
+        alerte: (temp >= CHAUD.gpu || g.bride === 'chaleur') && 'Elle chauffe et ralentit : vérifie la poussière et les ventilateurs.' || p.gpu_memoire >= CHAUD.gpuMemoire && 'Sa mémoire est trop chaude : vérifie la poussière et l\'air dans le boîtier.',
         lignes: [
           ['Température', temp != null && `${temp} °C`],
+          ['Point le plus chaud', degres(p.gpu_point), 'Normal : 10 à 20 °C de plus que la température de la carte'],
+          ['Température mémoire', degres(p.gpu_memoire), `Elle ralentit vers ${CHAUD.gpuMemoire} °C`],
           ['Charge', d?.charge_gpu != null && `${d.charge_gpu} %`],
           ['Fréquence', g.mhz && `${g.mhz} MHz`],
           ['Mémoire vidéo', vram],
@@ -80,10 +100,11 @@ export function fichesPc(a, d) {
     }),
     ram: {
       titre: 'Mémoire', valeur: total ? `${Math.round(((total - libre) / total) * 100)} %` : '', nom: `${Math.round(total / Go)} Go ${typeRam}`.trim(), jauge: total ? ((total - libre) / total) * 100 : null,
-      alerte: lente && 'Elle tourne sous sa vitesse prévue : active XMP ou EXPO dans le BIOS.',
+      alerte: p.ram >= CHAUD.ram ? 'Elle est trop chaude : fais mieux circuler l\'air dans le boîtier.' : lente && 'Elle tourne sous sa vitesse prévue : active XMP ou EXPO dans le BIOS.',
       lignes: [
         ['Utilisée', total && `${nombre((total - libre) / Go, 1)} Go`],
         ['Libre', libre && `${nombre(libre / Go, 1)} Go`],
+        ['Température', degres(p.ram)],
         ['Vitesse', ram[0]?.vitesseReelle && `${ram[0].vitesseReelle} MT/s`],
         ['Prévue', lente && `${ram[0].vitesse} MT/s`],
         ['Tension', ram[0]?.tension > 0 && `${nombre(ram[0].tension / 1000, 2)} V`],
@@ -110,8 +131,12 @@ export function fichesPc(a, d) {
       },
     }),
     'carte-mere': {
-      titre: 'Carte mère', valeur: '', nom: a.carteMere || a.os?.nom,
+      titre: 'Carte mère', valeur: degres(p.carte_mere) || '', nom: a.carteMere || a.os?.nom,
+      alerte: p.vrm >= CHAUD.vrm && 'L\'alimentation du processeur est très chaude : il manque de l\'air autour.',
       lignes: [
+        ['Température', degres(p.carte_mere)], ['Alimentation du processeur', degres(p.vrm), 'Les étages VRM, juste à côté du processeur'], ['Puce de la carte', degres(p.chipset), 'Le chipset'],
+        // Une prise vide donne 0 tour : elle n'est pas montrée
+        ...(p.ventilos || []).filter(([, v]) => v > 0).map(([n, v]) => [nomVentilo(n), `${v.toLocaleString('fr-CH')} tr/min`, n]),
         ['BIOS', a.bios, a.dateBios ? `Du ${jour(a.dateBios)}` : ''], ['Date du BIOS', jour(a.dateBios)], ['Socket', a.cpu?.socket], ['Emplacements mémoire', a.emplacementsRam > 0 && a.emplacementsRam],
         ['Windows', a.os?.nom], ['Build', a.os?.build], ["Plan d'alimentation", a.plan?.nom],
         ['Virtualisation', a.cpu?.virtualisation != null && (a.cpu.virtualisation ? 'Active' : 'Inactive')], ['Isolation du noyau', Number(a.vbs) === 2 ? 'Active' : 'Inactive'],

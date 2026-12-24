@@ -57,3 +57,25 @@ test('durée de vie restante d\'un SSD', async () => {
   // Trop neuf pour le dire, compteur absent ou disque qui ne le donne pas de façon fiable
   assert.deepEqual([r(1, 5000), r(10, 100), r(undefined, 5000), r(50, null), r(50, 9000, 'SATA')], [null, null, null, null, null]);
 });
+
+test('fiches : tout ce que HWiNFO ajoute', async () => {
+  const { nomVentilo } = await import('../ui/composants.js');
+  const f = fichesPc(a, { detail: { cpu: {}, plus: { gpu_point: 74.2, gpu_memoire: 106, ram: 46.5, carte_mere: 38, vrm: 55, chipset: null, ventilos: [['CPU', 913], ['Chassis1', 0], ['Chassis2', 1240]] } } });
+  assert.equal(valeur(f.gpu, 'Point le plus chaud'), '74 °C');
+  assert.match(f.gpu.alerte, /mémoire est trop chaude/);
+  assert.equal(valeur(f.ram, 'Température'), '47 °C');
+  assert.equal(f['carte-mere'].valeur, '38 °C');
+  assert.equal(valeur(f['carte-mere'], 'Puce de la carte'), false);
+  assert.match(valeur(f['carte-mere'], 'Ventilo processeur'), /913 tr/);
+  assert.equal(valeur(f['carte-mere'], 'Ventilo boîtier 1'), undefined);
+  assert.match(valeur(f['carte-mere'], 'Ventilo boîtier 2'), /1.?240 tr/);
+  assert.deepEqual(['AIO Pump', 'CPU_OPT', 'System 3', 'Truc'].map(nomVentilo), ['Pompe', 'Ventilo processeur 2', 'Ventilo boîtier 3', 'Truc']);
+  // Sans HWiNFO, rien n'apparaît
+  assert.ok(!fichesPc(a, null)['carte-mere'].valeur && !valeur(fichesPc(a, null).ram, 'Température'));
+});
+
+test('vitesse des ventilateurs pour la scène 3D', async () => {
+  const { toursVentilos } = await import('../ui/composants.js');
+  assert.deepEqual(toursVentilos([['CPU', 900], ['AIO Pump', 2800], ['Chassis1', 700], ['Chassis2', 900], ['Chassis3', 0]]), { cpu: 900, boitier: 800 });
+  assert.deepEqual(toursVentilos(undefined), { cpu: null, boitier: null });
+});
