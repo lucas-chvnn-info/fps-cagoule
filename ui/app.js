@@ -3709,19 +3709,24 @@ $('#page-pilotes').addEventListener('click', (e) => {
   if (lien) appel('ouvrir_lien', { lien: LIENS[lien] });
 });
 
+function afficherWU(l, frais) {
+  $('#wu-resultats').innerHTML = l.length
+    ? `<ul class="liste-wu">${l
+        .map((m) => `<li><label><input type="checkbox" value="${esc(m.id)}" checked${frais ? '' : ' disabled'}><span>${esc(m.titre)}<small>${esc(m.fabricant || '')}${m.date ? ` · ${new Date(m.date).toLocaleDateString('fr-CH')}` : ''}${m.taille ? ` · ${Mo(m.taille)}` : ''}</small></span></label></li>`)
+        .join('')}</ul><div class="boutons"><button class="principal" id="btn-wu-installer"${frais ? '' : ' disabled'}>Installer la sélection</button></div>`
+    : frais ? '<p class="ok">Windows Update n\'a rien de plus récent.</p>' : '';
+}
 async function rechercherWU() {
   const b = $('#btn-wu');
   b.disabled = true;
   b.textContent = 'Recherche en cours…';
-  $('#wu-resultats').innerHTML = '';
   try {
-    majWU = await appel('pilotes_wu_rechercher');
-    $('#wu-resultats').innerHTML = majWU.length
-      ? `<ul class="liste-wu">${majWU
-          .map((m) => `<li><label><input type="checkbox" value="${esc(m.id)}" checked><span>${esc(m.titre)}<small>${esc(m.fabricant || '')}${m.date ? ` · ${new Date(m.date).toLocaleDateString('fr-CH')}` : ''}${m.taille ? ` · ${Mo(m.taille)}` : ''}</small></span></label></li>`)
-          .join('')}</ul><div class="boutons"><button class="principal" id="btn-wu-installer">Installer la sélection</button></div>`
-      : '<p class="ok">Windows Update n\'a rien de plus récent.</p>';
-    afficherPeripheriques();
+    // Windows Update met souvent plus de dix secondes : la dernière liste s'affiche en attendant, sans pouvoir être cochée
+    await souvenirs.dabord('wu', () => appel('pilotes_wu_rechercher'), (l, frais) => {
+      if (frais) majWU = l;
+      afficherWU(l, frais);
+      if (frais) afficherPeripheriques();
+    }, false);
   } finally {
     b.disabled = false;
     b.textContent = 'Relancer la recherche';
