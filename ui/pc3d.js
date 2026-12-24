@@ -78,6 +78,15 @@ function guirlande() {
     tuyau(fil, a, b, c, d, 0.09, [0.05, 0.13, 0.07], 12, 5);
     for (const t of [0, 0.2, 0.4, 0.6, 0.8]) { const u = 1 - t; ampoules.push([0, 1, 2].map((k) => u * u * u * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t * t * t * d[k] - (k === 2 ? 0.35 : 0))); }
   }
+  // Cadeaux au pied du boîtier : boîte, couvercle, ruban et nœud
+  const OR = [0.66, 0.47, 0.16], BLANC = [0.55, 0.6, 0.7];
+  for (const [x, y, l, h, tour, coul, ruban] of [[-30, -3, 4, 7.4, 0.35, [0.36, 0.05, 0.07], OR], [-26.5, -11.5, 2.8, 4.2, -0.5, [0.07, 0.16, 0.46], BLANC], [30, 5, 3.8, 5, 0.25, [0.05, 0.23, 0.13], OR]]) {
+    const c = [];
+    boite(c, [-l, l, -l, l, 0, h], coul); boite(c, [-l - 0.3, l + 0.3, -l - 0.3, l + 0.3, h - 1.2, h + 0.2], coul.map((v) => v * 1.25));
+    boite(c, [-0.55, 0.55, -l - 0.36, l + 0.36, 0, h + 0.3], ruban); boite(c, [-l - 0.36, l + 0.36, -0.55, 0.55, 0, h + 0.3], ruban);
+    for (const s of [-1, 1]) { const n = []; anneau(n, 0.75, 1.35, -0.35, 0.35, ruban); poser(c, mul(deplacer(s * 1.25, 0, h + 1.3), tournerX(Math.PI / 2)), n); }
+    poser(fil, mul(deplacer(x, y, 0), tournerZ(tour)), c);
+  }
   return { fil: new Float32Array(fil), ampoules };
 }
 /** Déplace des sommets déjà construits (position et normale) */
