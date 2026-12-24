@@ -12,23 +12,23 @@ pub struct AccesDirect {
     pub raison: String,
 }
 
-/// Texte de `octets` octets dans un tableau UTF-16 fixe, sans jamais lire plus loin
-fn texte(t: &[u16], octets: u16) -> String {
-    let t = &t[..(octets as usize / 2).min(t.len())];
-    String::from_utf16_lossy(t).trim_matches(['\0', ' ']).to_string()
+/// Texte de `n` caractères dans un tableau UTF-16 fixe, sans jamais lire plus loin
+fn texte(t: &[u16], n: u16) -> String {
+    let t = &t[..(n as usize).min(t.len())];
+    String::from_utf16_lossy(&t[..t.iter().position(|c| *c == 0).unwrap_or(t.len())]).trim().to_string()
 }
 
 /// None : Windows 10, ou système de fichiers qui ne connaît pas la question
 #[cfg(windows)]
 pub fn lire(lettre: &str) -> Option<AccesDirect> {
     use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
-    use windows_sys::Win32::Storage::FileSystem::{CreateFileW, FILE_FLAG_BACKUP_SEMANTICS, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING};
+    use windows_sys::Win32::Storage::FileSystem::{CreateFileW, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_NO_BUFFERING, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING};
     use windows_sys::Win32::System::Ioctl::{FSCTL_MANAGE_BYPASS_IO, FS_BPIO_INPUT, FS_BPIO_OP_QUERY, FS_BPIO_OUTPUT};
     use windows_sys::Win32::System::IO::DeviceIoControl;
     let nom: Vec<u16> = format!("{lettre}\\").encode_utf16().chain([0]).collect();
     let (question, mut reponse, mut ecrits) = (FS_BPIO_INPUT { Operation: FS_BPIO_OP_QUERY, InFlags: 0, Reserved1: 0, Reserved2: 0 }, FS_BPIO_OUTPUT::default(), 0u32);
     let ok = unsafe {
-        let h = CreateFileW(nom.as_ptr(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, std::ptr::null(), OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, std::ptr::null_mut());
+        let h = CreateFileW(nom.as_ptr(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, std::ptr::null(), OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_NO_BUFFERING, std::ptr::null_mut());
         if h == INVALID_HANDLE_VALUE {
             return None;
         }
@@ -52,7 +52,7 @@ mod tests {
         for (i, c) in "ab.sys".encode_utf16().enumerate() {
             t[i] = c;
         }
-        assert_eq!(super::texte(&t, 12), "ab.sys");
+        assert_eq!(super::texte(&t, 6), "ab.sys");
         assert_eq!(super::texte(&t, 60000), "ab.sys");
         assert_eq!(super::texte(&t, 0), "");
     }
@@ -63,6 +63,8 @@ mod tests {
         match super::lire("C:") {
             Some(a) => {
                 println!("LECTURE accès direct C: : {} « {} » « {} »", a.ok, a.pilote, a.raison);
+                // « ntfs » dit non quand le dossier est mal ouvert : ce serait notre faute, pas celle du disque
+                assert!(!a.pilote.starts_with("ntfs"), "{}", a.raison);
                 assert!(a.ok || !a.pilote.is_empty() || !a.raison.is_empty());
             }
             None => println!("LECTURE accès direct C: : question inconnue"),

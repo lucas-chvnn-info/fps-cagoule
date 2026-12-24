@@ -5369,7 +5369,8 @@ const ICONES_NOUVEAUTES = {
 const NOUVEAUTES = {
   '0.100.0': [
     { icone: 'chaud', grande: true, titre: 'Ton PC en vue thermique', texte: 'Tes pièces prennent la couleur de leur vraie température, et tu vois l\'air entrer, chauffer et ressortir. Page Composants, « Vue thermique ».' },
-    { icone: 'eclair', titre: 'Encore plus rapide', texte: 'L\'app interroge Windows sans relancer PowerShell à chaque fois.' },
+    { icone: 'courbe', grande: true, titre: 'Où part ton ping', texte: 'Le trajet jusqu\'au serveur en 3D : ta box, ton opérateur, puis Internet. Tu vois d\'un coup d\'œil où se perd le temps. Onglet Tests, Connexion.' },
+    { icone: 'eclair', titre: 'Encore plus rapide', texte: 'L\'app interroge Windows sans relancer PowerShell à chaque fois, et analyse ton PC en trois morceaux à la fois.' },
     { icone: 'optimisations', titre: '3 nouvelles optimisations', texte: 'Pas de redémarrage pendant que tu joues, fréquence variable dans tous les jeux, et cache NVIDIA sans limite.' },
     { icone: 'sauvegarde', titre: 'HDR auto et VRR rendus', texte: 'Une ancienne version pouvait les couper en activant « Jeux en fenêtre ». C\'est réparé, et remis comme avant.' },
     { icone: 'analyse', titre: 'Accès direct des disques', texte: 'La fiche Disque dit si DirectStorage peut marcher, et quel programme le bloque.' },

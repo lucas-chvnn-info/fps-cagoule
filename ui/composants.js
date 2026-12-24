@@ -14,10 +14,10 @@ export const CHAUD = { cpu: 90, gpu: 85, disque: 70 };
 
 /** Chargement direct (DirectStorage) d'un lecteur : les pilotes de Windows qui disent non = pas un SSD NVMe, les autres sont un programme installé */
 export function ligneDirect(x) {
-  if (!x) return ['· Accès direct', null];
+  if (!x || /^(ntfs|refs)/i.test(x.pilote || '')) return ['· Accès direct', null];
   if (x.ok) return ['· Accès direct', 'Oui', 'DirectStorage : les jeux compatibles chargent par le chemin le plus court.'];
   const p = x.pilote || '', de = /^iastor|^iaahci/i.test(p) ? 'Intel RST' : /^cbfs/i.test(p) ? 'Box' : /^kl/i.test(p) ? 'Kaspersky' : p;
-  if (!p || /^(storahci|stornvme|disk|partmgr|volmgr|volsnap|classpnp|storport|spaceport|usbstor|uaspstor|ntfs|refs|vhdmp|storvsc)(\.sys)?$/i.test(p)) return ['· Accès direct', 'Non', 'Réservé aux SSD NVMe. Les jeux marchent pareil, ils chargent juste par le chemin habituel.'];
+  if (!p || /^(storahci|stornvme|disk|partmgr|volmgr|volsnap|classpnp|storport|spaceport|usbstor|uaspstor|vhdmp|storvsc)(\.sys)?$/i.test(p)) return ['· Accès direct', 'Non', 'Réservé aux SSD NVMe. Les jeux marchent pareil, ils chargent juste par le chemin habituel.'];
   return ['· Accès direct', `Bloqué par ${de}`, `${p}${x.raison ? ` : ${x.raison}` : ''}. Les jeux DirectStorage chargent un peu moins vite.`];
 }
 

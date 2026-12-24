@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod acces_direct;
+mod analyse;
 mod accessoires;
 mod amd;
 mod benchmark;
@@ -76,7 +77,7 @@ fn etat(app: &AppHandle) -> Arc<Etat> {
 
 #[tauri::command(async)]
 fn analyser() -> Res<serde_json::Value> {
-    let mut a = ps::lire_json(include_str!("analyse.ps1"))?;
+    let mut a = analyse::lire()?;
     if let (Some(o), Some((nombre, pompe))) = (a.as_object_mut(), mesures::ventilos()) {
         o.insert("ventilos".into(), serde_json::json!({ "nombre": nombre, "pompe": pompe }));
     }
@@ -1423,7 +1424,7 @@ mod tests_windows {
 
     #[test]
     fn analyse_reelle() {
-        let info = ps::json(include_str!("analyse.ps1")).expect("analyse PowerShell");
+        let info = analyse::lire().expect("analyse PowerShell");
         for cle in ["os", "cpu", "gpus", "ram", "volumes", "plan", "reglages"] {
             assert!(info.get(cle).is_some(), "clé {cle} absente");
         }
