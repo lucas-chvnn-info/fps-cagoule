@@ -28,6 +28,7 @@ export const ICONES = {
 export const NOUVEAUTES = {
   '0.135.0': [
     { icone: 'chaud', titre: 'Tes températures en courbe', texte: 'Sur l\'accueil, chaque température a sa petite courbe. Clique dessus pour tout savoir sur la pièce.' },
+    { icone: 'jouer', titre: 'Processeur vérifié avant de jouer', texte: '« Prêt à jouer ? » te prévient s\'il est déjà chaud sans jeu : pompe arrêtée ou ventilateur bloqué.' },
   ],
   '0.134.0': [
     { icone: 'analyse', titre: 'Encore plus de capteurs', texte: 'Clique sur une pièce du PC en 3D : point chaud et mémoire de la carte graphique, mémoire vive, carte mère, watts du processeur et vitesse des ventilateurs.' },

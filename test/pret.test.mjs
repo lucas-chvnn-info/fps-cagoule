@@ -78,3 +78,11 @@ test('alerte au lancement d\'un jeu', () => {
   assert.equal(alerte({ memoire_libre: 4 * G }), null);
   assert.match(alerte({ memoire_libre: 2 * G }), /^Ferme ton navigateur/);
 });
+
+test('processeur chaud avant même de jouer', () => {
+  assert.equal(point({}, 'chaleur-cpu'), undefined, 'pas de capteur');
+  assert.equal(point({ temp_cpu: 52.4 }, 'chaleur-cpu').etat, 'ok');
+  assert.match(point({ temp_cpu: 82 }, 'chaleur-cpu').texte, /pompe/);
+  assert.equal(point({ temp_cpu: 82, fond: [{ nom: 'jeu.exe', cpu: 60 }] }, 'chaleur-cpu').etat, 'ok', 'il travaille : normal');
+  assert.equal(point({ temp_cpu: 95 }, 'chaleur-cpu').etat, 'mauvais');
+});

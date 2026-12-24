@@ -52,6 +52,13 @@ export function jugerPret(r, nomProgramme = (n) => n) {
     else if (r.charge_gpu >= 50) ajoute('chaleur', 'Carte graphique', 'moyen', `${r.charge_gpu} %`, 'Elle travaille déjà : un autre jeu ou une vidéo est peut-être ouvert.');
     else ajoute('chaleur', 'Carte graphique', 'ok', `${r.temp_gpu} °C`);
   }
+  if (r.temp_cpu != null) {
+    // Chaud alors que rien ne travaille : une pompe arrêtée ou un ventilateur bloqué, à voir avant de lancer un jeu
+    const calme = (r.fond || []).reduce((t, x) => t + x.cpu, 0) < 30, t = Math.round(r.temp_cpu);
+    if (t >= 90) ajoute('chaleur-cpu', 'Processeur', 'mauvais', `${t} °C`, calme ? 'Brûlant sans jeu : son ventilateur ou ta pompe ne tourne sans doute plus.' : 'Déjà trop chaud : ferme ce qui le fait travailler avant de jouer.');
+    else if (t >= 78 && calme) ajoute('chaleur-cpu', 'Processeur', 'moyen', `${t} °C`, 'Déjà chaud sans jeu : vérifie que son ventilateur ou ta pompe tourne.');
+    else ajoute('chaleur-cpu', 'Processeur', 'ok', `${t} °C`);
+  }
   if (r.sur_batterie || r.economiseur) ajoute('courant', 'Alimentation', 'mauvais', r.sur_batterie ? 'Batterie' : 'Économie', r.sur_batterie ? 'Branche le chargeur : sur batterie, tes FPS chutent.' : 'Coupe l\'économiseur de batterie de Windows.');
 
   const maj = r.jeux_maj || [];

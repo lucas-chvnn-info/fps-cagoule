@@ -22,6 +22,8 @@ pub struct Releve {
     pub memoire_libre: u64,
     pub memoire_totale: u64,
     pub temp_gpu: Option<i32>,
+    /// Seulement si HWiNFO ou Core Temp est ouvert
+    pub temp_cpu: Option<f64>,
     pub charge_gpu: Option<u32>,
     /// Écran principal : fréquence actuelle et la plus haute à cette résolution
     pub hz: Option<u32>,
@@ -101,6 +103,7 @@ pub fn relever(profils: &[crate::config::Profil]) -> Releve {
         memoire_libre: systeme::memoire_libre(),
         memoire_totale: systeme::memoire_totale(),
         temp_gpu: crate::temperature_gpu(),
+        temp_cpu: crate::mesures::temp_cpu(),
         charge_gpu: crate::nvidia::utilisation(),
         hz: e.as_ref().map(|e| e.hz),
         hz_max: e.as_ref().and_then(|e| e.frequences.iter().copied().max()),
