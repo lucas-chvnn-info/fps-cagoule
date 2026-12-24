@@ -421,8 +421,8 @@ try {
   await pause(4000);
   const { FPS_CAGOULE_ESSAI_BILAN, ...env } = process.env, options = { env: { ...env, FPS_CAGOULE_ESSAI_PORT: String(PORT), FPS_CAGOULE_ESSAI_REPOS: '5' }, stdio: 'ignore' };
   const seule = spawn(exe, [], options), adresse = { browserURL: `http://127.0.0.1:${PORT}`, defaultViewport: null };
-  const ouvrir = async () => { const n = await puppeteer.connect(adresse), q = (await n.pages()).find((x) => x.url().includes('index.html')); return q && (await q.evaluate(() => !!document.querySelector('#splash.fini') || !document.querySelector('#splash'))) ? q : null; };
-  const lire = () => JSON.parse(ps(`$t = Get-CimInstance Win32_Process; $i = @(${seule.pid}); do { $n = $i.Count; $i = @($i + ($t | Where-Object { $i -contains $_.ParentProcessId } | ForEach-Object ProcessId) | Select-Object -Unique) } while ($i.Count -gt $n); $p = Get-Process -Id $i -ErrorAction SilentlyContinue; @{ mo = [math]::Round(($p | Measure-Object PrivateMemorySize64 -Sum).Sum / 1MB, 1); processus = @($p).Count } | ConvertTo-Json -Compress`));
+  const ouvrir = async () => { const n = await puppeteer.connect(adresse), q = (await n.pages()).find((x) => /^https?:\/\/tauri\.localhost\/(index\.html)?([?#]|$)/.test(x.url())); if (!q) n.disconnect(); return q && (await q.evaluate(() => !!document.querySelector('#splash.fini') || !document.querySelector('#splash'))) ? q : null; };
+  const lire = () => JSON.parse(ps(`$t = Get-CimInstance Win32_Process; $i = @(${seule.pid}); do { $n = $i.Count; $i = @($i + ($t | Where-Object { $i -contains $_.ParentProcessId } | ForEach-Object ProcessId) | Select-Object -Unique) } while ($i.Count -gt $n); $p = Get-Process -Id $i -ErrorAction SilentlyContinue; @{ mo = [math]::Round(($p | Measure-Object PrivateMemorySize64 -Sum).Sum / 1MB, 1); processus = @($p).Count; interface = @($p | Where-Object ProcessName -eq 'msedgewebview2').Count } | ConvertTo-Json -Compress`));
   const q = await jusqua('Interface à libérer', ouvrir);
   await pause(9000);
   // Les fenêtres d'accueil (assistant, nouveautés) sont une question en cours : elles retiennent l'interface
@@ -431,11 +431,12 @@ try {
   const avant = lire();
   ps(`Add-Type -Name F -Namespace W -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);'; [W.F]::ShowWindow((Get-Process -Id ${seule.pid}).MainWindowHandle, 6)`);
   let apres = null;
-  await jusqua('Interface libérée', async () => (apres = lire()).processus === 1, 60000).catch(async (e) => { throw new Error(`${e.message} ${JSON.stringify(apres)}`); });
+  await jusqua('Interface libérée', async () => (apres = lire()).interface === 0, 60000).catch(async (e) => { throw new Error(`${e.message} ${JSON.stringify(apres)}`); });
   spawn(exe, [], options);
   const r = await jusqua('Interface rouverte', ouvrir);
   await pause(2500);
   mesures.repos = { avant, apres, page: await r.evaluate(() => document.querySelector('.page.actif').id) };
+  if (!avant.interface) erreurs.push('repos : interface jamais vue');
   if (mesures.repos.page !== 'page-ecrans') erreurs.push(`rouverte sur ${mesures.repos.page}`);
   seule.kill();
 } catch (e) { mesures.repos = String(e).slice(0, 300); erreurs.push(`repos : ${mesures.repos}`); }
