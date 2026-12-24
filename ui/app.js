@@ -5518,6 +5518,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.114.0': [
+    { icone: 'recherche', titre: 'Pilotes sans attente', texte: 'La dernière liste s\'affiche tout de suite pendant que Windows Update cherche.' },
+  ],
   '0.113.0': [
     { icone: 'reglages', titre: 'Prêt pour les anti-triches ?', texte: 'Réglages du BIOS : l\'app vérifie Secure Boot, TPM 2.0 et l\'intégrité de la mémoire, que Call of Duty, FACEIT ou la division Légende de R6 exigent.' },
     { icone: 'nettoyage', titre: 'Durée de vie de ton SSD', texte: 'Page Composants : les années qu\'il lui reste, et une alerte quand il arrive en fin de vie.' },
