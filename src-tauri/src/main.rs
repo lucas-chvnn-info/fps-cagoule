@@ -265,6 +265,12 @@ fn comptes_steam() -> Vec<steam_comptes::CompteSteam> {
 }
 
 #[tauri::command(async)]
+fn image_ouvrir(app: AppHandle) -> Res<Option<String>> {
+    let fenetre = app.get_webview_window("main").and_then(|f| f.hwnd().ok()).map_or(0, |h| h.0 as isize);
+    images::choisir_fichier(fenetre)
+}
+
+#[tauri::command(async)]
 fn jeu_image_choisir(app: AppHandle, nom: String, image: String) -> Res<()> {
     images::choisir(&etat(&app).stock, &nom, &image)
 }
@@ -1458,6 +1464,7 @@ fn main() {
             limite_fps,
             limiter_fps,
             jeux_images_chercher,
+            image_ouvrir,
             jeu_image_choisir,
             jeu_lancer,
             jeu_choisir_exe,

@@ -347,6 +347,30 @@ pub fn cartes(stock: &Stockage, profils: &[Profil]) -> Vec<Carte> {
         .collect()
 }
 
+/// Fenêtre Windows « Ouvrir » pour une image ; None si annulé. Celle de WebView2 ne s'ouvre pas toujours quand l'app est administrateur.
+pub fn choisir_fichier(fenetre: isize) -> Result<Option<String>, String> {
+    let script = format!(
+        r#"Add-Type -AssemblyName System.Windows.Forms
+Add-Type -ReferencedAssemblies System.Windows.Forms -TypeDefinition 'public class Devant : System.Windows.Forms.IWin32Window {{ public System.IntPtr Handle {{ get; set; }} }}'
+$d = New-Object System.Windows.Forms.OpenFileDialog
+$d.Title = 'Choisis une image'
+$d.Filter = 'Images|*.jpg;*.jpeg;*.jfif;*.png;*.webp;*.avif;*.bmp;*.gif'
+$p = New-Object Devant
+$p.Handle = [IntPtr]{fenetre}
+if ($d.ShowDialog($p) -eq 'OK') {{ $d.FileName }}"#
+    );
+    let chemin = crate::ps::executer(&script)?;
+    if chemin.is_empty() {
+        return Ok(None);
+    }
+    if fs::metadata(&chemin).map_err(|e| e.to_string())?.len() > 40 << 20 {
+        return Err("Image trop lourde (40 Mo au plus).".into());
+    }
+    let octets = fs::read(&chemin).map_err(|e| e.to_string())?;
+    // L'interface reconnaît elle-même les autres formats, quel que soit le type annoncé
+    Ok(Some(format!("data:{};base64,{}", type_image(&octets).unwrap_or("image/png"), crate::ps::base64(&octets))))
+}
+
 /// Image choisie par l'utilisateur (data URL envoyée par l'interface, déjà réduite)
 pub fn choisir(stock: &Stockage, nom: &str, donnees: &str) -> Result<(), String> {
     let base64 = donnees.split_once(";base64,").map(|(_, b)| b).ok_or("Image illisible")?;

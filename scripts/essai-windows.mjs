@@ -382,6 +382,18 @@ if ($e) { 'noté, lu ' + [math]::Round(((Get-Date) - $f).TotalSeconds, 1) + ' s 
   mesures.capteurs.apres = Number(ps('@(Get-Process HWiNFO64 -ErrorAction SilentlyContinue).Count'));
   mesures.capteurs.pilote = ps("@(driverquery /fo csv | Select-String hwinfo).Count; (sc.exe query type= driver bufsize= 200000 | Select-String hwinfo) -join ' | '");
   if (mesures.capteurs.erreur || mesures.capteurs.processus !== 1 || mesures.capteurs.apres !== 0 || /RUNNING/.test(mesures.capteurs.pilote) || /SERVICE_NAME: HWiNFO/i.test(mesures.capteurs.pilote)) erreurs.push(`capteurs : ${JSON.stringify(mesures.capteurs)}`);
+  // Changer l'image d'un jeu : la vraie fenêtre « Ouvrir » de Windows doit paraître
+  await p.evaluate(() => { document.querySelector('button[data-page="jeux"]').click(); });
+  await jusqua('Fiche d\'un jeu', () => p.evaluate(() => { const b = document.querySelector('[data-reglages]'); b?.click(); return !document.querySelector('#fenetre-jeu').hidden; }), 15000);
+  await p.evaluate(() => { document.querySelector('#fenetre-jeu [data-image-changer]').click(); });
+  mesures.image = JSON.parse(ps(`Add-Type -AssemblyName System.Windows.Forms; $w = New-Object -ComObject WScript.Shell; $vu = $false
+foreach ($i in 1..40) { if ($w.AppActivate('Choisis une image')) { $vu = $true; break }; Start-Sleep -Milliseconds 500 }
+if ($vu) { Start-Sleep 2; [void]$w.AppActivate('Choisis une image'); [Windows.Forms.SendKeys]::SendWait('${fileURLToPath(new URL('../src-tauri/icons/icon.png', import.meta.url))}'); Start-Sleep 1; [Windows.Forms.SendKeys]::SendWait('{ENTER}') }
+@{ fenetre = $vu } | ConvertTo-Json -Compress`));
+  if (!mesures.image.fenetre) ecran('97-choix-image');
+  await jusqua('Image du jeu changée', () => p.evaluate(() => !!document.querySelector('#fenetre-jeu [data-image-origine]')), 20000);
+  ecran('97-image-changee');
+  await p.evaluate(() => { document.querySelector('#fenetre-jeu [data-fermer]').click(); });
   await peser('à la fin');
   // Fenêtre fermée : l'app reste près de l'horloge et ne doit presque rien prendre
   ps(`(Get-Process -Id ${app.pid}).CloseMainWindow()`);
