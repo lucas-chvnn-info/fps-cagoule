@@ -1638,10 +1638,13 @@ mod tests_windows {
         assert!(!systeme::cantonner(enfant.id(), &[coeurs[0].id]), "déjà limité : pas touché deux fois");
         assert!(systeme::cantonner(enfant.id(), &[]), "tous les cœurs rendus");
         assert!(systeme::cantonner(enfant.id(), &[coeurs[0].id]), "bien rendus");
-        assert!(systeme::ceder_place(enfant.id()), "disque et mémoire après le jeu");
-        assert!(!systeme::ceder_place(enfant.id()), "déjà en retrait : pas touché deux fois");
-        assert!(systeme::rendre_place(enfant.id()));
-        assert!(systeme::ceder_place(enfant.id()), "place rendue comme avant");
+        println!("LECTURE place : {:?}", systeme::place(enfant.id()));
+        // Le test tourne parfois lui-même en retrait sur la CI, et l'enfant en hérite
+        assert!(systeme::rendre_place(enfant.id(), (2, 5)), "priorités normales");
+        assert_eq!(systeme::place(enfant.id()), Some((2, 5)));
+        assert_eq!(systeme::ceder_place(enfant.id()), Some((2, 5)), "disque et mémoire après le jeu");
+        assert_eq!(systeme::place(enfant.id()), Some((1, 2)));
+        assert_eq!(systeme::ceder_place(enfant.id()), None, "déjà en retrait : pas touché deux fois");
         let _ = enfant.kill();
         let a = systeme::alimentation();
         assert!(!a.sur_batterie || a.portable);

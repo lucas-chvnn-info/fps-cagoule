@@ -235,6 +235,8 @@ function allerA(page) {
 /* ---------- Analyse et score ---------- */
 
 function memoriserAnalyse(info) {
+  // Un seul disque, une seule barrette… : toujours une liste
+  for (const k of ['gpus', 'ram', 'disques', 'volumes']) if (info[k] != null) info[k] = [].concat(info[k]);
   derniereAnalyse = info;
   try { localStorage.setItem('analyse', JSON.stringify(info)); } catch {}
 }
@@ -684,7 +686,7 @@ function afficherMateriel() {
     ),
     `<div class="carte"><h2>Mémoire vive</h2>${ligne('Total', `${Math.round(totalRam / Go)} Go ${typeRam}`)}${ligne('Barrettes', ram.length)}${ligne('Vitesse', ram[0] && `${ram[0].vitesseReelle} MHz (prévue : ${ram[0].vitesse} MHz)`)}${ligne('Libre maintenant', a.os?.ramLibreKo && `${(a.os.ramLibreKo / 1048576).toFixed(1)} Go`)}</div>`,
     `<div class="carte"><h2>Stockage</h2>${(a.disques || []).map((d) => ligne(d.nom, `${d.type} ${d.bus} · ${taille(d.taille)} · ${{ Healthy: 'bon état', Warning: 'à surveiller', Unhealthy: 'en mauvais état' }[d.sante] || d.sante || 'état inconnu'}`)).join('')}${(a.volumes || []).map((v) => ligne(`Lecteur ${v.lettre}`, `${taille(v.libre)} libres sur ${taille(v.taille)}`)).join('')}</div>`,
-    `<div class="carte"><h2>Windows</h2>${ligne('Version', `${a.os?.nom} (build ${a.os?.build})`)}${ligne("Plan d'alimentation", a.plan?.nom)}${ligne('Allumé depuis', a.os?.joursAllume != null && `${a.os.joursAllume} jour${a.os.joursAllume > 1 ? 's' : ''}`)}${ligne('Isolation du noyau', Number(a.vbs) === 2 ? 'Active' : 'Inactive')}</div>`,
+    `<div class="carte"><h2>Windows</h2>${ligne('Version', a.os?.nom && `${a.os.nom}${a.os.build ? ` (build ${a.os.build})` : ''}`)}${ligne("Plan d'alimentation", a.plan?.nom)}${ligne('Allumé depuis', a.os?.joursAllume != null && `${a.os.joursAllume} jour${a.os.joursAllume > 1 ? 's' : ''}`)}${ligne('Isolation du noyau', Number(a.vbs) === 2 ? 'Active' : 'Inactive')}</div>`,
     carteDemarrage(a),
   ];
   const en3d = afficherPc3d(a);

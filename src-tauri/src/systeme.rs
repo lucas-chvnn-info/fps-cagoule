@@ -137,14 +137,25 @@ fn lire_place(h: &Poignee) -> Option<(u32, u32)> {
     }
 }
 
-/// Sur le disque et en mémoire, le programme passe après le jeu. Faux s'il avait déjà choisi lui-même : on n'y touche pas.
-pub fn ceder_place(pid: u32) -> bool {
-    let Some(h) = Poignee::ouvrir(PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION, pid) else { return false };
-    lire_place(&h) == Some((2, 5)) && (ecrire_place(&h, 1, 2) || { ecrire_place(&h, 2, 5); false })
+/// Priorités (disque, mémoire) d'un programme : 2 et 5 en temps normal
+#[cfg(test)]
+pub fn place(pid: u32) -> Option<(u32, u32)> {
+    lire_place(&Poignee::ouvrir(PROCESS_QUERY_LIMITED_INFORMATION, pid)?)
 }
 
-pub fn rendre_place(pid: u32) -> bool {
-    Poignee::ouvrir(PROCESS_SET_INFORMATION, pid).is_some_and(|h| ecrire_place(&h, 2, 5))
+/// Sur le disque et en mémoire, le programme passe après le jeu. Renvoie ses priorités d'avant, ou rien s'il était déjà en retrait.
+pub fn ceder_place(pid: u32) -> Option<(u32, u32)> {
+    let h = Poignee::ouvrir(PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION, pid)?;
+    let avant = lire_place(&h).filter(|(d, m)| *d > 1 || *m > 2)?;
+    if ecrire_place(&h, avant.0.min(1), avant.1.min(2)) {
+        return Some(avant);
+    }
+    ecrire_place(&h, avant.0, avant.1);
+    None
+}
+
+pub fn rendre_place(pid: u32, avant: (u32, u32)) -> bool {
+    Poignee::ouvrir(PROCESS_SET_INFORMATION, pid).is_some_and(|h| ecrire_place(&h, avant.0, avant.1))
 }
 
 /// Les processeurs logiques vus par Windows
