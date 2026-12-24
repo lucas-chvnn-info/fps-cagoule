@@ -382,6 +382,23 @@ if ($e) { 'noté, lu ' + [math]::Round(((Get-Date) - $f).TotalSeconds, 1) + ' s 
   mesures.capteurs.apres = Number(ps('@(Get-Process HWiNFO64 -ErrorAction SilentlyContinue).Count'));
   mesures.capteurs.pilote = ps("@(driverquery /fo csv | Select-String hwinfo).Count; (sc.exe query type= driver bufsize= 200000 | Select-String hwinfo) -join ' | '");
   if (mesures.capteurs.erreur || mesures.capteurs.processus !== 1 || mesures.capteurs.apres !== 0 || /RUNNING/.test(mesures.capteurs.pilote) || /SERVICE_NAME: HWiNFO/i.test(mesures.capteurs.pilote)) erreurs.push(`capteurs : ${JSON.stringify(mesures.capteurs)}`);
+  // Changer l'image d'un jeu : la vraie fenêtre « Ouvrir » de Windows doit paraître
+  await p.evaluate(() => { document.querySelector('button[data-page="jeux"]').click(); });
+  await jusqua('Fiche d\'un jeu', () => p.evaluate(() => { const b = document.querySelector('[data-reglages]'); b?.click(); return !document.querySelector('#fenetre-jeu').hidden; }), 15000);
+  await p.evaluate(() => { document.querySelector('#fenetre-jeu [data-image-changer]').click(); });
+  mesures.image = JSON.parse(ps(`Add-Type -Name I -Namespace W -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t); [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr p, IntPtr a, string c, string t); [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, string l); [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr h, int i); [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);'
+$z = [IntPtr]::Zero; $f = $z; $e = $z
+foreach ($i in 1..40) { $f = [W.I]::FindWindow('#32770', 'Choisis une image'); if ($f -ne $z) { break }; Start-Sleep -Milliseconds 500 }
+if ($f -ne $z) {
+  Start-Sleep 2; $e = $f
+  foreach ($c in 'ComboBoxEx32', 'ComboBox', 'Edit') { $e = [W.I]::FindWindowEx($e, $z, $c, [NullString]::Value); if ($e -eq $z) { break } }
+  if ($e -ne $z) { [void][W.I]::SendMessage($e, 12, $z, '${fileURLToPath(new URL('../src-tauri/icons/icon.png', import.meta.url))}'); Start-Sleep 1; [void][W.I]::PostMessage([W.I]::GetDlgItem($f, 1), 245, $z, $z) }
+}
+@{ fenetre = $f -ne $z; case = $e -ne $z } | ConvertTo-Json -Compress`));
+  if (!mesures.image.fenetre) ecran('97-choix-image');
+  await jusqua('Image du jeu changée', () => p.evaluate(() => !!document.querySelector('#fenetre-jeu [data-image-origine]')), 20000);
+  ecran('97-image-changee');
+  await p.evaluate(() => { document.querySelector('#fenetre-jeu [data-fermer]').click(); });
   await peser('à la fin');
   // Fenêtre fermée : l'app reste près de l'horloge et ne doit presque rien prendre
   ps(`(Get-Process -Id ${app.pid}).CloseMainWindow()`);

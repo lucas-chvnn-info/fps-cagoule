@@ -2220,8 +2220,10 @@ function afficherFenetreJeu() {
 }
 
 /** Réduit l'image choisie (400 × 600, recadrée au centre) avant de l'envoyer */
-async function reduireImage(fichier) {
-  const img = await createImageBitmap(fichier);
+async function reduireImage(source) {
+  const img = new Image();
+  img.src = source;
+  await img.decode();
   const canvas = document.createElement('canvas');
   canvas.width = 400;
   canvas.height = 600;
@@ -2256,7 +2258,7 @@ $('#fenetre-jeu').addEventListener('click', async (e) => {
       await appel('jeux_config_remettre', { id: c.id, t: Number(b.dataset.configCopie) }, b);
       toast('Réglages remis. Ceux d\'avant sont gardés aussi.');
     } else if (b.hasAttribute('data-image-changer')) {
-      return changerImage(p);
+      return changerImage(p, b);
     } else if (b.hasAttribute('data-image-origine')) {
       await appel('jeu_image_effacer', { nom: p.nom }, b);
       return chargerVignettes(true);
@@ -2287,27 +2289,20 @@ $('#fenetre-jeu').addEventListener('change', async (e) => {
   }
 });
 
-/** Le champ vit hors de la fiche : elle peut se redessiner pendant le choix du fichier sans perdre l'image */
-function changerImage(p) {
-  const champ = document.createElement('input');
-  champ.type = 'file';
-  champ.accept = 'image/*';
-  champ.id = 'choix-image';
-  champ.hidden = true;
-  $('#choix-image')?.remove();
-  document.body.append(champ);
-  champ.addEventListener('cancel', () => champ.remove());
-  champ.addEventListener('change', async () => {
-    const fichier = champ.files[0];
-    champ.remove();
-    if (!fichier) return;
+/** Le fichier se choisit dans une vraie fenêtre Windows : celle de l'interface ne s'ouvre pas toujours en administrateur */
+let choixImage = false;
+async function changerImage(p, bouton) {
+  if (choixImage) return;
+  choixImage = true;
+  try {
+    const source = await appel('image_ouvrir', undefined, bouton);
+    if (!source) return;
     let image;
-    try { image = await reduireImage(fichier); } catch { return toast('Image illisible. Essaie une image JPG, PNG ou WebP.', 6000); }
-    try { await appel('jeu_image_choisir', { nom: p.nom, image }); } catch { return; }
+    try { image = await reduireImage(source); } catch { return toast('Image illisible. Essaie une image JPG, PNG ou WebP.', 6000); }
+    await appel('jeu_image_choisir', { nom: p.nom, image });
     await chargerVignettes(false);
     toast('Image changée.');
-  });
-  champ.click();
+  } catch { /* déjà dit par `appel` */ } finally { choixImage = false; }
 }
 
 document.addEventListener('keydown', (e) => {

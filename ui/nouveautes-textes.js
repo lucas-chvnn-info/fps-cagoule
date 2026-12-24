@@ -26,6 +26,9 @@ export const ICONES = {
 };
 
 export const NOUVEAUTES = {
+  '0.141.2': [
+    { icone: 'jeux', titre: 'Image d\'un jeu', texte: '« Changer l\'image » ouvre maintenant la vraie fenêtre de Windows.' },
+  ],
   '0.141.1': [
     { icone: 'jeux', titre: 'Image d\'un jeu', texte: '« Changer l\'image » marche à chaque fois, et les messages passent devant les fenêtres.' },
   ],
