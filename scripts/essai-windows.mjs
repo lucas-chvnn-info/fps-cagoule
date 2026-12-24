@@ -379,7 +379,8 @@ if ($e) { 'noté, lu ' + [math]::Round(((Get-Date) - $f).TotalSeconds, 1) + ' s 
   ecran('96-capteurs');
   await p.evaluate(() => window.__TAURI__.core.invoke('capteurs_couper'));
   mesures.capteurs.apres = Number(ps('@(Get-Process HWiNFO64 -ErrorAction SilentlyContinue).Count'));
-  if (mesures.capteurs.erreur || mesures.capteurs.processus !== 1 || mesures.capteurs.apres !== 0) erreurs.push(`capteurs : ${JSON.stringify(mesures.capteurs)}`);
+  mesures.capteurs.pilote = ps("@(driverquery /fo csv | Select-String hwinfo).Count; (sc.exe query type= driver bufsize= 200000 | Select-String hwinfo) -join ' | '");
+  if (mesures.capteurs.erreur || mesures.capteurs.processus !== 1 || mesures.capteurs.apres !== 0 || /RUNNING/.test(mesures.capteurs.pilote) || /SERVICE_NAME: HWiNFO/i.test(mesures.capteurs.pilote)) erreurs.push(`capteurs : ${JSON.stringify(mesures.capteurs)}`);
   await peser('à la fin');
   // Fenêtre fermée : l'app reste près de l'horloge et ne doit presque rien prendre
   ps(`(Get-Process -Id ${app.pid}).CloseMainWindow()`);

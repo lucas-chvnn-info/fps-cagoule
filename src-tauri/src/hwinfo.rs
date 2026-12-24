@@ -3,7 +3,11 @@
 
 use crate::{mesures, systeme};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::time::{Duration, Instant};
+
+/// Ouvert par FPS Cagoule : il se ferme avec elle. Celui que l'utilisateur a ouvert lui-même reste.
+static A_NOUS: AtomicBool = AtomicBool::new(false);
 
 const PROGRAMME: &str = "HWiNFO64.EXE";
 /// Capteurs seuls, partagés avec les autres programmes, sans aucune fenêtre
@@ -62,7 +66,9 @@ fn installer() -> Result<PathBuf, String> {
 
 /// Par ShellExecute : HWiNFO demande les droits administrateur, et un lancement direct est refusé (erreur 740)
 fn ouvrir(exe: &Path) -> Result<(), String> {
-    crate::lancement::ouvrir(&exe.to_string_lossy(), "", exe.parent())
+    crate::lancement::ouvrir(&exe.to_string_lossy(), "", exe.parent())?;
+    A_NOUS.store(true, Relaxed);
+    Ok(())
 }
 
 /// Installe HWiNFO s'il manque, le règle et l'ouvre. Renvoie la température, ou rien si ce processeur n'en donne pas.
@@ -104,13 +110,43 @@ pub fn au_demarrage() {
     }
 }
 
+/// Noms de pilotes HWiNFO dans la réponse de « sc query », quelle que soit la langue de Windows
+fn pilotes(reponse: &str) -> Vec<&str> {
+    let mut l: Vec<&str> = reponse.split_whitespace().filter(|m| m.len() > 6 && m.to_ascii_lowercase().starts_with("hwinfo") && m.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')).collect();
+    l.sort_unstable();
+    l.dedup();
+    l
+}
+
+/// Ferme HWiNFO et décharge son pilote : un anti-triche ne le voit plus, sans redémarrer
 pub fn couper() {
+    A_NOUS.store(false, Relaxed);
     ouverts().into_iter().for_each(|p| { systeme::terminer(p); });
+    std::thread::sleep(Duration::from_millis(300));
+    if let Ok(r) = systeme::executer("sc.exe", &["query", "type=", "driver", "bufsize=", "200000"]) {
+        for nom in pilotes(&String::from_utf8_lossy(&r.stdout)) {
+            let _ = systeme::executer("sc.exe", &["stop", nom]);
+        }
+    }
+}
+
+/// L'app se ferme pour de bon
+pub fn fin() {
+    if A_NOUS.load(Relaxed) {
+        couper();
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pilotes_trouves() {
+        let r = "SERVICE_NAME: disk\r\nDISPLAY_NAME: Disque\r\n\r\nNOM_SERVICE: HWiNFO_218\r\nDISPLAY_NAME: HWiNFO Kernel Driver (v218)\r\n        ÉTAT : 4  RUNNING\r\n";
+        assert_eq!(pilotes(r), ["HWiNFO_218"]);
+        assert!(pilotes("SERVICE_NAME: disk").is_empty());
+    }
 
     #[test]
     fn reglages_completes_sans_perdre_les_autres() {

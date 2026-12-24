@@ -26,6 +26,10 @@ export const ICONES = {
 };
 
 export const NOUVEAUTES = {
+  '0.136.0': [
+    { icone: 'ecrans', titre: 'Plus de capteurs sur ton deuxième écran', texte: 'Point chaud de la carte graphique et watts du processeur, aussi sur ton téléphone.' },
+    { icone: 'nettoyage', titre: 'HWiNFO se ferme avec l\'app', texte: 'Et si tu coupes la température du processeur, son pilote s\'arrête aussi, sans redémarrer.' },
+  ],
   '0.135.0': [
     { icone: 'chaud', titre: 'Tes températures en courbe', texte: 'Sur l\'accueil, chaque température a sa petite courbe. Clique dessus pour tout savoir sur la pièce.' },
     { icone: 'jouer', titre: 'Processeur vérifié avant de jouer', texte: '« Prêt à jouer ? » te prévient s\'il est déjà chaud sans jeu : pompe arrêtée ou ventilateur bloqué.' },
