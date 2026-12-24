@@ -183,10 +183,12 @@ fn surveiller() {
     });
 }
 
-/// La fenêtre se ferme : plus besoin d'eux
+/// Une fenêtre se ferme : plus besoin d'eux. Appelé sur le fil des fenêtres : attendre ici la fin d'un PowerShell figerait toute l'app.
 pub fn refroidir() {
-    let l = std::mem::take(&mut *OUVERTS.lock().unwrap());
-    drop(l);
+    std::thread::spawn(|| {
+        let l = std::mem::take(&mut *OUVERTS.lock().unwrap());
+        drop(l);
+    });
 }
 
 /// Comme `executer`, avec un secret (mot de passe, jeton) passé par l'entrée standard : il n'apparaît pas dans la

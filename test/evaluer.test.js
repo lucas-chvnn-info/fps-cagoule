@@ -160,3 +160,12 @@ test('conseils masqués', () => {
   assert.deepEqual(r.caches.map((p) => p.id), ['b']);
   assert.equal(trierMasques(l, {}).caches.length, 0);
 });
+
+test('un disque rapide sur une prise USB lente', () => {
+  const pb = (usb) => evaluer({}, { extra: { usb } }).problemes.find((p) => p.id === 'usb-lent');
+  const cam = { nom: 'Cam', genre: 'camera', bride: true };
+  assert.equal(pb([{ nom: 'Souris', genre: 'souris', bride: false }]), undefined);
+  assert.equal(pb(null), undefined);
+  assert.equal(pb([cam]).gravite, 'info');
+  assert.deepEqual([pb([cam, { nom: 'Samsung T7', genre: 'disque', bride: true }])].map((p) => [p.gravite, p.titre]), [['moyenne', 'Samsung T7 roule au ralenti']]);
+});

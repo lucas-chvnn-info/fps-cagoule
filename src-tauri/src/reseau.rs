@@ -277,6 +277,9 @@ pub struct CarteReseau {
     pub description: String,
     pub vitesse: String,
     pub wifi: bool,
+    /// Wi-Fi seulement : canal, et signal en dBm
+    pub canal: Option<u32>,
+    pub signal: Option<i32>,
 }
 
 /// « 1 Gbps », « 866.7 Mbps », comme Windows l'écrit
@@ -319,7 +322,7 @@ pub fn identifiants() -> Vec<(String, String)> {
 }
 
 pub fn cartes() -> Result<Vec<CarteReseau>, String> {
-    table(|c| {
+    let mut l = table(|c| {
         let description = texte(&c.Description);
         let d = description.to_lowercase();
         CarteReseau {
@@ -327,8 +330,18 @@ pub fn cartes() -> Result<Vec<CarteReseau>, String> {
             vitesse: debit(c.TransmitLinkSpeed),
             wifi: c.PhysicalMediumType == NdisPhysicalMediumNative802_11 || ["wi-fi", "wifi", "wireless"].iter().any(|m| d.contains(m)),
             description,
+            canal: None,
+            signal: None,
         }
-    })
+    })?;
+    if l.iter().any(|c| c.wifi) {
+        for w in crate::wifi::lire() {
+            if let Some(c) = l.iter_mut().find(|c| c.description == w.description) {
+                (c.canal, c.signal) = (w.canal, w.signal);
+            }
+        }
+    }
+    Ok(l)
 }
 
 #[cfg(test)]

@@ -11,7 +11,9 @@ import { monterCoupures } from './coupures-carte.js';
 import { chemin } from './chemin.js';
 import { conseilFatigue, fatigue } from './fatigue.js';
 import { conseilsUsb, nomUsb, ranger, vitesse } from './usb.js';
+import { creerMemoire3d } from './memoire3d.js';
 import { creerUsb3d } from './usb3d.js';
+import { bande, conseilWifi, signal } from './wifi.js';
 import { duree as dureeBlocage, juger as jugerPilotes } from './coupures.js';
 import { creerChemin3d } from './chemin3d.js';
 import { analyser as analyserTrajet, minimum, verdict as verdictTrajet, zones as zonesTrajet } from './trajet.js';
@@ -290,6 +292,7 @@ const BOUTONS_CORRECTIF = {
   jeux: ['Voir', 'jeux'],
   memoire: ['Voir', 'memoire'],
   bios: ['Voir le guide', 'bios'],
+  usb: ['Voir', 'usb'],
   ecrans: ['Régler', 'ecrans'],
   astuces: ['Réparer', 'astuces'],
 };
@@ -413,6 +416,7 @@ async function cliquerCorrectif(e) {
       allerA('analyse');
       return setTimeout(() => $('#carte-memoire').scrollIntoView({ behavior: 'smooth' }), 150);
     }
+    else if (action === 'usb') { allerA('analyse'); return defilerVers('#carte-usb'); }
     else if (action === 'pilotes') return allerA('pilotes');
     else if (action === 'ecrans') return allerA('ecrans');
     else if (action === 'astuces') { allerA('optimisations'); return defilerVers('#carte-astuces'); }
@@ -606,6 +610,7 @@ async function analyserTout() {
   etapes.hidden = false;
   etapes.innerHTML = ETAPES.map(([, nom]) => `<li><span class="icone"></span>${nom}</li>`).join('');
   const lignes = etapes.querySelectorAll('li');
+  const prises = auPlus(20000, invoke('usb_lire')).catch(() => null);
   const disques = auPlus(20000, invoke('disques_rapides')).catch(() => null), direct = auPlus(20000, invoke('pc_direct')).catch(() => null), listeEcrans = auPlus(20000, invoke('ecrans_liste')).catch(() => null), infosBios = auPlus(20000, lireBios()).catch(() => null), rates = [];
   try {
     const [info, t, mauvais, n, d, a, j] = await Promise.all(
@@ -633,6 +638,7 @@ async function analyserTout() {
     if (j) jeuxAnalyse = j;
     extraAnalyse.jeuxLents = jeuxLents(await disques);
     noterEcrans(await listeEcrans);
+    extraAnalyse.usb = await prises;
     const ib = await infosBios;
     if (ib) extraAnalyse.bios = { gpu: ib.gpu, barMo: ib.barMo, cpu: ib.cpu, biosDate: ib.biosDate };
     extraAnalyse.lignesPcie = (await direct)?.detail?.gpu?.lignes ?? null;
@@ -2945,9 +2951,9 @@ function afficherCartes(cartes) {
     ? cartes
         .map(
           (c) =>
-            `${ligne(c.nom, `${c.wifi ? 'Wi-Fi' : 'Câble'} · ${c.vitesse}`)}<p class="discret">${esc(c.description)}</p>${
+            `${ligne(c.nom, [c.wifi ? 'Wi-Fi' : 'Câble', bande(c), c.vitesse, c.wifi && signal(c.signal)].filter(Boolean).join(' · '))}<p class="discret">${esc(c.description)}</p>${
               cableLent(c) ? `<p class="alerte">Ton câble est bridé à ${esc(c.vitesse)} : change-le, ou essaie une autre prise de ta box.</p>` : ''}${
-              c.wifi ? '<p class="alerte">Tu joues en Wi-Fi : un câble Ethernet supprime la plupart des pics de ping, plus que n\'importe quel réglage.</p>' : ''
+              c.wifi ? `<p class="alerte">${esc(conseilWifi(c))}</p>` : ''
             }`
         )
         .join('')
@@ -3892,25 +3898,42 @@ $('#btn-bench-copier').addEventListener('click', async () => {
 /* ---------- Mémoire par programme ---------- */
 
 const chargerMemoire = (douce = false) => souvenirs.dabord('memoire', () => appel('memoire_programmes').catch(() => null), afficherMemoire, douce);
+const ram = { vue: null, refus: false, m: null };
+const enGo = (mo) => (mo >= 1024 ? `${nf(mo / 1024, 1)} Go` : `${nf(mo)} Mo`);
+/** Nom affiché sur les barrettes : le programme montré, ou rien */
+function nommerRam(q) {
+  const p = ram.m?.programmes[q];
+  $('#ram-nom').textContent = q == null || !ram.m ? '' : p ? `${nomProgramme(p.nom)} · ${enGo(p.mo)}` : q === -1 ? 'Windows et le reste' : `Libre · ${enGo(ram.m.libre_mo)}`;
+  document.querySelectorAll('#ram-liste li').forEach((l, i) => l.classList.toggle('montre', i === q));
+}
+function montrerRam3d(m) {
+  ram.m = m;
+  const sans = () => { ram.vue = null; ram.refus = true; $('#carte-memoire').classList.add('sans-3d'); };
+  if (!ram.vue && !ram.refus) try { ram.vue = creerMemoire3d($('#ram-3d'), { surCase: nommerRam, surEchec: sans }); } catch { sans(); }
+  ram.vue?.montrer(m, derniereAnalyse?.ram?.length);
+}
 function afficherMemoire(m) {
   const occupe = Math.round((1 - m.libre_mo / m.totale_mo) * 100);
   const barre = $('#ram-barre');
   barre.style.width = `${occupe}%`;
   barre.style.background = occupe >= 90 ? 'var(--rouge)' : occupe >= 80 ? 'var(--orange)' : 'var(--accent)';
   $('#ram-texte').textContent = `${nf((m.totale_mo - m.libre_mo) / 1024, 1)} Go utilisés sur ${nf(m.totale_mo / 1024, 1)} Go (${occupe} %)`;
+  montrerRam3d(m);
   const max = m.programmes[0]?.mo || 1;
   $('#ram-liste').innerHTML = m.programmes
     .map((p) => {
       const nom = nomProgramme(p.nom);
       return `<li><span>${esc(nom)}${p.processus > 1 ? ` <span class="discret">(${p.processus})</span>` : ''}</span>
         <span class="mini-barre"><div style="width:${(p.mo / max) * 100}%"></div></span>
-        <span class="mo">${p.mo >= 1024 ? `${nf(p.mo / 1024, 1)} Go` : `${nf(p.mo)} Mo`}</span>
+        <span class="mo">${enGo(p.mo)}</span>
         ${p.protege ? '<span class="discret petit-texte">Windows</span>' : `<button class="petit discret-btn" data-fermer="${esc(p.nom)}" title="Fermer ${esc(nom)}">Fermer</button>`}</li>`;
     })
     .join('');
 }
 
 $('#btn-memoire').addEventListener('click', chargerMemoire);
+$('#ram-liste').addEventListener('pointerover', (e) => { const l = e.target.closest('li'); if (l) { const q = [...l.parentNode.children].indexOf(l); ram.vue?.choisir(q); nommerRam(q); } });
+$('#ram-liste').addEventListener('pointerleave', () => { ram.vue?.choisir(null); nommerRam(null); });
 $('#ram-liste').addEventListener('click', async (e) => {
   const nom = e.target.closest('button')?.dataset.fermer;
   if (!nom) return;
@@ -5455,6 +5478,17 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.110.0': [
+    { icone: 'analyse', titre: 'Ta mémoire vive en 3D', texte: 'Tes barrettes se remplissent case par case : survole un programme pour voir la place qu\'il prend.' },
+    { icone: 'eclair', titre: 'Plantages lus en un éclair', texte: 'L\'app lit directement le journal de Windows.' },
+  ],
+  '0.109.0': [
+    { icone: 'tests', titre: 'Ton Wi-Fi passé au crible', texte: 'L\'app te dit si tu es sur la bande encombrée ou si le signal est faible, et quoi changer.' },
+  ],
+  '0.108.0': [
+    { icone: 'eclair', titre: 'Fini les figements après une partie', texte: 'L\'app pouvait se bloquer quelques secondes, ou plus, quand la petite fenêtre du bilan se fermait.' },
+    { icone: 'analyse', titre: 'Prise USB trop lente', texte: 'L\'analyse te prévient si un disque ou une caméra rapides sont branchés sur une prise lente.' },
+  ],
   '0.107.0': [
     { icone: 'analyse', titre: 'Tes prises USB en 3D', texte: 'Dans Composants : ce qui est branché où, à quelle vitesse, et ce qui irait plus vite sur une autre prise.' },
   ],
