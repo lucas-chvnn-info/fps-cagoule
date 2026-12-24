@@ -1,5 +1,6 @@
 // Le PC en 3D (page Analyse) : les composants trouvés par l'analyse, avec leurs mesures en direct. WebGL sans bibliothèque.
 // 30 images par seconde au plus, et seulement quand la scène est visible et l'app au premier plan.
+import { courants, FS_AIR, grains, PALETTE_GLSL, part, VS_AIR } from './air3d.js';
 import { programmeGl, mul, perspective, regarder, norme } from './math3d.js';
 
 /* ---------- Matrices ---------- */
@@ -189,7 +190,8 @@ const VS = `#version 300 es
 in vec3 p; in vec3 n; in vec3 c; in float e; uniform mat4 vp; uniform mat4 m; out vec3 nn; out vec3 w; out vec3 k; out float l;
 void main(){ vec4 q = m * vec4(p, 1.); w = q.xyz; nn = mat3(m) * n; k = c; l = e; gl_Position = vp * q; }`;
 const FS = `#version 300 es
-precision highp float; in vec3 nn; in vec3 w; in vec3 k; in float l; uniform vec3 oeil; uniform vec3 lum; uniform float niveau; uniform float choix; uniform float fond; uniform float scan; uniform float eclat; out vec4 o;
+precision highp float; in vec3 nn; in vec3 w; in vec3 k; in float l; uniform vec3 oeil; uniform vec3 lum; uniform float niveau; uniform float choix; uniform float fond; uniform float scan; uniform float eclat; uniform float therm; uniform vec4 source[3]; out vec4 o;
+${PALETTE_GLSL}
 void main(){ vec3 n = normalize(nn), v = normalize(oeil - w); if (dot(n, v) < 0.) n = -n;
  vec3 a = normalize(vec3(.35, -.75, .7)), b = normalize(vec3(-.8, -.3, .25));
  float d = max(dot(n, a), 0.), d2 = max(dot(n, b), 0.), s = pow(max(dot(n, normalize(a + v)), 0.), 40.), r = pow(1. - max(dot(n, v), 0.), 3.);
@@ -198,6 +200,8 @@ void main(){ vec3 n = normalize(nn), v = normalize(oeil - w); if (dot(n, v) < 0.
  if (l > 1.5) c = l - 2. < niveau ? lum * (1.05 + .25 * r) : k * .55; else if (l > .5) c = lum * (1. + .3 * r);
  if (scan > -50.) { float h = w.z - scan, b = exp(-h * h * .9), t = h < 0. ? exp(h * .16) * .28 : 0.; vec2 q = abs(fract(vec2(w.x + w.y, w.z) * .55) - .5); c += vec3(.3, .6, 1.) * (b * 1.5 + t * (.35 + step(.44, max(q.x, q.y)) * 1.6)); }
  c += vec3(.25, .5, 1.) * eclat * (.35 + r);
+ if (therm > 0.) { float ch = .07; for (int i = 0; i < 3; i++) { vec3 q = w - source[i].xyz; ch = max(ch, source[i].w * exp(-dot(q, q) / 260.)); }
+  c = mix(c, infra(ch) * (.5 + .75 * d + .2 * d2) + infra(ch + .12) * r * .3 + choix * vec3(.05, .09, .2), therm); }
  o = vec4(mix(c, vec3(.1, .105, .12), fond), 1.); }`;
 const VS_V = `#version 300 es
 in vec3 p; uniform mat4 vp; uniform vec4 zone; uniform vec3 dx; uniform vec3 dy; uniform vec3 centre; uniform float sol; out vec3 q; void main(){ q = p; if (sol > 1.5) { gl_Position = vp * vec4(centre + (dx * p.x + dy * p.y) * zone.x, 1.); return; } vec3 w = sol > .5 ? vec3(p.xy * zone.xy, zone.z) : vec3(mix(-22.6, 22.6, p.x), zone.x, mix(11.4, 46.6, p.y)); gl_Position = vp * vec4(w, 1.); }`;
@@ -238,6 +242,8 @@ export function creerPc3d(zone, { materiel, surChoix, arrivee = false, simple = 
   const gl = toile.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: false, powerPreference: 'low-power' });
   if (!gl) throw new Error('3D indisponible');
   const pObj = programmeGl(gl, VS, FS, ['p', 'n', 'c', 'e']), pVerre = programmeGl(gl, VS_V, FS_V, ['p']);
+  // La vue thermique n'est préparée que si on l'ouvre
+  let pAir = null, air = null;
   const tampon = (d, champs) => {
     const v = gl.createVertexArray(), b = gl.createBuffer(), pas = champs.reduce((s, c) => s + c[1], 0) * 4;
     gl.bindVertexArray(v);
@@ -262,7 +268,7 @@ export function creerPc3d(zone, { materiel, surChoix, arrivee = false, simple = 
   const sol = tampon(new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]), [[0, 3]]);
 
   const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const e = { tour: seul ? -1.32 : -1.12, pente: seul ? 0.16 : 0.24, balance: 0, ecart: seul ? 0.2 : arrivee ? 1.25 : 0, voulu: seul ? 1 : 0, lent: arrivee, scan: null, eclat: 0, choisi: null, survol: null, visible: true, main: false, temps: 1.5, demande: 0, dernier: 0, detruit: false, allure: { cpu: 0.4, gpu: 0.4, autres: 0.4 } };
+  const e = { tour: seul ? -1.32 : -1.12, pente: seul ? 0.16 : 0.24, balance: 0, ecart: seul ? 0.2 : arrivee ? 1.25 : 0, voulu: seul ? 1 : 0, lent: arrivee, scan: null, eclat: 0, therm: 0, thermVoulu: 0, temp: { cpu: null, gpu: null }, choisi: null, survol: null, visible: true, main: false, temps: 1.5, demande: 0, dernier: 0, detruit: false, allure: { cpu: 0.4, gpu: 0.4, autres: 0.4 } };
   // Vitrine : le deuxième écran n'a jamais le focus, la scène y tourne quand même, plus lentement
   const anime = () => !calme && e.visible && !document.hidden && (vitrine || document.hasFocus());
 
@@ -342,6 +348,7 @@ export function creerPc3d(zone, { materiel, surChoix, arrivee = false, simple = 
     // Balayage pendant l'analyse, éclat quand elle finit
     if (e.scan != null) { e.scan += dt; encore = true; }
     if (e.eclat > 0.01) { e.eclat *= Math.exp(-dt * 2.2); encore = true; } else e.eclat = 0;
+    if (Math.abs(e.thermVoulu - e.therm) > 0.004) { e.therm += (e.thermVoulu - e.therm) * (calme ? 1 : 1 - Math.exp(-dt * 5)); encore = true; } else e.therm = e.thermVoulu;
     if (bouge && !e.main) e.balance += dt * 0.3;
     if (bouge) e.temps += dt;
 
@@ -375,6 +382,13 @@ export function creerPc3d(zone, { materiel, surChoix, arrivee = false, simple = 
     gl.uniform3fv(pObj.u.oeil, oeil);
     gl.uniform1f(pObj.u.scan, e.scan == null ? -99 : 24 - Math.cos(e.scan * 1.9) * 26);
     gl.uniform1f(pObj.u.eclat, e.eclat);
+    gl.uniform1f(pObj.u.therm, e.photo ? 0 : e.therm);
+    if (e.therm) {
+      // Chaque source suit sa pièce dans la vue éclatée ; le radiateur chauffe un peu moins que le processeur
+      const chaleur = { cpu: part(e.temp.cpu), radiateur: e.temp.cpu == null ? null : part(e.temp.cpu - 12), gpu: part(e.temp.gpu) }, s = [];
+      for (const id of ['cpu', 'gpu', 'radiateur']) { const g = groupes.find((x) => x.id === id && x.forme); s.push(...(g ? appliquer(deplacer(...g.ecart.map((x) => x * e.ecart)), id === 'cpu' ? [-9.4, 1, 35] : [0, 1, 2].map((k) => (g.lo[k] + g.hi[k]) / 2)) : [0, 0, 0]), (g && chaleur[id]) || 0); }
+      gl.uniform4fv(pObj.u['source[0]'], s);
+    }
     const tracer = (forme, m) => { gl.uniformMatrix4fv(pObj.u.m, false, m); gl.bindVertexArray(forme.v); gl.drawArrays(gl.TRIANGLES, 0, forme.n); };
     const halos = [];
     for (const g of groupes) {
@@ -413,6 +427,28 @@ export function creerPc3d(zone, { materiel, surChoix, arrivee = false, simple = 
     }
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(true);
+    // L'air : il entre par la façade, chauffe sur les pièces et ressort
+    if (e.therm > 0.02 && e.ecart < 0.9 && !e.photo && !calme) {
+      try {
+        pAir ??= programmeGl(gl, VS_AIR, FS_AIR, ['a', 'b', 'c', 'd', 'r']);
+        air ??= tampon(grains(courants(materiel.config, { gpu: !!materiel.gpu })), [[0, 3], [1, 3], [2, 3], [3, 3], [4, 4]]);
+        if (pAir.pret()) {
+          gl.depthMask(false);
+          gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+          gl.useProgram(pAir.p);
+          gl.uniformMatrix4fv(pAir.u.vp, false, vp);
+          e.souffle = (e.souffle || 0) + dt * (0.6 + 1.6 * e.allure.autres);
+          gl.uniform1f(pAir.u.temps, e.souffle);
+          gl.uniform1f(pAir.u.px, H * px * 1.9);
+          gl.uniform2f(pAir.u.chaud, part(e.temp.cpu) ?? 0.2, part(e.temp.gpu) ?? 0.2);
+          gl.uniform1f(pAir.u.force, e.therm * (1 - e.ecart) * 0.85);
+          gl.bindVertexArray(air.v);
+          gl.drawArrays(gl.POINTS, 0, air.n);
+          gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+          gl.depthMask(true);
+        }
+      } catch { e.thermVoulu = 0; }
+    }
     // Vitre du boîtier, qui s'efface dans la vue éclatée
     if (!seul && e.ecart < 0.98) {
       gl.depthMask(false);
@@ -462,6 +498,7 @@ export function creerPc3d(zone, { materiel, surChoix, arrivee = false, simple = 
     scanner(oui) { if (oui) e.scan ??= 0; else if (e.scan != null) { e.scan = null; e.eclat = 1; } dessiner(); },
     /** Image arrêtée : pendant le benchmark, la 3D ne prend rien au processeur ni à la carte graphique */
     figer(oui) { e.fige = oui; if (oui) { cancelAnimationFrame(e.demande); e.demande = 0; } else dessiner(); },
+    thermique(oui) { e.thermVoulu = oui ? 1 : 0; dessiner(); },
     eclater(oui) { e.lent = false; e.voulu = oui ? 1 : 0; dessiner(); },
     /** Le PC seul, sans étiquettes, sur fond transparent ; null si la scène n'est pas prête */
     photo(L, H) {
@@ -494,6 +531,7 @@ export function creerPc3d(zone, { materiel, surChoix, arrivee = false, simple = 
     /** Mesures en direct : la carte graphique se colore avec la chaleur, la mémoire se remplit, les ventilateurs suivent la charge */
     mesures({ tempCpu, tempGpu, chargeGpu, chargeCpu, memoire }) {
       const g = (id) => groupes.find((x) => x.id === id);
+      e.temp = { cpu: tempCpu ?? null, gpu: tempGpu ?? null };
       if (g('gpu')) g('gpu').lum = couleurChaleur(tempGpu, TEINTE_());
       for (const id of ['cpu', 'radiateur']) if (g(id) && tempCpu != null) g(id).lum = couleurChaleur(tempCpu, TEINTE_());
       if (g('ram') && memoire != null) g('ram').niveau = memoire;

@@ -469,8 +469,28 @@
         "ruche": "HKCU",
         "chemin": "Software\\Microsoft\\DirectX\\UserGpuPreferences",
         "nom": "DirectXUserGlobalSettings",
-        "type": "sz",
-        "valeur": "SwapEffectUpgradeEnable=1;"
+        "type": "option",
+        "valeur": "1",
+        "option": "SwapEffectUpgradeEnable"
+      }
+    ]
+  },
+  {
+    "id": "vrr-fenetres",
+    "categorie": "carte-graphique",
+    "titre": "Fréquence variable dans tous les jeux",
+    "description": "Étend le G-Sync/FreeSync de Windows aux jeux DirectX 11 qui ne le gèrent pas : moins de déchirures et de saccades. Sans effet si ton écran n'est pas compatible.",
+    "gain": "faible",
+    "redemarrage": false,
+    "niveau": "recommande",
+    "valeurs": [
+      {
+        "ruche": "HKCU",
+        "chemin": "Software\\Microsoft\\DirectX\\UserGpuPreferences",
+        "nom": "DirectXUserGlobalSettings",
+        "type": "option",
+        "valeur": "1",
+        "option": "VRROptimizeEnable"
       }
     ]
   },
@@ -589,6 +609,38 @@
         "nom": "BackgroundModeEnabled",
         "type": "dword",
         "valeur": 0
+      }
+    ]
+  },
+  {
+    "id": "maj-pas-en-jeu",
+    "categorie": "windows",
+    "titre": "Pas de redémarrage pendant que tu joues",
+    "description": "Windows ne redémarre plus tout seul pour ses mises à jour entre 10 h et 4 h du matin. Elles s'installent toujours. Windows affichera que ces heures sont gérées par une organisation : c'est ce réglage.",
+    "gain": "moyen",
+    "redemarrage": false,
+    "niveau": "recommande",
+    "valeurs": [
+      {
+        "ruche": "HKLM",
+        "chemin": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate",
+        "nom": "SetActiveHours",
+        "type": "dword",
+        "valeur": 1
+      },
+      {
+        "ruche": "HKLM",
+        "chemin": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate",
+        "nom": "ActiveHoursStart",
+        "type": "dword",
+        "valeur": 10
+      },
+      {
+        "ruche": "HKLM",
+        "chemin": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate",
+        "nom": "ActiveHoursEnd",
+        "type": "dword",
+        "valeur": 4
       }
     ]
   },
@@ -846,6 +898,18 @@
         1
       ]
     ]
+  },
+  {
+    "id": "nvidia-cache",
+    "categorie": "carte-graphique",
+    "niveau": "max",
+    "titre": "NVIDIA : cache des shaders sans limite",
+    "description": "Le pilote garde tous les effets déjà préparés au lieu de jeter les plus vieux : moins de saccades quand tu reviens sur un jeu. Prend plus de place sur ton disque.",
+    "gain": "faible",
+    "redemarrage": false,
+    "special": "nvidia",
+    "id_nvidia": 11306135,
+    "index": 4294967295
   },
   {
     "id": "nvidia-vsync",

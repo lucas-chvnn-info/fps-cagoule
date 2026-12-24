@@ -6,6 +6,8 @@ import { creerPc3d, materiel3d } from './pc3d.js';
 import { remplissage } from './remplissage.js';
 import { nouveautesManquees, trierNouveautes } from './nouveautes.js';
 import { creerGlobe3d } from './globe3d.js';
+import { creerTrajet3d } from './trajet3d.js';
+import { analyser as analyserTrajet, minimum, verdict as verdictTrajet, zones as zonesTrajet } from './trajet.js';
 import { monterVisee } from './visee-carte.js';
 import { monterClavier } from './clavier-carte.js';
 import { monterEcoute } from './ecoute-carte.js';
@@ -776,6 +778,7 @@ function actualiserPc3d() {
   if (!pc3d.vue || !derniereAnalyse) return;
   const surAnalyse = $('#page-analyse').classList.contains('actif'), d = pc3d.direct, fiches = fichesPc(derniereAnalyse, d);
   pc3d.vue.etiqueter(fiches);
+  $('#pc3d-inconnu').hidden = (d?.detail?.cpu?.temp ?? d?.cpu?.temp) != null;
   pc3d.vue.mesures({ tempCpu: d?.detail?.cpu?.temp ?? d?.cpu?.temp, tempGpu: d?.temp_gpu ?? derniereAnalyse.tempGpu, chargeGpu: d?.charge_gpu, chargeCpu: d?.charge_cpu ?? derniereAnalyse.cpu?.charge, memoire: fiches.ram.jauge != null ? fiches.ram.jauge / 100 : null });
   if (surAnalyse) afficherFichePc(fiches);
   $('#oc-hud-temp').textContent = d?.temp_gpu != null ? `${d.temp_gpu} °C` : '–';
@@ -835,6 +838,7 @@ function afficherPc3d(a) {
     if (analyseEnCours) pc3d.vue.scanner(true);
     $('#pc3d-eclater').setAttribute('aria-pressed', 'false');
     $('#pc3d-eclater').textContent = 'Vue éclatée';
+    if ($('#pc3d-therm').getAttribute('aria-pressed') === 'true') pc3d.vue?.thermique(true);
   }
   actualiserPc3d();
   suivrePc3d();
@@ -862,6 +866,13 @@ async function suivrePc3d() {
   clearTimeout(pc3d.minuteur);
   pc3d.minuteur = setTimeout(suivrePc3d, 2000);
 }
+// Vue thermique : caméra infrarouge et circulation de l'air
+$('#pc3d-therm').addEventListener('click', (e) => {
+  const oui = e.currentTarget.getAttribute('aria-pressed') !== 'true';
+  e.currentTarget.setAttribute('aria-pressed', String(oui));
+  $('#pc3d-legende').hidden = !oui;
+  pc3d.vue?.thermique(oui);
+});
 $('#pc3d-eclater').addEventListener('click', (e) => {
   const oui = e.currentTarget.getAttribute('aria-pressed') !== 'true';
   e.currentTarget.setAttribute('aria-pressed', oui);
@@ -1067,9 +1078,9 @@ function afficherTweaks() {
     ul.innerHTML = tweaks.filter((t) => t.categorie === ul.dataset.categorie).map(ligneTweak).join('');
   });
   const dispo = tweaks.filter((t) => t.disponible);
-  const actifs = dispo.filter((t) => t.actif).length;
   afficherReacteur(dispo);
-  $('#resume-tweaks').textContent = actifs < dispo.length ? `Encore ${dispo.length - actifs} à activer.` : 'Tout est actif.';
+  const reste = tweaks.filter(aActiver).length;
+  $('#resume-tweaks').textContent = reste ? `Encore ${reste} à activer.` : 'Tout ce qui est conseillé est actif.';
   $('#btn-tout-annuler').disabled = !tweaks.some((t) => t.annulable);
   const pilote = ['nvidia', 'amd'].find((f) => tweaks.some((t) => t.special === f && t.disponible));
   $('#btn-nvidia-reglages').hidden = !pilote;
@@ -3009,6 +3020,9 @@ function afficherGlobe() {
   if (l) {
     const ok = l.filter((r) => r.ms != null), pire = Math.max(...ok.map((r) => r.ms), 1);
     $('#globe-resume').textContent = ok.length ? `Le plus proche : ${ok[0].nom}, ${nf(ok[0].ms)} ms.` : 'Aucune région ne répond : vérifie ta connexion.';
+    const choix = $('#trajet-region'), garde = choix.value;
+    choix.innerHTML = ok.map((r) => `<option value="${r.id}">${esc(r.nom)}</option>`).join('');
+    if (ok.some((r) => r.id === garde)) choix.value = garde;
     bancs.noter('connexion', ok.length ? `${nf(ok[0].ms)} ms` : 'Pas de réponse', !ok.length);
     $('#globe-liste').innerHTML = l.map((r, i) => `<li class="${r.classe}" data-i="${i}" tabindex="0" title="${esc(r.mot)}" style="--p:${r.ms == null ? 0 : Math.max(3, (r.ms / pire) * 100)}%"><span>${esc(r.nom)}</span><i></i><strong>${r.ms == null ? '–' : `${nf(r.ms)} ms`}</strong></li>`).join('');
   }
@@ -3040,14 +3054,66 @@ let bancs = { ouvrir() {}, fermer() {}, pour() {}, montrer() {}, noter() {}, res
 function ouvrirGlobe() {
   globe.ouvert = true;
   afficherGlobe();
+  if (trajet.l) afficherTrajet();
   if (!globe.regions) mesurerRegions();
 }
 function fermerGlobe() {
   globe.ouvert = false;
+  trajet.scene?.detruire();
+  trajet.scene = null;
   globe.scene?.detruire();
   globe.scene = null;
 }
 $('#btn-globe').addEventListener('click', mesurerRegions);
+
+/* ---------- Le trajet du ping, routeur par routeur ---------- */
+
+const trajet = { l: null, region: null, scene: null, tour: 0 };
+function afficherTrajet() {
+  const { l, region } = trajet;
+  $('#trajet-vue').hidden = l.length < 2;
+  const ici = depart(Intl.DateTimeFormat().resolvedOptions().timeZone, globe.regions);
+  $('#trajet-verdict').textContent = verdictTrajet(l, minimum(ici, region));
+  if (l.length < 2) return;
+  $('#trajet-la').textContent = region.nom;
+  $('#trajet-zones').innerHTML = zonesTrajet(l).map((z) => `<div class="z${z.zone}"><span>${esc(z.nom)}</span><strong>${z.ms == null ? '–' : `${nf(z.ms)} ms`}</strong><small>${esc(z.detail || '')}</small></div>`).join('');
+  if (!globe.ouvert) return;
+  const bulle = $('#trajet-bulle');
+  let vise = -1;
+  trajet.scene ||= creerTrajet3d($('#trajet-scene'), {
+    surPlace(p, ouvert) {
+      const poser = (n, q, dx, dy) => { n.style.transform = `translate(${q.x}px, ${q.y}px) translate(${dx}, ${dy})`; };
+      poser($('#trajet-toi'), p[0], '-50%', '34px');
+      poser($('#trajet-la'), p.at(-1), '-50%', '-58px');
+      $('#trajet-la').style.opacity = ouvert > 0.9 ? 1 : 0;
+      if (p[vise]) poser(bulle, p[vise], '-50%', 'calc(-100% - 26px)');
+    },
+    surSurvol(i) {
+      vise = i;
+      const e = trajet.l[i];
+      bulle.hidden = !e;
+      if (e) bulle.innerHTML = `<strong>${e.serveur ? esc(trajet.region.nom) : e.zone === 0 ? 'Ta box' : esc(e.proprietaire || 'Routeur sans nom')}</strong><span>${e.ms == null ? 'Ne répond pas' : `${nf(e.cumul)} ms`}</span>`;
+    },
+    surEchec: () => $('#carte-trajet').classList.add('sans-3d'),
+  });
+  if (trajet.scene) trajet.scene.montrer(l);
+  else $('#carte-trajet').classList.add('sans-3d');
+}
+async function suivreTrajet() {
+  const id = $('#trajet-region').value, region = REGIONS.find((r) => r.id === id), tour = ++trajet.tour;
+  if (!region) return;
+  $('#trajet-verdict').textContent = `Je suis le trajet jusqu'à ${region.nom}…`;
+  try {
+    const r = await appel('reseau_trajet', { id }, $('#btn-trajet'));
+    if (tour !== trajet.tour) return;
+    Object.assign(trajet, { l: analyserTrajet(r.etapes, r.arrivee), region });
+    afficherTrajet();
+  } catch (e) {
+    if (tour === trajet.tour) $('#trajet-verdict').textContent = String(e);
+  }
+}
+$('#btn-trajet').addEventListener('click', suivreTrajet);
+$('#trajet-region').addEventListener('change', () => { if (trajet.l) suivreTrajet(); });
 {
   const liste = $('#globe-liste');
   const viser = (li) => {
@@ -5301,6 +5367,14 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.100.0': [
+    { icone: 'chaud', grande: true, titre: 'Ton PC en vue thermique', texte: 'Tes pièces prennent la couleur de leur vraie température, et tu vois l\'air entrer, chauffer et ressortir. Page Composants, « Vue thermique ».' },
+    { icone: 'courbe', grande: true, titre: 'Où part ton ping', texte: 'Le trajet jusqu\'au serveur en 3D : ta box, ton opérateur, puis Internet. Tu vois d\'un coup d\'œil où se perd le temps. Onglet Tests, Connexion.' },
+    { icone: 'eclair', titre: 'Encore plus rapide', texte: 'L\'app interroge Windows sans relancer PowerShell à chaque fois, et analyse ton PC en trois morceaux à la fois.' },
+    { icone: 'optimisations', titre: '3 nouvelles optimisations', texte: 'Pas de redémarrage pendant que tu joues, fréquence variable dans tous les jeux, et cache NVIDIA sans limite.' },
+    { icone: 'sauvegarde', titre: 'HDR auto et VRR rendus', texte: 'Une ancienne version pouvait les couper en activant « Jeux en fenêtre ». C\'est réparé, et remis comme avant.' },
+    { icone: 'analyse', titre: 'Accès direct des disques', texte: 'La fiche Disque dit si DirectStorage peut marcher, et quel programme le bloque.' },
+  ],
   '0.99.0': [
     { icone: 'optimisations', grande: true, titre: 'Le réacteur de ton PC', texte: 'Chaque optimisation est une cellule en 3D. Active-la : elle s\'allume et envoie son énergie au cœur. Clique sur une cellule pour voir son réglage.' },
     { icone: 'eclair', titre: 'Pages instantanées', texte: 'Tes pages s\'ouvrent déjà remplies, sans attendre Windows. L\'intro est plus courte à partir de la deuxième ouverture du jour.' },

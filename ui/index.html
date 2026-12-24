@@ -171,7 +171,8 @@
       <div class="carte p3-carte" id="carte-pc3d" hidden>
         <div class="p3-scene" id="pc3d"></div>
         <aside class="p3-fiche" id="pc3d-fiche"></aside>
-        <div class="p3-actions"><button class="petit" id="pc3d-eclater" aria-pressed="false">Vue éclatée</button><button class="petit" id="pc3d-perso" aria-pressed="false" title="Boîtier, ventilateurs, watercooling, couleur">Personnaliser</button><button class="petit" id="pc3d-partager" title="Ta config en image, à coller dans Discord">Partager</button><button class="petit" id="pc3d-duel" title="Ton PC contre celui d'un pote">Duel</button></div>
+        <div class="p3-legende" id="pc3d-legende" hidden><span>25 °C</span><i></i><span>90 °C</span><span id="pc3d-inconnu" title="Ouvre HWiNFO ou Core Temp pour que l'app la lise" hidden>· processeur non mesuré</span></div>
+        <div class="p3-actions"><button class="petit" id="pc3d-eclater" aria-pressed="false">Vue éclatée</button><button class="petit" id="pc3d-therm" aria-pressed="false" title="La chaleur de tes pièces et l'air qui les refroidit">Vue thermique</button><button class="petit" id="pc3d-perso" aria-pressed="false" title="Boîtier, ventilateurs, watercooling, couleur">Personnaliser</button><button class="petit" id="pc3d-partager" title="Ta config en image, à coller dans Discord">Partager</button><button class="petit" id="pc3d-duel" title="Ton PC contre celui d'un pote">Duel</button></div>
       </div>
       <div class="carte" id="carte-achat" hidden></div>
       <div id="materiel" class="grille-materiel"><p class="discret">Lance une analyse depuis l'accueil.</p></div>
@@ -208,6 +209,14 @@
           <p id="globe-resume" class="discret" aria-live="polite">Mesure en cours…</p>
           <ul id="globe-liste" class="globe-liste"></ul>
         </div>
+      </div>
+      <div class="carte" id="carte-trajet">
+        <div class="entete-diagnostic"><h2 title="Chaque portail est un routeur entre toi et le serveur. Plus le chemin monte, plus il s'est passé de temps.">Où part ton ping</h2><div class="trajet-choix"><select id="trajet-region" aria-label="Région du serveur"></select><button class="petit principal" id="btn-trajet">Suivre le trajet</button></div></div>
+        <div id="trajet-vue" hidden>
+          <div class="trajet-zone"><div id="trajet-scene"></div><span id="trajet-toi" class="globe-nom">Toi</span><span id="trajet-la" class="globe-nom"></span><div id="trajet-bulle" class="trajet-bulle" hidden></div></div>
+          <div id="trajet-zones" class="trajet-zones"></div>
+        </div>
+        <p id="trajet-verdict" class="discret" aria-live="polite">Box, opérateur ou serveur : vois où se perd le temps.</p>
       </div>
       <div class="grille-2">
         <div class="carte">

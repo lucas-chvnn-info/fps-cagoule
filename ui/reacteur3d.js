@@ -139,7 +139,9 @@ export function creerReacteur3d(zone, { surEchec, surChoix, surSurvol } = {}) {
     if (!calme && !e.souris) e.tour += dt * (0.07 + e.elan);
     let bouge = false, somme = 0;
     e.cellules.forEach((c, i) => {
-      const but = c.etat ? 1 : 0;
+      // Plusieurs activées d'un coup : elles s'allument à la chaîne
+      if (c.attend > 0) { c.attend -= dt; bouge = true; }
+      const but = c.attend > 0 ? c.but : c.etat ? 1 : 0;
       c.ne = Math.max(0, c.ne - dt);
       if (c.ne) bouge = true; else {
         if (Math.abs(but - c.lum) > 0.01 || c.choc > 0.01) bouge = true;
@@ -190,7 +192,9 @@ export function creerReacteur3d(zone, { surEchec, surChoix, surSurvol } = {}) {
     /** `l` : [{ id, titre, etat: '' | 'actif' | 'attente' }] */
     montrer(l) {
       const avant = new Map(e.cellules.map((c) => [c.id, c])), premier = !e.cellules.length;
-      e.cellules = ranger(l.slice(0, MAX)).map((c, i) => { const a = avant.get(c.id); return { ...c, lum: a?.lum ?? 0, but: a?.but ?? (premier ? 1 : 0), choc: a?.choc ?? 0, ne: a?.ne ?? (calme ? 0 : 0.25 + i * 0.014) }; });
+      let k = 0;
+      const pas = Math.min(0.09, 2.6 / Math.max(1, l.filter((c) => !!c.etat !== !!avant.get(c.id)?.etat).length));
+      e.cellules = ranger(l.slice(0, MAX)).map((c, i) => { const a = avant.get(c.id); const change = a && !!a.etat !== !!c.etat; return { ...c, attend: calme ? 0 : change ? k++ * pas : a?.attend ?? 0, lum: a?.lum ?? 0, but: a?.but ?? (premier ? 1 : 0), choc: a?.choc ?? 0, ne: a?.ne ?? (calme ? 0 : 0.25 + i * 0.014) }; });
       demander();
     },
     detruire,

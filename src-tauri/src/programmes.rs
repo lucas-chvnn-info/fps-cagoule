@@ -148,7 +148,7 @@ pub struct AppliWindows {
 }
 
 pub fn applis_windows() -> Result<Vec<AppliWindows>, String> {
-    let installees = crate::ps::json("ConvertTo-Json -Compress -InputObject @(Get-AppxPackage | Where-Object { -not $_.NonRemovable } | ForEach-Object { $_.Name } | Sort-Object -Unique)")?;
+    let installees = crate::ps::lire_json("ConvertTo-Json -Compress -InputObject @(Get-AppxPackage | Where-Object { -not $_.NonRemovable } | ForEach-Object { $_.Name } | Sort-Object -Unique)")?;
     let noms: Vec<String> = serde_json::from_value(installees).unwrap_or_default();
     Ok(APPLIS_CONNUES
         .iter()

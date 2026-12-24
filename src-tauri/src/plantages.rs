@@ -46,7 +46,7 @@ ConvertTo-Json -Compress -Depth 3 -InputObject @($tout.ToArray())
 "#;
 
 pub fn lire() -> Result<Vec<Evenement>, String> {
-    let l: Vec<Evenement> = serde_json::from_value(ps::json(SCRIPT)?).map_err(|e| format!("Journal de Windows illisible : {e}"))?;
+    let l: Vec<Evenement> = serde_json::from_value(ps::lire_json(SCRIPT)?).map_err(|e| format!("Journal de Windows illisible : {e}"))?;
     Ok(sans_doublons(l))
 }
 

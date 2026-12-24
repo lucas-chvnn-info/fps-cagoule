@@ -1,6 +1,8 @@
 // FPS Cagoule : analyse, optimisation et boost par jeu pour Windows 11.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod acces_direct;
+mod analyse;
 mod accessoires;
 mod amd;
 mod benchmark;
@@ -48,6 +50,7 @@ mod ps;
 mod rampe;
 mod limites;
 mod mesures;
+mod options_dx;
 mod mft;
 mod reseau;
 mod secours;
@@ -55,6 +58,7 @@ mod serveur;
 mod stats;
 mod steam_comptes;
 mod systeme;
+mod trajet;
 mod tweaks;
 mod veilleur;
 
@@ -73,10 +77,12 @@ fn etat(app: &AppHandle) -> Arc<Etat> {
 
 #[tauri::command(async)]
 fn analyser() -> Res<serde_json::Value> {
-    let mut a = ps::json(include_str!("analyse.ps1"))?;
+    let mut a = analyse::lire()?;
     if let (Some(o), Some((nombre, pompe))) = (a.as_object_mut(), mesures::ventilos()) {
         o.insert("ventilos".into(), serde_json::json!({ "nombre": nombre, "pompe": pompe }));
     }
+    let directs: Vec<_> = a["volumes"].as_array().into_iter().flatten().filter_map(|v| acces_direct::lire(v["lettre"].as_str()?)).collect();
+    a["direct"] = serde_json::json!(directs);
     Ok(a)
 }
 
@@ -769,8 +775,7 @@ struct SantePc {
 #[tauri::command(async)]
 fn sante_pc(app: AppHandle) -> SantePc {
     let (disque_libre, disque_total) = systeme::disque_systeme();
-    let liste = tweaks::liste(&etat(&app).stock);
-    let conseilles: Vec<_> = liste.iter().filter(|t| t.disponible && t.tweak.niveau == "recommande").collect();
+    let (optimisations, optimisations_dispo) = tweaks::conseillees(&etat(&app).stock);
     SantePc {
         disque_libre,
         disque_total,
@@ -778,8 +783,8 @@ fn sante_pc(app: AppHandle) -> SantePc {
         memoire_totale: systeme::memoire_totale(),
         memoire_libre: systeme::memoire_libre(),
         temp_gpu: temperature_gpu(),
-        optimisations: conseilles.iter().filter(|t| t.actif).count(),
-        optimisations_dispo: conseilles.len(),
+        optimisations,
+        optimisations_dispo,
     }
 }
 
@@ -1115,6 +1120,11 @@ fn reseau_charge(app: AppHandle) -> Res<charge::Resultat> {
 }
 
 #[tauri::command(async)]
+fn reseau_trajet(id: String) -> Res<reseau::Trajet> {
+    reseau::trajet(&id)
+}
+
+#[tauri::command(async)]
 fn reseau_regions(ids: Vec<String>) -> Vec<reseau::PingRegion> {
     reseau::regions(ids)
 }
@@ -1366,6 +1376,7 @@ fn main() {
             reseau_ping,
             reseau_charge,
             reseau_regions,
+            reseau_trajet,
             reseau_cartes,
             peripheriques,
             pilote_chercher_web,
@@ -1395,7 +1406,9 @@ fn main() {
         .run(|app, ev| match ev {
             // Fenêtre fermée : l'app reste dans la zone de notification, sans interface en mémoire
             RunEvent::ExitRequested { api, code: None, .. } => api.prevent_exit(),
+            RunEvent::WindowEvent { event: tauri::WindowEvent::Destroyed, .. } => ps::refroidir(),
             RunEvent::Exit => {
+                ps::refroidir();
                 if let Some(e) = app.try_state::<Arc<Etat>>() {
                     jeux::terminer(app, &e);
                 }
@@ -1411,7 +1424,7 @@ mod tests_windows {
 
     #[test]
     fn analyse_reelle() {
-        let info = ps::json(include_str!("analyse.ps1")).expect("analyse PowerShell");
+        let info = analyse::lire().expect("analyse PowerShell");
         for cle in ["os", "cpu", "gpus", "ram", "volumes", "plan", "reglages"] {
             assert!(info.get(cle).is_some(), "clé {cle} absente");
         }
@@ -1552,13 +1565,17 @@ mod tests_windows {
 
     #[test]
     fn boutique_steam() {
-        let l = boutique::chercher("cyberpunk").expect("recherche Steam");
+        // Steam ne répond pas toujours du premier coup au PC de GitHub
+        fn patient<T>(f: impl Fn() -> Result<T, String>) -> Result<T, String> {
+            (0..3).find_map(|_| f().ok().or_else(|| { std::thread::sleep(std::time::Duration::from_secs(8)); None })).map_or_else(f, Ok)
+        }
+        let l = patient(|| boutique::chercher("cyberpunk")).expect("recherche Steam");
         let j = l.as_array().and_then(|l| l.iter().find(|j| j["id"] == 1091500)).expect("jeu trouvé");
         assert!(j["image"].as_str().unwrap_or("").starts_with("data:image/jpeg;base64,"), "{j}");
-        let j = boutique::jeu(1091500).expect("fiche Steam");
+        let j = patient(|| boutique::jeu(1091500)).expect("fiche Steam");
         assert!(j["min"].as_str().unwrap_or("").contains("Graphics") && j["nom"] == "Cyberpunk 2077", "{j}");
         // Aucun résultat : une liste vide, pas une erreur ni un objet
-        assert_eq!(boutique::chercher("zzqqxxjeuinexistant'\"").expect("recherche vide"), serde_json::json!([]));
+        assert_eq!(patient(|| boutique::chercher("zzqqxxjeuinexistant'\"")).expect("recherche vide"), serde_json::json!([]));
     }
 
     #[test]
@@ -1706,7 +1723,7 @@ mod tests_windows {
         let dossier = std::env::temp_dir().join("fps-cagoule-test");
         let stock = Stockage::ouvrir(dossier);
         let liste = tweaks::liste(&stock);
-        assert_eq!(liste.len(), 76);
+        assert_eq!(liste.len(), serde_json::from_str::<Vec<serde_json::Value>>(include_str!("tweaks.json")).unwrap().len());
         // Pas de carte AMD sur le PC de GitHub : réglages AMD indisponibles, sans erreur
         assert!(liste.iter().filter(|t| t.tweak.special.as_deref() == Some("amd")).all(|t| !t.disponible));
         assert!(amd::avec(|s| Ok(s.nom())).is_err());
