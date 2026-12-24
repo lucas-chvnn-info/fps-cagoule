@@ -147,6 +147,16 @@ try {
   await jusqua('Analyse', () => p.evaluate(() => !document.querySelector('#btn-analyser').classList.contains('chargement')), 90000);
   mesures.analyse.complete = Date.now() - avantAnalyse;
   await peser('après l\'analyse');
+  // Fuites : chaque lecture fréquente appelée 60 fois ; poignées Windows et mémoire du moteur ne doivent pas monter
+  const moteur = () => JSON.parse(ps(`$x = Get-Process -Id ${app.pid}; @{ poignees = $x.HandleCount; mo = [math]::Round($x.PrivateMemorySize64 / 1MB, 1) } | ConvertTo-Json -Compress`));
+  mesures.fuites = {};
+  for (const c of ['conso', 'pc_direct', 'sante_pc', 'etat_app', 'moniteur_lire', 'ecrans_liste', 'disques_rapides', 'usb_lire', 'bios_infos', 'processus_liste', 'peripheriques', 'demarrage_liste', 'astuces_lire', 'sessions']) {
+    const appeler = (n) => p.evaluate(async (c, n) => { for (const fin = performance.now() + 12000; n-- && performance.now() < fin;) await window.__TAURI__.core.invoke(c).catch(() => {}); return n + 1; }, c, n);
+    await appeler(5);
+    const avant = moteur(), manque = await appeler(60), apres = moteur();
+    mesures.fuites[c] = { appels: 60 - manque, poignees: apres.poignees - avant.poignees, mo: +(apres.mo - avant.mo).toFixed(1) };
+    if (apres.poignees - avant.poignees > 40 || apres.mo - avant.mo > 25) erreurs.push(`fuite dans ${c} : ${JSON.stringify(mesures.fuites[c])}`);
+  }
   mesures.conseils = await p.evaluate(() => [...document.querySelectorAll('#problemes li')].map((x) => x.innerText.replace(/\s+/g, ' ')));
   await p.evaluate(() => document.querySelector('.tb-rang').scrollIntoView({ block: 'center' }));
   await pause(900);
