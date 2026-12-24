@@ -12,6 +12,7 @@ import { chemin } from './chemin.js';
 import { conseilFatigue, fatigue } from './fatigue.js';
 import { conseilsUsb, nomUsb, ranger, vitesse } from './usb.js';
 import { chargeCoeur, creerPuce3d } from './puce3d.js';
+import { creerSsd3d, reunir } from './ssd3d.js';
 import { creerMemoire3d } from './memoire3d.js';
 import { creerUsb3d } from './usb3d.js';
 import { bande, conseilWifi, signal } from './wifi.js';
@@ -47,11 +48,12 @@ import { REGIONS, classerRegions, depart } from './regions.js';
 import { jugerLatence } from './latence.js';
 import { apresRemise, sautes } from './sautes.js';
 import { ouvrirSceneBoost } from './scene-boost.js';
-import { fichesPc } from './composants.js';
+import { debit as debitDisque, fichesPc, resteDisque, taille as tailleDisque } from './composants.js';
 import { CHOIX, COULEURS, configurer, phraseDetection } from './monpc.js';
 import { adversaires, comparerParties, differences, etirer } from './comparer.js';
 import { conseilAchat } from './achat.js';
 import { conseilLimite } from './limitefps.js';
+import { lireTechnos } from './technos.js';
 import { choix as choixPieces, parDefaut, simuler } from './simuler.js';
 import { jugerCharge } from './charge.js';
 import { avisSouris, cmParTour, convertir, frequenceSouris, JEUX_SENSI } from './souris.js';
@@ -233,6 +235,8 @@ function allerA(page) {
 /* ---------- Analyse et score ---------- */
 
 function memoriserAnalyse(info) {
+  // Un seul disque, une seule barrette… : toujours une liste
+  for (const k of ['gpus', 'ram', 'disques', 'volumes']) if (info[k] != null) info[k] = [].concat(info[k]);
   derniereAnalyse = info;
   try { localStorage.setItem('analyse', JSON.stringify(info)); } catch {}
 }
@@ -682,7 +686,7 @@ function afficherMateriel() {
     ),
     `<div class="carte"><h2>Mémoire vive</h2>${ligne('Total', `${Math.round(totalRam / Go)} Go ${typeRam}`)}${ligne('Barrettes', ram.length)}${ligne('Vitesse', ram[0] && `${ram[0].vitesseReelle} MHz (prévue : ${ram[0].vitesse} MHz)`)}${ligne('Libre maintenant', a.os?.ramLibreKo && `${(a.os.ramLibreKo / 1048576).toFixed(1)} Go`)}</div>`,
     `<div class="carte"><h2>Stockage</h2>${(a.disques || []).map((d) => ligne(d.nom, `${d.type} ${d.bus} · ${taille(d.taille)} · ${{ Healthy: 'bon état', Warning: 'à surveiller', Unhealthy: 'en mauvais état' }[d.sante] || d.sante || 'état inconnu'}`)).join('')}${(a.volumes || []).map((v) => ligne(`Lecteur ${v.lettre}`, `${taille(v.libre)} libres sur ${taille(v.taille)}`)).join('')}</div>`,
-    `<div class="carte"><h2>Windows</h2>${ligne('Version', `${a.os?.nom} (build ${a.os?.build})`)}${ligne("Plan d'alimentation", a.plan?.nom)}${ligne('Allumé depuis', a.os?.joursAllume != null && `${a.os.joursAllume} jour${a.os.joursAllume > 1 ? 's' : ''}`)}${ligne('Isolation du noyau', Number(a.vbs) === 2 ? 'Active' : 'Inactive')}</div>`,
+    `<div class="carte"><h2>Windows</h2>${ligne('Version', a.os?.nom && `${a.os.nom}${a.os.build ? ` (build ${a.os.build})` : ''}`)}${ligne("Plan d'alimentation", a.plan?.nom)}${ligne('Allumé depuis', a.os?.joursAllume != null && `${a.os.joursAllume} jour${a.os.joursAllume > 1 ? 's' : ''}`)}${ligne('Isolation du noyau', Number(a.vbs) === 2 ? 'Active' : 'Inactive')}</div>`,
     carteDemarrage(a),
   ];
   const en3d = afficherPc3d(a);
@@ -781,15 +785,26 @@ function courbeDirecte(piece) {
   return `<svg class="p3-courbe" viewBox="0 0 250 60" preserveAspectRatio="none" role="img" aria-label="Deux dernières minutes, ${Math.round(h.at(-1))} maintenant"><path d="M${pts[0].split(',')[0]},60 L${pts.join(' L')} L250,60Z"/><polyline points="${pts.join(' ')}"/></svg>`;
 }
 
+function montrerCarte(cible) {
+  const c = $(cible);
+  c.scrollIntoView({ behavior: calme() ? 'auto' : 'smooth', block: 'center' });
+  c.classList.remove('trouve');
+  requestAnimationFrame(() => c.classList.add('trouve'));
+}
+/** Cartes de la page qui montrent une pièce en direct */
+const DIRECT = { cpu: ['#carte-puce', 'Voir tes cœurs en direct'], ram: ['#carte-memoire', 'Voir qui utilise ta mémoire'], disques: ['#carte-disques', 'Voir tes disques en direct'], 'carte-mere': ['#carte-bios', 'Voir les réglages du BIOS'] };
 function afficherFichePc(fiches) {
   if (pc3d.perso) return;
   const f = fiches[pc3d.piece] || fiches.cpu;
   const html = `<small>${esc(f.titre)}</small><h2>${esc(f.nom || '')}</h2>${f.jauge != null ? `<div class="p3-jauge"><i style="width:${Math.min(100, Math.max(0, f.jauge)).toFixed(0)}%"></i></div>` : ''}${courbeDirecte(pc3d.piece)}${f.coeurs ? `<div class="p3-coeurs" role="img" aria-label="Charge des ${f.coeurs.length} threads" title="Charge de chaque thread">${f.coeurs.map((c) => `<i style="--c:${c}%"></i>`).join('')}</div>` : ''}${f.alerte ? `<p class="p3-alerte">${esc(f.alerte)}</p>` : ''}${f.lignes.map((l) => ligne(...l)).join('')}`;
+  const lien = DIRECT[pc3d.piece], direct = lien ? `<button class="petit p3-direct" data-direct="${lien[0]}">${lien[1]}</button>` : '';
   const zone = $('#pc3d-fiche');
   if (zone.dataset.piece !== pc3d.piece) {
     zone.dataset.piece = pc3d.piece;
-    zone.innerHTML = `<div class="p3-entre">${html}</div>`;
+    zone.innerHTML = `<div class="p3-entre">${html}</div>${direct}`;
   } else zone.firstElementChild.innerHTML = html;
+  // La carte arrive parfois après la fiche
+  if (lien) zone.lastElementChild.hidden = $(lien[0]).hidden;
 }
 
 /** Analyse faite par une ancienne version : refaite une fois en fond pour les nouveaux détails (cache, usure, emplacements) */
@@ -869,6 +884,7 @@ function afficherPc3d(a) {
   actualiserPc3d();
   suivrePc3d();
   ouvrirPuce();
+  suivreDisques();
   return true;
 }
 function fermerPc3d() {
@@ -897,6 +913,28 @@ function nommerCoeur() {
   const c = puce.plan?.coeurs[puce.vif];
   $('#puce-nom').textContent = c ? `Cœur ${puce.vif + 1} · ${nf(chargeCoeur(c, puce.charges))} %${c.fond ? ' · programmes de fond' : ''}` : '';
 }
+/* Les disques en direct */
+const disques3d = { vue: null, l: [], zones: [] };
+function suivreDisques() {
+  const a = derniereAnalyse, m = pc3d.direct?.detail, tous = [].concat(a?.disques || []), l = reunir(tous, [].concat(a?.volumes || []), m?.debits, m?.disques), carte = $('#carte-disques');
+  if (!l.length) { carte.hidden = true; return; }
+  carte.hidden = false;
+  if (!disques3d.vue) {
+    try { disques3d.vue = creerSsd3d($('#disques-3d'), { surEchec: () => { disques3d.vue = null; $('#disques-3d').hidden = true; } }); } catch { $('#disques-3d').hidden = true; }
+  }
+  disques3d.vue?.poser(l);
+  // Textes reconstruits seulement quand un disque change ; les chiffres, à chaque mesure
+  const cle = l.map((d) => d.nom + d.lettres).join();
+  if (disques3d.cle !== cle) {
+    disques3d.cle = cle;
+    $('#disques-noms').innerHTML = l.map((d, i) => { const reste = resteDisque(tous[i]); return `<div><b title="${esc(d.nom)}">${esc(d.nom)}</b><span data-libre></span><span class="debits"><span title="Lu en ce moment"><i></i><em data-lu></em></span><span title="Écrit en ce moment"><i class="ecrit"></i><em data-ecrit></em></span></span>${reste ? `<small title="Estimé avec l'usure et les heures déjà faites, à 8 h par jour">Durée de vie restante : ${reste}</small>` : ''}</div>`; }).join('');
+  }
+  [...$('#disques-noms').children].forEach((z, i) => {
+    const d = l[i], poser = (q, t) => { const x = z.querySelector(q); if (x.textContent !== t) x.textContent = t; };
+    poser('[data-libre]', [d.lettres.join(' '), d.libre != null && `${tailleDisque(d.libre)} libres`, d.temp != null && `${d.temp} °C`].filter(Boolean).join(' · '));
+    poser('[data-lu]', m ? debitDisque(d.lecture) : '–'); poser('[data-ecrit]', m ? debitDisque(d.ecriture) : '–');
+  });
+}
 function suivrePuce(charges) {
   if (!charges?.length) return;
   puce.charges = charges;
@@ -908,11 +946,12 @@ function suivrePuce(charges) {
 async function suivrePc3d() {
   clearTimeout(pc3d.minuteur);
   if (!pc3d.vue) return;
-  if ((pc3d.vue.visible || puce.vue?.visible) && document.hasFocus() && !benchEnCours) {
+  if ((pc3d.vue.visible || puce.vue?.visible || disques3d.vue?.visible) && document.hasFocus() && !benchEnCours) {
     const d = await invoke('pc_direct').catch(() => null);
     if (!pc3d.vue) return;
     pc3d.direct = d;
     suivrePuce(d?.detail?.cpu?.coeurs);
+    suivreDisques();
     if (d) for (const [k, v] of [['gpu', d.charge_gpu ?? d.temp_gpu], ['cpu', d.charge_cpu], ['ram', (1 - d.memoire_libre / d.memoire_totale) * 100]]) if (v != null) (pc3d.histoire[k] = (pc3d.histoire[k] || []).slice(-59)).push(v);
     actualiserPc3d();
   }
@@ -954,6 +993,8 @@ $('#pc3d-perso').addEventListener('click', (e) => {
   if (pc3d.perso) afficherPersoPc(); else actualiserPc3d();
 });
 $('#pc3d-fiche').addEventListener('click', async (e) => {
+  const vers = e.target.closest('[data-direct]');
+  if (vers) return montrerCarte(vers.dataset.direct);
   const b = e.target.closest('[data-cle], [data-auto]');
   if (!b || !pc3d.perso) return;
   if (b.dataset.auto != null) reglages.pc3d = null;
@@ -2013,12 +2054,31 @@ let jeuOuvert = null;
 function ouvrirFenetreJeu(i) {
   jeuOuvert = profils[i];
   afficherFenetreJeu();
+  chargerTechnos(jeuOuvert);
   $('#fenetre-jeu').hidden = false;
   $('#fenetre-jeu [data-fermer]')?.focus();
 }
 function fermerFenetreJeu() {
   $('#fenetre-jeu').hidden = true;
   jeuOuvert = null;
+}
+
+/** DLSS, FSR, Reflex… : cherchés dans les fichiers du jeu une fois par ouverture de l'app */
+const technosJeux = new Map();
+async function chargerTechnos(p) {
+  if (technosJeux.has(p.nom)) return;
+  const [liste, sessions] = await Promise.all([invoke('jeu_technos', { nom: p.nom }).catch(() => null), invoke('sessions').catch(() => [])]);
+  if (!liste) return;
+  const carte = (derniereAnalyse?.gpus || []).map((g) => g.nom).sort((a, b) => /rtx|arc|\brx\b/i.test(b) - /rtx|arc|\brx\b/i.test(a))[0] || '';
+  technosJeux.set(p.nom, lireTechnos(liste, carte, sessions, p.nom));
+  if (jeuOuvert === p) afficherTechnos(p, true);
+}
+function afficherTechnos(p, neuf = false) {
+  const t = technosJeux.get(p.nom), zone = $('#fj-technos');
+  if (!t || !zone) return;
+  zone.hidden = false;
+  zone.classList.toggle('neuf', neuf);
+  zone.innerHTML = `<div class="jeu-config-entete"><strong>Dans ce jeu</strong></div><ul>${t.pastilles.map((x, k) => `<li style="--k:${k}" title="${esc(x.texte)}${x.detail ? ` Version ${esc(x.detail)}.` : ''}">${esc(x.nom)}</li>`).join('')}</ul>${t.conseil ? `<p class="note">${esc(t.conseil)}</p>` : ''}`;
 }
 
 function afficherFenetreJeu() {
@@ -2078,10 +2138,12 @@ function afficherFenetreJeu() {
     </div>
     <label class="fj-resolution"><span>Résolution pendant la partie</span><select data-resolution aria-label="Résolution pendant ${esc(p.nom)}">${optionsResolution(p)}</select></label>
     ${config}
+    <div id="fj-technos" class="fj-section" hidden></div>
     <div class="boutons fj-pied">
       <button class="discret-btn danger" data-retirer>Retirer de la liste</button>
       <button class="principal" data-fermer>Fermer</button>
     </div>`;
+  afficherTechnos(p);
 }
 
 /** Réduit l'image choisie (400 × 600, recadrée au centre) avant de l'envoyer */
@@ -5518,6 +5580,16 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.117.0': [
+    { icone: 'eclair', titre: 'Le jeu servi en premier, partout', texte: 'Pendant une partie, les programmes de fond passent après lui sur le disque et en mémoire aussi, plus seulement sur le processeur.' },
+    { icone: 'analyse', titre: 'D\'une pièce à son direct', texte: 'Clique une pièce du PC en 3D, puis « Voir en direct ».' },
+  ],
+  '0.116.0': [
+    { icone: 'montage', titre: 'Tes disques en 3D, en direct', texte: 'Page Composants : la place prise, la température et les données qui entrent et sortent de chaque disque.' },
+  ],
+  '0.115.0': [
+    { icone: 'jeux', titre: 'DLSS, FSR, Reflex : ton jeu les a ?', texte: 'Dans la fiche de chaque jeu, avec quoi activer selon ta carte et ce qui limite tes parties.' },
+  ],
   '0.114.0': [
     { icone: 'recherche', titre: 'Pilotes sans attente', texte: 'La dernière liste s\'affiche tout de suite pendant que Windows Update cherche.' },
   ],
@@ -6171,6 +6243,9 @@ const ACTIONS = [
   { titre: 'Tester mon casque', mots: 'son audio pas gauche droite ecouteurs', icone: 'tests', page: 'tests', cible: '#ecoute-carte' },
   { titre: 'Tester mon micro', mots: 'voix son discord vocal gresille bruit volume entendre', icone: 'tests', page: 'tests', cible: '#micro-carte' },
   { titre: 'Tester ma manette', mots: 'gamepad joystick stick drift derive zone morte xbox dualsense vibration', icone: 'tests', page: 'tests', cible: '#manette-carte' },
+  { titre: 'Mes disques en direct', mots: 'ssd nvme disque dur place vitesse debit usure temperature duree de vie', icone: 'analyse', page: 'analyse', cible: '#carte-disques' },
+  { titre: 'Mes cœurs en direct', mots: 'processeur cpu charge threads coeur', icone: 'analyse', page: 'analyse', cible: '#carte-puce' },
+  { titre: 'Secure Boot et TPM 2.0', mots: 'anti triche anticheat faceit valorant call of duty battlefield legende ranked bios hvci integrite memoire', icone: 'analyse', page: 'analyse', cible: '#carte-bios' },
   { titre: 'Quel pilote me fait saccader', mots: 'saccade latence dpc latencymon micro coupure freeze stutter pilote', icone: 'tests', page: 'tests', cible: '#carte-coupures' },
   { titre: 'Tester mon clavier', mots: 'touches double frappe ghosting', icone: 'tests', page: 'tests', cible: '#clavier-carte' },
   { titre: 'Tester ma connexion', mots: 'ping internet lag box wifi', icone: 'tests', faire: () => { allerA('tests'); bancs.montrer('connexion'); $('#btn-ping').click(); $('#btn-ping').scrollIntoView({ block: 'center' }); } },

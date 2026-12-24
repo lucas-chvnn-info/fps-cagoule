@@ -41,6 +41,8 @@ pub struct EnCours {
     abaisses: Vec<(u32, u32)>,
     /// Programmes de fond passés en mode efficacité
     economes: Vec<u32>,
+    /// Programmes de fond servis après le jeu sur le disque et en mémoire, et leurs priorités d'avant
+    en_retrait: Vec<(u32, (u32, u32))>,
     /// Programmes de fond limités à quelques cœurs, et ces cœurs
     cantonnes: Vec<u32>,
     coeurs_fond: Vec<u32>,
@@ -290,6 +292,7 @@ fn demarrer(app: &AppHandle, etat: &Etat, profil: &crate::config::Profil, pid: u
         oc_actif,
         abaisses: Vec::new(),
         economes: Vec::new(),
+        en_retrait: Vec::new(),
         cantonnes: Vec::new(),
         coeurs_fond: if boost && reglages.priorite_basse { crate::coeurs::pour_le_fond(&systeme::coeurs()) } else { Vec::new() },
         vus: Vec::new(),
@@ -375,6 +378,9 @@ pub fn terminer(app: &AppHandle, etat: &Etat) -> Option<(Session, Option<f64>)> 
     }
     for &pid in &s.economes {
         systeme::ne_plus_economiser(pid);
+    }
+    for &(pid, avant) in &s.en_retrait {
+        systeme::rendre_place(pid, avant);
     }
     for &pid in &s.cantonnes {
         systeme::cantonner(pid, &[]);
@@ -564,6 +570,9 @@ fn abaisser_fond(etat: &Etat, procs: &[systeme::Processus]) {
         s.vus.push(p.pid);
         if !vocal(&p.nom) && systeme::economiser(p.pid) {
             s.economes.push(p.pid);
+        }
+        if let Some(avant) = systeme::ceder_place(p.pid) {
+            s.en_retrait.push((p.pid, avant));
         }
         if !s.coeurs_fond.is_empty() && systeme::cantonner(p.pid, &s.coeurs_fond) {
             s.cantonnes.push(p.pid);

@@ -64,6 +64,7 @@ mod stats;
 mod steam_comptes;
 mod systeme;
 mod trajet;
+mod technos;
 mod tweaks;
 mod usb;
 mod wifi;
@@ -202,6 +203,17 @@ fn jeux_images_chercher(app: AppHandle, forcer: Option<String>) -> Vec<images::C
 fn jeu_choisir_exe(app: AppHandle) -> Res<Option<lancement::JeuChoisi>> {
     let fenetre = app.get_webview_window("main").and_then(|f| f.hwnd().ok()).map_or(0, |h| h.0 as isize);
     lancement::choisir_exe(fenetre)
+}
+
+/// DLSS, FSR, XeSS, Reflex… trouvés dans les fichiers d'un jeu
+#[tauri::command(async)]
+fn jeu_technos(app: AppHandle, nom: String) -> Option<Vec<technos::Techno>> {
+    let profil = etat(&app).stock.donnees.lock().unwrap().profils.iter().find(|p| p.nom == nom)?.clone();
+    let dossier = match &profil.chemin {
+        Some(c) => technos::racine(std::path::Path::new(c))?,
+        None => images::meilleur(&profil, &bibliotheques::sources(false)).filter(|j| !j.dossier.is_empty())?.dossier.clone().into(),
+    };
+    Some(technos::chercher(&dossier, technos::version_fichier))
 }
 
 /// Analyse Windows Defender d'un jeu ajouté à la main
@@ -1412,6 +1424,7 @@ fn main() {
             jeu_lancer,
             jeu_choisir_exe,
             jeu_analyser_exe,
+            jeu_technos,
             sauvegarde_envoyer,
             sauvegarde_lire,
             sante_pc,
@@ -1625,6 +1638,13 @@ mod tests_windows {
         assert!(!systeme::cantonner(enfant.id(), &[coeurs[0].id]), "déjà limité : pas touché deux fois");
         assert!(systeme::cantonner(enfant.id(), &[]), "tous les cœurs rendus");
         assert!(systeme::cantonner(enfant.id(), &[coeurs[0].id]), "bien rendus");
+        println!("LECTURE place : {:?}", systeme::place(enfant.id()));
+        // Le test tourne parfois lui-même en retrait sur la CI, et l'enfant en hérite
+        assert!(systeme::rendre_place(enfant.id(), (2, 5)), "priorités normales");
+        assert_eq!(systeme::place(enfant.id()), Some((2, 5)));
+        assert_eq!(systeme::ceder_place(enfant.id()), Some((2, 5)), "disque et mémoire après le jeu");
+        assert_eq!(systeme::place(enfant.id()), Some((1, 2)));
+        assert_eq!(systeme::ceder_place(enfant.id()), None, "déjà en retrait : pas touché deux fois");
         let _ = enfant.kill();
         let a = systeme::alimentation();
         assert!(!a.sur_batterie || a.portable);

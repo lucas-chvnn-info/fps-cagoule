@@ -48,6 +48,30 @@ pub struct TempDisque {
     pub temp: i32,
 }
 
+/// Octets par seconde d'un disque, et ses lecteurs
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct Debit {
+    pub numero: u32,
+    pub lettres: Vec<String>,
+    pub lecture: f64,
+    pub ecriture: f64,
+}
+
+/// Windows nomme les disques « 0 C: D: » : numéro, puis lecteurs. « _Total » est mis à part.
+fn debits(lus: Vec<(String, f64)>, ecrits: Vec<(String, f64)>) -> Vec<Debit> {
+    let mut l: Vec<Debit> = lus
+        .into_iter()
+        .filter_map(|(nom, lecture)| {
+            let mut mots = nom.split_whitespace();
+            let numero = mots.next()?.parse().ok()?;
+            let ecriture = ecrits.iter().find(|e| e.0 == nom).map_or(0.0, |e| e.1);
+            Some(Debit { numero, lettres: mots.map(String::from).collect(), lecture, ecriture })
+        })
+        .collect();
+    l.sort_by_key(|d| d.numero);
+    l
+}
+
 #[derive(Serialize, Default, Clone)]
 pub struct Mesures {
     pub cpu: Processeur,
@@ -56,6 +80,7 @@ pub struct Mesures {
     /// Octets par seconde, tous disques
     pub lecture: Option<f64>,
     pub ecriture: Option<f64>,
+    pub debits: Vec<Debit>,
 }
 
 // --- Compteurs de performance de Windows ---
@@ -92,8 +117,8 @@ impl Compteurs {
                 frequence: ajouter(r"\Processor Information(_Total)\Processor Frequency"),
                 performance: ajouter(r"\Processor Information(_Total)\% Processor Performance"),
                 coeurs: ajouter(r"\Processor Information(*)\% Processor Time"),
-                lecture: ajouter(r"\PhysicalDisk(_Total)\Disk Read Bytes/sec"),
-                ecriture: ajouter(r"\PhysicalDisk(_Total)\Disk Write Bytes/sec"),
+                lecture: ajouter(r"\PhysicalDisk(*)\Disk Read Bytes/sec"),
+                ecriture: ajouter(r"\PhysicalDisk(*)\Disk Write Bytes/sec"),
                 vram: ajouter(r"\GPU Adapter Memory(*)\Dedicated Usage"),
                 zones: ajouter(r"\Thermal Zone Information(*)\High Precision Temperature"),
             };
@@ -354,8 +379,10 @@ pub fn lire() -> Mesures {
             .collect();
         coeurs.sort();
         m.cpu.coeurs = coeurs.into_iter().map(|c| c.1).collect();
-        m.lecture = c.valeur(c.lecture);
-        m.ecriture = c.valeur(c.ecriture);
+        let (lus, ecrits) = (c.valeurs(c.lecture), c.valeurs(c.ecriture));
+        let total = |l: &[(String, f64)]| l.iter().find(|v| v.0 == "_Total").map(|v| v.1);
+        (m.lecture, m.ecriture) = (total(&lus), total(&ecrits));
+        m.debits = debits(lus, ecrits);
         if m.gpu.vram_utilisee.is_none() {
             m.gpu.vram_utilisee = c.valeurs(c.vram).into_iter().map(|v| v.1 as u64).max().filter(|v| *v > 0);
         }
@@ -422,6 +449,13 @@ mod tests {
     use super::*;
 
     #[test]
+    fn debits_par_disque() {
+        let v = |n: &str, x: f64| (n.to_string(), x);
+        let l = debits(vec![v("1 D: E:", 3.0), v("0 C:", 1.0), v("_Total", 4.0), v("2", 0.0)], vec![v("0 C:", 7.0), v("_Total", 7.0)]);
+        assert_eq!(l.iter().map(|d| (d.numero, d.lettres.join(" "), d.lecture, d.ecriture)).collect::<Vec<_>>(), [(0, "C:".into(), 1.0, 7.0), (1, "D: E:".into(), 3.0, 0.0), (2, "".into(), 0.0, 0.0)]);
+    }
+
+    #[test]
     fn mesures_reelles() {
         lire();
         std::thread::sleep(Duration::from_millis(1100));
@@ -429,6 +463,10 @@ mod tests {
         println!("{}", serde_json::to_string(&m).unwrap());
         let threads = std::thread::available_parallelism().unwrap().get();
         assert!(m.cpu.coeurs.len() >= threads, "{} threads mesurés sur {threads}", m.cpu.coeurs.len());
+        println!("LECTURE débits : {:?}", m.debits);
+        assert!(m.debits.iter().any(|d| d.lettres.iter().any(|l| l == "C:")), "{:?}", m.debits);
+        let somme: f64 = m.debits.iter().map(|d| d.lecture + d.ecriture).sum();
+        assert!((somme - m.lecture.unwrap() - m.ecriture.unwrap()).abs() <= somme * 0.02 + 1.0, "somme {somme}");
         en_jeu();
         std::thread::sleep(Duration::from_millis(300));
         assert!(en_jeu().cpu.is_some_and(|c| (0.0..=100.0).contains(&c)));

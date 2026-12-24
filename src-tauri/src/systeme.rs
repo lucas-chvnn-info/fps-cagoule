@@ -108,6 +108,56 @@ fn ecrire_economie(h: &Poignee, masque: u32) -> bool {
     unsafe { SetProcessInformation(h.0, ProcessPowerThrottling, &e as *const _ as *const _, std::mem::size_of_val(&e) as u32) != 0 }
 }
 
+#[link(name = "ntdll")]
+extern "system" {
+    fn NtQueryInformationProcess(h: HANDLE, genre: i32, donnees: *mut u32, taille: u32, lus: *mut u32) -> i32;
+    fn NtSetInformationProcess(h: HANDLE, genre: i32, donnees: *const u32, taille: u32) -> i32;
+}
+/// ProcessIoPriority : 2 normal, 1 bas. Priorité des pages en mémoire : 5 normal, 2 basse.
+const PRIORITE_DISQUE: i32 = 33;
+
+fn ecrire_place(h: &Poignee, disque: u32, memoire: u32) -> bool {
+    use windows_sys::Win32::System::Threading::{ProcessMemoryPriority, SetProcessInformation, MEMORY_PRIORITY_INFORMATION};
+    let m = MEMORY_PRIORITY_INFORMATION { MemoryPriority: memoire };
+    unsafe {
+        let d = NtSetInformationProcess(h.0, PRIORITE_DISQUE, &disque, 4) == 0;
+        let m = SetProcessInformation(h.0, ProcessMemoryPriority, &m as *const _ as *const _, std::mem::size_of_val(&m) as u32) != 0;
+        d && m
+    }
+}
+
+/// (disque, mémoire) d'un programme
+fn lire_place(h: &Poignee) -> Option<(u32, u32)> {
+    use windows_sys::Win32::System::Threading::{GetProcessInformation, ProcessMemoryPriority, MEMORY_PRIORITY_INFORMATION};
+    let (mut d, mut lus, mut m) = (0u32, 0u32, MEMORY_PRIORITY_INFORMATION { MemoryPriority: 0 });
+    unsafe {
+        (NtQueryInformationProcess(h.0, PRIORITE_DISQUE, &mut d, 4, &mut lus) == 0
+            && GetProcessInformation(h.0, ProcessMemoryPriority, &mut m as *mut _ as *mut _, std::mem::size_of_val(&m) as u32) != 0)
+            .then_some((d, m.MemoryPriority))
+    }
+}
+
+/// Priorités (disque, mémoire) d'un programme : 2 et 5 en temps normal
+#[cfg(test)]
+pub fn place(pid: u32) -> Option<(u32, u32)> {
+    lire_place(&Poignee::ouvrir(PROCESS_QUERY_LIMITED_INFORMATION, pid)?)
+}
+
+/// Sur le disque et en mémoire, le programme passe après le jeu. Renvoie ses priorités d'avant, ou rien s'il était déjà en retrait.
+pub fn ceder_place(pid: u32) -> Option<(u32, u32)> {
+    let h = Poignee::ouvrir(PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION, pid)?;
+    let avant = lire_place(&h).filter(|(d, m)| *d > 1 || *m > 2)?;
+    if ecrire_place(&h, avant.0.min(1), avant.1.min(2)) {
+        return Some(avant);
+    }
+    ecrire_place(&h, avant.0, avant.1);
+    None
+}
+
+pub fn rendre_place(pid: u32, avant: (u32, u32)) -> bool {
+    Poignee::ouvrir(PROCESS_SET_INFORMATION, pid).is_some_and(|h| ecrire_place(&h, avant.0, avant.1))
+}
+
 /// Les processeurs logiques vus par Windows
 pub fn coeurs() -> Vec<crate::coeurs::Coeur> {
     use windows_sys::Win32::System::SystemInformation::{GetLogicalProcessorInformation, GetSystemCpuSetInformation, RelationCache, SYSTEM_CPU_SET_INFORMATION, SYSTEM_LOGICAL_PROCESSOR_INFORMATION as Info};
