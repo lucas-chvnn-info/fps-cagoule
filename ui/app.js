@@ -5419,6 +5419,7 @@ const ICONES_NOUVEAUTES = {
 
 const NOUVEAUTES = {
   '0.103.0': [
+    { icone: 'jouer', titre: 'La réactivité de tes jeux, pour de vrai', texte: 'Le délai entre ton clic et l\'écran n\'était pas relevé pendant les parties : c\'est réparé. Il s\'affiche après ta prochaine partie de plus de 5 minutes.' },
     { icone: 'courbe', titre: 'Tes pilotes surveillés en jeu', texte: 'Pendant chaque partie, l\'app repère toute seule le pilote qui bloque ton processeur. La fiche de la partie dit lequel, et quoi faire.' },
     { icone: 'eclair', titre: 'Ouverture plus rapide', texte: 'L\'app charge tous ses fichiers d\'un coup au lieu de les demander un par un.' },
   ],

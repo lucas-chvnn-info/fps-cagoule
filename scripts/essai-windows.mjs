@@ -281,7 +281,7 @@ foreach ($e in 0, 2) { foreach ($k in 0x11, 0x10, 0x78) { [E.T]::keybd_event($k,
   // La réactivité, relevée brute de trois façons : dit si c'est la machine de la CI ou notre façon de lancer l'outil
   const pmExe = fileURLToPath(new URL('../resources/PresentMon.exe', import.meta.url)), duree = ['--terminate_after_timed', '--timed', '3'];
   mesures.partie.brut = {};
-  for (const [nom, options, ms] of [['app', duree, 15000], ['avec affichage', ['--no_track_gpu', '--no_track_input', ...duree], 15000], ['sans affichage', ['--no_track_gpu', '--no_track_input', '--no_track_display', ...duree], 15000]]) {
+  for (const [nom, options, ms] of [['app', ['--v2_metrics', ...duree], 15000], ['app sans affichage', ['--v2_metrics', '--no_track_display', ...duree], 15000], ['avec affichage', ['--no_track_gpu', '--no_track_input', ...duree], 15000], ['sans affichage', ['--no_track_gpu', '--no_track_input', '--no_track_display', ...duree], 15000]]) {
     const r = spawnSync(pmExe, ['--process_name', 'FauxJeu.exe', '--output_stdout', '--no_console_stats', '--session_name', 'FPSCagouleEssai2', '--stop_existing_session', ...options], { encoding: 'utf8', timeout: ms });
     const l = (r.stdout || '').split(/\r?\n/).filter(Boolean);
     mesures.partie.brut[nom] = { code: r.status, lignes: l.length, entete: l[0] ?? null, exemples: l.slice(-2), erreur: (r.stderr || '').slice(0, 300) };

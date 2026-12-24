@@ -127,7 +127,8 @@ pub fn relever_latence(presentmon: &Path, exe: Option<&str>, secondes: u32) -> c
     if let Some(e) = exe {
         c.args(["--process_name", e, "--terminate_on_proc_exit"]);
     }
-    c.args(["--output_stdout", "--no_console_stats", "--session_name", "FPSCagouleLatence", "--stop_existing_session", "--terminate_after_timed", "--timed"]).arg(secondes.to_string());
+    // Sans « v2_metrics », PresentMon n'écrit pas le délai jusqu'à l'écran (DisplayLatency)
+    c.args(["--output_stdout", "--v2_metrics", "--no_console_stats", "--session_name", "FPSCagouleLatence", "--stop_existing_session", "--terminate_after_timed", "--timed"]).arg(secondes.to_string());
     let Ok(mut enfant) = c.stdout(Stdio::piped()).stderr(Stdio::null()).stdin(Stdio::null()).creation_flags(CREATE_NO_WINDOW).spawn() else { return lecteur };
     crate::systeme::attacher_a_l_app(&enfant);
     if let Some(sortie) = enfant.stdout.take() {
