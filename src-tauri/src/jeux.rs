@@ -203,6 +203,9 @@ fn demarrer(app: &AppHandle, etat: &Etat, profil: &crate::config::Profil, pid: u
                 Err(e) => actions.push(format!("Alimentation : {e}")),
             }
         }
+        if crate::wifi::calmer() {
+            actions.push("Wi-Fi : recherche d'autres réseaux en pause".into());
+        }
         if reglages.boost_max {
             if systeme::minuteur_precis(true) {
                 actions.push("Minuteur système à 0,5 ms".into());
@@ -358,6 +361,7 @@ pub fn terminer(app: &AppHandle, etat: &Etat) -> Option<(Session, Option<f64>)> 
     }
     crate::amd::fin_de_partie();
     crate::mesures::fin_de_partie();
+    crate::wifi::rendre();
     for &(pid, classe) in &s.abaisses {
         systeme::remettre_priorite(pid, classe);
     }
