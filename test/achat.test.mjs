@@ -42,3 +42,9 @@ test('mémoire vive pleine : avant une carte ou un processeur', () => {
   assert.equal(conseilAchat([...n(2, 'gpu', 120, { limite: { ram: 96 } }), ...n(4, 'gpu')], { hz: 240 }).genre, 'gpu');
   assert.equal(conseilAchat(n(6, 'cpu', 240, { limite: { ram: 96 } }), { hz: 240 }).genre, 'rien', 'écran déjà rempli');
 });
+
+test('processeur bridé par la chaleur : le refroidir avant de le changer', () => {
+  assert.deepEqual([conseilAchat(n(6, 'cpu', 120, { s: { temp_cpu: 95 } }), { hz: 240, barrettes: 1 })].map((r) => [r.genre, r.gratuit])[0], ['cpu-chaud', true]);
+  assert.equal(conseilAchat(n(6, 'cpu', 120, { s: { temp_cpu: 80 } }), { hz: 240, barrettes: 2 }).genre, 'cpu');
+  assert.equal(conseilAchat(n(6, 'gpu', 120, { s: { temp_cpu: 95 } }), { hz: 240 }).genre, 'gpu', 'il chauffe mais ne limite pas');
+});

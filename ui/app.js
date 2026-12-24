@@ -51,7 +51,7 @@ import { ouvrirSceneBoost } from './scene-boost.js';
 import { debit as debitDisque, fichesPc, resteDisque, taille as tailleDisque, toursVentilos } from './composants.js';
 import { CHOIX, COULEURS, configurer, phraseDetection } from './monpc.js';
 import { adversaires, comparerParties, differences, etirer } from './comparer.js';
-import { conseilAchat } from './achat.js';
+import { conseilAchat, CPU_BRIDE } from './achat.js';
 import { conseilLimite } from './limitefps.js';
 import { lireTechnos } from './technos.js';
 import { choix as choixPieces, parDefaut, simuler } from './simuler.js';
@@ -730,6 +730,7 @@ const ACHATS = {
   rien: ['Aucune', 'Tes jeux remplissent déjà ton écran. Garde ton argent.'],
   equilibre: ['Aucune en particulier', 'Selon le jeu, c\'est ton processeur ou ta carte graphique qui limite : changer une seule pièce n\'aiderait que certains jeux.'],
   plafond: ['Aucune : enlève la limite de FPS', 'Une limite bloque tes FPS. Regarde dans le jeu et dans le pilote, c\'est gratuit.'],
+  'cpu-chaud': ['Aucune : refroidis ton processeur', 'Il atteint sa température maximale et ralentit. Dépoussière son ventirad, vérifie sa pompe ou refais sa pâte thermique avant d\'acheter.'],
   chaleur: ['Aucune : refroidis ta carte graphique', 'Elle ralentit parce qu\'elle chauffe. Nettoie la poussière et ajoute de l\'air avant d\'acheter.'],
   gpu: ['Ta carte graphique', 'C\'est elle qui limite. Avant d\'acheter, essaie de baisser les graphismes.'],
   vram: ['Ta carte graphique', 'Sa mémoire est pleine : prends-en une avec plus de mémoire vidéo. En attendant, baisse les textures.'],
@@ -4536,11 +4537,12 @@ const LIMITES = {
   chaleur: ['La chaleur', 'Ta carte graphique ralentit pour refroidir. Nettoie la poussière ou monte la vitesse de ses ventilateurs.'],
   plafond: ['Une limite de FPS', 'Ton PC peut faire plus : regarde la limite du jeu, la synchronisation verticale ou le pilote.'],
 };
-function ligneLimite(l, fond) {
+function ligneLimite(l, fond, tempCpu) {
   if (!l || !LIMITES[l.genre]) return '';
   let [nom, conseil] = LIMITES[l.genre];
   const gros = l.genre === 'cpu' && fond?.find((f) => !f.fixe && f.cpu >= 3);
   if (gros) conseil = `Ta carte graphique attend après lui, et ${esc(nomProgramme(gros.nom))} en prenait ${nf(gros.cpu, 1)} % à lui seul : ferme-le ou fais-le passer après le jeu.`;
+  if (l.genre === 'cpu' && tempCpu >= CPU_BRIDE) conseil = `Il est monté à ${tempCpu} °C : à cette température, il ralentit pour se protéger. Refroidis-le mieux avant de penser à le changer.`;
   const jauge = (titre, v, aide) => (v == null ? '' : `<div class="li-jauge" title="${aide}"><span>${titre}</span><div class="barre"><div style="width:${Math.min(100, v)}%"></div></div><b>${v} %</b></div>`);
   return `<div class="limite">
     <div><small>Ce qui limite tes FPS</small><strong>${nom}${l.plafond ? ` (${l.plafond})` : ''}</strong><p>${conseil}</p>${l.vram >= 97 ? '<p class="alerte">La mémoire vidéo était pleine : baisse la qualité des textures pour éviter les saccades.</p>' : ''}${ramPleine(l) ? '<p class="alerte">La mémoire vive était pleine : ferme ton navigateur et tes autres programmes avant de jouer.</p>' : ''}</div>
@@ -4767,7 +4769,7 @@ function afficherCourbe(s, autre = null) {
         <rect class="capteur" x="${g}" y="0" width="${L - g - d}" height="${H}" tabindex="0" aria-label="Parcourir la courbe avec les flèches"/>
       </svg>
       <div class="infobulle-courbe" hidden><strong></strong><span></span></div>
-    </div>${autre ? blocComparaison(s, autre) : ''}${courbeChaleur(s, L, g, d)}${lignePlantage(s)}${ligneFatigue(s)}${ligneSaccades(s)}${lignePilotes(s)}${ligneLatence(s)}${ligneEcran(s)}${ligneConseilLimite(s)}${ligneConnexion(s)}${ligneLimite(s.limite, s.fond)}${lignesFond(s)}`;
+    </div>${autre ? blocComparaison(s, autre) : ''}${courbeChaleur(s, L, g, d)}${lignePlantage(s)}${ligneFatigue(s)}${ligneSaccades(s)}${lignePilotes(s)}${ligneLatence(s)}${ligneEcran(s)}${ligneConseilLimite(s)}${ligneConnexion(s)}${ligneLimite(s.limite, s.fond, s.temp_cpu)}${lignesFond(s)}`;
   carte.querySelector('#comparer-a')?.addEventListener('change', (e) => { afficherCourbe(s, sessionsFps.find((x) => String(x.debut) === e.target.value) || null); $('#comparer-a')?.focus(); });
   const svg = carte.querySelector('svg.courbe');
   const survol = svg.querySelector('.survol');
