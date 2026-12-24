@@ -40,6 +40,6 @@ function composant(id, nom, temp, charge, [chaud, brulant]) {
   zone.replaceChildren(t, v, c);
 }
 listen('charge', ({ payload: p }) => {
-  composant('gpu', 'GPU', p.temp_gpu, p.gpu, [78, 85]);
+  composant('gpu', 'GPU', p.temp_gpu, p.gpu, [83, 87]);
   composant('cpu', 'CPU', p.temp_cpu, p.cpu, [85, 95]);
 });

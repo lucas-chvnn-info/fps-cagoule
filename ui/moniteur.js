@@ -4,7 +4,7 @@ import { resumerPartie } from './bilan.js';
 
 export const POINTS = 180;
 const go = (o) => `${(o / 2 ** 30).toFixed(1).replace('.', ',')} Go`;
-const chaleur = (t) => (t >= 90 ? 'brulant' : t >= 83 ? 'chaud' : '');
+const chaleur = (t) => (t >= 87 ? 'brulant' : t >= 83 ? 'chaud' : '');
 /** Un processeur supporte plus que la carte graphique : mêmes seuils que sur l'accueil et le compteur */
 const chaleurCpu = (t) => (t >= 95 ? 'brulant' : t >= 85 ? 'chaud' : '');
 

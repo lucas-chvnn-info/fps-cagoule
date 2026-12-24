@@ -822,7 +822,7 @@ async function completerAnalyse() {
 
 /** Les deux températures en grand sur l'accueil ; orange puis rouge quand ça chauffe (le processeur supporte plus que la carte) */
 function afficherTemperatures(cpu, gpu, direct = false) {
-  for (const [id, t, chaud, brulant] of [['#temp-cpu', cpu, 85, 95], ['#temp-gpu', gpu, 80, 87]]) {
+  for (const [id, t, chaud, brulant] of [['#temp-cpu', cpu, 85, 95], ['#temp-gpu', gpu, 83, 87]]) {
     const z = $(id), connue = t != null;
     z.querySelector('strong').textContent = connue ? `${Math.round(t)} °C` : '–';
     // Cinq dernières minutes, sur une échelle fixe : une vraie montée se voit, un écart de 1 °C non
