@@ -39,3 +39,10 @@ test('partie finie : le résultat remplace le direct, jamais pendant un jeu', ()
   assert.equal(lire({ jeu: null, pc: {} }, vide).fin, null);
   assert.deepEqual([etaler([1, 2]).length, etaler([1, 2]).at(-1), etaler([5]).length], [180, 2, 0]);
 });
+
+test('capteurs de HWiNFO et seuils propres au processeur', () => {
+  const x = (temp) => lire({ jeu: null, pc: { temp_gpu: 70, detail: { cpu: { temp, watts: 71.4 }, gpu: {}, plus: { gpu_point: 101.2 } } } }, retenir(null, null));
+  assert.deepEqual([84, 88, 96].map((t) => x(t).cpu.classe), ['', 'chaud', 'brulant']);
+  assert.deepEqual(x(60).cpu.lignes, [['Consommation', '71 W']]);
+  assert.deepEqual(x(60).gpu.lignes, [['Point le plus chaud', '101 °C', true]]);
+});

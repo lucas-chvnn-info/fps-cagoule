@@ -48,7 +48,7 @@ import { REGIONS, classerRegions, depart } from './regions.js';
 import { jugerLatence } from './latence.js';
 import { apresRemise, sautes } from './sautes.js';
 import { ouvrirSceneBoost } from './scene-boost.js';
-import { debit as debitDisque, fichesPc, resteDisque, taille as tailleDisque } from './composants.js';
+import { debit as debitDisque, fichesPc, resteDisque, taille as tailleDisque, toursVentilos } from './composants.js';
 import { CHOIX, COULEURS, configurer, phraseDetection } from './monpc.js';
 import { adversaires, comparerParties, differences, etirer } from './comparer.js';
 import { conseilAchat } from './achat.js';
@@ -821,11 +821,16 @@ async function completerAnalyse() {
 }
 
 /** Les deux températures en grand sur l'accueil ; orange puis rouge quand ça chauffe (le processeur supporte plus que la carte) */
-function afficherTemperatures(cpu, gpu) {
-  for (const [id, t, chaud, brulant] of [['#temp-cpu', cpu, 85, 95], ['#temp-gpu', gpu, 80, 87]]) {
+function afficherTemperatures(cpu, gpu, direct = false) {
+  for (const [id, t, chaud, brulant] of [['#temp-cpu', cpu, 85, 95], ['#temp-gpu', gpu, 83, 87]]) {
     const z = $(id), connue = t != null;
     z.querySelector('strong').textContent = connue ? `${Math.round(t)} °C` : '–';
-    z.querySelector('b').style.width = `${connue ? Math.max(4, Math.min(100, ((t - 25) / 75) * 100)) : 0}%`;
+    // Cinq dernières minutes, sur une échelle fixe : une vraie montée se voit, un écart de 1 °C non
+    const cle = `temp-${id.slice(6)}`, h = pc3d.histoire[cle] ||= [];
+    if (connue && direct) { h.push(t); if (h.length > 150) h.shift(); }
+    const pts = h.length < 3 ? [] : h.map((v, i) => `${((i / (h.length - 1)) * 100).toFixed(1)},${(38 - Math.max(0, Math.min(1, (v - 25) / 75)) * 34).toFixed(1)}`);
+    z.querySelector('polyline').setAttribute('points', pts.join(' '));
+    z.querySelector('path').setAttribute('d', pts.length ? `M0,40 L${pts.join(' L')} L100,40Z` : '');
     z.classList.toggle('chaud', t >= chaud && t < brulant);
     z.classList.toggle('brulant', t >= brulant);
   }
@@ -838,7 +843,7 @@ async function activerCapteurs() {
   if (capteursEnCours) return;
   // Déjà accepté : HWiNFO a été fermé, ou sa version gratuite a coupé le partage après 12 h. Un clic le rouvre.
   const oui = reglages.capteurs || await confirmer('Température du processeur', `<p>Windows ne la donne pas aux applis. <strong>HWiNFO</strong>, gratuit et très connu des joueurs, sait la lire. FPS Cagoule l'installe, le règle et l'ouvre avec lui, sans fenêtre.</p>
-    <p class="discret">HWiNFO utilise son propre pilote Windows. Si un anti-triche s'en plaint (FACEIT surtout), coupe l'option dans les réglages, puis redémarre le PC.</p>`, 'Installer et afficher');
+    <p class="discret">HWiNFO prend environ 90 Mo de mémoire et utilise son propre pilote Windows. Si un anti-triche s'en plaint (FACEIT surtout), coupe l'option dans les réglages : HWiNFO se ferme et son pilote s'arrête.</p>`, 'Installer et afficher');
   if (!oui) return ($('#capteurs').checked = !!reglages.capteurs);
   const b = $('#btn-temp-cpu');
   capteursEnCours = b.disabled = $('#capteurs').disabled = true;
@@ -846,6 +851,8 @@ async function activerCapteurs() {
   try {
     const t = await invoke('capteurs_activer');
     reglages.capteurs = true;
+    // Il voit aussi les ventilateurs et la pompe : le PC en 3D se met à jour
+    if (derniereAnalyse) relireAnalyse().then(afficherMateriel).catch(() => {});
     $('#capteurs-etat').textContent = t != null ? `${Math.round(t)} °C` : 'HWiNFO est ouvert, mais ce processeur ne donne pas sa température.';
     toast(t != null ? `Processeur à ${Math.round(t)} °C` : 'HWiNFO est ouvert, mais ce processeur ne donne pas sa température.', 6000);
     majSante();
@@ -858,6 +865,11 @@ async function activerCapteurs() {
   b.textContent = 'Afficher';
 }
 $('#btn-temp-cpu').addEventListener('click', activerCapteurs);
+document.querySelectorAll('[data-piece-temp]').forEach((z) => z.addEventListener('click', (e) => {
+  if (e.target.closest('button')) return;
+  pc3d.piece = z.dataset.pieceTemp;
+  document.querySelector('button[data-page="analyse"]').click();
+}));
 $('#capteurs').addEventListener('change', async (e) => {
   if (e.target.checked) return activerCapteurs();
   reglages.capteurs = false;
@@ -868,12 +880,14 @@ $('#capteurs').addEventListener('change', async (e) => {
 function actualiserPc3d() {
   // La zone thermique de la carte mère est trop vague pour être montrée en grand
   const cpuLu = pc3d.direct?.detail?.cpu;
-  if (pc3d.direct) afficherTemperatures(cpuLu?.source === 'carte mère' ? null : cpuLu?.temp, pc3d.direct.temp_gpu);
+  if (pc3d.direct) afficherTemperatures(cpuLu?.source === 'carte mère' ? null : cpuLu?.temp, pc3d.direct.temp_gpu, pc3d.direct !== pc3d.compte);
+  pc3d.compte = pc3d.direct;
   if (!pc3d.vue || !derniereAnalyse) return;
   const surAnalyse = $('#page-analyse').classList.contains('actif'), d = pc3d.direct, fiches = fichesPc(derniereAnalyse, d);
   pc3d.vue.etiqueter(fiches);
   $('#pc3d-inconnu').hidden = (d?.detail?.cpu?.temp ?? d?.cpu?.temp) != null;
-  pc3d.vue.mesures({ tempCpu: d?.detail?.cpu?.temp ?? d?.cpu?.temp, tempGpu: d?.temp_gpu ?? derniereAnalyse.tempGpu, chargeGpu: d?.charge_gpu, chargeCpu: d?.charge_cpu ?? derniereAnalyse.cpu?.charge, memoire: fiches.ram.jauge != null ? fiches.ram.jauge / 100 : null });
+  const plus = d?.detail?.plus, disques = (d?.detail?.disques || []).map((x) => x.temp).filter((t) => t > 0);
+  pc3d.vue.mesures({ tempRam: plus?.ram, tempDisques: disques.length ? Math.max(...disques) : null, tours: toursVentilos(plus?.ventilos), tempCpu: d?.detail?.cpu?.temp ?? d?.cpu?.temp, tempGpu: d?.temp_gpu ?? derniereAnalyse.tempGpu, chargeGpu: d?.charge_gpu, chargeCpu: d?.charge_cpu ?? derniereAnalyse.cpu?.charge, memoire: fiches.ram.jauge != null ? fiches.ram.jauge / 100 : null });
   if (surAnalyse) afficherFichePc(fiches);
   $('#oc-hud-temp').textContent = d?.temp_gpu != null ? `${d.temp_gpu} °C` : '–';
   $('#oc-hud-charge').textContent = d?.charge_gpu != null ? `${d.charge_gpu} %` : '–';
@@ -2603,6 +2617,7 @@ const CAUSES = {
 const gpuPortable = () => (derniereAnalyse?.gpus || []).some((g) => /nvidia.*(laptop|notebook|max-q)/i.test(g.nom));
 function afficherBaisse(sessions, journal) {
   extraAnalyse.poussiere = plusChaud(sessions, Date.now() / 1000);
+  extraAnalyse.poussiereCpu = plusChaud(sessions, Date.now() / 1000, 'temp_cpu');
   const b = baisse(sessions, journal), cle = b && `${b.jeu}|${b.depuis}`;
   baisseVue = b && localStorage.getItem('baisseIgnoree') !== cle ? { ...b, cle } : null;
   $('#carte-baisse').hidden = !baisseVue;

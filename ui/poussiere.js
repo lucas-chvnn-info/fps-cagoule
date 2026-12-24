@@ -1,4 +1,4 @@
-// Carte graphique qui chauffe de plus en plus sur un même jeu : presque toujours la poussière.
+// Carte graphique ou processeur qui chauffe de plus en plus sur un même jeu : presque toujours la poussière.
 
 import { comparables, ecart } from './effet.js';
 
@@ -8,18 +8,19 @@ const moy = (l) => l.reduce((t, x) => t + x, 0) / l.length;
 /**
  * Compare les 30 derniers jours aux parties d'il y a plus de deux mois, un jeu et un état du boost à la fois. `maintenant` en secondes.
  * null, ou { jeu, avant, apres (°C), mois } pour le jeu où la hausse est la plus forte.
+ * `champ` : `temp_gpu` ou `temp_cpu`
  */
-export function plusChaud(sessions, maintenant) {
+export function plusChaud(sessions, maintenant, champ = 'temp_gpu') {
   const groupes = new Map();
   for (const s of comparables(sessions)) {
-    // Une partie courte n'a pas le temps de chauffer la carte
-    if (!(s.temp_gpu > 0) || s.duree_s < 900) continue;
+    // Une partie courte n'a pas le temps de chauffer le PC
+    if (!(s[champ] > 0) || s.duree_s < 900) continue;
     const cle = `${s.boost ? 1 : 0}${s.jeu}`, age = (maintenant - s.debut) / JOUR;
     if (!groupes.has(cle)) groupes.set(cle, { jeu: s.jeu, avant: [], apres: [] });
     if (age <= RECENT) groupes.get(cle).apres.push(s);
     else if (age >= ANCIEN) groupes.get(cle).avant.push(s);
   }
-  const temps = (l) => l.map((s) => s.temp_gpu);
+  const temps = (l) => l.map((s) => s[champ]);
   return [...groupes.values()]
     .filter((g) => g.avant.length >= MIN && g.apres.length >= MIN)
     // Beaucoup plus de FPS qu'avant : la carte travaille plus, elle a le droit de chauffer

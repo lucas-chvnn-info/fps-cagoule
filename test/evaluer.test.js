@@ -192,3 +192,11 @@ test('ce que demandent les anti-triches', async () => {
   // BIOS lu par une version plus ancienne
   assert.deepEqual([e({}), e(null)], [[], []]);
 });
+
+test('processeur ou PC entier qui chauffe plus qu\'avant', () => {
+  const p = { jeu: 'R6', avant: 70, apres: 79, mois: 3 }, voir = (extra) => evaluer({}, { extra }).problemes.find((x) => x.id === 'poussiere');
+  assert.match(voir({ poussiereCpu: p }).titre, /^Ton processeur/);
+  assert.match(voir({ poussiereCpu: p }).detail, /pâte thermique/);
+  assert.match(voir({ poussiere: p, poussiereCpu: p }).titre, /^Ton PC/);
+  assert.doesNotMatch(voir({ poussiere: p }).detail, /pâte/);
+});

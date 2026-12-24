@@ -67,7 +67,7 @@ export const microcodeManquant = (b) => /i[3579]-1[34]\d{3}/i.test(b?.cpu || '')
 export const cableLent = (c) => !c.wifi && /^10{1,2}(\.0)? ?Mbps$/i.test(String(c.vitesse || '').trim());
 
 // `extra` : ce que l'analyse complète a trouvé en plus du matériel (tout est facultatif)
-//   poussiere ({ jeu, avant, apres, mois }), nettoyable (octets), recommandeesInactives (nombre), applis (nombre), jeux (noms), attente (nombre)
+//   poussiere et poussiereCpu ({ jeu, avant, apres, mois }), nettoyable (octets), recommandeesInactives (nombre), applis (nombre), jeux (noms), attente (nombre)
 export function evaluer(info, { planPerso = null, maintenant = new Date(), extra = {} } = {}) {
   const pb = [];
   const ajoute = (id, gravite, titre, detail, correctif) => pb.push({ id, gravite, titre, detail, correctif });
@@ -211,10 +211,10 @@ export function evaluer(info, { planPerso = null, maintenant = new Date(), extra
       'Elle va baisser sa fréquence pour refroidir. Nettoie la poussière et vérifie la ventilation du boîtier.');
   }
 
-  if (extra.poussiere) {
-    const p = extra.poussiere;
-    ajoute('poussiere', 'moyenne', 'Ta carte graphique chauffe plus qu\'avant',
-      `${p.apres} °C sur ${p.jeu}, contre ${p.avant} °C il y a ${p.mois} mois. C'est souvent la poussière : PC éteint, un coup d'air sec dans ses ventilateurs et ceux du boîtier.`);
+  if (extra.poussiere || extra.poussiereCpu) {
+    const p = extra.poussiere || extra.poussiereCpu, deux = extra.poussiere && extra.poussiereCpu, cpu = !extra.poussiere;
+    ajoute('poussiere', 'moyenne', `${deux ? 'Ton PC' : cpu ? 'Ton processeur' : 'Ta carte graphique'} chauffe plus qu'avant`,
+      `${p.apres} °C sur ${p.jeu}, contre ${p.avant} °C il y a ${p.mois} mois. C'est souvent la poussière : PC éteint, un coup d'air sec dans ${deux ? 'tous les ventilateurs' : 'ses ventilateurs et ceux du boîtier'}.${cpu ? ' Si ça ne change rien, la pâte thermique est à refaire.' : ''}`);
   }
 
   // Réglages trouvés sur Internet qui abîment Windows (astuces.js)

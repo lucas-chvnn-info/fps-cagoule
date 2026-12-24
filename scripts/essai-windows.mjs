@@ -374,11 +374,13 @@ if ($e) { 'noté, lu ' + [math]::Round(((Get-Date) - $f).TotalSeconds, 1) + ' s 
   const avantCapteurs = Date.now();
   mesures.capteurs = await p.evaluate(() => window.__TAURI__.core.invoke('capteurs_activer').then((t) => ({ t }), (e) => ({ erreur: String(e) })));
   mesures.capteurs.ms = Date.now() - avantCapteurs;
+  mesures.capteurs.plus = await p.evaluate(() => window.__TAURI__.core.invoke('pc_direct').then((d) => d.detail?.plus ?? null, String));
   mesures.capteurs.processus = Number(ps('@(Get-Process HWiNFO64 -ErrorAction SilentlyContinue).Count'));
   ecran('96-capteurs');
   await p.evaluate(() => window.__TAURI__.core.invoke('capteurs_couper'));
   mesures.capteurs.apres = Number(ps('@(Get-Process HWiNFO64 -ErrorAction SilentlyContinue).Count'));
-  if (mesures.capteurs.erreur || mesures.capteurs.processus !== 1 || mesures.capteurs.apres !== 0) erreurs.push(`capteurs : ${JSON.stringify(mesures.capteurs)}`);
+  mesures.capteurs.pilote = ps("@(driverquery /fo csv | Select-String hwinfo).Count; (sc.exe query type= driver bufsize= 200000 | Select-String hwinfo) -join ' | '");
+  if (mesures.capteurs.erreur || mesures.capteurs.processus !== 1 || mesures.capteurs.apres !== 0 || /RUNNING/.test(mesures.capteurs.pilote) || /SERVICE_NAME: HWiNFO/i.test(mesures.capteurs.pilote)) erreurs.push(`capteurs : ${JSON.stringify(mesures.capteurs)}`);
   await peser('à la fin');
   // Fenêtre fermée : l'app reste près de l'horloge et ne doit presque rien prendre
   ps(`(Get-Process -Id ${app.pid}).CloseMainWindow()`);
@@ -399,8 +401,20 @@ try {
   const jalons = readFileSync(`${process.env.APPDATA}/ch.lucas-chvnn.fps-cagoule/blocages.txt`, 'utf8').split('\n').filter((l) => l.startsWith('jalon')).map((l) => l.trim().split(' '));
   mesures.jalons = jalons.map(([, ms, ...nom]) => [nom.join(' '), Number(ms) - Number(jalons[0][1])]);
 } catch (e) { mesures.blocages = String(e).slice(0, 120); }
-writeFileSync(`${sortie}/essai.json`, JSON.stringify(mesures, null, 1));
-console.log(JSON.stringify(mesures, null, 1));
+// Deuxième et troisième lancements : ceux de tous les jours, quand le moteur de la fenêtre a déjà servi une fois
 fini = true;
 app.kill();
+mesures.relances = [];
+for (let i = 0; i < 2; i++) {
+  try {
+    await pause(4000);
+    const { FPS_CAGOULE_ESSAI_BILAN, ...env } = process.env, encore = spawn(exe, [], { env: { ...env, FPS_CAGOULE_ESSAI_PORT: String(PORT), FPS_CAGOULE_ESSAI_BLOCAGES: '1' }, stdio: 'ignore' });
+    await pause(16000);
+    const l = readFileSync(`${process.env.APPDATA}/ch.lucas-chvnn.fps-cagoule/blocages.txt`, 'utf8').split('\n').filter((x) => x.startsWith('jalon')).map((x) => x.trim().split(' '));
+    mesures.relances.push(Object.fromEntries(l.map(([, ms, ...nom]) => [nom.join(' '), Number(ms) - Number(l[0][1])])));
+    encore.kill();
+  } catch (e) { mesures.relances.push(String(e).slice(0, 120)); }
+}
+writeFileSync(`${sortie}/essai.json`, JSON.stringify(mesures, null, 1));
+console.log(JSON.stringify(mesures, null, 1));
 process.exit(erreurs.length ? 1 : 0);

@@ -1554,6 +1554,7 @@ fn main() {
             RunEvent::WindowEvent { event: tauri::WindowEvent::Destroyed, .. } => ps::refroidir(),
             RunEvent::Exit => {
                 ps::refroidir();
+                hwinfo::fin();
                 if let Some(e) = app.try_state::<Arc<Etat>>() {
                     jeux::terminer(app, &e);
                 }

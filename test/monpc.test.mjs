@@ -25,8 +25,10 @@ test('Mon PC : choix à la main devant la détection, radiateur à la place des 
 
 test('Mon PC : ventilateurs mesurés répartis dans le boîtier', () => {
   const n = (nombre) => { const c = configurer({ ventilos: { nombre } }, null); return [c.arriere, c.avant, c.dessus]; };
-  assert.deepEqual(n(1), [0, 0, 0]);
-  assert.deepEqual(n(2), [1, 0, 0]);
+  // Un seul ventilateur vu en plus de celui du processeur : sans doute un hub, on garde le boîtier courant
+  assert.deepEqual(n(1), [1, 3, 0]);
+  assert.deepEqual(n(2), [1, 3, 0]);
+  assert.deepEqual(n(3), [1, 1, 0]);
   assert.deepEqual(n(5), [1, 3, 0]);
   assert.deepEqual(n(12), [1, 3, 3]);
   assert.match(phraseDetection({ ventilos: { nombre: 4 } }), /4 ventilateurs/);
