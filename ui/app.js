@@ -1078,7 +1078,8 @@ function afficherTweaks() {
   const dispo = tweaks.filter((t) => t.disponible);
   const actifs = dispo.filter((t) => t.actif).length;
   afficherReacteur(dispo);
-  $('#resume-tweaks').textContent = actifs < dispo.length ? `Encore ${dispo.length - actifs} à activer.` : 'Tout est actif.';
+  const reste = tweaks.filter(aActiver).length;
+  $('#resume-tweaks').textContent = reste ? `Encore ${reste} à activer.` : 'Tout ce qui est conseillé est actif.';
   $('#btn-tout-annuler').disabled = !tweaks.some((t) => t.annulable);
   const pilote = ['nvidia', 'amd'].find((f) => tweaks.some((t) => t.special === f && t.disponible));
   $('#btn-nvidia-reglages').hidden = !pilote;
