@@ -272,8 +272,19 @@ pub fn plans_existants() -> Vec<String> {
 }
 
 pub fn plan_actif() -> Option<String> {
-    let sortie = executer("powercfg", &["/getactivescheme"]).ok()?;
-    extraire_guid(&String::from_utf8_lossy(&sortie.stdout))
+    plan_actuel().map(|p| p.1)
+}
+
+/// Le plan actif, et son identifiant en texte
+pub fn plan_actuel() -> Option<(windows_sys::core::GUID, String)> {
+    use windows_sys::Win32::{Foundation::LocalFree, System::Power::PowerGetActiveScheme};
+    let mut p = std::ptr::null_mut();
+    if unsafe { PowerGetActiveScheme(std::ptr::null_mut(), &mut p) } != 0 || p.is_null() {
+        return None;
+    }
+    let g = unsafe { *p };
+    unsafe { LocalFree(p.cast()) };
+    Some((g, depuis_guid(&g)))
 }
 
 /// Première ligne non vide de la réponse d'un programme (pour expliquer un refus).

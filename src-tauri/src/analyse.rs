@@ -1,4 +1,4 @@
-// L'analyse du PC (analyse.ps1) : ses trois parties sont lues en même temps, puis réunies.
+// L'analyse du PC (analyse.ps1) : ses deux parties et le matériel (materiel.rs) sont lus en même temps, puis réunis.
 
 use serde_json::Value;
 
@@ -16,7 +16,10 @@ pub fn lire() -> Result<Value, String> {
         let fils: Vec<_> = parties().into_iter().map(|p| s.spawn(move || crate::ps::lire_json(&p))).collect();
         fils.into_iter().map(|f| f.join().unwrap_or_else(|_| Err("Analyse interrompue".into()))).collect()
     });
-    let mut tout = serde_json::Map::new();
+    let mut tout = match crate::materiel::lire() {
+        Value::Object(m) => m,
+        _ => serde_json::Map::new(),
+    };
     for l in lues {
         if let Value::Object(m) = l? {
             tout.extend(m);
@@ -28,9 +31,9 @@ pub fn lire() -> Result<Value, String> {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn trois_parties_completes() {
+    fn deux_parties_completes() {
         let l = super::parties();
-        assert_eq!(l.len(), 3);
+        assert_eq!(l.len(), 2);
         assert!(l.iter().all(|p| p.contains("function Essai") && p.trim_end().ends_with("ConvertTo-Json -Depth 6 -Compress")));
     }
 }

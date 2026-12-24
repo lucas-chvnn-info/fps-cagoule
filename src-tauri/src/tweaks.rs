@@ -1298,7 +1298,7 @@ mod tests_lectures {
         assert!(a["cpu"]["nom"].as_str().is_some_and(|n| !n.is_empty()) && a["cpu"]["threads"].as_u64() > Some(0) && a["cpu"]["mhz"].as_u64() > Some(0), "{}", a["cpu"]);
         chrono("processeur, tout", || ps::executer("(Get-CimInstance Win32_Processor).Name").ok());
         chrono("processeur, le nécessaire", || ps::executer("(Get-CimInstance Win32_Processor -Property Name).Name").ok());
-        chrono("bios", || crate::bios::infos().is_ok());
+        chrono("bios", || crate::bios::infos().is_object());
         chrono("powershell vide", || ps::executer("1").ok());
         let liste = taches.iter().map(|t| ps::chaine(t)).collect::<Vec<_>>().join(",");
         let v = chrono("taches, ancienne facon", || ps::json(&format!(

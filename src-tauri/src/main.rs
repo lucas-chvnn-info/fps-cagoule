@@ -51,12 +51,14 @@ mod programmes;
 mod ps;
 mod rampe;
 mod limites;
+mod materiel;
 mod mesures;
 mod options_dx;
 mod mft;
 mod reseau;
 mod secours;
 mod serveur;
+mod smbios;
 mod stats;
 mod steam_comptes;
 mod systeme;
@@ -131,7 +133,7 @@ fn etat_app(app: AppHandle) -> EtatApp {
 
 #[tauri::command(async)]
 fn bios_infos() -> Res<serde_json::Value> {
-    bios::infos()
+    Ok(bios::infos())
 }
 
 #[tauri::command]
@@ -1713,7 +1715,7 @@ mod tests_windows {
 
     #[test]
     fn bios() {
-        let b = bios::infos().expect("infos du BIOS");
+        let b = bios::infos();
         assert!(b["biosVersion"].is_string() && b["ram"].is_array(), "{b}");
         std::fs::write(concat!(env!("CARGO_MANIFEST_DIR"), "/target/bios.json"), b.to_string()).unwrap();
     }
