@@ -26,6 +26,9 @@ export const ICONES = {
 };
 
 export const NOUVEAUTES = {
+  '0.127.0': [
+    { icone: 'jouer', titre: 'Les jeux lancés depuis l\'app partent à pleine vitesse', texte: 'Quand FPS Cagoule s\'ouvrait avec Windows, il tournait en priorité basse, et les jeux qu\'il lançait aussi. C\'est réparé.' },
+  ],
   '0.126.0': [
     { icone: 'eclair', titre: 'Après la partie, tout repart vraiment à fond', texte: 'Un onglet ou une fenêtre ouverts pendant ta partie pouvaient rester lents après. Ils retrouvent leur vitesse eux aussi.' },
   ],

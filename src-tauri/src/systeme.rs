@@ -102,6 +102,18 @@ pub fn remettre_priorite(pid: u32, classe: u32) -> bool {
     Poignee::ouvrir(PROCESS_SET_INFORMATION, pid).map_or(false, |h| unsafe { SetPriorityClass(h.0, classe) != 0 })
 }
 
+/// Le Planificateur de tâches ouvre l'app en priorité basse, et tout ce qu'elle lance en hérite : Steam, les jeux, sa propre fenêtre.
+/// Vrai si le programme était ralenti et ne l'est plus.
+pub fn vitesse_normale(pid: u32) -> bool {
+    use windows_sys::Win32::System::Threading::NORMAL_PRIORITY_CLASS;
+    if !en_priorite_basse(pid) {
+        return false;
+    }
+    let place = place(pid).unwrap_or((2, 5));
+    rendre_place(pid, (place.0.max(2), place.1.max(5)));
+    remettre_priorite(pid, NORMAL_PRIORITY_CLASS)
+}
+
 /// Mode efficacité de Windows : le programme tourne à basse fréquence, sur les cœurs économes s'il y en a.
 /// Faux si le programme a déjà choisi lui-même (les navigateurs le font) : on n'y touche pas.
 pub fn economiser(pid: u32) -> bool {

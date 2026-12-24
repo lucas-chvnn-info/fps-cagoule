@@ -1312,6 +1312,8 @@ fn preparer_commandes() {
 
 fn main() {
     jalon("programme");
+    // Avant tout le reste : la fenêtre et les jeux lancés d'ici héritent de la vitesse de l'app
+    systeme::vitesse_normale(std::process::id());
     preparer_commandes();
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _dossier| fenetres::ouvrir_principale(app)))
@@ -1625,6 +1627,12 @@ mod tests_windows {
         let avant = systeme::priorite_basse(enfant.id()).expect("priorité basse");
         assert!(systeme::priorite_basse(enfant.id()).is_none(), "déjà en priorité basse : pas touché deux fois");
         assert!(systeme::remettre_priorite(enfant.id(), avant));
+        // Comme l'app ouverte par le Planificateur de tâches
+        assert!(systeme::priorite_basse(enfant.id()).is_some() && systeme::rendre_place(enfant.id(), (1, 4)));
+        assert!(systeme::vitesse_normale(enfant.id()), "était ralenti");
+        assert!(!systeme::en_priorite_basse(enfant.id()));
+        assert_eq!(systeme::place(enfant.id()), Some((2, 5)));
+        assert!(!systeme::vitesse_normale(enfant.id()), "déjà normal : pas touché");
         assert!(systeme::economiser(enfant.id()), "mode efficacité");
         assert!(!systeme::economiser(enfant.id()), "déjà réglé : pas touché deux fois");
         assert!(systeme::ne_plus_economiser(enfant.id()));
