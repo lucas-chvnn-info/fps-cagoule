@@ -133,7 +133,8 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn version_lue_comme_powershell() {
-        let f = r"C:\Windows\System32\kernel32.dll";
+        // Pas kernel32 : Windows ment sur sa version aux programmes sans manifeste
+        let f = r"C:\Windows\System32\curl.exe";
         let v = version_fichier(Path::new(f)).unwrap();
         let p = crate::ps::lire_json(&format!("$v = (Get-Item '{f}').VersionInfo; [ordered]@{{ v = \"$($v.FileMajorPart).$($v.FileMinorPart).$($v.FileBuildPart).$($v.FilePrivatePart)\" }} | ConvertTo-Json")).unwrap();
         println!("LECTURE version : {v} / {p}");
