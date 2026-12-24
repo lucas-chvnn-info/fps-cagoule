@@ -2103,3 +2103,7 @@ body.menu-reduit nav button { padding: 13px 0; } body.menu-reduit nav svg { widt
 #chemin-ms { position: absolute; right: 14px; top: 4px; font-size: 38px; font-weight: 700; font-variant-numeric: tabular-nums; }
 #chemin-conseil { display: flex; justify-content: space-between; align-items: center; gap: 20px; } #chemin-conseil p { margin: 4px 0 0; } #chemin-conseil button { flex: none; }
 #chemin.sans-3d .chemin-scene { height: auto; } #chemin.sans-3d #chemin-noms { display: flex; justify-content: space-around; } #chemin.sans-3d #chemin-noms span { position: static; } #chemin.sans-3d #chemin-ms { display: none; }
+.usb-scene { position: relative; height: 300px; margin: 0 -8px; overflow: hidden; } #usb-3d { position: absolute; inset: 0; } #usb-3d canvas { width: 100%; height: 100%; }
+#usb-noms { pointer-events: none; } #usb-noms span { position: absolute; left: 0; top: 0; color: var(--discret); font-size: 12px; text-align: center; } #usb-noms b { display: block; color: var(--texte); font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#usb-noms .lent, #usb-noms .lent b { color: #ffa943; } .usb-conseil { margin-top: 12px; } .usb-conseil p { margin: 4px 0 0; }
+#carte-usb.sans-3d .usb-scene { height: auto; } #carte-usb.sans-3d #usb-noms { display: flex; flex-wrap: wrap; gap: 14px 24px; } #carte-usb.sans-3d #usb-noms span { position: static; text-align: left; }

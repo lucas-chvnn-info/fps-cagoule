@@ -61,6 +61,7 @@ mod steam_comptes;
 mod systeme;
 mod trajet;
 mod tweaks;
+mod usb;
 mod veilleur;
 
 use config::{Profil, Reglages, Session, Stockage};
@@ -1187,6 +1188,11 @@ fn peripheriques() -> Vec<pilotes::Peripherique> {
 }
 
 #[tauri::command(async)]
+fn usb_lire() -> Vec<usb::Branchement> {
+    usb::lire()
+}
+
+#[tauri::command(async)]
 fn pilote_chercher_web(nom: String, materiel: String) -> Res<()> {
     pilotes::chercher_sur_le_web(&nom, &materiel)
 }
@@ -1433,6 +1439,7 @@ fn main() {
             coupures_arreter,
             reseau_cartes,
             peripheriques,
+            usb_lire,
             pilote_chercher_web,
             pilote_nvidia,
             pilotes_wu_rechercher,
