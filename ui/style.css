@@ -877,7 +877,7 @@ label.bouton:hover { background: #2a2c31; border-color: rgba(92, 160, 255, .55);
 .tweak.actif { border-color: rgba(111, 157, 255, .4); background-image: linear-gradient(135deg, rgba(47, 111, 237, .12), transparent 60%); }
 .tweak.chargement .bascule span { animation: eclair-pulse 1s ease-in-out infinite; }
 .bascule input:disabled + span { opacity: .55; cursor: default; }
-.boost-global { grid-template-columns: 250px 1fr auto; padding-top: 6px; padding-bottom: 6px; }
+.boost-global { grid-template-columns: 330px 1fr auto; padding-top: 6px; padding-bottom: 6px; }
 .boost-global h2 { margin-bottom: 4px; }
 .boost-global p { margin: 0; }
 .boutons-boost { flex-direction: row; flex-wrap: wrap; min-width: 0; }
@@ -1405,7 +1405,11 @@ main { isolation: isolate; }
 @media (prefers-reduced-motion: reduce) { .bench-radar .actuel { animation: none; } }
 
 /* ---------- Réacteur des optimisations : anneau en 3D, une barrette par réglage ---------- */
-.reacteur { position: relative; height: 164px; perspective: 620px; }
+.reacteur { position: relative; height: 230px; margin: -6px 0 -6px -16px; }
+.reacteur.plat { height: 164px; margin: 0; perspective: 620px; }
+.reacteur canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.reacteur .re-centre strong { text-shadow: 0 0 14px rgba(8, 14, 34, .9); }
+.re-bulle { position: absolute; left: 14px; top: 14px; z-index: 3; padding: 5px 10px; border: 1px solid var(--bordure); border-radius: 8px; background: #1d1f24; font-size: 12px; white-space: nowrap; pointer-events: none; }
 .re-plateau { position: absolute; left: 50%; top: 50%; width: 230px; height: 230px; margin: -115px; transform: rotateX(56deg); transform-style: preserve-3d; }
 .re-plateau.arrive { animation: reacteur 1s cubic-bezier(.2, .8, .3, 1) both; }
 .re-plateau svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
@@ -1419,7 +1423,7 @@ main { isolation: isolate; }
 @keyframes reacteur { from { transform: rotateX(56deg) rotateZ(-120deg) scale(.8); opacity: 0; } }
 @keyframes re-allume { from { fill: #3b3e45; } }
 .tweak.trouve { box-shadow: 0 0 0 2px var(--accent-clair); }
-@media (max-width: 1100px) { .boost-global { grid-template-columns: 220px 1fr; } .boost-global .boutons-boost { grid-column: 1 / -1; padding-bottom: 12px; } }
+@media (max-width: 1100px) { .boost-global { grid-template-columns: 300px 1fr; } .boost-global .boutons-boost { grid-column: 1 / -1; padding-bottom: 12px; } }
 @media (prefers-reduced-motion: reduce) { .re-plateau.arrive, .arrive .re-anneau path.actif { animation: none; } }
 
 /* ---------- Statistiques FPS : ce qui a limité la partie ---------- */

@@ -24,6 +24,8 @@ import { monterExtinction } from './extinction.js';
 import { monterTourne } from './tourne-fenetre.js';
 import { monterDuel } from './duel-fenetre.js';
 import { conseilAstuces, monterAstuces } from './astuces.js';
+import { creerSouvenirs } from './souvenir.js';
+import { creerReacteur3d } from './reacteur3d.js';
 import { monterReparer } from './reparer.js';
 import { creerNeige } from './neige.js';
 import { visiter } from './visite.js';
@@ -60,6 +62,8 @@ import { creerTrophees3d } from './trophees3d.js';
 import { testerGpu, preparerStabilite, references, testerStabilite } from './benchmark-gpu.js';
 
 const { invoke } = window.__TAURI__.core;
+// À changer si une lecture gardée change de forme
+const souvenirs = creerSouvenirs(localStorage, '1');
 const { listen } = window.__TAURI__.event;
 
 const $ = (sel) => document.querySelector(sel);
@@ -145,11 +149,11 @@ document.querySelectorAll('button[data-page]').forEach((b) =>
     if (b.dataset.page === 'accueil') chargerTableau();
     if (b.dataset.page === 'optimisations') {
       chargerTweaks();
-      chargerDemarrage();
+      chargerDemarrage(true);
     }
-    if (b.dataset.page === 'tests') chargerCartes();
+    if (b.dataset.page === 'tests') chargerCartes(true);
     if (b.dataset.page === 'analyse') {
-      chargerMemoire();
+      chargerMemoire(true);
       chargerBios();
       lireDemarrage();
       afficherAchat();
@@ -158,17 +162,17 @@ document.querySelectorAll('button[data-page]').forEach((b) =>
     if (b.dataset.page === 'benchmark') chargerBenchmarks();
     if (b.dataset.page === 'oc') {
       chargerOc();
-      chargerProcesseur();
+      chargerProcesseur(true);
     }
     if (b.dataset.page === 'nettoyage') {
       if (!nettoyage) analyserNettoyage();
       afficherNettoyageAuto();
       if (!espaceLu) afficherEspace();
-      chargerProgrammes();
-      chargerApplis();
+      chargerProgrammes(true);
+      chargerApplis(true);
     }
     if (b.dataset.page === 'ecrans') chargerEcrans();
-    if (b.dataset.page === 'pilotes') { chargerPilotes(); afficherPilotesFps(); }
+    if (b.dataset.page === 'pilotes') { chargerPilotes(true); afficherPilotesFps(); }
     if (b.dataset.page === 'fps') chargerSessions();
     if (b.dataset.page === 'trophees') chargerTrophees(); else fermerTrophees();
     if (b.dataset.page === 'tests') bancs.ouvrir(); else bancs.fermer();
@@ -1004,14 +1008,34 @@ $('#filtres-categories').addEventListener('click', (e) => {
 async function chargerTweaks() {
   if (tweaks.length) afficherTweaks();
   astuces.charger().then(afficherScore);
-  tweaks = await appel('tweaks_liste');
-  afficherTweaks();
+  await souvenirs.dabord('tweaks', () => appel('tweaks_liste'), (l) => { tweaks = l; afficherTweaks(); }, false);
 }
 
-/** Anneau en 3D : une barrette par optimisation, allumée quand elle est active. Cliquer dessus y mène. */
+/** Le réacteur : une cellule par optimisation, allumée quand elle est active. Cliquer dessus y mène. */
+const reacteur = { vue: null, panne: false }, COEUR = ['windows', 'carte-graphique', 'arriere-plan', 'peripheriques', 'reseau', 'services', 'confort', 'risque'];
+const ordreCategorie = (t) => COEUR.indexOf(t.categorie) >>> 0;
 function afficherReacteur(dispo) {
   const n = dispo.length, zone = $('#reacteur');
   if (!n) return;
+  if (!reacteur.panne) {
+    const panne = () => { Object.assign(reacteur, { vue: null, panne: true }); zone.classList.add('plat'); delete zone.dataset.cle; afficherReacteur(tweaks.filter((t) => t.disponible)); };
+    if (!reacteur.vue) {
+      zone.innerHTML = '<canvas aria-hidden="true"></canvas><div class="re-centre"><strong></strong><small></small></div><div class="re-bulle" hidden></div>';
+      const bulle = zone.querySelector('.re-bulle');
+      try {
+        reacteur.vue = creerReacteur3d(zone, { surEchec: panne, surChoix: allerAuTweak, surSurvol: (c, x, y) => {
+          bulle.hidden = !c;
+          if (!c) return;
+          bulle.textContent = `${c.titre}${c.etat === 'attente' ? ' (redémarrage)' : c.etat ? '' : ' (pas active)'}`;
+          bulle.style.transform = `translate(${x}px, ${y}px)`;
+        } });
+      } catch { return panne(); }
+    }
+    zone.querySelector('strong').textContent = dispo.filter((t) => t.actif).length;
+    zone.querySelector('small').textContent = `sur ${n}`;
+    // Les plus proches du cœur : celles qui comptent le plus pour les FPS
+    return reacteur.vue.montrer([...dispo].sort((a, b) => ordreCategorie(a) - ordreCategorie(b)).map((t) => ({ id: t.id, titre: t.titre, etat: t.attente ? 'attente' : t.actif ? 'actif' : '' })));
+  }
   const actifs = dispo.filter((t) => t.actif).length, pas = 360 / n, R = 96;
   const arc = (i, r0, r1) => {
     const a = ((i * pas - 90 + pas * 0.14) * Math.PI) / 180, b = (((i + 1) * pas - 90 - pas * 0.14) * Math.PI) / 180, p = (r, t) => `${(Math.cos(t) * r).toFixed(2)},${(Math.sin(t) * r).toFixed(2)}`;
@@ -1028,13 +1052,15 @@ function afficherReacteur(dispo) {
 }
 $('#reacteur').addEventListener('click', (e) => {
   const id = e.target.closest('[data-vers]')?.dataset.vers;
-  if (!id) return;
+  if (id) allerAuTweak(id);
+});
+function allerAuTweak(id) {
   choisirCategorie(tweaks.find((t) => t.id === id)?.categorie || '');
   const cible = document.querySelector(`[data-tweak-bascule="${CSS.escape(id)}"]`)?.closest('.tweak');
   cible?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   cible?.classList.add('trouve');
   setTimeout(() => cible?.classList.remove('trouve'), 1600);
-});
+}
 
 function afficherTweaks() {
   document.querySelectorAll('.tweaks[data-categorie]:not([data-categorie="a-activer"])').forEach((ul) => {
@@ -1043,7 +1069,7 @@ function afficherTweaks() {
   const dispo = tweaks.filter((t) => t.disponible);
   const actifs = dispo.filter((t) => t.actif).length;
   afficherReacteur(dispo);
-  $('#resume-tweaks').textContent = `${actifs} optimisation${actifs > 1 ? 's' : ''} active${actifs > 1 ? 's' : ''} sur ${dispo.length} disponibles sur ton PC.`;
+  $('#resume-tweaks').textContent = actifs < dispo.length ? `Encore ${dispo.length - actifs} à activer.` : 'Tout est actif.';
   $('#btn-tout-annuler').disabled = !tweaks.some((t) => t.annulable);
   const pilote = ['nvidia', 'amd'].find((f) => tweaks.some((t) => t.special === f && t.disponible));
   $('#btn-nvidia-reglages').hidden = !pilote;
@@ -1274,8 +1300,10 @@ const place = monterPlace({ octets: formatOctets, signaler: toast });
 $('#espace').addEventListener('click', (e) => { const b = e.target.closest('[data-place]'); if (b) place.ouvrir(b.dataset.place, Number(b.dataset.utilise)); });
 async function afficherEspace() {
   espaceLu = true;
+  if (!(await souvenirs.dabord('espace', () => invoke('espace_disques').catch(() => null), dessinerEspace))) espaceLu = false;
+}
+function dessinerEspace(liste) {
   const zone = $('#espace');
-  const liste = await invoke('espace_disques').catch(() => []);
   zone.hidden = !liste.length;
   afficherDormeurs(liste);
   zone.innerHTML = liste.map((d, k) => {
@@ -1324,30 +1352,39 @@ async function analyserNettoyage() {
   b.disabled = true;
   b.textContent = 'Analyse…';
   $('#btn-nettoyer').disabled = true;
-  const coches = new Set([...document.querySelectorAll('#nettoyage-categories input:checked')].map((c) => c.value));
   try {
-    nettoyage = await appel('nettoyage_analyser');
-    $('#nettoyage-categories').innerHTML = nettoyage
-      .map((c) => {
-        const coche = coches.size ? coches.has(c.id) : c.defaut;
-        return `<li data-id="${esc(c.id)}" ${c.octets ? '' : 'hidden'}><label title="${esc(c.description)}">
-          <input type="checkbox" value="${c.id}" ${coche ? 'checked' : ''}>
-          <span><strong>${esc(c.titre)}</strong></span>
-          <span class="taille">${formatOctets(c.octets)}</span>
-        </label></li>`;
-      })
-      .join('');
-    // Les catégories vides ne prennent pas de place : une ligne suffit
-    const propres = nettoyage.filter((c) => !c.octets);
-    $('#nettoyage-propres').hidden = !propres.length || propres.length === nettoyage.length;
-    $('#nettoyage-propres').textContent = `${propres.length} autre${propres.length > 1 ? 's' : ''} déjà propre${propres.length > 1 ? 's' : ''}`;
-    $('#nettoyage-propres').title = propres.map((c) => c.titre).join(', ');
-    afficherCubes();
-    afficherTotalNettoyage();
+    await souvenirs.dabord('nettoyage', () => appel('nettoyage_analyser'), (l, frais) => {
+      nettoyage = l;
+      dessinerNettoyage();
+      // Les tailles d'hier se regardent, mais ne se nettoient pas
+      if (!frais) $('#btn-nettoyer').disabled = true;
+    }, false);
+  } catch {
+    nettoyage = null;
   } finally {
     b.disabled = false;
     b.textContent = 'Réanalyser';
   }
+}
+function dessinerNettoyage() {
+  const coches = new Set([...document.querySelectorAll('#nettoyage-categories input:checked')].map((c) => c.value));
+  $('#nettoyage-categories').innerHTML = nettoyage
+    .map((c) => {
+      const coche = coches.size ? coches.has(c.id) : c.defaut;
+      return `<li data-id="${esc(c.id)}" ${c.octets ? '' : 'hidden'}><label title="${esc(c.description)}">
+        <input type="checkbox" value="${c.id}" ${coche ? 'checked' : ''}>
+        <span><strong>${esc(c.titre)}</strong></span>
+        <span class="taille">${formatOctets(c.octets)}</span>
+      </label></li>`;
+    })
+    .join('');
+  // Les catégories vides ne prennent pas de place : une ligne suffit
+  const propres = nettoyage.filter((c) => !c.octets);
+  $('#nettoyage-propres').hidden = !propres.length || propres.length === nettoyage.length;
+  $('#nettoyage-propres').textContent = `${propres.length} autre${propres.length > 1 ? 's' : ''} déjà propre${propres.length > 1 ? 's' : ''}`;
+  $('#nettoyage-propres').title = propres.map((c) => c.titre).join(', ');
+  afficherCubes();
+  afficherTotalNettoyage();
 }
 
 async function afficherNettoyageAuto() {
@@ -1411,8 +1448,10 @@ $('#btn-disques').addEventListener('click', async (e) => {
 
 let applis = [];
 
-async function chargerApplis() {
-  const lues = await appel('applis_windows').catch(() => null);
+async function chargerApplis(douce = false) {
+  if (!(await souvenirs.dabord('applis', () => appel('applis_windows').catch(() => null), afficherApplis, douce)) && !applis.length) afficherApplis(null);
+}
+function afficherApplis(lues) {
   applis = lues || [];
   $('#nb-applis').textContent = `(${applis.length})`;
   $('#applis-liste').innerHTML = applis.length
@@ -1456,9 +1495,9 @@ $('#btn-applis').addEventListener('click', async (e) => {
 
 let programmes = [];
 
-async function chargerProgrammes() {
-  programmes = await appel('programmes_liste').catch(() => []);
-  afficherProgrammes();
+async function chargerProgrammes(douce = false) {
+  const montrer = (l) => { programmes = l; afficherProgrammes(); };
+  if (!(await souvenirs.dabord('programmes', () => appel('programmes_liste').catch(() => null), montrer, douce)) && !programmes.length) montrer([]);
 }
 
 function afficherProgrammes() {
@@ -1496,22 +1535,27 @@ async function desinstallerProgramme(p, bouton) {
 
 let demarrage = null;
 
-let dureesDemarrage = null;
+let dureesDemarrage = null, dureesRelues = false;
 
 const texteMemoire = (o) => (o >= 1024 ** 3 ? `${nf(o / 1024 ** 3, 1)} Go` : `${Math.max(1, Math.round(o / 1024 ** 2))} Mo`);
 
-async function chargerDemarrage() {
-  demarrage = await appel('demarrage_liste');
-  // Les plus lourds en premier
-  demarrage.sort((a, b) => b.actif - a.actif || (b.memoire || 0) - (a.memoire || 0) || a.nom.localeCompare(b.nom));
-  afficherDemarrage();
-  afficherCategories();
-  afficherScore();
+async function chargerDemarrage(douce = false) {
+  dureesDemarrage ??= souvenirs.lire('durees');
+  await souvenirs.dabord('demarrage', () => appel('demarrage_liste'), (l) => {
+    // Les plus lourds en premier
+    demarrage = l.sort((a, b) => b.actif - a.actif || (b.memoire || 0) - (a.memoire || 0) || a.nom.localeCompare(b.nom));
+    afficherDemarrage();
+    afficherCategories();
+    afficherScore();
+  }, douce);
   // Le journal de Windows est plus long à lire, et ne change qu'au redémarrage
-  if (!dureesDemarrage) {
-    dureesDemarrage = await invoke('demarrage_durees').catch(() => null);
-    if (dureesDemarrage) afficherDemarrage();
-  }
+  if (dureesRelues) return;
+  dureesRelues = true;
+  const d = await invoke('demarrage_durees').catch(() => null);
+  if (!d) return;
+  dureesDemarrage = d;
+  souvenirs.garder('durees', d);
+  afficherDemarrage();
 }
 
 function afficherDemarrage() {
@@ -2870,8 +2914,8 @@ setInterval(() => {
 
 /* ---------- Connexion ---------- */
 
-async function chargerCartes() {
-  const cartes = await appel('reseau_cartes').catch(() => []);
+const chargerCartes = (douce = false) => souvenirs.dabord('cartes', () => appel('reseau_cartes').catch(() => []), afficherCartes, douce);
+function afficherCartes(cartes) {
   $('#cartes-reseau').innerHTML = cartes.length
     ? cartes
         .map(
@@ -3372,13 +3416,18 @@ let majWU = null;
 const categorie = (p) => CATEGORIES[p.classe] || p.classe || 'Autres';
 const majPour = (p) => majWU?.find((m) => m.materiel && p.materiel.some((h) => h.toLowerCase() === m.materiel.toLowerCase()));
 
-async function chargerPilotes() {
+async function chargerPilotes(douce = false) {
   chargerGpu();
-  const liste = appel('peripheriques').catch(() => []);
+  const liste = appel('peripheriques').catch(() => null);
   if (!majWU) rechercherWU();
-  peripheriques = await liste;
+  if (!(await souvenirs.dabord('peripheriques', () => liste, noterPeripheriques, douce)) && !peripheriques.length) noterPeripheriques([]);
+}
+function noterPeripheriques(l) {
+  peripheriques = l;
+  const choisie = $('#classe-peripheriques').value;
   const cats = [...new Set(peripheriques.filter((p) => !INTERNES.has(p.classe)).map(categorie))].sort((a, b) => a.localeCompare(b, 'fr'));
   $('#classe-peripheriques').innerHTML = '<option value="">Toutes les catégories</option>' + cats.map((c) => `<option>${esc(c)}</option>`).join('');
+  $('#classe-peripheriques').value = cats.includes(choisie) ? choisie : '';
   afficherPeripheriques();
 }
 
@@ -3761,9 +3810,8 @@ $('#btn-bench-copier').addEventListener('click', async () => {
 
 /* ---------- Mémoire par programme ---------- */
 
-async function chargerMemoire() {
-  const m = await appel('memoire_programmes').catch(() => null);
-  if (!m) return;
+const chargerMemoire = (douce = false) => souvenirs.dabord('memoire', () => appel('memoire_programmes').catch(() => null), afficherMemoire, douce);
+function afficherMemoire(m) {
   const occupe = Math.round((1 - m.libre_mo / m.totale_mo) * 100);
   const barre = $('#ram-barre');
   barre.style.width = `${occupe}%`;
@@ -3801,9 +3849,8 @@ const LIENS_CPU = {
   intel: 'https://www.intel.com/content/www/us/en/download/17881/intel-extreme-tuning-utility-intel-xtu.html',
 };
 
-async function chargerProcesseur() {
-  const p = await appel('processeur').catch(() => null);
-  if (!p) return;
+const chargerProcesseur = (douce = false) => souvenirs.dabord('processeur', () => appel('processeur').catch(() => null), afficherProcesseur, douce);
+function afficherProcesseur(p) {
   const nom = p.nom || 'Processeur';
   $('#cpu-nom').textContent = nom;
   const amd = /ryzen/i.test(nom);
@@ -4636,10 +4683,11 @@ const GUIDES_BIOS = [
 let bios = null;
 
 /** Une seule lecture par ouverture : le BIOS ne change pas sans redémarrer */
-const lireBios = async () => (bios ??= await invoke('bios_infos').catch(() => null));
+let biosLecture = null;
+const lireBios = () => (biosLecture ??= invoke('bios_infos').then((b) => (bios = b), () => (biosLecture = null)));
 async function chargerBios() {
-  await lireBios();
-  afficherBios();
+  if (biosLecture) { await lireBios(); return afficherBios(); }
+  if (!(await souvenirs.dabord('bios', lireBios, (b) => { bios = b; afficherBios(); }))) afficherBios();
 }
 
 function etatsBios(b) {
@@ -5162,6 +5210,9 @@ async function executerAssistant() {
 async function init() {
   const debutSplash = performance.now();
   const etape = (f, t) => window.splashEtape?.(f, t);
+  const jour = new Date().toDateString(), court = localStorage.getItem('intro') === jour;
+  localStorage.setItem('intro', jour);
+  if (court) for (const a of $('#splash').getAnimations({ subtree: true })) a.playbackRate = 2.5;
   etape(0.15, 'Connexion au moteur…');
   try {
     etat = await appel('etat_app');
@@ -5185,10 +5236,10 @@ async function init() {
       extraAnalyse = JSON.parse(localStorage.getItem('extra')) || {};
     } catch {}
   } finally {
-    // L'intro reste au moins 2 s, le temps de son animation (un clic la passe)
+    // L'intro entière une fois par jour (2 s, un clic la passe), en accéléré les fois suivantes
     etape(1, 'Prêt');
     const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const reste = (calme ? 600 : 2000) - (performance.now() - debutSplash);
+    const reste = (calme ? 600 : court ? 800 : 2000) - (performance.now() - debutSplash);
     let fini = false;
     const finir = () => {
       if (fini) return;
@@ -5206,6 +5257,10 @@ async function init() {
   if (vieille) {
     setTimeout(analyser, 700);
   } else {
+    // Le dernier état connu tout de suite, puis le vrai
+    demarrage ??= souvenirs.lire('demarrage');
+    if (!tweaks.length) tweaks = souvenirs.lire('tweaks') || [];
+    if (demarrage) afficherCategories();
     afficherScore();
     Promise.all([invoke('demarrage_liste'), invoke('tweaks_liste')]).then(([d, t]) => {
       demarrage = d;
@@ -5246,6 +5301,10 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.99.0': [
+    { icone: 'optimisations', grande: true, titre: 'Le réacteur de ton PC', texte: 'Chaque optimisation est une cellule en 3D. Active-la : elle s\'allume et envoie son énergie au cœur. Clique sur une cellule pour voir son réglage.' },
+    { icone: 'eclair', titre: 'Pages instantanées', texte: 'Tes pages s\'ouvrent déjà remplies, sans attendre Windows. L\'intro est plus courte à partir de la deuxième ouverture du jour.' },
+  ],
   '0.98.0': [
     { icone: 'reglages', grande: true, titre: 'Mauvaises astuces réparées', texte: 'Beaucoup de réglages conseillés sur Internet abîment Windows : horloge lente, téléchargements bridés, son qui craque… L\'app les trouve et remet les valeurs normales. Dans Optimisations.' },
   ],
