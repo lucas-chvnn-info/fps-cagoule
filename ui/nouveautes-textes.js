@@ -26,6 +26,10 @@ export const ICONES = {
 };
 
 export const NOUVEAUTES = {
+  '0.137.0': [
+    { icone: 'chaud', titre: 'Trop chaud plutôt que trop vieux', texte: 'Si ton processeur ralentit parce qu\'il chauffe, l\'app te dit de mieux le refroidir avant d\'en acheter un autre.' },
+    { icone: 'eclair', titre: 'Plus rien ne grossit sous la souris', texte: 'Les derniers petits zooms du menu et des jeux ont disparu.' },
+  ],
   '0.136.0': [
     { icone: 'ecrans', titre: 'Plus de capteurs sur ton deuxième écran', texte: 'Point chaud de la carte graphique et watts du processeur, aussi sur ton téléphone.' },
     { icone: 'nettoyage', titre: 'HWiNFO se ferme avec l\'app', texte: 'Et si tu coupes la température du processeur, son pilote s\'arrête aussi, sans redémarrer.' },
