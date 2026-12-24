@@ -1678,7 +1678,7 @@ mod tests_windows {
             std::thread::sleep(std::time::Duration::from_millis(250));
             systeme::processus().into_iter().find(|p| p.parent == mere.id() && p.nom.eq_ignore_ascii_case("ping.exe") && Some(p.pid) != premier).map(|p| p.pid)
         }).expect("deuxième ping");
-        println!("LECTURE héritage : priorité basse {}, place {:?}, cœurs {}", systeme::en_priorite_basse(fille), systeme::place(fille), systeme::est_cantonne(fille, &choisis));
+        println!("LECTURE héritage : mère éco {:?}, fille éco {:?}, priorité basse {}, place {:?}, cœurs {}", systeme::economie(mere.id()), systeme::economie(fille), systeme::en_priorite_basse(fille), systeme::place(fille), systeme::est_cantonne(fille, &choisis));
         assert!(systeme::en_priorite_basse(fille), "héritée");
         let h = retrait::mettre_enfant(fille, false, &choisis, Some(&r)).expect("fille en retrait");
         assert!(h.classe.is_some() && h.cantonne, "{h:?}");

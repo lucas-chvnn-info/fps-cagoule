@@ -121,6 +121,12 @@ pub fn economiser(pid: u32) -> bool {
     lire_economie(&h).is_some_and(|e| e.ControlMask == 0) && ecrire_economie(&h, 1)
 }
 
+/// (choisi, au ralenti) : mode efficacité d'un programme
+#[cfg(test)]
+pub fn economie(pid: u32) -> Option<(u32, u32)> {
+    lire_economie(&Poignee::ouvrir(PROCESS_QUERY_LIMITED_INFORMATION, pid)?).map(|e| (e.ControlMask, e.StateMask))
+}
+
 /// Windows décide à nouveau seul de la vitesse du programme
 pub fn ne_plus_economiser(pid: u32) -> bool {
     Poignee::ouvrir(PROCESS_SET_INFORMATION, pid).is_some_and(|h| ecrire_economie(&h, 0))
