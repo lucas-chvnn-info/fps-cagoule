@@ -5310,6 +5310,13 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.100.0': [
+    { icone: 'chaud', grande: true, titre: 'Ton PC en vue thermique', texte: 'Tes pièces prennent la couleur de leur vraie température, et tu vois l\'air entrer, chauffer et ressortir. Page Composants, « Vue thermique ».' },
+    { icone: 'eclair', titre: 'Encore plus rapide', texte: 'L\'app interroge Windows sans relancer PowerShell à chaque fois.' },
+    { icone: 'optimisations', titre: '3 nouvelles optimisations', texte: 'Pas de redémarrage pendant que tu joues, fréquence variable dans tous les jeux, et cache NVIDIA sans limite.' },
+    { icone: 'sauvegarde', titre: 'HDR auto et VRR rendus', texte: 'Une ancienne version pouvait les couper en activant « Jeux en fenêtre ». C\'est réparé, et remis comme avant.' },
+    { icone: 'analyse', titre: 'Accès direct des disques', texte: 'La fiche Disque dit si DirectStorage peut marcher, et quel programme le bloque.' },
+  ],
   '0.99.0': [
     { icone: 'optimisations', grande: true, titre: 'Le réacteur de ton PC', texte: 'Chaque optimisation est une cellule en 3D. Active-la : elle s\'allume et envoie son énergie au cœur. Clique sur une cellule pour voir son réglage.' },
     { icone: 'eclair', titre: 'Pages instantanées', texte: 'Tes pages s\'ouvrent déjà remplies, sans attendre Windows. L\'intro est plus courte à partir de la deuxième ouverture du jour.' },

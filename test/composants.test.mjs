@@ -38,7 +38,7 @@ test('fiches : sans mesure ni détail (ancienne analyse)', () => {
 test('chargement direct : actif, pas NVMe, ou bloqué par un programme', async () => {
   const { ligneDirect } = await import('../ui/composants.js');
   assert.equal(ligneDirect(undefined)[1], null);
-  assert.equal(ligneDirect({ ok: true })[1], 'Actif');
+  assert.equal(ligneDirect({ ok: true })[1], 'Oui');
   assert.equal(ligneDirect({ ok: false, pilote: 'storahci.sys' })[1], 'Non');
   assert.equal(ligneDirect({ ok: false, pilote: '' })[1], 'Non');
   assert.equal(ligneDirect({ ok: false, pilote: 'iaStorVD.sys' })[1], 'Bloqué par Intel RST');
