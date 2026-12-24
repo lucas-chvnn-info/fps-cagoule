@@ -26,6 +26,10 @@ export const ICONES = {
 };
 
 export const NOUVEAUTES = {
+  '0.140.0': [
+    { icone: 'reglages', grande: true, titre: 'Boîtier aquarium', texte: 'Deux vitres, ventilateurs à droite de la carte mère et en bas, radiateur sur le côté. Dans Mon PC, bouton Personnaliser.' },
+    { icone: 'chaud', grande: true, titre: 'Revoir la chaleur en 3D', texte: 'Dans Statistiques, ton PC se réchauffe sous tes yeux du début à la fin de la partie.' },
+  ],
   '0.139.0': [
     { icone: 'benchmark', grande: true, titre: 'Ton PC en vue thermique', texte: 'À la fin du test d\'endurance, il s\'affiche en 3D, coloré par la chaleur qu\'il a atteinte.' },
     { icone: 'reglages', titre: 'Tes réglages HWiNFO restent intacts', texte: 'Si tu l\'utilisais déjà, tes noms de capteurs avec accents ne sont plus abîmés.' },

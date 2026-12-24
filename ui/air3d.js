@@ -10,11 +10,17 @@ export const PALETTE_GLSL = `vec3 infra(float t){ vec3 k[6] = vec3[6](${PALETTE.
 const TRAINE = 9;
 /** Trajets de l'air selon les ventilateurs : [départ, virage, pièce chaude, sortie, phase, vitesse, pièce (0 processeur, 1 carte graphique)] */
 export function courants(config = {}, { gpu = true, n = 90 } = {}) {
-  const c = { avant: 3, dessus: 0, arriere: 1, froid: 'air', place: 'dessus', radiateur: 240, ...config };
+  const c = { forme: 'classique', avant: 3, cote: 0, dessus: 0, dessous: 0, arriere: 1, froid: 'air', place: 'dessus', radiateur: 240, ...config };
   // Suite toujours pareille : pas de saut d'air quand la scène est refaite
   let g = 7;
   const h = () => ((g = (g * 16807) % 2147483647) / 2147483647), autour = (r) => (h() * 2 - 1) * r;
   const entrees = { 0: [[20, 5]], 1: [[26.5, 5]], 2: [[20, 5], [33, 5]], 3: [[13.5, 5], [26.5, 5], [39.5, 5]] }[c.avant];
+  // Aquarium : l'air vient du fond à droite et d'en bas. Sans ventilateur là, il passe par la grille du bas.
+  const aquarium = c.forme === 'aquarium', cote = c.froid === 'aio' && c.place === 'cote' ? c.radiateur / 120 : c.cote;
+  const autres = !aquarium ? [] : [
+    ...{ 0: [], 1: [23.8], 2: [17.8, 29.8], 3: [11.6, 23.8, 36] }[cote].map((z) => (x, y) => [[13.6 + x, 15, z + y], [11 + x * 0.6, -3, z + y]]),
+    ...{ 0: cote ? [] : [0], 1: [0], 2: [-6.1, 6.1], 3: [-12.2, 0, 12.2] }[c.dessous].map((cx) => (x, y) => [[cx + x, -4.2 + y, -4], [cx + x * 0.6, -4.4, 10]]),
+  ];
   const sorties = [];
   if (c.arriere) sorties.push(() => [-28, -4.5 + autour(3.5), 37 + autour(3.5)]);
   const haut = c.froid === 'aio' && c.place === 'dessus' ? c.radiateur / 120 : c.dessus;
@@ -22,9 +28,9 @@ export function courants(config = {}, { gpu = true, n = 90 } = {}) {
   // Sans ventilateur qui souffle dehors, l'air sort par la grille arrière
   if (!sorties.length) sorties.push(() => [-27, -2 + autour(5), 18 + autour(5)]);
   return Array.from({ length: n }, (_, i) => {
-    const [z, r] = entrees[i % entrees.length], vers = gpu && z < 30 && i % 3 ? 1 : 0, a = h() * Math.PI * 2, d = Math.sqrt(h()) * r;
-    const depart = [27, Math.cos(a) * d, z + Math.sin(a) * d];
-    return [depart, [10, depart[1] * 0.8 - 2, depart[2]], vers ? [-4 + autour(9), -5 + autour(3), 20 + autour(4)] : [-6 + autour(4), -5 + autour(3), 35 + autour(5)], sorties[Math.floor(h() * sorties.length)](), h(), 0.13 + h() * 0.08, vers];
+    const autre = aquarium ? autres[i % autres.length] : null, [z, r] = autre ? [20, 5] : entrees[i % entrees.length], a = h() * Math.PI * 2, d = Math.sqrt(h()) * r;
+    const [depart, milieu] = autre ? autre(Math.cos(a) * d, Math.sin(a) * d) : ((q) => [q, [10, q[1] * 0.8 - 2, q[2]]])([27, Math.cos(a) * d, z + Math.sin(a) * d]), vers = gpu && (autre ? depart[2] : z) < 30 && i % 3 ? 1 : 0;
+    return [depart, milieu, vers ? [-4 + autour(9), -5 + autour(3), 20 + autour(4)] : [-6 + autour(4), -5 + autour(3), 35 + autour(5)], sorties[Math.floor(h() * sorties.length)](), h(), 0.13 + h() * 0.08, vers];
   });
 }
 

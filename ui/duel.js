@@ -39,7 +39,7 @@ export function lire(code) {
   const bench = d.b && typeof d.b === 'object' ? Object.fromEntries(TESTS.map(([k]) => [k, nombre(d.b[k], 1, 1e7)])) : null;
   const fps = d.f && typeof d.f === 'object' ? Object.fromEntries(Object.entries(d.f).slice(0, MAX_JEUX).map(([j, v]) => [texte(j, 40), nombre(v, 1, 5000)]).filter(([j, v]) => j && v)) : {};
   const m = d.m && typeof d.m === 'object' ? d.m : {}, mc = m.config && typeof m.config === 'object' ? m.config : {}, config = {};
-  for (const [k, l] of Object.entries(CHOIX)) config[k] = l.some(([v]) => v === mc[k]) ? mc[k] : { froid: 'air', radiateur: 240, place: 'dessus', avant: 3, dessus: 0, arriere: 1, boitier: 'noir', lumiere: 'bleu' }[k];
+  for (const [k, l] of Object.entries(CHOIX)) config[k] = l.some(([v]) => v === mc[k]) ? mc[k] : { froid: 'air', radiateur: 240, place: 'dessus', forme: 'classique', avant: 3, cote: 0, dessus: 0, dessous: 0, arriere: 1, boitier: 'noir', lumiere: 'bleu' }[k];
   config.couleur = COULEURS[config.lumiere];
   const materiel = { barrettes: entier(m.barrettes, 1, 4, 2), nvme: entier(m.nvme, 0, 4, 1), sata: entier(m.sata, 0, 4, 0), gpu: m.gpu ? { ventilos: entier(m.gpu.ventilos, 2, 3, 2) } : null, portable: m.portable === true, config };
   return { nom: texte(d.n, 20) || 'Ton pote', lignes, bench: bench && Object.values(bench).some(Boolean) ? bench : null, fps, materiel };

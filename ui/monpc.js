@@ -25,33 +25,51 @@ export function detecter(a) {
 
 export const COULEURS = { bleu: [0.32, 0.55, 1], cyan: [0.2, 0.85, 0.95], violet: [0.62, 0.4, 1], rose: [1, 0.38, 0.72], vert: [0.3, 0.9, 0.5], blanc: [0.85, 0.9, 1] };
 export const CHOIX = {
+  forme: [['classique', 'Classique'], ['aquarium', 'Aquarium']],
   froid: [['air', 'Ventirad'], ['double', 'Double tour'], ['origine', "D'origine"], ['aio', 'Watercooling']],
   radiateur: [[120, '120'], [240, '240'], [360, '360']],
-  place: [['dessus', 'En haut'], ['avant', 'Devant'], ['arriere', 'Derrière']],
+  place: [['dessus', 'En haut'], ['avant', 'Devant'], ['cote', 'À droite'], ['arriere', 'Derrière']],
   avant: [[0, '0'], [1, '1'], [2, '2'], [3, '3']],
+  cote: [[0, '0'], [1, '1'], [2, '2'], [3, '3']],
   dessus: [[0, '0'], [1, '1'], [2, '2'], [3, '3']],
+  dessous: [[0, '0'], [1, '1'], [2, '2'], [3, '3']],
   arriere: [[0, '0'], [1, '1']],
   boitier: [['noir', 'Noir'], ['blanc', 'Blanc']],
   lumiere: Object.keys(COULEURS).map((c) => [c, c[0].toUpperCase() + c.slice(1)]),
 };
 const valide = (cle, v) => CHOIX[cle].some(([x]) => x === v);
 
+/** Un choix qui n'a pas de sens pour ce boîtier n'est pas proposé : un aquarium a une vitre devant, un classique n'a rien à droite */
+export const propose = (cle, v, c) => {
+  const aquarium = c.forme === 'aquarium';
+  if (cle === 'avant') return !aquarium;
+  if (cle === 'cote' || cle === 'dessous') return aquarium;
+  if (cle !== 'place') return true;
+  return v !== (aquarium ? 'avant' : 'cote') && (v !== 'arriere' || c.radiateur === 120);
+};
+/** Choix gardés quand on change de forme : les ventilateurs devant, à droite et en bas repartent de l'habitude du nouveau boîtier */
+export const changerForme = ({ avant, cote, dessous, place, ...c }, forme) => ({ ...c, forme, ...(place === 'dessus' || place === 'arriere' ? { place } : {}) });
+
 /** Configuration affichée : tes choix, sinon la détection, sinon un PC courant */
 export function configurer(a, choix) {
-  const d = detecter(a), c = { froid: d.type || 'air', radiateur: null, place: null, avant: 3, dessus: 0, arriere: 1, boitier: 'noir', lumiere: 'bleu' };
+  const d = detecter(a), c = { forme: 'classique', froid: d.type || 'air', radiateur: null, place: null, avant: 3, cote: 0, dessus: 0, dessous: 0, arriere: 1, boitier: 'noir', lumiere: 'bleu' };
   // 280 et 420 : même nombre de ventilateurs que 240 et 360
   c.radiateur = { 120: 120, 140: 120, 240: 240, 280: 240, 360: 360, 420: 360 }[d.radiateur] || 240;
+  if (choix?.forme === 'aquarium') Object.assign(c, { avant: 0, cote: 3 });
   for (const k of Object.keys(CHOIX)) if (choix && valide(k, choix[k])) c[k] = choix[k];
   if (!choix || !valide('place', choix.place)) c.place = c.radiateur === 120 ? 'arriere' : 'dessus';
-  if (c.place === 'arriere' && c.radiateur !== 120) c.place = 'dessus';
+  if (!propose('place', c.place, c)) c.place = 'dessus';
+  for (const k of ['avant', 'cote', 'dessous']) if (!propose(k, 0, c)) c[k] = 0;
   // Nombre de ventilateurs mesuré : réparti derrière, puis devant, puis en haut (celui du processeur et ceux du radiateur ne comptent pas)
-  if (d.ventilos != null && !['avant', 'dessus', 'arriere'].some((k) => choix && valide(k, choix[k]))) {
+  if (d.ventilos != null && !['avant', 'cote', 'dessus', 'dessous', 'arriere'].some((k) => choix && valide(k, choix[k]))) {
     let n = Math.max(0, d.ventilos - (c.froid === 'aio' ? c.radiateur / 120 : 1));
     // Un ou zéro : ils passent sans doute par un hub, qui n'en montre qu'un. On garde le boîtier courant.
     if (n >= 2) {
       c.arriere = 1; n -= 1;
-      c.avant = Math.min(3, n); n -= c.avant;
-      c.dessus = Math.min(3, n);
+      const large = c.forme === 'aquarium' ? 'cote' : 'avant';
+      c[large] = Math.min(3, n); n -= c[large];
+      c.dessus = Math.min(3, n); n -= c.dessus;
+      if (c.forme === 'aquarium') c.dessous = Math.min(3, n);
     }
   }
   // Un radiateur occupe la place des ventilateurs du même côté

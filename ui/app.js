@@ -30,6 +30,8 @@ import { remiseAZero, vuJusqua } from './remise-zero.js';
 import { comparerPilotes, dejaMoinsBon } from './pilotes-fps.js';
 import { plusChaud } from './poussiere.js';
 import { monterEndurance } from './endurance-carte.js';
+import { revoirPossible } from './chaleur.js';
+import { monterChaleur } from './chaleur-fenetre.js';
 import { monterPlace } from './place-fenetre.js';
 import { monterTelephone } from './telephone.js';
 import { fpsParJeu } from './duel.js';
@@ -49,7 +51,7 @@ import { jugerLatence } from './latence.js';
 import { apresRemise, sautes } from './sautes.js';
 import { ouvrirSceneBoost } from './scene-boost.js';
 import { debit as debitDisque, fichesPc, resteDisque, taille as tailleDisque, toursVentilos } from './composants.js';
-import { CHOIX, COULEURS, configurer, phraseDetection } from './monpc.js';
+import { changerForme, CHOIX, COULEURS, configurer, phraseDetection, propose } from './monpc.js';
 import { adversaires, comparerParties, differences, etirer } from './comparer.js';
 import { conseilAchat, CPU_BRIDE } from './achat.js';
 import { conseilLimite } from './limitefps.js';
@@ -1041,14 +1043,14 @@ $('#pc3d-eclater').addEventListener('click', (e) => {
 });
 
 /* Ton PC : boîtier, ventilateurs, refroidissement. L'app met ce qu'elle a détecté, tes choix passent devant. */
-const TITRES_PC = { froid: 'Processeur refroidi par', radiateur: 'Radiateur (mm)', place: 'Radiateur placé', avant: 'Ventilateurs devant', dessus: 'Ventilateurs en haut', arriere: 'Ventilateur derrière', boitier: 'Boîtier', lumiere: 'Lumières' };
+const TITRES_PC = { forme: 'Boîtier', cote: 'Ventilateurs à droite de la carte mère', dessous: 'Ventilateurs en bas', froid: 'Processeur refroidi par', radiateur: 'Radiateur (mm)', place: 'Radiateur placé', avant: 'Ventilateurs devant', dessus: 'Ventilateurs en haut', arriere: 'Ventilateur derrière', boitier: 'Couleur du boîtier', lumiere: 'Lumières' };
 function afficherPersoPc() {
   const c = configurer(derniereAnalyse, reglages?.pc3d), aio = c.froid === 'aio', zone = $('#pc3d-fiche');
-  const cles = Object.keys(CHOIX).filter((k) => (aio || !['radiateur', 'place'].includes(k)) && !(aio && k === c.place));
+  const cles = Object.keys(CHOIX).filter((k) => (aio || !['radiateur', 'place'].includes(k)) && !(aio && k === c.place) && (k === 'place' || propose(k, null, c)));
   zone.dataset.piece = 'perso';
   zone.innerHTML = `<small>Ton PC</small><h2>Personnaliser</h2><p class="discret p3-detecte">${esc(phraseDetection(derniereAnalyse))}</p>${cles
     .map((k) => `<div class="p3-choix" role="group" aria-label="${TITRES_PC[k]}"><span>${TITRES_PC[k]}</span><div>${CHOIX[k]
-      .filter(([v]) => k !== 'place' || (v === 'arriere') === (c.radiateur === 120) || (c.radiateur === 120 && v !== 'arriere'))
+      .filter(([v]) => propose(k, v, c))
       .map(([v, t]) => (k === 'lumiere'
         ? `<button class="p3-couleur" data-cle="${k}" data-v="${v}" style="--c:rgb(${COULEURS[v].map((x) => Math.round(x * 255)).join(',')})" aria-label="${t}" title="${t}" aria-pressed="${c[k] === v}"></button>`
         : `<button class="petit" data-cle="${k}" data-v="${v}" aria-pressed="${c[k] === v}">${t}</button>`)).join('')}</div></div>`)
@@ -1071,7 +1073,7 @@ $('#pc3d-fiche').addEventListener('click', async (e) => {
     // On garde toute la configuration affichée : un choix ne change que lui-même
     const { ...c } = configurer(derniereAnalyse, reglages.pc3d);
     if (c.froid === 'aio') delete c[c.place];
-    reglages.pc3d = { ...c, ...(reglages.pc3d || {}), [cle]: valeur };
+    reglages.pc3d = cle === 'forme' ? changerForme({ ...c, ...(reglages.pc3d || {}) }, valeur) : { ...c, ...(reglages.pc3d || {}), [cle]: valeur };
   }
   const suite = `[data-cle="${b.dataset.cle}"][data-v="${b.dataset.v}"]`;
   afficherPersoPc();
@@ -3990,15 +3992,21 @@ async function chargerBenchmarks() {
 }
 
 monterEndurance({ jeuOuvert: () => !!etat.jeu || benchEnCours, signaler: toast, occuper: (oui) => { benchEnCours = oui; pc3d.vue?.figer(oui); }, scene: (zone, t) => {
+  const vue = pcThermique(zone);
+  vue?.mesures({ tempCpu: t.cpu, tempGpu: t.gpu, chargeCpu: 100, chargeGpu: 100 });
+  return vue;
+} });
+const revoirChaleur = monterChaleur({ scene: pcThermique });
+/** Le PC en vue thermique par-dessus l'app ; null si la 3D n'est pas possible */
+function pcThermique(zone) {
   const materiel = materielPc(derniereAnalyse);
   if (materiel.portable || pc3d.panne) return null;
   const vue = creerPc3d(zone, { materiel, simple: true });
-  vue.mesures({ tempCpu: t.cpu, tempGpu: t.gpu, chargeCpu: 100, chargeGpu: 100 });
   vue.thermique(true);
   // Celui de la page est caché dessous : inutile de dessiner les deux
   pc3d.vue?.figer(true);
-  return { detruire() { vue.detruire(); pc3d.vue?.figer(false); } };
-} });
+  return { mesures: vue.mesures, detruire() { vue.detruire(); pc3d.vue?.figer(false); } };
+}
 
 async function lancerBenchmark() {
   if (benchEnCours) return;
@@ -4719,7 +4727,7 @@ function courbeChaleur(s, L, g, d) {
     <polyline points="${pts.join(' ')}" fill="none" stroke="url(#degrade-${c.id})" stroke-width="2" stroke-linejoin="round"${c.id === 'cpu' && deux ? ' stroke-dasharray="5 3"' : ''}/>
     <text class="etiquette" x="${L - d + 10}" y="${fins[k].toFixed(1)}">${deux ? `${c.nom} ` : ''}${c.l.at(-1)} °C</text>`;
   });
-  return `<div class="chaleur"><small>${titre}</small><svg viewBox="0 0 ${L} ${H}" role="img" aria-label="${series.map((c) => `Pour ${nom[c.id]} : de ${Math.min(...c.l)} à ${Math.max(...c.l)} °C`).join('. ')}">${traces.join('')}
+  return `<div class="chaleur"><div class="ch-tete"><small>${titre}</small>${revoirPossible(s) ? '<button class="petit" id="ch-ouvrir" title="Ton PC se réchauffe du début à la fin de la partie">Revoir en 3D</button>' : ''}</div><svg viewBox="0 0 ${L} ${H}" role="img" aria-label="${series.map((c) => `Pour ${nom[c.id]} : de ${Math.min(...c.l)} à ${Math.max(...c.l)} °C`).join('. ')}">${traces.join('')}
     <text class="axe" x="${g - 8}" y="${(y(max) + 4).toFixed(1)}" text-anchor="end">${max}°</text>${max - min >= 6 ? `<text class="axe" x="${g - 8}" y="${(y(min) + 4).toFixed(1)}" text-anchor="end">${min}°</text>` : ''}
   </svg></div>`;
 }
@@ -4780,6 +4788,7 @@ function afficherCourbe(s, autre = null) {
       <div class="infobulle-courbe" hidden><strong></strong><span></span></div>
     </div>${autre ? blocComparaison(s, autre) : ''}${courbeChaleur(s, L, g, d)}${lignePlantage(s)}${ligneFatigue(s)}${ligneSaccades(s)}${lignePilotes(s)}${ligneLatence(s)}${ligneEcran(s)}${ligneConseilLimite(s)}${ligneConnexion(s)}${ligneLimite(s.limite, s.fond, s.temp_cpu)}${lignesFond(s)}`;
   carte.querySelector('#comparer-a')?.addEventListener('change', (e) => { afficherCourbe(s, sessionsFps.find((x) => String(x.debut) === e.target.value) || null); $('#comparer-a')?.focus(); });
+  carte.querySelector('#ch-ouvrir')?.addEventListener('click', (e) => revoirChaleur(s, e.currentTarget));
   const svg = carte.querySelector('svg.courbe');
   const survol = svg.querySelector('.survol');
   const bulle = carte.querySelector('.infobulle-courbe');

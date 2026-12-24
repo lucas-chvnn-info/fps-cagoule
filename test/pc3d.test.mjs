@@ -75,3 +75,19 @@ test('rien ne se traverse, quel que soit le boîtier', () => {
     }
   assert.deepEqual(Object.entries(tout).map(([c, l]) => `${c} (${l.length} : ${l[0]})`), []);
 });
+test('rien ne se traverse dans un aquarium', () => {
+  const tout = {};
+  for (const [froid, radiateur, place] of [['air'], ['double'], ['origine'], ['aio', 120, 'arriere'], ...[120, 240, 360].flatMap((r) => [['aio', r, 'dessus'], ['aio', r, 'cote']])])
+    for (const cote of [0, 1, 2, 3]) for (const dessus of [0, 2, 3]) for (const dessous of [0, 1, 2, 3]) {
+      if ((place === 'cote' && cote) || (place === 'dessus' && dessus)) continue;
+      for (const c of chocs({ forme: 'aquarium', froid, radiateur, place, avant: 0, cote, dessus, dessous, arriere: place === 'arriere' ? 0 : 1 })) (tout[c] ||= []).push(`${froid} ${radiateur || ''} ${place || ''} ${cote}${dessus}${dessous}`);
+    }
+  assert.deepEqual(Object.entries(tout).map(([c, l]) => `${c} (${l.length} : ${l[0]})`), []);
+});
+test('aquarium : autant de ventilateurs que demandé, aucun derrière la vitre de façade', () => {
+  const g = pieces({ barrettes: 2, nvme: 1, sata: 1, gpu: null, config: { forme: 'aquarium', avant: 3, cote: 3, dessous: 2, dessus: 1, arriere: 1 } });
+  assert.equal(g.ventilateurs.ventilos.length, 7);
+  assert.ok(g.ventilateurs.ventilos.every(({ m }) => m[12] < 14));
+  assert.deepEqual([g.alim, g.capot], [undefined, undefined]);
+});
+

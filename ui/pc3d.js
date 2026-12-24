@@ -99,34 +99,40 @@ function poser(o, m, src) {
 
 /* ---------- Composants (cm : x arrière → façade, y vitre → fond, z bas → haut) ---------- */
 export function pieces({ barrettes, nvme, sata, gpu, config }) {
-  const g = {}, c3 = { froid: 'air', radiateur: 240, place: 'dessus', avant: 3, dessus: 0, arriere: 1, boitier: 'noir', ...config };
+  const g = {}, c3 = { froid: 'air', radiateur: 240, place: 'dessus', forme: 'classique', avant: 3, cote: 0, dessus: 0, dessous: 0, arriere: 1, boitier: 'noir', ...config };
   const COQUE = c3.boitier === 'blanc' ? [0.33, 0.337, 0.355] : NOIR, COQUE2 = c3.boitier === 'blanc' ? [0.28, 0.287, 0.305] : GRIS, CAPOT = c3.boitier === 'blanc' ? [0.3, 0.307, 0.325] : [0.1, 0.106, 0.12];
-  const aio = c3.froid === 'aio', devant = aio && c3.place === 'avant';
+  const aio = c3.froid === 'aio', devant = aio && c3.place === 'avant', aquarium = c3.forme === 'aquarium', droite = aio && c3.place === 'cote';
   const groupe = (id, ecart, ancre, faire, options = {}) => { const o = []; faire(o); g[id] = { id, ecart, ancre, mesh: new Float32Array(o), ventilos: [], ...options }; return g[id]; };
 
   groupe('boitier', [0, 0, 0], null, (o) => {
-    for (const x of [-23, 22.4]) for (const y of [-11, 10.4]) boite(o, [x, x + 0.6, y, y + 0.6, 0.6, 47], COQUE);
+    for (const x of [-23, 22.4]) for (const y of [-11, 10.4]) if (!aquarium || x < 0 || y > 0) boite(o, [x, x + 0.6, y, y + 0.6, 0.6, 47], COQUE);
     for (const z of [0.6, 46.6]) { for (const y of [-11, 10.4]) boite(o, [-23, 23, y, y + 0.6, z, z + 0.6], COQUE); for (const x of [-23, 22.4]) boite(o, [x, x + 0.6, -11, 11, z, z + 0.6], COQUE); }
     boite(o, [-22.6, 22.6, 10.5, 10.9, 1, 46.8], COQUE);
     boite(o, [-22.6, 22.6, -10.6, 10.6, 0.8, 1.1], COQUE);
     boite(o, [-22.9, -22.6, -10.6, 10.6, 26, 46.8], COQUE);
+    // Deux vitres sans montant dans l'angle, et un trait de lumière à leur pied
+    if (aquarium) { boite(o, [-22, 22.4, -11.05, -11, 0.75, 1], LUM, 1); boite(o, [23, 23.05, -11, 10, 0.75, 1], LUM, 1); }
     for (const x of [-19, 16]) for (const y of [-9, 6]) boite(o, [x, x + 3, y, y + 3, 0, 0.6], COQUE2);
     for (let i = 0; i < 7; i++) boite(o, [-22.9, -22.6, -9, 5, 12 + i * 2, 13.2 + i * 2], COQUE2);
   });
-  // Ventilateurs : façade, dessus et arrière, autant que tu en as
+  // Ventilateurs : façade ou côté droit, dessus, dessous et arrière, autant que tu en as
   const facade = { 0: [], 1: [26.5], 2: [20, 33], 3: [13.5, 26.5, 39.5] }, haut = { 0: [], 1: [-12], 2: [-13, 0], 3: [-14.2, -2.2, 9.8] };
   groupe('ventilateurs', [9, 0, 0], null, () => {}).ventilos.push(
-    ...facade[c3.avant].map((z) => ({ m: mul(deplacer(20.4, 0, z), mul(tournerY(Math.PI / 2), agrandir(5.55))), v: 1 })),
+    ...(aquarium ? [] : facade[c3.avant]).map((z) => ({ m: mul(deplacer(20.4, 0, z), mul(tournerY(Math.PI / 2), agrandir(5.55))), v: 1 })),
     ...haut[c3.dessus].map((x) => ({ m: mul(deplacer(x, -4.4, 45.1), agrandir(5.15)), v: 1, ecart: [0, 0, 9] })),
+    // Aquarium : sur le fond, à droite de la carte mère, face à la vitre ; et couchés en bas
+    ...(aquarium ? { 0: [], 1: [23.8], 2: [17.8, 29.8], 3: [11.6, 23.8, 36] }[c3.cote] : []).map((z) => ({ m: mul(deplacer(13.6, 9.1, z), mul(tournerX(Math.PI / 2), agrandir(5.15))), v: 1, ecart: [9, 0, 0] })),
+    ...(aquarium ? { 0: [], 1: [0], 2: [-6.1, 6.1], 3: [-12.2, 0, 12.2] }[c3.dessous] : []).map((x) => ({ m: mul(deplacer(x, -4.2, 2.5), agrandir(5.15)), v: 1, ecart: [0, 0, -9] })),
     // Contre la grille arrière et devant la carte mère, sans y entrer
     ...(c3.arriere ? [{ m: mul(deplacer(-21.3, -4.5, 37), mul(tournerY(Math.PI / 2), agrandir(5.15))), v: 0.8, ecart: [-9, 0, 0] }] : [])
   );
-  groupe('alim', [-3, -6, -9], null, (o) => {
+  // Un aquarium cache son alimentation derrière la carte mère
+  if (!aquarium) groupe('alim', [-3, -6, -9], null, (o) => {
     boite(o, [-21.5, -5.5, -8, 7, 1.6, 10], NOIR);
     boite(o, [-21.6, -21.4, -5, 4, 3, 8.6], GRIS);
     for (let i = 0; i < 9; i++) boite(o, [-5.5, -5.1, -6 + i * 1.3, -5.2 + i * 1.3, 3, 8], GRIS);
   });
-  groupe('capot', [0, 0, -9], null, (o) => { const x1 = devant ? 15.6 : 19; boite(o, [-22.4, x1, -10.4, -10.1, 1.1, 11], CAPOT); boite(o, [-22.4, x1, -10.4, 10.4, 11, 11.3], CAPOT); boite(o, [-12, 12, -10.46, -10.4, 5.8, 6.1], LUM, 1); });
+  if (!aquarium) groupe('capot', [0, 0, -9], null, (o) => { const x1 = devant ? 15.6 : 19; boite(o, [-22.4, x1, -10.4, -10.1, 1.1, 11], CAPOT); boite(o, [-22.4, x1, -10.4, 10.4, 11, 11.3], CAPOT); boite(o, [-12, 12, -10.46, -10.4, 5.8, 6.1], LUM, 1); });
   groupe('carte-mere', [0, 9, 0], [-19, 5, 44.5], (o) => {
     boite(o, [-21, 4.6, 6, 6.35, 13, 44.4], PCB);
     boite(o, [-21, -17, 2.2, 6, 29, 43.6], GRIS); boite(o, [-19.35, -18.65, 2.1, 2.2, 30, 42.6], LUM, 1);
@@ -163,7 +169,7 @@ export function pieces({ barrettes, nvme, sata, gpu, config }) {
     // Radiateur, ses ventilateurs et les deux tuyaux ; il suit le processeur (couleur et vitesse)
     // Le réservoir dépasse des ventilateurs : les tuyaux y entrent sans les traverser
     const n = c3.radiateur / 120, g0 = -n * 6 - 3, g1 = n * 6 + 0.6, cx = { 1: -9, 2: -0.6, 3: 0.5 }[n], cz = 41.4 - n * 6;
-    const r = groupe('radiateur', c3.place === 'dessus' ? [0, 0, 9] : devant ? [9, 0, 0] : [-9, 0, 0], null, (o) => {
+    const r = groupe('radiateur', c3.place === 'dessus' ? [0, 0, 9] : devant || droite ? [9, 0, 0] : [-9, 0, 0], null, (o) => {
       const p = [], T = [0.06, 0.064, 0.074], deux = (...l) => l.forEach((q) => tuyau(o, ...q, 0.62, T));
       boite(p, [g0 + 3, g1, -6, 6, 0, 0.35], NOIR); boite(p, [g0 + 3, g1, -6, 6, 2.2, 2.55], NOIR); boite(p, [g0, g0 + 3, -6, 6, 0, 2.55], NOIR); boite(p, [g1 - 0.6, g1, -6, 6, 0, 2.55], NOIR);
       for (let i = 0; i < 12; i++) boite(p, [g0 + 3, g1 - 0.6, -5.8 + i, -5.45 + i, 0.3, 2.25], GRIS);
@@ -174,6 +180,9 @@ export function pieces({ barrettes, nvme, sata, gpu, config }) {
       } else if (devant) {
         poser(o, mul(deplacer(16.2, -1, cz), tournerY(Math.PI / 2)), p);
         deux([[-6.4, 0.6, 36.2], [-3.6, 0, 36.6], [-1, -6, 42.7], [16.3, 0, 42.7]], [[-6.4, 0.6, 33.8], [-3.6, 0, 33.8], [-1, -10, 41], [16.3, -4, 42.7]]);
+      } else if (droite) {
+        poser(o, mul(deplacer(13.6, 7.8, cz), mul(tournerZ(Math.PI / 2), tournerY(Math.PI / 2))), p);
+        deux([[-6.4, 0.6, 36.2], [-2, -5, 37], [12, -5, 42.9], [12, 8.2, 42.9]], [[-6.4, 0.6, 33.8], [-2, -8, 33], [15.4, -8, 42.9], [15.4, 8.2, 42.9]]);
       } else {
         poser(o, mul(deplacer(-22.4, -4.4, 37.4), tournerY(-Math.PI / 2)), p.map((v, i) => (i % 10 === 2 || i % 10 === 5 ? -v : v)));
         deux([[-12.4, 0.8, 36.2], [-16, 0.8, 34], [-16, -3, 29.8], [-20, -3, 29.8]], [[-12.4, 0.8, 33.8], [-14.6, 0.6, 32], [-14, -7, 29.8], [-20, -7, 29.8]]);
@@ -181,7 +190,7 @@ export function pieces({ barrettes, nvme, sata, gpu, config }) {
     });
     for (let i = 0; i < n; i++) {
       const d = (i - (n - 1) / 2) * 12;
-      r.ventilos.push({ v: 1, m: c3.place === 'dessus' ? mul(deplacer(cx + d, -4.4, 42.8), agrandir(5.15)) : devant ? mul(deplacer(20, -1, cz + d), mul(tournerY(Math.PI / 2), agrandir(5.15))) : mul(deplacer(-18.7, -4.4, 37.4), mul(tournerY(Math.PI / 2), agrandir(5.15))) });
+      r.ventilos.push({ v: 1, m: c3.place === 'dessus' ? mul(deplacer(cx + d, -4.4, 42.8), agrandir(5.15)) : devant ? mul(deplacer(20, -1, cz + d), mul(tournerY(Math.PI / 2), agrandir(5.15))) : droite ? mul(deplacer(13.6, 6.7, cz + d), mul(tournerX(Math.PI / 2), agrandir(5.15))) : mul(deplacer(-18.7, -4.4, 37.4), mul(tournerY(Math.PI / 2), agrandir(5.15))) });
     }
   }
   const ouverts = barrettes >= 4 ? [0, 1, 2, 3] : barrettes === 3 ? [1, 2, 3] : barrettes === 2 ? [1, 3] : [1];
@@ -200,9 +209,11 @@ export function pieces({ barrettes, nvme, sata, gpu, config }) {
     const n = gpu.ventilos, p = (l - 1) / n, r = Math.min(4.6, p / 2.32);
     for (let i = 0; i < n; i++) c.ventilos.push({ m: mul(deplacer(-20.1 + p * (i + 0.5), -1.1, 19.4), mul(tournerX(Math.PI), agrandir(r))), v: i % 2 ? -1 : 1, nu: true });
   }
-  if (nvme + sata) groupe('disques', [10, -10, -4], sata ? [15.5, -7, 14 + 2.6 * Math.min(4, sata)] : [-3, 5, 26.4], (o) => {
+  if (nvme + sata) groupe('disques', [10, -10, -4], sata ? (aquarium ? [-17.6, 8, 11] : [15.5, -7, 14 + 2.6 * Math.min(4, sata)]) : [-3, 5, 26.4], (o) => {
     for (let i = 0; i < Math.min(3, nvme); i++) { const [x, z] = [[-12, 26], [-12, 15.4], [-3, 23.2]][i]; boite(o, [x, x + 8, 5, 5.6, z, z + 2.2], NOIR); boite(o, [x + 0.4, x + 7.6, 4.75, 5, z + 0.3, z + 1.9], METAL); boite(o, [x + 0.4, x + 2, 4.7, 4.75, z + 0.9, z + 1.2], LUM, 1); }
-    for (let i = 0; i < Math.min(4, sata); i++) { const z = devant ? 11.4 + i * 1.9 : 11.8 + i * 2.6, x = devant ? 5.5 : 10.5, h = devant ? 1.35 : 1.8; boite(o, [x, x + 7.5, -6, 4, z, z + h], GRIS); boite(o, [x + 0.5, x + 7, -6.08, -6, z + 0.5, z + 0.8], LUM, 1); }
+    // Aquarium : vissés à plat sous la carte mère
+    if (aquarium) for (let i = 0; i < Math.min(4, sata); i++) { const x = -20.6 + i * 6.5; boite(o, [x, x + 6, 9.4, 10.2, 2, 11], GRIS); boite(o, [x + 0.6, x + 5.4, 9.3, 9.4, 9.6, 9.9], LUM, 1); }
+    else for (let i = 0; i < Math.min(4, sata); i++) { const z = devant ? 11.4 + i * 1.9 : 11.8 + i * 2.6, x = devant ? 5.5 : 10.5, h = devant ? 1.35 : 1.8; boite(o, [x, x + 7.5, -6, 4, z, z + h], GRIS); boite(o, [x + 0.5, x + 7, -6.08, -6, z + 0.5, z + 0.8], LUM, 1); }
   });
   return g;
 }
@@ -225,7 +236,7 @@ void main(){ vec3 n = normalize(nn), v = normalize(oeil - w); if (dot(n, v) < 0.
   c = mix(c, infra(ch) * (.5 + .75 * d + .2 * d2) + infra(ch + .12) * r * .3 + choix * vec3(.05, .09, .2), therm); }
  o = vec4(mix(c, vec3(.1, .105, .12), fond), 1.); }`;
 const VS_V = `#version 300 es
-in vec3 p; uniform mat4 vp; uniform vec4 zone; uniform vec3 dx; uniform vec3 dy; uniform vec3 centre; uniform float sol; out vec3 q; void main(){ q = p; if (sol > 1.5) { gl_Position = vp * vec4(centre + (dx * p.x + dy * p.y) * zone.x, 1.); return; } vec3 w = sol > .5 ? vec3(p.xy * zone.xy, zone.z) : vec3(mix(-22.6, 22.6, p.x), zone.x, mix(11.4, 46.6, p.y)); gl_Position = vp * vec4(w, 1.); }`;
+in vec3 p; uniform mat4 vp; uniform vec4 zone; uniform vec3 dx; uniform vec3 dy; uniform vec3 centre; uniform float sol; out vec3 q; void main(){ q = p; if (sol > 1.5) { gl_Position = vp * vec4(centre + (dx * p.x + dy * p.y) * zone.x, 1.); return; } vec3 w = sol > .5 ? vec3(p.xy * zone.xy, zone.z) : sol > .1 ? vec3(22.7, mix(-10.9, 10.4, p.x), mix(zone.z, 46.6, p.y)) : vec3(mix(-22.6, 22.6, p.x), zone.x, mix(zone.z, 46.6, p.y)); gl_Position = vp * vec4(w, 1.); }`;
 const FS_V = `#version 300 es
 precision highp float; in vec3 q; uniform float sol; uniform float a; uniform float temps; uniform vec3 lum; out vec4 o;
 void main(){ if (sol > 1.5) { float d = 1. - min(length(q.xy), 1.); o = vec4(lum, d * d * d * a); return; }
@@ -491,9 +502,11 @@ export function creerPc3d(zone, { materiel, surChoix, arrivee = false, simple = 
       gl.useProgram(pVerre.p);
       gl.uniform1f(pVerre.u.sol, 0);
       gl.uniform1f(pVerre.u.a, 1 - e.ecart);
-      gl.uniform4f(pVerre.u.zone, -10.9, 0, 0, 0);
+      const aquarium = materiel.config?.forme === 'aquarium';
+      gl.uniform4f(pVerre.u.zone, -10.9, 0, aquarium ? 1.4 : 11.4, 0);
       gl.bindVertexArray(carre.v);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      if (aquarium) { gl.uniform1f(pVerre.u.sol, 0.3); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
       gl.depthMask(true);
     }
 
