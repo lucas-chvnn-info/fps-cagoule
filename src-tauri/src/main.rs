@@ -57,6 +57,7 @@ mod serveur;
 mod stats;
 mod steam_comptes;
 mod systeme;
+mod trajet;
 mod tweaks;
 mod veilleur;
 
@@ -1118,6 +1119,11 @@ fn reseau_charge(app: AppHandle) -> Res<charge::Resultat> {
 }
 
 #[tauri::command(async)]
+fn reseau_trajet(id: String) -> Res<reseau::Trajet> {
+    reseau::trajet(&id)
+}
+
+#[tauri::command(async)]
 fn reseau_regions(ids: Vec<String>) -> Vec<reseau::PingRegion> {
     reseau::regions(ids)
 }
@@ -1369,6 +1375,7 @@ fn main() {
             reseau_ping,
             reseau_charge,
             reseau_regions,
+            reseau_trajet,
             reseau_cartes,
             peripheriques,
             pilote_chercher_web,

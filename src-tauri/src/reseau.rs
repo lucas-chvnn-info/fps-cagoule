@@ -119,9 +119,33 @@ pub struct PingRegion {
 /// Temps d'un aller-retour vers chaque région de serveurs, toutes en même temps (2 secondes au plus en général) :
 /// durée d'ouverture d'une connexion, sans rien envoyer.
 pub fn regions(ids: Vec<String>) -> Vec<PingRegion> {
-    let valide = |i: &String| i.len() < 24 && i.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-');
-    let fils: Vec<_> = ids.into_iter().filter(valide).take(24).map(|id| thread::spawn(move || PingRegion { ms: ouverture(&format!("dynamodb.{id}.amazonaws.com")), id })).collect();
+    let fils: Vec<_> = ids.into_iter().filter_map(|id| hote(&id).map(|h| (id, h))).take(24).map(|(id, h)| thread::spawn(move || PingRegion { ms: ouverture(&h), id })).collect();
     fils.into_iter().filter_map(|f| f.join().ok()).collect()
+}
+
+/// Serveur d'une région ; None si l'identifiant n'en est pas un
+fn hote(id: &str) -> Option<String> {
+    let valide = !id.is_empty() && id.len() < 24 && id.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-');
+    valide.then(|| format!("dynamodb.{id}.amazonaws.com"))
+}
+
+#[derive(Serialize)]
+pub struct Trajet {
+    pub etapes: Vec<crate::trajet::Etape>,
+    /// Aller-retour complet jusqu'au serveur
+    pub arrivee: Option<f64>,
+}
+
+/// Les routeurs traversés jusqu'à une région, et le temps pour les atteindre
+pub fn trajet(id: &str) -> Result<Trajet, String> {
+    use std::net::{SocketAddr, ToSocketAddrs};
+    let h = hote(id).ok_or("Région inconnue")?;
+    let ip = (h.as_str(), 443).to_socket_addrs().ok().and_then(|mut l| l.find_map(|a| if let SocketAddr::V4(a) = a { Some(*a.ip()) } else { None })).ok_or("Pas de connexion Internet")?;
+    let (etapes, arrivee) = thread::scope(|s| {
+        let a = s.spawn(|| ouverture(&h));
+        (crate::trajet::suivre(ip), a.join().ok().flatten())
+    });
+    Ok(Trajet { etapes, arrivee })
 }
 
 /// Meilleur de quatre essais, le plus proche du vrai temps de trajet

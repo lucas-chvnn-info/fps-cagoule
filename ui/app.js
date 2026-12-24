@@ -6,6 +6,8 @@ import { creerPc3d, materiel3d } from './pc3d.js';
 import { remplissage } from './remplissage.js';
 import { nouveautesManquees, trierNouveautes } from './nouveautes.js';
 import { creerGlobe3d } from './globe3d.js';
+import { creerTrajet3d } from './trajet3d.js';
+import { analyser as analyserTrajet, minimum, verdict as verdictTrajet, zones as zonesTrajet } from './trajet.js';
 import { monterVisee } from './visee-carte.js';
 import { monterClavier } from './clavier-carte.js';
 import { monterEcoute } from './ecoute-carte.js';
@@ -3018,6 +3020,9 @@ function afficherGlobe() {
   if (l) {
     const ok = l.filter((r) => r.ms != null), pire = Math.max(...ok.map((r) => r.ms), 1);
     $('#globe-resume').textContent = ok.length ? `Le plus proche : ${ok[0].nom}, ${nf(ok[0].ms)} ms.` : 'Aucune région ne répond : vérifie ta connexion.';
+    const choix = $('#trajet-region'), garde = choix.value;
+    choix.innerHTML = ok.map((r) => `<option value="${r.id}">${esc(r.nom)}</option>`).join('');
+    if (ok.some((r) => r.id === garde)) choix.value = garde;
     bancs.noter('connexion', ok.length ? `${nf(ok[0].ms)} ms` : 'Pas de réponse', !ok.length);
     $('#globe-liste').innerHTML = l.map((r, i) => `<li class="${r.classe}" data-i="${i}" tabindex="0" title="${esc(r.mot)}" style="--p:${r.ms == null ? 0 : Math.max(3, (r.ms / pire) * 100)}%"><span>${esc(r.nom)}</span><i></i><strong>${r.ms == null ? '–' : `${nf(r.ms)} ms`}</strong></li>`).join('');
   }
@@ -3049,14 +3054,66 @@ let bancs = { ouvrir() {}, fermer() {}, pour() {}, montrer() {}, noter() {}, res
 function ouvrirGlobe() {
   globe.ouvert = true;
   afficherGlobe();
+  if (trajet.l) afficherTrajet();
   if (!globe.regions) mesurerRegions();
 }
 function fermerGlobe() {
   globe.ouvert = false;
+  trajet.scene?.detruire();
+  trajet.scene = null;
   globe.scene?.detruire();
   globe.scene = null;
 }
 $('#btn-globe').addEventListener('click', mesurerRegions);
+
+/* ---------- Le trajet du ping, routeur par routeur ---------- */
+
+const trajet = { l: null, region: null, scene: null, tour: 0 };
+function afficherTrajet() {
+  const { l, region } = trajet;
+  $('#trajet-vue').hidden = l.length < 2;
+  const ici = depart(Intl.DateTimeFormat().resolvedOptions().timeZone, globe.regions);
+  $('#trajet-verdict').textContent = verdictTrajet(l, minimum(ici, region));
+  if (l.length < 2) return;
+  $('#trajet-la').textContent = region.nom;
+  $('#trajet-zones').innerHTML = zonesTrajet(l).map((z) => `<div class="z${z.zone}"><span>${esc(z.nom)}</span><strong>${z.ms == null ? '–' : `${nf(z.ms)} ms`}</strong><small>${esc(z.detail || '')}</small></div>`).join('');
+  if (!globe.ouvert) return;
+  const bulle = $('#trajet-bulle');
+  let vise = -1;
+  trajet.scene ||= creerTrajet3d($('#trajet-scene'), {
+    surPlace(p, ouvert) {
+      const poser = (n, q, dx, dy) => { n.style.transform = `translate(${q.x}px, ${q.y}px) translate(${dx}, ${dy})`; };
+      poser($('#trajet-toi'), p[0], '-50%', '34px');
+      poser($('#trajet-la'), p.at(-1), '-50%', '-58px');
+      $('#trajet-la').style.opacity = ouvert > 0.9 ? 1 : 0;
+      if (p[vise]) poser(bulle, p[vise], '-50%', 'calc(-100% - 26px)');
+    },
+    surSurvol(i) {
+      vise = i;
+      const e = trajet.l[i];
+      bulle.hidden = !e;
+      if (e) bulle.innerHTML = `<strong>${e.serveur ? esc(trajet.region.nom) : e.zone === 0 ? 'Ta box' : esc(e.proprietaire || 'Routeur sans nom')}</strong><span>${e.ms == null ? 'Ne répond pas' : `${nf(e.cumul)} ms`}</span>`;
+    },
+    surEchec: () => $('#carte-trajet').classList.add('sans-3d'),
+  });
+  if (trajet.scene) trajet.scene.montrer(l);
+  else $('#carte-trajet').classList.add('sans-3d');
+}
+async function suivreTrajet() {
+  const id = $('#trajet-region').value, region = REGIONS.find((r) => r.id === id), tour = ++trajet.tour;
+  if (!region) return;
+  $('#trajet-verdict').textContent = `Je suis le trajet jusqu'à ${region.nom}…`;
+  try {
+    const r = await appel('reseau_trajet', { id }, $('#btn-trajet'));
+    if (tour !== trajet.tour) return;
+    Object.assign(trajet, { l: analyserTrajet(r.etapes, r.arrivee), region });
+    afficherTrajet();
+  } catch (e) {
+    if (tour === trajet.tour) $('#trajet-verdict').textContent = String(e);
+  }
+}
+$('#btn-trajet').addEventListener('click', suivreTrajet);
+$('#trajet-region').addEventListener('change', () => { if (trajet.l) suivreTrajet(); });
 {
   const liste = $('#globe-liste');
   const viser = (li) => {

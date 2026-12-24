@@ -90,6 +90,13 @@ try {
   await pause(3500);
   await p.screenshot({ path: `${sortie}/68-thermique.png` });
   await p.evaluate(() => document.querySelector('#pc3d-therm').click());
+  // Le trajet du ping en 3D (le PC de GitHub bloque souvent les pings : la phrase doit s'afficher quand même)
+  await p.evaluate(() => { document.querySelector('button[data-page="tests"]').click(); });
+  await pause(2500);
+  await p.evaluate(() => { document.querySelector('#btn-trajet').click(); document.querySelector('#carte-trajet').scrollIntoView({ block: 'center' }); });
+  await pause(6000);
+  mesures.trajet = await p.evaluate(() => document.querySelector('#trajet-verdict').textContent);
+  await p.screenshot({ path: `${sortie}/69-trajet.png` });
   // Les images de l'app elle-même, vues par PresentMon : l'en-tête doit avoir les colonnes que l'app lit
   const pm = spawnSync(fileURLToPath(new URL('../resources/PresentMon.exe', import.meta.url)), ['--output_stdout', '--no_console_stats', '--session_name', 'FPSCagouleEssai', '--stop_existing_session', '--terminate_after_timed', '--timed', '5'], { encoding: 'utf8', timeout: 30000 });
   const lignesPm = (pm.stdout || '').split(/\r?\n/).filter(Boolean);
