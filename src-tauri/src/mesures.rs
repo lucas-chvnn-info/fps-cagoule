@@ -334,6 +334,15 @@ fn temp_hwinfo() -> Option<f64> {
     memoire_partagee(r"Global\HWiNFO_SENS_SM2", |b| crate::capteurs::hwinfo(b, secondes))
 }
 
+pub fn hwinfo_ouvert() -> bool {
+    memoire_partagee(r"Global\HWiNFO_SENS_SM2", |b| matches!(b.get(..4), Some(b"HWiS" | b"SiWH")).then_some(())).is_some()
+}
+
+/// Température du processeur donnée par HWiNFO ou Core Temp, s'ils sont ouverts
+pub fn temp_cpu() -> Option<f64> {
+    temp_hwinfo().or_else(|| memoire_partagee("CoreTempMappingObjectEx", crate::capteurs::core_temp).map(|t| t.0))
+}
+
 /// Ventilateurs vus par HWiNFO, s'il est ouvert : combien tournent, et si une pompe tourne (watercooling)
 pub fn ventilos() -> Option<(usize, bool)> {
     let secondes = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
@@ -431,7 +440,7 @@ pub fn en_jeu() -> crate::limites::Releve {
     let totale = crate::systeme::memoire_totale();
     r.ram = (totale > 0).then(|| 100.0 - crate::systeme::memoire_libre() as f64 / totale as f64 * 100.0);
     r.gpu = crate::nvidia::utilisation();
-    r.temp_cpu = temp_hwinfo().or_else(|| memoire_partagee("CoreTempMappingObjectEx", crate::capteurs::core_temp).map(|t| t.0)).map(|t| t.round() as i32);
+    r.temp_cpu = temp_cpu().map(|t| t.round() as i32);
     r
 }
 

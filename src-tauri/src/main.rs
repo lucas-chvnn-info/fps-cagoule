@@ -57,6 +57,7 @@ mod mesures;
 mod options_dx;
 mod mft;
 mod reseau;
+mod hwinfo;
 mod retrait;
 mod secours;
 mod serveur;
@@ -801,6 +802,7 @@ struct SantePc {
     memoire_totale: u64,
     memoire_libre: u64,
     temp_gpu: Option<i32>,
+    temp_cpu: Option<f64>,
     /// Optimisations conseillées actives / disponibles (les « max » et « choix » à part, elles sont facultatives)
     optimisations: usize,
     optimisations_dispo: usize,
@@ -818,6 +820,7 @@ fn sante_pc(app: AppHandle) -> SantePc {
         memoire_totale: systeme::memoire_totale(),
         memoire_libre: systeme::memoire_libre(),
         temp_gpu: temperature_gpu(),
+        temp_cpu: mesures::temp_cpu(),
         optimisations,
         optimisations_dispo,
     }
@@ -831,6 +834,24 @@ struct PcDirect {
     memoire_totale: u64,
     memoire_libre: u64,
     detail: mesures::Mesures,
+}
+
+/// Température du processeur : installe et règle HWiNFO. Demandé par un clic, jamais tout seul.
+#[tauri::command(async)]
+fn capteurs_activer(app: AppHandle) -> Result<Option<f64>, String> {
+    let t = hwinfo::activer()?;
+    let e = etat(&app);
+    e.stock.donnees.lock().unwrap().reglages.capteurs = true;
+    e.stock.sauver();
+    Ok(t)
+}
+
+#[tauri::command(async)]
+fn capteurs_couper(app: AppHandle) {
+    let e = etat(&app);
+    e.stock.donnees.lock().unwrap().reglages.capteurs = false;
+    e.stock.sauver();
+    hwinfo::couper();
 }
 
 /// Mesures en direct du PC en 3D (page Analyse), demandées seulement quand il est affiché
@@ -1373,6 +1394,10 @@ fn main() {
             }
             let app2 = app.handle().clone();
             std::thread::spawn(move || fenetres::maj_menu(&app2));
+            if app.state::<Arc<Etat>>().stock.donnees.lock().unwrap().reglages.capteurs {
+                // Après l'ouverture de Windows : rien ne presse
+                std::thread::spawn(|| { std::thread::sleep(std::time::Duration::from_secs(10)); hwinfo::au_demarrage() });
+            }
             entretien::lancer(app.handle().clone());
             maj::lancer(app.handle().clone());
             jalon("prêt");
@@ -1413,6 +1438,8 @@ fn main() {
             oc_defaut,
             temperature_gpu,
             pc_direct,
+            capteurs_activer,
+            capteurs_couper,
             pc_direct_fin,
             carte_graphique,
             jeux_installes,

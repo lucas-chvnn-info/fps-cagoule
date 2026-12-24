@@ -50,7 +50,7 @@ export function fichesPc(a, d) {
       lignes: [
         cpu.temp != null
           ? ['Température', `${Math.round(cpu.temp)} °C`, `Mesure donnée par ${cpu.source === 'carte mère' ? 'la carte mère (moins précise que HWiNFO)' : cpu.source}`]
-          : ['Température', d && 'Avec HWiNFO', "Windows ne donne pas la température du processeur, et la lire directement demande un pilote que des anti-cheats bloquent. Ouvre HWiNFO (option « Shared Memory Support ») ou Core Temp : elle s'affichera ici."],
+          : ['Température', d && 'À activer', "Windows ne la donne pas. Active « Température du processeur » dans les réglages : HWiNFO la lira."],
         ['Fréquence', cpu.mhz && ghz(cpu.mhz), 'Fréquence réelle en ce moment, turbo compris'],
         ['Charge', charge != null && `${Math.round(charge)} %`],
         ['Consommation', cpu.watts && `${Math.round(cpu.watts)} W`],

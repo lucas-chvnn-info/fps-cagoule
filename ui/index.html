@@ -193,7 +193,10 @@
         <div class="p3-scene th-scene" id="pc3d-accueil" title="Ton PC : clique sur une pièce pour ses détails"></div>
         <div class="tb-sante" id="carte-pc">
           <div class="tb-titre"><h2>Santé du PC</h2><span id="tb-verdict" class="tb-verdict"></span></div>
-          <p class="tb-materiel"><span id="tb-gpu">–</span><span id="tb-cpu"></span></p>
+          <div class="tb-temps">
+            <div class="tb-temp" id="temp-cpu"><small>Processeur</small><strong>–</strong><i><b></b></i><span class="tb-piece" id="tb-cpu"></span><button class="principal" id="btn-temp-cpu" title="Afficher la température du processeur" hidden>Afficher</button></div>
+            <div class="tb-temp" id="temp-gpu"><small>Carte graphique</small><strong>–</strong><i><b></b></i><span class="tb-piece" id="tb-gpu">–</span></div>
+          </div>
           <ul class="tb-controles" id="tb-controles"></ul>
         </div>
       </div>
@@ -274,7 +277,7 @@
       <div class="carte p3-carte" id="carte-pc3d" hidden>
         <div class="p3-scene" id="pc3d"></div>
         <aside class="p3-fiche" id="pc3d-fiche"></aside>
-        <div class="p3-legende" id="pc3d-legende" hidden><span>25 °C</span><i></i><span>90 °C</span><span id="pc3d-inconnu" title="Ouvre HWiNFO ou Core Temp pour que l'app la lise" hidden>· processeur non mesuré</span></div>
+        <div class="p3-legende" id="pc3d-legende" hidden><span>25 °C</span><i></i><span>90 °C</span><span id="pc3d-inconnu" title="À activer dans les réglages : Température du processeur" hidden>· processeur non mesuré</span></div>
         <div class="p3-actions"><button class="petit" id="pc3d-eclater" aria-pressed="false">Vue éclatée</button><button class="petit" id="pc3d-therm" aria-pressed="false" title="La chaleur de tes pièces et l'air qui les refroidit">Vue thermique</button><button class="petit" id="pc3d-perso" aria-pressed="false" title="Boîtier, ventilateurs, watercooling, couleur">Personnaliser</button><button class="petit" id="pc3d-partager" title="Ta config en image, à coller dans Discord">Partager</button><button class="petit" id="pc3d-duel" title="Ton PC contre celui d'un pote">Duel</button></div>
       </div>
       <div class="carte" id="carte-achat" hidden></div>
@@ -789,17 +792,19 @@
           </div>
         </div>
         <div class="carte interrupteurs">
+          <label class="bascule" title="Lue par HWiNFO, que l'app ouvre avec elle, sans fenêtre"><input type="checkbox" id="capteurs"><span></span> Température du processeur</label>
+          <p class="discret" id="capteurs-etat"></p>
           <label class="bascule"><input type="checkbox" id="overlay"><span></span> Compteur FPS par-dessus le jeu</label>
           <p class="discret touche-compteur" title="Marche en pleine partie, quand la mesure des FPS est activée">En jeu : <kbd>Ctrl</kbd> <kbd>Maj</kbd> <kbd>F9</kbd> pour l'afficher ou le cacher</p>
           <div class="compteur-reglage" id="ligne-overlay-details" hidden>
             <div class="cr-ecran" id="overlay-ecran" role="radiogroup" aria-label="Coin de l'écran">
               <button role="radio" data-coin="hg" aria-label="En haut à gauche"></button><button role="radio" data-coin="hd" aria-label="En haut à droite"></button>
               <button role="radio" data-coin="bg" aria-label="En bas à gauche"></button><button role="radio" data-coin="bd" aria-label="En bas à droite"></button>
-              <div class="cr-apercu" aria-hidden="true"><b>237</b><small>FPS</small><svg viewBox="0 0 74 24"><path d="M0 9l6 2 7-4 7 3 6-3 7 11 6-9 7-2 7 3 7-2 7 3 7-4"/></svg><span>GPU <b>64°</b></span></div>
+              <div class="cr-apercu" aria-hidden="true"><b>237</b><small>FPS</small><svg viewBox="0 0 74 24"><path d="M0 9l6 2 7-4 7 3 6-3 7 11 6-9 7-2 7 3 7-2 7 3 7-4"/></svg><span>GPU <b>64°</b> CPU <b>71°</b></span></div>
             </div>
             <div class="cr-options">
               <p class="discret">Clique sur un coin pour y placer le compteur.</p>
-              <label class="bascule" title="Carte graphique et processeur. Pour la température du processeur, HWiNFO ou Core Temp doit être ouvert."><input type="checkbox" id="overlay-details"><span></span> Température et charge du PC</label>
+              <label class="bascule" title="Carte graphique et processeur, à côté des FPS"><input type="checkbox" id="overlay-details"><span></span> Température et charge du PC</label>
               <label class="bascule" title="Les 40 dernières secondes"><input type="checkbox" id="overlay-courbe"><span></span> Mini-courbe des FPS</label>
             </div>
           </div>
