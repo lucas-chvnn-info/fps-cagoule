@@ -100,7 +100,7 @@ pub fn activer() -> Result<Option<f64>, String> {
         Err(e) => return Err(format!("Réglages de HWiNFO impossibles à lire : {e}")),
     };
     if let Some(apres) = regler_octets(&avant).filter(|a| *a != avant) {
-        std::fs::write(&ini, apres).map_err(|e| format!("Réglages de HWiNFO impossibles à écrire : {e}"))?;
+        crate::secours::ecrire_sur(&ini, &apres).map_err(|e| format!("Réglages de HWiNFO impossibles à écrire : {e}"))?;
     }
     ouvrir(&exe)?;
     let debut = Instant::now();
