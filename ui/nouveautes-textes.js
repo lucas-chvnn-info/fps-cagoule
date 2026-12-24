@@ -26,6 +26,9 @@ export const ICONES = {
 };
 
 export const NOUVEAUTES = {
+  '0.124.0': [
+    { icone: 'courbe', titre: 'Un pilote qui fait perdre des FPS ? Plus conseillé', texte: 'La page Pilotes te dit « Garde le tien » si tu as déjà essayé le nouveau et qu\'il était moins bon.' },
+  ],
   '0.123.0': [
     { icone: 'optimisations', titre: 'Remettre l\'ancien pilote', texte: 'Si un nouveau pilote NVIDIA te fait perdre des FPS, l\'accueil propose de remettre celui d\'avant en un clic.', grande: true },
   ],
