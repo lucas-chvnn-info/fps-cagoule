@@ -12,6 +12,7 @@ import { chemin } from './chemin.js';
 import { conseilFatigue, fatigue } from './fatigue.js';
 import { conseilsUsb, nomUsb, ranger, vitesse } from './usb.js';
 import { creerUsb3d } from './usb3d.js';
+import { bande, conseilWifi, signal } from './wifi.js';
 import { duree as dureeBlocage, juger as jugerPilotes } from './coupures.js';
 import { creerChemin3d } from './chemin3d.js';
 import { analyser as analyserTrajet, minimum, verdict as verdictTrajet, zones as zonesTrajet } from './trajet.js';
@@ -2949,9 +2950,9 @@ function afficherCartes(cartes) {
     ? cartes
         .map(
           (c) =>
-            `${ligne(c.nom, `${c.wifi ? 'Wi-Fi' : 'Câble'} · ${c.vitesse}`)}<p class="discret">${esc(c.description)}</p>${
+            `${ligne(c.nom, [c.wifi ? 'Wi-Fi' : 'Câble', bande(c), c.vitesse, c.wifi && signal(c.signal)].filter(Boolean).join(' · '))}<p class="discret">${esc(c.description)}</p>${
               cableLent(c) ? `<p class="alerte">Ton câble est bridé à ${esc(c.vitesse)} : change-le, ou essaie une autre prise de ta box.</p>` : ''}${
-              c.wifi ? '<p class="alerte">Tu joues en Wi-Fi : un câble Ethernet supprime la plupart des pics de ping, plus que n\'importe quel réglage.</p>' : ''
+              c.wifi ? `<p class="alerte">${esc(conseilWifi(c))}</p>` : ''
             }`
         )
         .join('')

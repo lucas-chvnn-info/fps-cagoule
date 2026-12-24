@@ -62,6 +62,7 @@ mod systeme;
 mod trajet;
 mod tweaks;
 mod usb;
+mod wifi;
 mod veilleur;
 
 use config::{Profil, Reglages, Session, Stockage};
