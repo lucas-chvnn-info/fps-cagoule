@@ -27,7 +27,7 @@ export const ICONES = {
 
 export const NOUVEAUTES = {
   '0.123.0': [
-    { icone: 'pilotes', titre: 'Remettre l\'ancien pilote', texte: 'Si un nouveau pilote NVIDIA te fait perdre des FPS, l\'accueil propose de remettre celui d\'avant en un clic.', grande: true },
+    { icone: 'optimisations', titre: 'Remettre l\'ancien pilote', texte: 'Si un nouveau pilote NVIDIA te fait perdre des FPS, l\'accueil propose de remettre celui d\'avant en un clic.', grande: true },
   ],
   '0.122.0': [
     { icone: 'jouer', titre: 'Un souci ? Dit au décollage', texte: 'Quand tu lances un jeu, l\'app vérifie pendant qu\'il s\'ouvre : mise à jour en attente, écran pas à fond, mémoire pleine. Rien à dire ? Elle se tait.' },
