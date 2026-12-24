@@ -32,6 +32,15 @@ pub struct Releve {
     pub redemarrage: bool,
     /// Batterie des accessoires Bluetooth, du plus vide au plus plein
     pub accessoires: Vec<crate::accessoires::Accessoire>,
+    /// Programmes ouverts qui se greffent à l'image des jeux
+    pub calques: Vec<&'static str>,
+}
+
+/// Leur affichage passe par l'intérieur du jeu. Discord et Steam n'y sont pas : le premier a changé de méthode, le second est rarement coupable.
+const CALQUES: [&str; 5] = ["Overwolf.exe", "RTSS.exe", "NVIDIA Overlay.exe", "Medal.exe", "AMDRSServ.exe"];
+
+fn calques<'a>(ouverts: impl Iterator<Item = &'a str> + Clone) -> Vec<&'static str> {
+    CALQUES.into_iter().filter(|c| ouverts.clone().any(|n| n.eq_ignore_ascii_case(c))).collect()
 }
 
 fn redemarrage_attendu() -> bool {
@@ -96,11 +105,19 @@ pub fn relever() -> Releve {
         economiseur: a.economiseur,
         redemarrage: redemarrage_attendu(),
         accessoires: crate::accessoires::lire(),
+        calques: calques(systeme::processus().iter().map(|p| p.nom.as_str())),
     }
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn calques_ouverts() {
+        let l = ["rtss.exe", "chrome.exe", "Overwolf.exe", "RTSS.exe"];
+        assert_eq!(super::calques(l.into_iter()), ["Overwolf.exe", "RTSS.exe"]);
+        assert!(super::calques(["Discord.exe"].into_iter()).is_empty());
+    }
+
     #[test]
     fn releve_complet() {
         let d = std::time::Instant::now();
