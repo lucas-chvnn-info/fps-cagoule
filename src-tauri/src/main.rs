@@ -103,7 +103,7 @@ struct EtatApp {
     discord: bool,
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn etat_app(app: AppHandle) -> EtatApp {
     let e = etat(&app);
     let (plan_perso, plan_max, oc_baisse_auto, alerte_temp) = {
@@ -281,7 +281,7 @@ fn amd_usine() -> Res<()> {
 }
 
 /// Ouvre Adrenalin ou le logiciel Intel, s'il est installé
-#[tauri::command]
+#[tauri::command(async)]
 fn ouvrir_logiciel_gpu(fabricant: String) -> Res<()> {
     let chemin = gpu::logiciel(&fabricant).ok_or("Logiciel de la carte graphique introuvable")?;
     std::process::Command::new(chemin).spawn().map(|_| ()).map_err(|e| e.to_string())
@@ -457,7 +457,7 @@ fn nettoyage_nettoyer(ids: Vec<String>) -> Vec<nettoyage::Bilan> {
     nettoyage::nettoyer(&ids)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn nettoyage_dernier(app: AppHandle) -> Option<config::NettoyageAuto> {
     etat(&app).stock.donnees.lock().unwrap().nettoyage_auto.clone()
 }
@@ -605,7 +605,7 @@ fn processeur() -> systeme::InfoProcesseur {
     systeme::info_processeur()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn ouvrir_ryzen_master() -> Res<()> {
     let chemin = systeme::info_processeur().ryzen_master.ok_or("AMD Ryzen Master n'est pas installé")?;
     std::process::Command::new(chemin).spawn().map(|_| ()).map_err(|e| e.to_string())
@@ -621,7 +621,7 @@ fn programmes_liste() -> Vec<programmes::Programme> {
     programmes::liste()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn programme_desinstaller(id: String) -> Res<()> {
     programmes::desinstaller(&id)
 }
@@ -655,7 +655,7 @@ fn demarrage_changer(source: String, nom: String, actif: bool) -> Res<()> {
     demarrage::changer(&source, &nom, actif)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn profils_get(app: AppHandle) -> Vec<Profil> {
     etat(&app).stock.donnees.lock().unwrap().profils.clone()
 }
@@ -690,7 +690,7 @@ fn steam_ouvrir(id: u32) -> Res<()> {
     systeme::executer("explorer", &[&format!("https://store.steampowered.com/app/{id}/")]).map(|_| ()).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn extinction_etat() -> Option<veilleur::Vue> {
     veilleur::etat()
 }
@@ -714,12 +714,12 @@ fn extinction_maintenant(app: AppHandle) {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn profils_defaut() -> Vec<Profil> {
     config::profils_par_defaut()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn reglages_get(app: AppHandle) -> Reglages {
     etat(&app).stock.donnees.lock().unwrap().reglages.clone()
 }
@@ -867,6 +867,33 @@ fn reparer_etat() -> reparer::Etat {
     reparer::etat()
 }
 
+/// Écrit blocages.txt : pour chaque attente de plus de 150 ms, « instant attente retard-du-témoin » en ms.
+/// Un témoin lui-même en retard veut dire que tout le PC est chargé, pas que l'app est bloquée.
+#[cfg(debug_assertions)]
+fn surveiller_fil(app: AppHandle) {
+    use std::io::Write;
+    use std::time::{Duration, Instant};
+    std::thread::spawn(move || {
+        let Ok(dossier) = app.path().app_data_dir() else { return };
+        let Ok(mut f) = std::fs::File::create(dossier.join("blocages.txt")) else { return };
+        let debut = Instant::now();
+        loop {
+            let avant = Instant::now();
+            std::thread::sleep(Duration::from_millis(40));
+            let retard = avant.elapsed().as_millis().saturating_sub(40);
+            let (dire, attendre) = std::sync::mpsc::channel();
+            let t = Instant::now();
+            if app.run_on_main_thread(move || { let _ = dire.send(()); }).is_err() || attendre.recv().is_err() {
+                return;
+            }
+            let attente = t.elapsed().as_millis();
+            if attente > 150 {
+                let _ = writeln!(f, "{} {attente} {retard}", (t - debut).as_millis());
+            }
+        }
+    });
+}
+
 static TELEPHONE: Mutex<Option<telephone::Serveur>> = Mutex::new(None);
 
 fn fichier_telephone(nom: &str) -> Option<(&'static str, &'static [u8])> {
@@ -1002,7 +1029,7 @@ struct Conso {
 }
 
 /// Consommation de FPS Cagoule elle-même, pour que l'utilisateur puisse la vérifier.
-#[tauri::command]
+#[tauri::command(async)]
 fn conso() -> Conso {
     let moi = std::process::id();
     let procs = systeme::processus();
@@ -1029,7 +1056,7 @@ fn conso() -> Conso {
     c
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn processus_liste() -> Vec<String> {
     let mut noms: Vec<String> = systeme::processus().into_iter().map(|p| p.nom).filter(|n| n.to_lowercase().ends_with(".exe")).collect();
     noms.sort_by_key(|n| n.to_lowercase());
@@ -1078,7 +1105,7 @@ fn ecran_mode_annuler(id: String) {
     ecrans::annuler_essai(&id)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn couleurs_get(app: AppHandle) -> HashMap<String, ecrans::Couleurs> {
     etat(&app).stock.donnees.lock().unwrap().couleurs.clone()
 }
@@ -1155,11 +1182,11 @@ fn reseau_cartes() -> Res<Vec<reseau::CarteReseau>> {
 }
 
 #[tauri::command(async)]
-fn peripheriques() -> Res<serde_json::Value> {
+fn peripheriques() -> Vec<pilotes::Peripherique> {
     pilotes::peripheriques()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn pilote_chercher_web(nom: String, materiel: String) -> Res<()> {
     pilotes::chercher_sur_le_web(&nom, &materiel)
 }
@@ -1184,7 +1211,7 @@ fn pilote_nvidia_telecharger(url: String, version: String) -> Res<()> {
     pilotes::telecharger_nvidia(&url, &version)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn pilote_nvidia_progression() -> Option<pilotes::Telechargement> {
     pilotes::progression()
 }
@@ -1195,7 +1222,7 @@ fn pilote_nvidia_installer() -> Res<()> {
 }
 
 /// Pages officielles des fabricants (liste fermée : l'interface ne peut pas ouvrir n'importe quoi).
-#[tauri::command]
+#[tauri::command(async)]
 fn ouvrir_lien(lien: String) -> Res<()> {
     const AUTORISES: [&str; 6] = [
         "https://github.com/lucas-chvnn-info/r6-cagoule/releases/latest",
@@ -1279,6 +1306,11 @@ fn main() {
             #[cfg(debug_assertions)]
             if let Some(b) = std::env::var("FPS_CAGOULE_ESSAI_BILAN").ok().and_then(|j| serde_json::from_str(&j).ok()) {
                 fenetres::ouvrir_bilan(app.handle(), b);
+            }
+            // Essai de la CI : combien de temps le fil principal (celui des fenêtres) reste-t-il bloqué ?
+            #[cfg(debug_assertions)]
+            if std::env::var_os("FPS_CAGOULE_ESSAI_BLOCAGES").is_some() {
+                surveiller_fil(app.handle().clone());
             }
             let app2 = app.handle().clone();
             std::thread::spawn(move || fenetres::maj_menu(&app2));
@@ -1685,8 +1717,7 @@ mod tests_windows {
 
     #[test]
     fn pilotes() {
-        let liste = pilotes::peripheriques().expect("liste des périphériques");
-        assert!(liste.as_array().is_some_and(|l| l.len() > 10));
+        assert!(pilotes::peripheriques().len() > 10);
         // Pas de carte NVIDIA sur le PC de GitHub : la réponse doit être null, sans erreur
         assert!(pilotes::nvidia().expect("recherche NVIDIA").is_null());
         assert!(pilotes::wu_rechercher().expect("recherche Windows Update").is_array());
