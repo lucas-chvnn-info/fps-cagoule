@@ -54,7 +54,7 @@ function tunnel(toile, calme) {
   };
 }
 
-/** Ouvre la scène. Renvoie `{ dire(texte), partir(actions), fermer() }` */
+/** Ouvre la scène. Renvoie `{ dire(texte), prevenir(texte), partir(actions), fermer() }` */
 export function ouvrirDecollage(zone, { nom, image }) {
   const $ = (q) => zone.querySelector(q), calme = matchMedia('(prefers-reduced-motion: reduce)').matches, toile = document.createElement('canvas');
   zone.className = 'decollage';
@@ -66,6 +66,7 @@ export function ouvrirDecollage(zone, { nom, image }) {
   $('.dc-nom').textContent = nom;
   $('.dc-etat').textContent = 'Lancement…';
   $('.dc-actions').replaceChildren();
+  $('.dc-alerte').hidden = true;
   zone.hidden = false;
   const fond = tunnel(toile, calme);
   let ouverte = true, sortie = null;
@@ -76,6 +77,8 @@ export function ouvrirDecollage(zone, { nom, image }) {
   const s = {
     get ouverte() { return ouverte; },
     dire(texte) { if (ouverte && !sortie) $('.dc-etat').textContent = texte.replace(/^Lancement de .*/, 'Lancement…'); },
+    /** Un souci trouvé pendant que le jeu s'ouvre */
+    prevenir(texte) { if (ouverte && !sortie) { $('.dc-alerte').textContent = texte; $('.dc-alerte').hidden = false; } },
     /** Le jeu est là : ce que l'app a fait pour lui, puis la scène s'efface */
     partir(actions = []) {
       if (!ouverte || sortie) return;

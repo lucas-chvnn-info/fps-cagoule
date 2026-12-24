@@ -46,15 +46,15 @@ fn cle(nom: &str) -> String {
 }
 
 /// À quel point un jeu installé correspond à un profil (0 = pas du tout)
-fn ressemblance(profil: &Profil, j: &JeuTrouve) -> u8 {
-    let (a, b) = (normaliser(&profil.nom), normaliser(&j.nom));
+fn ressemblance(profil: &Profil, nom: &str, exes: &[String], dossier: &Path) -> u8 {
+    let (a, b) = (normaliser(&profil.nom), normaliser(nom));
     if a.is_empty() || b.is_empty() {
         return 0;
     }
     if a == b {
         return 3;
     }
-    let exe = profil.exes.iter().any(|e| j.exes.iter().any(|x| x.eq_ignore_ascii_case(e)) || Path::new(&j.dossier).join(e).is_file());
+    let exe = profil.exes.iter().any(|e| exes.iter().any(|x| x.eq_ignore_ascii_case(e)) || dossier.join(e).is_file());
     if exe {
         return 2;
     }
@@ -69,7 +69,12 @@ fn proche(court: &str, long: &str) -> bool {
 }
 
 pub(crate) fn meilleur<'a>(profil: &Profil, jeux: &'a [JeuTrouve]) -> Option<&'a JeuTrouve> {
-    jeux.iter().map(|j| (ressemblance(profil, j), j)).filter(|(r, _)| *r > 0).max_by_key(|(r, _)| *r).map(|(_, j)| j)
+    jeux.iter().map(|j| (ressemblance(profil, &j.nom, &j.exes, Path::new(&j.dossier)), j)).filter(|(r, _)| *r > 0).max_by_key(|(r, _)| *r).map(|(_, j)| j)
+}
+
+/// Nom que l'app donne à un jeu trouvé sous un autre nom : Steam dit « Tom Clancy's Rainbow Six® Siege X »
+pub fn nom_du_profil(profils: &[Profil], nom: &str, dossier: &Path) -> Option<String> {
+    profils.iter().map(|p| (ressemblance(p, nom, &[], dossier), p)).filter(|(r, _)| *r > 0).max_by_key(|(r, _)| *r).map(|(_, p)| p.nom.clone())
 }
 
 fn type_image(octets: &[u8]) -> Option<&'static str> {
@@ -386,6 +391,20 @@ mod tests {
         assert_eq!(meilleur(&profil("Rainbow Six Siege", &[]), &jeux).map(|j| j.nom.as_str()), Some("Tom Clancy's Rainbow Six Siege"));
         assert_eq!(meilleur(&profil("GTA V", &["GTA5.exe"]), &jeux).map(|j| j.nom.as_str()), Some("Grand Theft Auto V"));
         assert!(meilleur(&profil("Minecraft", &["Minecraft.Windows.exe"]), &jeux).is_none());
+    }
+
+    #[test]
+    fn nom_de_steam_vers_nom_de_l_app() {
+        let profils = [profil("Minecraft", &[]), profil("Rainbow Six Siege", &["RainbowSix.exe"]), profil("GTA V", &["GTA5.exe"])];
+        let nom = |n: &str| nom_du_profil(&profils, n, Path::new("absent"));
+        assert_eq!(nom("Tom Clancy's Rainbow Six® Siege X").as_deref(), Some("Rainbow Six Siege"));
+        assert_eq!(nom("Minecraft Dungeons"), None);
+        // Nom très différent : reconnu par son programme, dans le dossier du jeu
+        let d = std::env::temp_dir().join("fpsc-nom-steam");
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("GTA5.exe"), b"x").unwrap();
+        assert_eq!(nom_du_profil(&profils, "Grand Theft Auto V Legacy", &d).as_deref(), Some("GTA V"));
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

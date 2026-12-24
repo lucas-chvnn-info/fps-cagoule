@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { jugerPret } from '../ui/pret.js';
+import { alerteDepart, jugerPret } from '../ui/pret.js';
 
 const G = 2 ** 30;
 const bien = { pings: [12, 13, 12, 14, 12, 13, 12, 12, 13, 12, 15, 12], recu: 0.4, envoye: 0.1, fond: [{ nom: 'discord.exe', cpu: 1.2 }], memoire_libre: 18 * G, memoire_totale: 32 * G, temp_gpu: 41, charge_gpu: 3, hz: 239, hz_max: 240, sur_batterie: false, economiseur: false };
@@ -67,4 +67,14 @@ test('mise à jour Steam en attente', () => {
   assert.deepEqual([un.valeur, un.texte, un.etat], ['3,2 Go', 'Steam doit mettre à jour Rocket League avant de le lancer.', 'moyen']);
   assert.equal(point({ jeux_maj: [{ nom: 'A', reste: 0 }] }, 'jeux-maj').valeur, 'En attente');
   assert.match(point({ jeux_maj: ['A', 'B', 'C', 'D'].map((nom) => ({ nom, reste: 0 })) }, 'jeux-maj').texte, /4 jeux avant de les lancer/);
+});
+test('alerte au lancement d\'un jeu', () => {
+  const alerte = (r, jeu = 'Rocket League') => alerteDepart({ ...bien, ...r }, jeu, (n) => n);
+  assert.equal(alerte({}), null);
+  assert.equal(alerte({ jeux_maj: [{ nom: 'Rocket League', reste: 2 * G }], hz: 60 }), 'Mise à jour d\'abord : 2,0 Go à télécharger.', 'la plus gênante d\'abord');
+  assert.equal(alerte({ jeux_maj: [{ nom: 'Autre jeu', reste: 2 * G }] }), null, 'pas pour un autre jeu');
+  assert.equal(alerte({ hz: 60 }), 'Ton écran est à 60 Hz. Il peut monter à 240 Hz.');
+  assert.equal(alerte({ recu: 300, fond: [{ nom: 'jeu.exe', cpu: 60 }] }), null, 'le jeu qui démarre n\'est pas un souci');
+  assert.equal(alerte({ memoire_libre: 4 * G }), null);
+  assert.match(alerte({ memoire_libre: 2 * G }), /^Ferme ton navigateur/);
 });

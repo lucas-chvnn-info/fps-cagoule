@@ -65,3 +65,10 @@ export function baisse(sessions, journal = [], maintenant = Date.now() / 1000) {
   }
   return pire;
 }
+
+/** Pilote NVIDIA à remettre quand la baisse vient du nouveau : { version, url }, ou null. NVIDIA garde ses anciens pilotes en ligne. */
+export function pilotePrecedent(cause, portable = false) {
+  const v = cause?.genre === 'pilote' ? cause.avant : null;
+  if (!/^\d{3}\.\d{2}$/.test(v ?? '')) return null;
+  return { version: v, url: `https://us.download.nvidia.com/Windows/${v}/${v}-${portable ? 'notebook' : 'desktop'}-win10-win11-64bit-international-dch-whql.exe` };
+}

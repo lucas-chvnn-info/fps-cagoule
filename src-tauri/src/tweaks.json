@@ -942,6 +942,60 @@
     ]
   },
   {
+    "id": "son-appels",
+    "categorie": "confort",
+    "niveau": "recommande",
+    "titre": "Garder le son du jeu pendant un appel",
+    "description": "Quand un appel démarre, Windows baisse tout le reste de 80 %, ton jeu compris. Il n'y touche plus. Prend effet à la prochaine ouverture de session.",
+    "gain": "faible",
+    "redemarrage": true,
+    "valeurs": [
+      {
+        "ruche": "HKCU",
+        "chemin": "Software\\Microsoft\\Multimedia\\Audio",
+        "nom": "UserDuckingPreference",
+        "type": "dword",
+        "valeur": 3
+      }
+    ]
+  },
+  {
+    "id": "bouton-xbox",
+    "categorie": "confort",
+    "niveau": "recommande",
+    "titre": "Bouton Xbox de la manette sans Game Bar",
+    "description": "Un appui par erreur sur le bouton central n'ouvre plus la Game Bar par-dessus ton jeu. Elle reste disponible avec Windows + G.",
+    "gain": "faible",
+    "redemarrage": false,
+    "valeurs": [
+      {
+        "ruche": "HKCU",
+        "chemin": "Software\\Microsoft\\GameBar",
+        "nom": "UseNexusForGameBarEnabled",
+        "type": "dword",
+        "valeur": 0
+      }
+    ]
+  },
+  {
+    "id": "dossiers-rapides",
+    "categorie": "confort",
+    "niveau": "recommande",
+    "titre": "Gros dossiers ouverts plus vite",
+    "description": "Windows ne fouille plus chaque dossier pour deviner s'il contient des photos ou de la musique : Téléchargements et tes dossiers de clips s'affichent plus vite. Prend effet à la prochaine ouverture de session.",
+    "gain": "faible",
+    "redemarrage": true,
+    "valeurs": [
+      {
+        "ruche": "HKCU",
+        "chemin": "Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\Bags\\AllFolders\\Shell",
+        "nom": "FolderType",
+        "type": "sz",
+        "valeur": "NotSpecified"
+      }
+    ]
+  },
+  {
     "id": "copilot",
     "categorie": "confort",
     "niveau": "recommande",

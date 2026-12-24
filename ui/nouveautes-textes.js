@@ -26,6 +26,21 @@ export const ICONES = {
 };
 
 export const NOUVEAUTES = {
+  '0.125.0': [
+    { icone: 'eclair', titre: 'Un vrai bug de lenteur réparé', texte: 'Rarement, l\'app pouvait s\'emballer : un cœur du processeur à fond et des Go de mémoire, jusqu\'à ce que tu la fermes. C\'est fini.', grande: true },
+  ],
+  '0.124.0': [
+    { icone: 'courbe', titre: 'Un pilote qui fait perdre des FPS ? Plus conseillé', texte: 'La page Pilotes te dit « Garde le tien » si tu as déjà essayé le nouveau et qu\'il était moins bon.' },
+  ],
+  '0.123.0': [
+    { icone: 'optimisations', titre: 'Remettre l\'ancien pilote', texte: 'Si un nouveau pilote NVIDIA te fait perdre des FPS, l\'accueil propose de remettre celui d\'avant en un clic.', grande: true },
+  ],
+  '0.122.0': [
+    { icone: 'jouer', titre: 'Un souci ? Dit au décollage', texte: 'Quand tu lances un jeu, l\'app vérifie pendant qu\'il s\'ouvre : mise à jour en attente, écran pas à fond, mémoire pleine. Rien à dire ? Elle se tait.' },
+  ],
+  '0.121.0': [
+    { icone: 'optimisations', titre: '3 nouvelles optimisations', texte: 'Le son du jeu ne baisse plus quand un appel démarre, le bouton Xbox n\'ouvre plus la Game Bar, et les gros dossiers s\'ouvrent plus vite.' },
+  ],
   '0.120.0': [
     { icone: 'jouer', grande: true, titre: 'Paré au décollage', texte: '« Prêt à jouer ? » en 3D : chaque point vérifié allume son segment, et tout au bleu, les moteurs démarrent.' },
     { icone: 'jeux', titre: 'Mise à jour en attente ?', texte: '« Prêt à jouer ? » te prévient si Steam doit d\'abord mettre ton jeu à jour.' },
@@ -35,7 +50,7 @@ export const NOUVEAUTES = {
   ],
   '0.118.0': [
     { icone: 'jouer', titre: 'Trop de choses par-dessus le jeu ?', texte: '« Prêt à jouer ? » te prévient quand Overwolf, RivaTuner, Medal ou NVIDIA se superposent.' },
-    { icone: 'montage', titre: 'Joyeux Noël', texte: 'Ton PC en 3D a sa guirlande. Elle s\'éteint avec « Ambiance de Noël », dans les réglages.' },
+    { icone: 'montage', titre: 'Joyeux Noël', texte: 'Ton PC en 3D a sa guirlande et ses cadeaux. Tout s\'éteint avec « Ambiance de Noël », dans les réglages.' },
   ],
   '0.117.0': [
     { icone: 'eclair', titre: 'Le jeu servi en premier, partout', texte: 'Pendant une partie, les programmes de fond passent après lui sur le disque et en mémoire aussi, plus seulement sur le processeur.' },

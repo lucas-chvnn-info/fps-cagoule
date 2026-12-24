@@ -52,6 +52,19 @@ pub fn processus() -> Vec<Processus> {
     liste
 }
 
+/// Un processus et tout ce qu'il a lancé, chacun une seule fois. Windows réutilise les numéros : le parent déjà fermé de l'app
+/// peut avoir laissé le sien à un de ses enfants, et la liste tournerait en rond sans fin (4 Go en quelques minutes).
+pub fn famille(pid: u32, procs: &[Processus]) -> Vec<u32> {
+    let mut l = vec![pid];
+    let mut vus = std::collections::HashSet::from([pid]);
+    let mut i = 0;
+    while let Some(parent) = l.get(i).copied() {
+        l.extend(procs.iter().filter(|p| p.parent == parent && vus.insert(p.pid)).map(|p| p.pid));
+        i += 1;
+    }
+    l
+}
+
 struct Poignee(HANDLE);
 
 impl Poignee {
@@ -965,6 +978,16 @@ pub fn plantage_depuis_test() -> bool {
 #[cfg(test)]
 mod tests_fond {
     use super::*;
+
+    #[test]
+    fn famille_sans_tourner_en_rond() {
+        let p = |pid, parent| Processus { pid, parent, nom: String::new() };
+        // L'app (10) a été lancée par 5, fermé depuis ; Windows a redonné le 5 à un de ses enfants
+        let procs = [p(10, 5), p(5, 10), p(20, 10), p(30, 20), p(40, 1), p(0, 0), p(4, 0)];
+        assert_eq!(famille(10, &procs), [10, 5, 20, 30]);
+        assert_eq!(famille(0, &procs), [0, 4], "le processus 0 est son propre parent");
+        assert_eq!(famille(99, &procs), [99]);
+    }
 
     #[test]
     fn plantage_avec_ou_sans_noms_de_champs() {
