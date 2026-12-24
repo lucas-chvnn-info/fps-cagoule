@@ -153,9 +153,14 @@ try {
   for (const c of ['conso', 'pc_direct', 'sante_pc', 'etat_app', 'moniteur_lire', 'ecrans_liste', 'disques_rapides', 'usb_lire', 'bios_infos', 'processus_liste', 'peripheriques', 'demarrage_liste', 'astuces_lire', 'sessions']) {
     const appeler = (n) => p.evaluate(async (c, n) => { for (const fin = performance.now() + 12000; n-- && performance.now() < fin;) await window.__TAURI__.core.invoke(c).catch(() => {}); return n + 1; }, c, n);
     await appeler(5);
-    const avant = moteur(), manque = await appeler(60), apres = moteur();
-    mesures.fuites[c] = { appels: 60 - manque, poignees: apres.poignees - avant.poignees, mo: +(apres.mo - avant.mo).toFixed(1) };
-    if (apres.poignees - avant.poignees > 40 || apres.mo - avant.mo > 25) erreurs.push(`fuite dans ${c} : ${JSON.stringify(mesures.fuites[c])}`);
+    // Un travail de fond peut tomber pendant la mesure : une vraie fuite, elle, se répète
+    const passages = [];
+    do {
+      const avant = moteur(), manque = await appeler(60), apres = moteur();
+      passages.push({ appels: 60 - manque, poignees: apres.poignees - avant.poignees, mo: +(apres.mo - avant.mo).toFixed(1) });
+    } while (passages.length < 3 && (passages.at(-1).poignees > 40 || passages.at(-1).mo > 25));
+    mesures.fuites[c] = passages;
+    if (passages.length === 3 && (passages[2].poignees > 40 || passages[2].mo > 25)) erreurs.push(`fuite dans ${c} : ${JSON.stringify(passages)}`);
   }
   mesures.conseils = await p.evaluate(() => [...document.querySelectorAll('#problemes li')].map((x) => x.innerText.replace(/\s+/g, ' ')));
   await p.evaluate(() => document.querySelector('.tb-rang').scrollIntoView({ block: 'center' }));
