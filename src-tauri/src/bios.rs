@@ -48,7 +48,7 @@ if (-not $bar -and $gpu) {
 "#;
 
 pub fn infos() -> Result<serde_json::Value, String> {
-    ps::json(SCRIPT)
+    ps::lire_json(SCRIPT)
 }
 
 /// Redémarre directement dans les réglages du BIOS (UEFI uniquement), dans 5 secondes.

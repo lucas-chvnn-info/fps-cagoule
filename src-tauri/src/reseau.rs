@@ -247,7 +247,7 @@ impl Drop for Veille {
 
 /// Cartes réseau connectées (nom, Wi-Fi ou câble, vitesse).
 pub fn cartes() -> Result<serde_json::Value, String> {
-    ps::json(
+    ps::lire_json(
         "ConvertTo-Json -Compress -Depth 3 -InputObject @(Get-NetAdapter -Physical | Where-Object Status -eq 'Up' | ForEach-Object {
   [ordered]@{ nom = $_.Name; description = $_.InterfaceDescription; vitesse = $_.LinkSpeed
     wifi = ($_.PhysicalMediaType -match '802\\.11|Wireless') -or ($_.InterfaceDescription -match 'Wi-?Fi|Wireless') }

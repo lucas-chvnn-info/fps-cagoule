@@ -98,7 +98,7 @@ ConvertTo-Json -InputObject @($res) -Depth 3 -Compress
 "#;
 
 pub fn cartes() -> Result<Vec<Carte>, String> {
-    serde_json::from_value(ps::json(CARTES)?).map_err(|e| e.to_string())
+    serde_json::from_value(ps::lire_json(CARTES)?).map_err(|e| e.to_string())
 }
 
 pub fn etat(stock: &Stockage) -> Result<EtatDns, String> {

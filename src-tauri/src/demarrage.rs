@@ -37,7 +37,7 @@ pub struct Durees {
 
 /// Journal « Diagnostics-Performance » de Windows : 100 = un démarrage, 101 = un programme qui l'a ralenti
 pub fn durees() -> Result<Durees, String> {
-    let v = ps::json(
+    let v = ps::lire_json(
         "function Lus($id, $n) {
   try { Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Diagnostics-Performance/Operational'; Id = $id } -MaxEvents $n -ErrorAction Stop | ForEach-Object {
     $d = @{}; ([xml]$_.ToXml()).Event.EventData.Data | ForEach-Object { $d[$_.Name] = $_.'#text' }

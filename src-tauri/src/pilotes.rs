@@ -14,7 +14,7 @@ use std::sync::Mutex;
 /// Tous les périphériques présents, avec leur pilote et leurs identifiants matériels
 /// (pour les associer aux pilotes proposés par Windows Update).
 pub fn peripheriques() -> Result<serde_json::Value, String> {
-    ps::json(
+    ps::lire_json(
         r#"$pilotes = @{}
 Get-CimInstance Win32_PnPSignedDriver | ForEach-Object { if ($_.DeviceID) { $pilotes[$_.DeviceID] = $_ } }
 ConvertTo-Json -Compress -Depth 4 -InputObject @(Get-CimInstance Win32_PnPEntity | Where-Object Name | ForEach-Object {
@@ -45,7 +45,7 @@ pub fn chercher_sur_le_web(nom: &str, materiel: &str) -> Result<(), String> {
 
 /// Carte graphique NVIDIA : version installée et dernier pilote Game Ready publié.
 pub fn nvidia() -> Result<serde_json::Value, String> {
-    ps::json(
+    ps::lire_json(
         r#"[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $gpu = Get-CimInstance Win32_VideoController | Where-Object Name -match 'NVIDIA' | Select-Object -First 1
 if (-not $gpu) { 'null'; return }

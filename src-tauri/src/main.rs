@@ -74,7 +74,7 @@ fn etat(app: &AppHandle) -> Arc<Etat> {
 
 #[tauri::command(async)]
 fn analyser() -> Res<serde_json::Value> {
-    let mut a = ps::json(include_str!("analyse.ps1"))?;
+    let mut a = ps::lire_json(include_str!("analyse.ps1"))?;
     if let (Some(o), Some((nombre, pompe))) = (a.as_object_mut(), mesures::ventilos()) {
         o.insert("ventilos".into(), serde_json::json!({ "nombre": nombre, "pompe": pompe }));
     }
@@ -1395,7 +1395,9 @@ fn main() {
         .run(|app, ev| match ev {
             // Fenêtre fermée : l'app reste dans la zone de notification, sans interface en mémoire
             RunEvent::ExitRequested { api, code: None, .. } => api.prevent_exit(),
+            RunEvent::WindowEvent { event: tauri::WindowEvent::Destroyed, .. } => ps::refroidir(),
             RunEvent::Exit => {
+                ps::refroidir();
                 if let Some(e) = app.try_state::<Arc<Etat>>() {
                     jeux::terminer(app, &e);
                 }

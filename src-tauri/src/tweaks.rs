@@ -287,7 +287,7 @@ $r = $null
 try {{ $r = ([string](Get-WindowsReservedStorageState -ErrorAction Stop).ReservedStorageState) -eq 'Enabled' }} catch {{}}
 @{{ taches = $t; reserve = $r }} | ConvertTo-Json -Compress"#
     );
-    let Ok(sortie) = ps::executer(&script) else { return (Default::default(), None) };
+    let Ok(sortie) = ps::lire(&script) else { return (Default::default(), None) };
     let v: Value = serde_json::from_str(&sortie).unwrap_or_default();
     let taches = v["taches"].as_object().map(|m| m.iter().filter_map(|(k, b)| Some((k.clone(), b.as_bool()?))).collect()).unwrap_or_default();
     (taches, v["reserve"].as_bool())
@@ -349,7 +349,7 @@ ConvertTo-Json -Compress -InputObject @(Get-NetAdapter -Physical | Where-Object 
     ForEach-Object {{ [ordered]@{{ a = $n; k = $_.RegistryKeyword; v = \"$($_.RegistryValue)\" }} }}
 }})"
     );
-    ps::json(&script).ok().and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default()
+    ps::lire_json(&script).ok().and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default()
 }
 
 /// Change des propriétés de cartes réseau, puis redémarre chaque carte une seule fois.
@@ -515,7 +515,7 @@ struct EtatDefender {
 /// Dossiers de jeux présents (Steam et ses autres bibliothèques, Epic, Riot, Ubisoft, EA, Battle.net)
 /// et ceux déjà exclus de l'analyse. Erreur si Defender n'est pas l'antivirus actif.
 fn lire_defender() -> Result<EtatDefender, String> {
-    let v = ps::json(
+    let v = ps::lire_json(
         r#"$x86 = ${env:ProgramFiles(x86)}
 $d = @("$x86\Steam\steamapps\common", "$env:ProgramFiles\Epic Games", "$env:SystemDrive\Riot Games",
   "$x86\Ubisoft\Ubisoft Game Launcher\games", "$env:ProgramFiles\EA Games", "$env:ProgramFiles\Electronic Arts", "$x86\Battle.net")
@@ -685,7 +685,7 @@ const REPARATION: &str = "reparation";
 
 /// Réglage automatique du débit : Normal, Disabled, Restricted… (toujours en anglais)
 fn lire_autotuning() -> Option<String> {
-    ps::executer("[string](Get-NetTCPSetting -SettingName Internet -ErrorAction Stop).AutoTuningLevelLocal").ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
+    ps::lire("[string](Get-NetTCPSetting -SettingName Internet -ErrorAction Stop).AutoTuningLevelLocal").ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
 }
 
 fn ecrire_autotuning(niveau: &str) -> Result<(), String> {
