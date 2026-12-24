@@ -24,9 +24,10 @@ export function comparerParties(s, autre) {
   pct('FPS moyen', s.moyenne, autre.moyenne, 3);
   // Les pires moments varient beaucoup d'une partie à l'autre : il faut un écart plus grand
   pct('1 % low', s.low1, autre.low1, 6);
-  if (s.temp_gpu && autre.temp_gpu) {
-    const e = s.temp_gpu - autre.temp_gpu;
-    l.push({ nom: 'Carte graphique', ici: `${s.temp_gpu} °C`, la: `${autre.temp_gpu} °C`, ecart: `${e >= 0 ? '+' : '−'}${Math.abs(e)} °C`, sens: Math.abs(e) < 4 ? 0 : -Math.sign(e) });
+  for (const [nom, cle] of [['Carte graphique', 'temp_gpu'], ['Processeur', 'temp_cpu']]) {
+    if (!s[cle] || !autre[cle]) continue;
+    const e = s[cle] - autre[cle];
+    l.push({ nom, ici: `${s[cle]} °C`, la: `${autre[cle]} °C`, ecart: `${e >= 0 ? '+' : '−'}${Math.abs(e)} °C`, sens: Math.abs(e) < 4 ? 0 : -Math.sign(e) });
   }
   const a = parMinute(s), b = parMinute(autre), f = (v) => v.toLocaleString('fr-CH', { maximumFractionDigits: 1 });
   if (a != null && b != null) l.push({ nom: 'Saccades par minute', ici: f(a), la: f(b), ecart: `${a >= b ? '+' : '−'}${f(Math.abs(a - b))}`, sens: Math.abs(a - b) < 0.7 ? 0 : a < b ? 1 : -1 });

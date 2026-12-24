@@ -26,6 +26,9 @@ export const ICONES = {
 };
 
 export const NOUVEAUTES = {
+  '0.133.0': [
+    { icone: 'chaud', titre: 'La température du processeur, partie par partie', texte: 'Sa courbe est à côté de celle de la carte graphique dans les statistiques, et l\'app te prévient s\'il chauffe trop en jeu.' },
+  ],
   '0.132.0': [
     { icone: 'analyse', grande: true, titre: 'Températures CPU et GPU en grand', texte: 'Sur l\'accueil et à côté des FPS en jeu. Pour le processeur, clique une fois sur « Afficher ».' },
   ],

@@ -119,7 +119,10 @@ export function depanner(symptome, { sessions = [], problemes = [], tweaks = [],
     if (!limite('chaleur') && max >= 83) ajoute(true, `Carte graphique jusqu'à ${max} °C`, 'C\'est chaud. Enlève la poussière du boîtier et vérifie ses ventilateurs.');
     else if (t.length && max < 83) ajoute(true, 'Ta carte graphique va bien', `${max} °C au plus dans tes dernières parties : c'est normal.`);
     if (max >= 78) limiter(['ecran', 'chaleur', 'carte', 'regulier'], (n, jeu) => `Limite ${jeu} à ${n} FPS pour moins chauffer`);
-    if (tempCpu >= 90) ajoute(true, `Processeur à ${Math.round(tempCpu)} °C`, 'Trop chaud : vérifie son ventilateur ou ta pompe, et la pâte thermique.');
+    const joue = Math.max(0, ...l.map((s) => s.temp_cpu || 0)), pire = Math.max(joue, tempCpu || 0);
+    if (pire >= 90) ajoute(true, `Processeur à ${Math.round(pire)} °C${joue === pire ? ' en jeu' : ''}`, 'Trop chaud : vérifie son ventilateur ou ta pompe, et la pâte thermique.');
+    else if (joue) ajoute(true, 'Ton processeur va bien', `${joue} °C au plus dans tes dernières parties : c'est normal.`);
+    else if (!tempCpu) ajoute(false, 'On ne voit pas la température de ton processeur', 'Active-la une fois, et l\'app la suivra pendant tes parties.', { genre: 'reglage', id: 'capteurs' });
     if (reglages.boost_max) ajoute(true, 'Le Boost max fait chauffer un peu plus', 'Le Boost normal donne presque les mêmes FPS.', { genre: 'reglage', id: 'boost-max', eteindre: true });
     ajoute(false, 'Surveille les températures en direct', 'Clique sur chaque pièce de ton PC.', { genre: 'page', page: 'analyse' });
   }

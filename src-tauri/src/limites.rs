@@ -40,9 +40,16 @@ fn moyenne(v: impl Iterator<Item = f64>) -> Option<f64> {
     (n > 0).then(|| s / n as f64)
 }
 
-/// Température de la carte graphique au fil de la partie, en `points` valeurs au plus. Vide si trop peu de relevés.
-pub fn temperatures(releves: &[Releve], points: usize) -> Vec<u8> {
-    let l: Vec<i32> = releves.iter().filter_map(|r| r.temp_gpu).filter(|t| (1..=130).contains(t)).collect();
+/// Température que le processeur atteint ou dépasse 5 % du temps : un processeur récent fait des pics d'une seconde sans gravité
+pub fn cpu_chaud(releves: &[Releve]) -> Option<i32> {
+    let mut l: Vec<i32> = releves.iter().filter_map(|r| r.temp_cpu).filter(|t| (1..=130).contains(t)).collect();
+    l.sort_unstable();
+    (l.len() >= 20).then(|| l[l.len() * 95 / 100])
+}
+
+/// Température d'un composant au fil de la partie, en `points` valeurs au plus. Vide si trop peu de relevés.
+pub fn temperatures(releves: &[Releve], points: usize, lire: fn(&Releve) -> Option<i32>) -> Vec<u8> {
+    let l: Vec<i32> = releves.iter().filter_map(lire).filter(|t| (1..=130).contains(t)).collect();
     if l.len() < 20 || points == 0 {
         return vec![];
     }
@@ -117,12 +124,12 @@ mod tests {
     #[test]
     fn temperatures_resumees() {
         let l = |n: i32| (0..n).map(|i| Releve { temp_gpu: Some(50 + i * 20 / n), ..Default::default() }).collect::<Vec<_>>();
-        assert!(temperatures(&l(10), 120).is_empty());
-        assert_eq!(temperatures(&l(50), 120).len(), 50);
-        let t = temperatures(&l(2000), 120);
+        assert!(temperatures(&l(10), 120, |r| r.temp_gpu).is_empty());
+        assert_eq!(temperatures(&l(50), 120, |r| r.temp_gpu).len(), 50);
+        let t = temperatures(&l(2000), 120, |r| r.temp_gpu);
         assert_eq!((t.len(), t[0]), (120, 50));
         assert!(t[119] >= 69 && t.windows(2).all(|p| p[0] <= p[1]));
-        assert!(temperatures(&[Releve::default(); 40], 120).is_empty());
+        assert!(temperatures(&[Releve::default(); 40], 120, |r| r.temp_gpu).is_empty());
     }
 
     #[test]
@@ -157,5 +164,15 @@ mod tests {
         assert_eq!(evaluer(&vec![Releve::default(); 50], &libre()), None);
         assert_eq!(plafond(&[]), None);
         assert_eq!(plafond(&libre()), None);
+    }
+
+    #[test]
+    fn processeur_chaud_sans_compter_les_pics() {
+        let l = |f: fn(i32) -> i32| (0..200).map(|i| Releve { temp_cpu: Some(f(i)), ..Default::default() }).collect::<Vec<_>>();
+        assert_eq!(cpu_chaud(&l(|i| if i == 50 { 97 } else { 72 })), Some(72), "un pic isolé ne compte pas");
+        assert_eq!(cpu_chaud(&l(|i| if i % 5 == 0 { 93 } else { 80 })), Some(93));
+        assert_eq!(cpu_chaud(&l(|_| 80)[..10]), None, "trop court");
+        assert_eq!(cpu_chaud(&vec![Releve::default(); 200]), None, "aucun capteur");
+        assert_eq!(temperatures(&l(|i| 60 + i / 10), 4, |r| r.temp_cpu).len(), 4);
     }
 }

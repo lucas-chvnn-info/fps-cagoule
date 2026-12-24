@@ -2956,7 +2956,7 @@ function afficherDerniere(s) {
   if (s) {
     $('#jeu-derniere').innerHTML = `
       <div class="jeu-ligne"><strong>${esc(s.jeu)}</strong>${s.boost ? '<span class="badge accent">Boosté</span>' : ''}</div>
-      <span class="tb-etiquette">${quand(s.debut)} · ${duree(s.duree_s)}${s.temp_gpu ? ` · carte graphique ${s.temp_gpu} °C au plus` : ''}</span>
+      <span class="tb-etiquette">${quand(s.debut)} · ${duree(s.duree_s)}${s.temp_gpu ? ` · carte graphique ${s.temp_gpu} °C au plus` : ''}${s.temp_cpu ? `, processeur ${s.temp_cpu} °C` : ''}</span>
       ${s.moyenne > 0 ? `<div class="tb-derniere-chiffres"><div><strong>${Math.round(s.moyenne)}</strong><small>FPS moyen</small></div><div><strong>${Math.round(s.low1)}</strong><small>1 % low</small></div></div>` : ''}
       ${miniCourbe(s.courbe)}${aRetenir(s)}`;
   }
@@ -4674,18 +4674,26 @@ function blocComparaison(s, autre) {
     <div class="cp-lignes">${comparerParties(s, autre).map((x) => `<div title="${x.sens ? '' : 'Écart trop petit pour compter'}"><small>${x.nom}</small><strong>${x.ici}</strong><span class="discret">contre ${x.la}</span><b class="${x.sens > 0 ? 'mieux' : x.sens < 0 ? 'moins' : 'discret'}">${x.ecart}</b></div>`).join('')}</div></div>`;
 }
 
-/** Température de la carte graphique, alignée sous la courbe des FPS. Orange quand elle est assez chaude pour ralentir. */
+/** Températures de la carte graphique et du processeur, alignées sous la courbe des FPS. Orange quand ça chauffe assez pour ralentir. */
 function courbeChaleur(s, L, g, d) {
-  const l = s.temps || [];
-  if (l.length < 20) return '';
-  const H = 74, min = Math.min(...l), max = Math.max(...l), bas = Math.min(min - 3, max - 12), haut = max + 3, chaud = 83;
-  const x = (i) => (g + (i / (l.length - 1)) * (L - g - d)).toFixed(1), y = (v) => (8 + (1 - (v - bas) / (haut - bas)) * (H - 16)).toFixed(1);
-  const pts = l.map((v, i) => `${x(i)},${y(v)}`), part = haut > chaud ? Math.max(0, Math.min(1, (haut - chaud) / (haut - bas))) : 0;
-  return `<div class="chaleur"><small>Température de la carte graphique</small><svg viewBox="0 0 ${L} ${H}" role="img" aria-label="Température de la carte graphique : de ${min} à ${max} °C">
-    <defs><linearGradient id="degrade-chaleur" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="8" y2="${H - 8}"><stop offset="${part}" stop-color="var(--orange)"/><stop offset="${part}" stop-color="var(--accent-clair)"/></linearGradient></defs>
-    <path d="M${x(0)},${H - 4} L${pts.join(' L')} L${x(l.length - 1)},${H - 4} Z" fill="url(#degrade-chaleur)" opacity=".12"/>
-    <polyline points="${pts.join(' ')}" fill="none" stroke="url(#degrade-chaleur)" stroke-width="2" stroke-linejoin="round"/>
-    <text class="etiquette" x="${L - d + 10}" y="${Number(y(l.at(-1))) + 4}">${l.at(-1)} °C</text><text class="axe" x="${g - 8}" y="${Number(y(max)) + 4}" text-anchor="end">${max}°</text>${max - min >= 6 ? `<text class="axe" x="${g - 8}" y="${Number(y(min)) + 4}" text-anchor="end">${min}°</text>` : ''}
+  const series = [{ nom: 'GPU', l: s.temps || [], chaud: 83, id: 'gpu', trait: 'var(--accent-clair)' }, { nom: 'CPU', l: s.temps_cpu || [], chaud: 90, id: 'cpu', trait: '#c3cad9' }].filter((c) => c.l.length >= 20);
+  if (!series.length) return '';
+  const deux = series.length > 1, H = deux ? 104 : 74, tout = series.flatMap((c) => c.l), min = Math.min(...tout), max = Math.max(...tout), bas = Math.min(min - 3, max - 12), haut = max + 3;
+  const y = (v) => 8 + (1 - (v - bas) / (haut - bas)) * (H - 16);
+  const nom = { gpu: 'la carte graphique', cpu: 'le processeur' }, titre = deux ? 'Températures' : `Température ${series[0].id === 'gpu' ? 'de la carte graphique' : 'du processeur'}`;
+  // Les deux valeurs de droite ne se chevauchent jamais
+  const fins = series.map((c) => y(c.l.at(-1)) + 4);
+  if (deux && Math.abs(fins[0] - fins[1]) < 14) { const m = Math.max(15, Math.min(H - 11, (fins[0] + fins[1]) / 2)), sens = fins[0] <= fins[1] ? -7 : 7; fins[0] = m + sens; fins[1] = m - sens; }
+  const traces = series.map((c, k) => {
+    const x = (i) => (g + (i / (c.l.length - 1)) * (L - g - d)).toFixed(1), pts = c.l.map((v, i) => `${x(i)},${y(v).toFixed(1)}`);
+    const part = Math.max(0, Math.min(1, (haut - c.chaud) / (haut - bas)));
+    return `<defs><linearGradient id="degrade-${c.id}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="8" y2="${H - 8}"><stop offset="${part}" stop-color="var(--orange)"/><stop offset="${part}" stop-color="${c.trait}"/></linearGradient></defs>
+    ${deux ? '' : `<path d="M${x(0)},${H - 4} L${pts.join(' L')} L${x(c.l.length - 1)},${H - 4} Z" fill="url(#degrade-${c.id})" opacity=".12"/>`}
+    <polyline points="${pts.join(' ')}" fill="none" stroke="url(#degrade-${c.id})" stroke-width="2" stroke-linejoin="round"${c.id === 'cpu' && deux ? ' stroke-dasharray="5 3"' : ''}/>
+    <text class="etiquette" x="${L - d + 10}" y="${fins[k].toFixed(1)}">${deux ? `${c.nom} ` : ''}${c.l.at(-1)} °C</text>`;
+  });
+  return `<div class="chaleur"><small>${titre}</small><svg viewBox="0 0 ${L} ${H}" role="img" aria-label="${series.map((c) => `Pour ${nom[c.id]} : de ${Math.min(...c.l)} à ${Math.max(...c.l)} °C`).join('. ')}">${traces.join('')}
+    <text class="axe" x="${g - 8}" y="${(y(max) + 4).toFixed(1)}" text-anchor="end">${max}°</text>${max - min >= 6 ? `<text class="axe" x="${g - 8}" y="${(y(min) + 4).toFixed(1)}" text-anchor="end">${min}°</text>` : ''}
   </svg></div>`;
 }
 
@@ -4722,6 +4730,7 @@ function afficherCourbe(s, autre = null) {
         <span><strong>${Math.round(s.moyenne)}</strong> FPS moyen</span>
         <span><strong>${Math.round(s.low1)}</strong> 1 % low</span>
         ${s.temp_gpu ? `<span><strong class="${s.temp_gpu >= 85 ? 'perte' : ''}">${s.temp_gpu} °C</strong> GPU max</span>` : ''}
+        ${s.temp_cpu ? `<span title="Sans compter les pics d'une seconde, normaux sur un processeur récent"><strong class="${s.temp_cpu >= 90 ? 'perte' : ''}">${s.temp_cpu} °C</strong> CPU max</span>` : ''}
         ${s.boost ? '<span class="badge accent">Boosté</span>' : '<span class="badge">Sans boost</span>'}
       </div>
     </div>
@@ -4758,7 +4767,7 @@ function afficherCourbe(s, autre = null) {
     bulle.hidden = false;
     bulle.querySelector('strong').textContent = `${s.courbe[courant]} FPS`;
     const sac = (s.saccades?.pires || []).filter(([q]) => Math.abs(q / s.pas_s - courant) <= 0.5).map((p) => p[1]);
-    bulle.querySelector('span').textContent = `à ${minutes(courant * s.pas_s)}${s.temps?.length >= 20 ? ` · ${s.temps[Math.round((courant / Math.max(1, n - 1)) * (s.temps.length - 1))]} °C` : ''}${sac.length ? ` · saccade de ${Math.max(...sac)} ms` : ''}${s.connexion?.genre !== 'stable' && s.connexion?.lags?.some(([q]) => Math.abs(q / s.pas_s - courant) <= 0.6) ? ' · lag' : ''}`;
+    bulle.querySelector('span').textContent = `à ${minutes(courant * s.pas_s)}${[['GPU', s.temps], ['CPU', s.temps_cpu]].filter(([, t]) => t?.length >= 20).map(([nom, t]) => ` · ${nom} ${t[Math.round((courant / Math.max(1, n - 1)) * (t.length - 1))]} °C`).join('')}${sac.length ? ` · saccade de ${Math.max(...sac)} ms` : ''}${s.connexion?.genre !== 'stable' && s.connexion?.lags?.some(([q]) => Math.abs(q / s.pas_s - courant) <= 0.6) ? ' · lag' : ''}`;
     const r = svg.getBoundingClientRect();
     const px = (x(courant) / L) * r.width;
     bulle.style.left = `${Math.min(Math.max(px, 50), r.width - 50)}px`;
@@ -4913,10 +4922,11 @@ function afficherStats() {
   sessionsFps = sessions;
   $('#stats-vide').hidden = !!sessions.length;
   $('#sessions').hidden = !sessions.length;
+  $('#sessions').classList.toggle('sans-cpu', !sessions.some((s) => s.temp_cpu));
   $('#sessions tbody').innerHTML = sessions.length
     ? sessions
         .map(
-          (s, i) => `<tr data-s="${i}" class="${s.courbe?.length ? 'cliquable' : ''}"><td>${new Date(s.debut * 1000).toLocaleString('fr-CH', { dateStyle: 'short', timeStyle: 'short' })}</td><td>${esc(s.jeu)}</td><td>${duree(s.duree_s)}</td><td>${s.boost ? '<span class="badge accent">Oui</span>' : '<span class="badge">Non</span>'}</td><td>${Math.round(s.moyenne)}</td><td>${Math.round(s.low1)}</td><td>${Math.round(s.low01)}</td><td>${s.temp_gpu ? `<span class="${s.temp_gpu >= 85 ? 'perte' : ''}">${s.temp_gpu} °C</span>` : '–'}</td></tr>`
+          (s, i) => `<tr data-s="${i}" class="${s.courbe?.length ? 'cliquable' : ''}"><td>${new Date(s.debut * 1000).toLocaleString('fr-CH', { dateStyle: 'short', timeStyle: 'short' })}</td><td>${esc(s.jeu)}</td><td>${duree(s.duree_s)}</td><td>${s.boost ? '<span class="badge accent">Oui</span>' : '<span class="badge">Non</span>'}</td><td>${Math.round(s.moyenne)}</td><td>${Math.round(s.low1)}</td><td>${Math.round(s.low01)}</td><td>${s.temp_gpu ? `<span class="${s.temp_gpu >= 85 ? 'perte' : ''}">${s.temp_gpu} °C</span>` : '–'}</td><td class="col-cpu">${s.temp_cpu ? `<span class="${s.temp_cpu >= 90 ? 'perte' : ''}">${s.temp_cpu} °C</span>` : '–'}</td></tr>`
         )
         .join('')
     : '';
