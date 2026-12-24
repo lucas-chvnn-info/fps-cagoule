@@ -3989,7 +3989,16 @@ async function chargerBenchmarks() {
   afficherBenchmark();
 }
 
-monterEndurance({ jeuOuvert: () => !!etat.jeu || benchEnCours, signaler: toast, occuper: (oui) => { benchEnCours = oui; pc3d.vue?.figer(oui); } });
+monterEndurance({ jeuOuvert: () => !!etat.jeu || benchEnCours, signaler: toast, occuper: (oui) => { benchEnCours = oui; pc3d.vue?.figer(oui); }, scene: (zone, t) => {
+  const materiel = materielPc(derniereAnalyse);
+  if (materiel.portable || pc3d.panne) return null;
+  const vue = creerPc3d(zone, { materiel, simple: true });
+  vue.mesures({ tempCpu: t.cpu, tempGpu: t.gpu, chargeCpu: 100, chargeGpu: 100 });
+  vue.thermique(true);
+  // Celui de la page est caché dessous : inutile de dessiner les deux
+  pc3d.vue?.figer(true);
+  return { detruire() { vue.detruire(); pc3d.vue?.figer(false); } };
+} });
 
 async function lancerBenchmark() {
   if (benchEnCours) return;
