@@ -1659,8 +1659,6 @@ mod tests_windows {
         assert_eq!(retrait::reprendre(&dossier), 0, "une seule fois");
         let _ = enfant.kill();
         let _ = enfant.wait();
-        // Windows garde un programme fermé tant qu'on en tient la poignée
-        drop(enfant);
         assert!(!retrait::rendre(&r), "programme fermé : on n'y touche plus");
         let a = systeme::alimentation();
         assert!(!a.sur_batterie || a.portable);
