@@ -58,7 +58,8 @@ fn temps_des_programmes(suivi: &mut gourmands::Suivi) {
     suivi.relever(procs.into_iter().filter(|p| !miens.contains(&p.pid)).filter_map(|p| systeme::temps_cpu(p.pid).map(|t| (p.pid, p.nom, t))));
 }
 
-pub fn relever() -> Releve {
+/// `profils` : les jeux de l'app, pour donner aux jeux Steam le même nom qu'elle
+pub fn relever(profils: &[crate::config::Profil]) -> Releve {
     let ecran = std::thread::spawn(|| ecrans::liste().into_iter().find(|e| e.principal));
     let mut suivi = gourmands::Suivi::default();
     let sonde = reseau::Sonde::ouvrir();
@@ -108,7 +109,10 @@ pub fn relever() -> Releve {
         redemarrage: redemarrage_attendu(),
         accessoires: crate::accessoires::lire(),
         calques: calques(systeme::processus().iter().map(|p| p.nom.as_str())),
-        jeux_maj: crate::bibliotheques::mises_a_jour(),
+        jeux_maj: crate::bibliotheques::mises_a_jour().into_iter().map(|mut a| {
+            a.nom = crate::images::nom_du_profil(profils, &a.nom, &a.dossier).unwrap_or(a.nom);
+            a
+        }).collect(),
     }
 }
 
@@ -124,7 +128,7 @@ mod tests {
     #[test]
     fn releve_complet() {
         let d = std::time::Instant::now();
-        let r = super::relever();
+        let r = super::relever(&[]);
         println!("prêt à jouer ({} ms) : {}", d.elapsed().as_millis(), serde_json::to_string(&r).unwrap());
         assert!(d.elapsed().as_secs() < 15);
         assert!(r.memoire_totale > r.memoire_libre && r.recu.is_some());

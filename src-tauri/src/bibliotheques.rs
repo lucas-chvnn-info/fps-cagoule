@@ -154,17 +154,20 @@ fn paires_vdf(texte: &str) -> Vec<(String, String)> {
 #[derive(Serialize, Debug, PartialEq)]
 pub struct Attente {
     pub nom: String,
+    #[serde(skip)]
+    pub dossier: PathBuf,
     /// Octets restant à télécharger ; 0 tant que Steam ne l'a pas calculé
     pub reste: u64,
 }
 
 /// StateFlags : 2 = mise à jour requise, 4 = installé. Seulement un jeu installé, lancé dans les 30 derniers jours.
-fn attente(p: &[(String, String)], maintenant: u64) -> Option<Attente> {
+fn attente(apps: &Path, p: &[(String, String)], maintenant: u64) -> Option<Attente> {
     let val = |k: &str| p.iter().find(|(c, _)| c == k).map(|(_, v)| v.as_str());
     let nombre = |k: &str| val(k).and_then(|v| v.parse::<u64>().ok()).unwrap_or(0);
     let recent = nombre("lastplayed") + 30 * 86_400 > maintenant;
     (nombre("stateflags") & 6 == 6 && recent).then(|| Attente {
         nom: val("name").unwrap_or_default().to_string(),
+        dossier: apps.join("common").join(val("installdir").unwrap_or_default()),
         reste: nombre("bytestodownload").saturating_sub(nombre("bytesdownloaded")),
     }).filter(|a| !a.nom.is_empty())
 }
@@ -172,7 +175,7 @@ fn attente(p: &[(String, String)], maintenant: u64) -> Option<Attente> {
 /// Jeux Steam joués récemment qui attendent une mise à jour
 pub fn mises_a_jour() -> Vec<Attente> {
     let maintenant = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
-    manifestes().iter().filter_map(|(_, p)| attente(p, maintenant)).collect()
+    manifestes().iter().filter_map(|(apps, p)| attente(apps, p, maintenant)).collect()
 }
 
 /// Fiche de chaque jeu Steam : dossier « steamapps » et ses paires clé, valeur
@@ -365,14 +368,15 @@ mod tests {
 
     #[test]
     fn mise_a_jour_en_attente() {
-        let fiche = |drapeaux: &str, joue: &str| paires_vdf(&format!("\"AppState\"\n{{\n\t\"name\"\t\t\"Mon jeu\"\n\t\"StateFlags\"\t\t\"{drapeaux}\"\n\t\"LastPlayed\"\t\t\"{joue}\"\n\t\"BytesToDownload\"\t\t\"3000\"\n\t\"BytesDownloaded\"\t\t\"1000\"\n}}"));
-        let attendue = Some(Attente { nom: "Mon jeu".into(), reste: 2000 });
-        assert_eq!(attente(&fiche("6", "1000000"), 1_000_100), attendue);
-        assert_eq!(attente(&fiche("1030", "1000000"), 1_000_100), attendue, "téléchargement commencé");
-        assert_eq!(attente(&fiche("4", "1000000"), 1_000_100), None, "à jour");
-        assert_eq!(attente(&fiche("1026", "1000000"), 1_000_100), None, "première installation");
-        assert_eq!(attente(&fiche("6", "1000000"), 9_000_000), None, "pas joué depuis longtemps");
-        assert_eq!(attente(&[], 5), None);
+        let apps = Path::new("steamapps");
+        let fiche = |drapeaux: &str, joue: &str| paires_vdf(&format!("\"AppState\"\n{{\n\t\"name\"\t\t\"Mon jeu\"\n\t\"installdir\"\t\t\"MonJeu\"\n\t\"StateFlags\"\t\t\"{drapeaux}\"\n\t\"LastPlayed\"\t\t\"{joue}\"\n\t\"BytesToDownload\"\t\t\"3000\"\n\t\"BytesDownloaded\"\t\t\"1000\"\n}}"));
+        let attendue = Some(Attente { nom: "Mon jeu".into(), dossier: apps.join("common").join("MonJeu"), reste: 2000 });
+        assert_eq!(attente(apps, &fiche("6", "1000000"), 1_000_100), attendue);
+        assert_eq!(attente(apps, &fiche("1030", "1000000"), 1_000_100), attendue, "téléchargement commencé");
+        assert_eq!(attente(apps, &fiche("4", "1000000"), 1_000_100), None, "à jour");
+        assert_eq!(attente(apps, &fiche("1026", "1000000"), 1_000_100), None, "première installation");
+        assert_eq!(attente(apps, &fiche("6", "1000000"), 9_000_000), None, "pas joué depuis longtemps");
+        assert_eq!(attente(apps, &[], 5), None);
     }
 
     #[test]

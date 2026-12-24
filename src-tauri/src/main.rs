@@ -1032,8 +1032,9 @@ fn essai_ecran_fermer(app: AppHandle) {
 
 /// « Prêt à jouer ? » : relevé de 2 à 3 secondes
 #[tauri::command(async)]
-fn pret_a_jouer() -> pret::Releve {
-    pret::relever()
+fn pret_a_jouer(app: AppHandle) -> pret::Releve {
+    let profils = etat(&app).stock.donnees.lock().unwrap().profils.clone();
+    pret::relever(&profils)
 }
 
 #[derive(Serialize)]
