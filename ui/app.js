@@ -10,6 +10,8 @@ import { creerTrajet3d } from './trajet3d.js';
 import { monterCoupures } from './coupures-carte.js';
 import { chemin } from './chemin.js';
 import { conseilFatigue, fatigue } from './fatigue.js';
+import { conseilsUsb, nomUsb, ranger, vitesse } from './usb.js';
+import { creerUsb3d } from './usb3d.js';
 import { duree as dureeBlocage, juger as jugerPilotes } from './coupures.js';
 import { creerChemin3d } from './chemin3d.js';
 import { analyser as analyserTrajet, minimum, verdict as verdictTrajet, zones as zonesTrajet } from './trajet.js';
@@ -169,6 +171,7 @@ document.querySelectorAll('button[data-page]').forEach((b) =>
       chargerMemoire(true);
       chargerBios();
       lireDemarrage();
+      chargerUsb();
       afficherAchat();
     }
     if (b.dataset.page === 'jeux') chargerStatsCarrousel();
@@ -4812,6 +4815,30 @@ let bios = null;
 /** Une seule lecture par ouverture : le BIOS ne change pas sans redémarrer */
 let biosLecture = null;
 const lireBios = () => (biosLecture ??= invoke('bios_infos').then((b) => (bios = b), () => (biosLecture = null)));
+/** Ce qui est branché en USB, en 3D ; la carte ne s'affiche que si Windows répond */
+const usb = { vue: null, panne: false, cle: '' };
+async function chargerUsb() {
+  const liste = await appel('usb_lire').catch(() => []), r = ranger(liste), cle = JSON.stringify(liste);
+  $('#carte-usb').hidden = !r.appareils.length;
+  if (!r.appareils.length || cle === usb.cle) return;
+  usb.cle = cle;
+  $('#usb-reste').textContent = r.caches ? `et ${r.caches} autre${r.caches > 1 ? 's' : ''}` : '';
+  $('#usb-noms').innerHTML = r.appareils.map((a) => `<span class="${a.bride ? 'lent' : ''}" title="${esc(`${a.nom}${a.hub ? ` · branché sur ${a.hub}` : ''}`)}"><b>${esc(nomUsb(a))}</b>${vitesse(a.vitesse)}</span>`).join('');
+  $('#usb-conseils').innerHTML = conseilsUsb(liste).map((c) => `<div class="usb-conseil"><strong>${esc(c.titre)}</strong><p class="discret">${esc(c.texte)}</p></div>`).join('');
+  const panne = () => { Object.assign(usb, { vue: null, panne: true }); $('#carte-usb').classList.add('sans-3d'); };
+  if (!usb.vue && !usb.panne) {
+    try {
+      usb.vue = creerUsb3d($('#usb-3d'), {
+        surEchec: panne,
+        surImage(places, large) {
+          [...$('#usb-noms').children].forEach((n, i) => { if (!places[i]) return; n.style.width = `${Math.min(170, large - 10).toFixed(0)}px`; n.style.transform = `translate(${places[i][0].toFixed(1)}px, ${places[i][1].toFixed(1)}px) translate(-50%, 0)`; });
+        },
+      });
+    } catch { panne(); }
+  }
+  usb.vue?.montrer(r);
+}
+
 async function chargerBios() {
   if (biosLecture) { await lireBios(); return afficherBios(); }
   if (!(await souvenirs.dabord('bios', lireBios, (b) => { bios = b; afficherBios(); }))) afficherBios();
@@ -5428,6 +5455,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.107.0': [
+    { icone: 'analyse', titre: 'Tes prises USB en 3D', texte: 'Dans Composants : ce qui est branché où, à quelle vitesse, et ce qui irait plus vite sur une autre prise.' },
+  ],
   '0.106.0': [
     { icone: 'eclair', titre: 'Page Pilotes bien plus rapide', texte: 'L\'app lit tes appareils directement dans Windows, sans passer par un autre programme.' },
   ],
@@ -6014,7 +6044,7 @@ const MOTS_PAGES = {
   optimisations: 'tweaks reglages windows boost',
   nettoyage: 'nettoyer fichiers temporaires desinstaller programmes espace disque',
   pilotes: 'drivers nvidia amd mise a jour',
-  analyse: 'analyse memoire ram bios processeur carte graphique acheter piece upgrade changer 3d',
+  analyse: 'usb prises hub ports analyse memoire ram bios processeur carte graphique acheter piece upgrade changer 3d',
   tests: 'analyse ping connexion internet souris dns lag telechargement debit bufferbloat sensibilite dpi edpi convertir echauffement visee aim trainer cibles reflexes reaction clavier casque son pas micro voix',
   benchmark: 'performances score cpu gpu disque',
   ecrans: 'resolution hz frequence ecran couleurs vibrance gamma 4:3 etire',

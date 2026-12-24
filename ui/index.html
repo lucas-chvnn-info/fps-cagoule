@@ -18,6 +18,8 @@
   <link rel="modulepreload" href="coupures-carte.js">
   <link rel="modulepreload" href="chemin.js">
   <link rel="modulepreload" href="fatigue.js">
+  <link rel="modulepreload" href="usb.js">
+  <link rel="modulepreload" href="usb3d.js">
   <link rel="modulepreload" href="coupures.js">
   <link rel="modulepreload" href="chemin3d.js">
   <link rel="modulepreload" href="trajet.js">
@@ -269,6 +271,11 @@
       </div>
       <div class="carte" id="carte-achat" hidden></div>
       <div id="materiel" class="grille-materiel"><p class="discret">Lance une analyse depuis l'accueil.</p></div>
+      <div class="carte" id="carte-usb" hidden>
+        <div class="entete-diagnostic"><h2>Tes prises USB</h2><span id="usb-reste" class="discret"></span></div>
+        <div class="usb-scene"><div id="usb-3d"></div><div id="usb-noms"></div></div>
+        <div id="usb-conseils"></div>
+      </div>
       <div class="carte" id="carte-memoire">
         <div class="entete-diagnostic"><h2>Qui utilise ta mémoire</h2><button class="petit" id="btn-memoire">Actualiser</button></div>
         <div class="barre-ram"><div id="ram-barre"></div></div>
