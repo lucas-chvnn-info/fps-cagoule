@@ -26,6 +26,10 @@ export const ICONES = {
 };
 
 export const NOUVEAUTES = {
+  '0.138.0': [
+    { icone: 'chaud', titre: 'Avant et après le dépoussiérage', texte: 'Relance le test d\'endurance : l\'app te dit combien de degrés tu as gagnés depuis le test d\'avant.' },
+    { icone: 'jeux', titre: 'Processeur trop chaud pendant une partie', texte: 'L\'app te prévient à la fin et te dit quoi faire, comme pour la carte graphique.' },
+  ],
   '0.137.0': [
     { icone: 'chaud', titre: 'Trop chaud plutôt que trop vieux', texte: 'Si ton processeur ralentit parce qu\'il chauffe, l\'app te dit de mieux le refroidir avant d\'en acheter un autre.' },
     { icone: 'eclair', titre: 'Plus rien ne grossit sous la souris', texte: 'Les derniers petits zooms du menu et des jeux ont disparu.' },

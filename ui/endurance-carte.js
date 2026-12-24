@@ -1,7 +1,7 @@
 // Test d'endurance : carte de la page Benchmark et vue plein écran (scène 3D calculée par la carte graphique, courbes en direct).
 
 import { testerGpu } from './benchmark-gpu.js';
-import { DUREE_S, jugerEndurance, tropChaud } from './endurance.js';
+import { ajouterEssai, comparerEssais, DUREE_S, jugerEndurance, tropChaud } from './endurance.js';
 
 const $ = (q) => document.querySelector(q), { invoke } = window.__TAURI__.core;
 const L = 600, H = 120;
@@ -13,9 +13,11 @@ const temps = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStar
 /** `occuper(oui)` : fige le reste de l'app, qui ne doit rien prendre au PC pendant la mesure */
 export function monterEndurance({ jeuOuvert, signaler, occuper }) {
   let essai = null;
+  const lire = (cle) => { try { return JSON.parse(localStorage.getItem(cle)); } catch { return null; } };
   function dernier() {
-    let d = null;
-    try { d = JSON.parse(localStorage.getItem('endurance')); } catch { /* jamais lancé */ }
+    const essais = lire('endurance-essais'), d = essais?.at(-1) || lire('endurance'), c = comparerEssais(essais);
+    $('#en-ecart').textContent = c?.texte || '';
+    $('#en-ecart').className = c?.mieux ? 'mieux' : c?.mieux === false ? 'pire' : '';
     $('#en-dernier').textContent = d ? `Dernier test : ${d.resume}${d.gpu ? ` · carte graphique ${d.gpu} °C` : ''}${d.cpu ? ` · processeur ${Math.round(d.cpu)} °C` : ''}` : '';
   }
   function dessiner() {
@@ -73,7 +75,12 @@ export function monterEndurance({ jeuOuvert, signaler, occuper }) {
     $('#en-titre').classList.toggle('alerte', !!(erreur || j?.alerte));
     $('#en-stop').textContent = 'Fermer';
     $('#en-stop').focus();
-    if (j) localStorage.setItem('endurance', JSON.stringify({ resume: j.resume, gpu: j.gpu.max, cpu: j.cpu.max }));
+    if (j) {
+      const essais = ajouterEssai(lire('endurance-essais'), { date: Math.round(Date.now() / 1000), resume: j.resume, gpu: j.gpu.max, cpu: j.cpu.max, court: ici.releves.at(-1).t < DUREE_S * 0.8 }, lire('endurance'));
+      localStorage.setItem('endurance-essais', JSON.stringify(essais));
+      const c = ici.releves.at(-1).t < DUREE_S * 0.8 ? null : comparerEssais(essais);
+      if (c) $('#en-texte').textContent += ` ${c.texte}.`;
+    }
     dernier();
     ici.fini = true;
   }
