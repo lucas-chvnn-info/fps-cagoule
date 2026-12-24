@@ -25,6 +25,7 @@ import { monterTourne } from './tourne-fenetre.js';
 import { monterDuel } from './duel-fenetre.js';
 import { conseilAstuces, monterAstuces } from './astuces.js';
 import { creerSouvenirs } from './souvenir.js';
+import { creerReacteur3d } from './reacteur3d.js';
 import { monterReparer } from './reparer.js';
 import { creerNeige } from './neige.js';
 import { visiter } from './visite.js';
@@ -1010,10 +1011,31 @@ async function chargerTweaks() {
   await souvenirs.dabord('tweaks', () => appel('tweaks_liste'), (l) => { tweaks = l; afficherTweaks(); }, false);
 }
 
-/** Anneau en 3D : une barrette par optimisation, allumée quand elle est active. Cliquer dessus y mène. */
+/** Le réacteur : une cellule par optimisation, allumée quand elle est active. Cliquer dessus y mène. */
+const reacteur = { vue: null, panne: false }, COEUR = ['windows', 'carte-graphique', 'arriere-plan', 'peripheriques', 'reseau', 'services', 'confort', 'risque'];
+const ordreCategorie = (t) => COEUR.indexOf(t.categorie) >>> 0;
 function afficherReacteur(dispo) {
   const n = dispo.length, zone = $('#reacteur');
   if (!n) return;
+  if (!reacteur.panne) {
+    const panne = () => { Object.assign(reacteur, { vue: null, panne: true }); zone.classList.add('plat'); delete zone.dataset.cle; afficherReacteur(tweaks.filter((t) => t.disponible)); };
+    if (!reacteur.vue) {
+      zone.innerHTML = '<canvas aria-hidden="true"></canvas><div class="re-centre"><strong></strong><small></small></div><div class="re-bulle" hidden></div>';
+      const bulle = zone.querySelector('.re-bulle');
+      try {
+        reacteur.vue = creerReacteur3d(zone, { surEchec: panne, surChoix: allerAuTweak, surSurvol: (c, x, y) => {
+          bulle.hidden = !c;
+          if (!c) return;
+          bulle.textContent = `${c.titre}${c.etat === 'attente' ? ' (redémarrage)' : c.etat ? '' : ' (pas active)'}`;
+          bulle.style.transform = `translate(${x}px, ${y}px)`;
+        } });
+      } catch { return panne(); }
+    }
+    zone.querySelector('strong').textContent = dispo.filter((t) => t.actif).length;
+    zone.querySelector('small').textContent = `sur ${n}`;
+    // Les plus proches du cœur : celles qui comptent le plus pour les FPS
+    return reacteur.vue.montrer([...dispo].sort((a, b) => ordreCategorie(a) - ordreCategorie(b)).map((t) => ({ id: t.id, titre: t.titre, etat: t.attente ? 'attente' : t.actif ? 'actif' : '' })));
+  }
   const actifs = dispo.filter((t) => t.actif).length, pas = 360 / n, R = 96;
   const arc = (i, r0, r1) => {
     const a = ((i * pas - 90 + pas * 0.14) * Math.PI) / 180, b = (((i + 1) * pas - 90 - pas * 0.14) * Math.PI) / 180, p = (r, t) => `${(Math.cos(t) * r).toFixed(2)},${(Math.sin(t) * r).toFixed(2)}`;
@@ -1030,13 +1052,15 @@ function afficherReacteur(dispo) {
 }
 $('#reacteur').addEventListener('click', (e) => {
   const id = e.target.closest('[data-vers]')?.dataset.vers;
-  if (!id) return;
+  if (id) allerAuTweak(id);
+});
+function allerAuTweak(id) {
   choisirCategorie(tweaks.find((t) => t.id === id)?.categorie || '');
   const cible = document.querySelector(`[data-tweak-bascule="${CSS.escape(id)}"]`)?.closest('.tweak');
   cible?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   cible?.classList.add('trouve');
   setTimeout(() => cible?.classList.remove('trouve'), 1600);
-});
+}
 
 function afficherTweaks() {
   document.querySelectorAll('.tweaks[data-categorie]:not([data-categorie="a-activer"])').forEach((ul) => {
@@ -1045,7 +1069,7 @@ function afficherTweaks() {
   const dispo = tweaks.filter((t) => t.disponible);
   const actifs = dispo.filter((t) => t.actif).length;
   afficherReacteur(dispo);
-  $('#resume-tweaks').textContent = `${actifs} optimisation${actifs > 1 ? 's' : ''} active${actifs > 1 ? 's' : ''} sur ${dispo.length} disponibles sur ton PC.`;
+  $('#resume-tweaks').textContent = actifs < dispo.length ? `Encore ${dispo.length - actifs} à activer.` : 'Tout est actif.';
   $('#btn-tout-annuler').disabled = !tweaks.some((t) => t.annulable);
   const pilote = ['nvidia', 'amd'].find((f) => tweaks.some((t) => t.special === f && t.disponible));
   $('#btn-nvidia-reglages').hidden = !pilote;
