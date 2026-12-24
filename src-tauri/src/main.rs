@@ -300,6 +300,25 @@ fn tweaks_liste(app: AppHandle) -> Vec<tweaks::TweakEtat> {
     tweaks::liste(&etat(&app).stock)
 }
 
+/// Réglages trouvés sur Internet qui abîment Windows : ceux présents, et ceux déjà réparés
+#[tauri::command(async)]
+fn astuces_lire(app: AppHandle) -> Vec<tweaks::TweakEtat> {
+    tweaks::astuces(&etat(&app).stock)
+}
+
+#[tauri::command(async)]
+fn astuces_reparer(app: AppHandle, ids: Vec<String>) -> Vec<tweaks::Resultat> {
+    let e = etat(&app);
+    let r = tweaks::appliquer(&e.stock, &ids);
+    e.stock.noter_changement("reparations", tweaks::reussis(&r));
+    r
+}
+
+#[tauri::command(async)]
+fn astuces_annuler(app: AppHandle, ids: Vec<String>) -> Vec<tweaks::Resultat> {
+    tweaks::annuler(&etat(&app).stock, &ids)
+}
+
 #[tauri::command(async)]
 fn tweaks_appliquer(app: AppHandle, ids: Vec<String>, restauration: bool) -> (Option<String>, Vec<tweaks::Resultat>) {
     let point = restauration.then(|| match tweaks::point_restauration() {
@@ -1241,6 +1260,9 @@ fn main() {
             analyser,
             etat_app,
             tweaks_liste,
+            astuces_lire,
+            astuces_reparer,
+            astuces_annuler,
             tweaks_appliquer,
             tweaks_annuler,
             changements,
