@@ -48,6 +48,7 @@ mod ps;
 mod rampe;
 mod limites;
 mod mesures;
+mod options_dx;
 mod mft;
 mod reseau;
 mod secours;
@@ -769,8 +770,7 @@ struct SantePc {
 #[tauri::command(async)]
 fn sante_pc(app: AppHandle) -> SantePc {
     let (disque_libre, disque_total) = systeme::disque_systeme();
-    let liste = tweaks::liste(&etat(&app).stock);
-    let conseilles: Vec<_> = liste.iter().filter(|t| t.disponible && t.tweak.niveau == "recommande").collect();
+    let (optimisations, optimisations_dispo) = tweaks::conseillees(&etat(&app).stock);
     SantePc {
         disque_libre,
         disque_total,
@@ -778,8 +778,8 @@ fn sante_pc(app: AppHandle) -> SantePc {
         memoire_totale: systeme::memoire_totale(),
         memoire_libre: systeme::memoire_libre(),
         temp_gpu: temperature_gpu(),
-        optimisations: conseilles.iter().filter(|t| t.actif).count(),
-        optimisations_dispo: conseilles.len(),
+        optimisations,
+        optimisations_dispo,
     }
 }
 

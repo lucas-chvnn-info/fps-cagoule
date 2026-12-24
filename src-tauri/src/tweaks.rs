@@ -1,10 +1,10 @@
 // Optimisations Windows réversibles : la valeur d'origine est sauvegardée avant chaque changement.
 
 use crate::config::{EnAttente, Stockage};
-use crate::{ps, systeme};
+use crate::{options_dx, ps, systeme};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_SET_VALUE};
 use winreg::RegKey;
@@ -21,11 +21,15 @@ pub struct Valeur {
     /// Réparations (astuces.json) : valeurs qui abîment Windows
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub mauvais: Vec<Value>,
+    /// Type « option » : une seule option dans une chaîne « A=1;B=0; » (options_dx.rs)
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub option: String,
 }
 
 impl Valeur {
     fn cle(&self) -> String {
-        format!(r"{}\{}\{}", self.ruche, self.chemin, self.nom)
+        let base = format!(r"{}\{}\{}", self.ruche, self.chemin, self.nom);
+        if self.option.is_empty() { base } else { format!("{base};{}", self.option) }
     }
 }
 
@@ -117,6 +121,9 @@ fn lire(v: &Valeur) -> Option<Value> {
     if v.type_ == "multi" {
         return cle.get_value::<Vec<String>, _>(&v.nom).ok().map(|l| json!(l.into_iter().filter(|x| !x.trim().is_empty()).collect::<Vec<_>>()));
     }
+    if v.type_ == "option" {
+        return cle.get_value::<String, _>(&v.nom).ok().and_then(|c| options_dx::lire(&c, &v.option)).map(Value::String);
+    }
     if let Ok(n) = cle.get_value::<u32, _>(&v.nom) {
         return Some(json!(n));
     }
@@ -127,6 +134,7 @@ fn ecrire(v: &Valeur, valeur: &Value) -> Result<(), String> {
     let r = (|| {
         let (cle, _) = ruche(v).create_subkey(&v.chemin).map_err(|e| format!("{} : {e}", v.chemin))?;
         match v.type_.as_str() {
+            "option" => cle.set_value(&v.nom, &options_dx::mettre(&cle.get_value::<String, _>(&v.nom).unwrap_or_default(), &v.option, valeur.as_str())),
             "dword" => cle.set_value(&v.nom, &(valeur.as_u64().unwrap_or(0) as u32)),
             "multi" => cle.set_value(&v.nom, &valeur.as_array().map(|l| l.iter().filter_map(|x| x.as_str().map(str::to_string)).collect::<Vec<_>>()).unwrap_or_default()),
             _ => cle.set_value(&v.nom, &valeur.as_str().map(str::to_string).unwrap_or_else(|| valeur.to_string())),
@@ -188,7 +196,47 @@ fn demarrage_service(nom: &str, demarrage: u32) -> Result<(), String> {
     }
 }
 
+/// La chaîne entière d'une valeur de type « option »
+fn lire_chaine(v: &Valeur) -> Option<String> {
+    ruche(v).open_subkey_with_flags(&v.chemin, KEY_READ).ok()?.get_value(&v.nom).ok()
+}
+
+/// Jusqu'à la 0.99, « jeux en fenêtre » réécrivait toute la chaîne : le HDR automatique et la fréquence variable s'éteignaient.
+/// La sauvegarde d'origine les connaît encore : on les remet, une seule fois.
+fn rendre_options(stock: &Stockage) {
+    let mut d = stock.donnees.lock().unwrap();
+    let mut change = false;
+    for t in definitions() {
+        for v in t.valeurs.iter().filter(|v| v.type_ == "option") {
+            let entiere = format!(r"{}\{}\{}", v.ruche, v.chemin, v.nom);
+            let Some(m) = d.sauvegardes.get_mut(&t.id).and_then(Value::as_object_mut) else { continue };
+            let Some(ancienne) = m.remove(&entiere) else { continue };
+            let ancienne = ancienne.as_str().unwrap_or_default().to_string();
+            m.insert(v.cle(), options_dx::lire(&ancienne, &v.option).map_or(Value::Null, Value::String));
+            change = true;
+            let actuelle = lire_chaine(v).unwrap_or_default();
+            let complete = options_dx::completer(&actuelle, &ancienne);
+            if complete != actuelle {
+                if let Ok((cle, _)) = ruche(v).create_subkey(&v.chemin) {
+                    let _ = cle.set_value(&v.nom, &complete);
+                }
+            }
+        }
+    }
+    drop(d);
+    if change {
+        stock.sauver();
+    }
+}
+
 fn effacer(v: &Valeur) {
+    if v.type_ == "option" {
+        let reste = lire_chaine(v).map(|c| options_dx::mettre(&c, &v.option, None));
+        if reste.is_some_and(|r| !r.is_empty()) {
+            let _ = ecrire(v, &Value::Null);
+            return;
+        }
+    }
     if let Ok(cle) = ruche(v).open_subkey_with_flags(&v.chemin, KEY_SET_VALUE) {
         let _ = cle.delete_value(&v.nom);
     }
@@ -215,7 +263,7 @@ fn valeurs_nagle() -> Vec<Valeur> {
             continue;
         }
         for cle in ["TcpAckFrequency", "TCPNoDelay"] {
-            v.push(Valeur { ruche: "HKLM".into(), chemin: format!(r"{BASE}\{nom}"), nom: cle.into(), type_: "dword".into(), valeur: json!(1), mauvais: vec![] });
+            v.push(Valeur { ruche: "HKLM".into(), chemin: format!(r"{BASE}\{nom}"), nom: cle.into(), type_: "dword".into(), valeur: json!(1), mauvais: vec![], option: String::new() });
         }
     }
     v
@@ -493,7 +541,27 @@ fn exclusions(ajouter: bool, dossiers: &[String]) -> Result<(), String> {
 
 /* ---------- État, application et annulation ---------- */
 
+/// Optimisations conseillées actives et disponibles, au dernier passage : l'accueil les affiche sans tout relire
+static CONSEILLEES: Mutex<Option<(usize, usize)>> = Mutex::new(None);
+
+pub fn conseillees(stock: &Stockage) -> (usize, usize) {
+    let connues = *CONSEILLEES.lock().unwrap();
+    connues.unwrap_or_else(|| compter(&liste(stock)))
+}
+
+fn compter(l: &[TweakEtat]) -> (usize, usize) {
+    let c = l.iter().filter(|t| t.disponible && t.tweak.niveau == "recommande");
+    (c.clone().filter(|t| t.actif).count(), c.count())
+}
+
 pub fn liste(stock: &Stockage) -> Vec<TweakEtat> {
+    let l = lire_liste(stock);
+    *CONSEILLEES.lock().unwrap() = Some(compter(&l));
+    l
+}
+
+fn lire_liste(stock: &Stockage) -> Vec<TweakEtat> {
+    rendre_options(stock);
     let (plan_perso, plan_max, sauvegardes, attentes) = {
         let mut d = stock.donnees.lock().unwrap();
         // Les changements faits avant le dernier démarrage sont appliqués : on les oublie
@@ -973,6 +1041,7 @@ fn pour_chaque(stock: &Stockage, ids: &[String], annulation: bool) -> Vec<Result
             Resultat { id: id.clone(), ok: r.is_ok(), erreur: r.err() }
         })
         .collect();
+    *CONSEILLEES.lock().unwrap() = None;
     stock.sauver();
     res
 }
@@ -1004,7 +1073,9 @@ pub fn gpu_performance(exe: &str) -> Result<(), String> {
     let (cle, _) = RegKey::predef(HKEY_CURRENT_USER)
         .create_subkey(r"Software\Microsoft\DirectX\UserGpuPreferences")
         .map_err(|e| e.to_string())?;
-    cle.set_value(exe, &"GpuPreference=2;").map_err(|e| e.to_string())
+    // Le HDR automatique ou la super résolution de ce jeu sont dans la même chaîne : ils restent
+    let chaine = options_dx::mettre(&cle.get_value::<String, _>(exe).unwrap_or_default(), "GpuPreference", Some("2"));
+    cle.set_value(exe, &chaine).map_err(|e| e.to_string())
 }
 
 const TACHE: &str = "FPS Cagoule";
@@ -1169,5 +1240,61 @@ mod tests_services {
         let Some(actuel) = lire(&v).and_then(|x| x.as_u64()) else { return };
         demarrage_service("TrkWks", actuel as u32).expect("gestionnaire des services");
         assert_eq!(lire(&v).and_then(|x| x.as_u64()), Some(actuel));
+    }
+}
+
+#[cfg(test)]
+mod tests_options {
+    use super::*;
+
+    /// Vrai Windows : les options voisines (HDR automatique) survivent, et celles que la 0.99 avait effacées reviennent
+    #[test]
+    fn jeux_en_fenetre_garde_le_reste() {
+        let dossier = std::env::temp_dir().join(format!("fps-options-{}", std::process::id()));
+        std::fs::create_dir_all(&dossier).unwrap();
+        let stock = Stockage::ouvrir(dossier.clone());
+        let t = definitions().iter().find(|t| t.id == "jeux-fenetres").unwrap();
+        let v = &t.valeurs[0];
+        let (cle, _) = ruche(v).create_subkey(&v.chemin).unwrap();
+        let depart = lire_chaine(v);
+        let ids = [t.id.clone()];
+
+        cle.set_value(&v.nom, &"AutoHDREnable=1;SwapEffectUpgradeEnable=0;").unwrap();
+        assert!(appliquer(&stock, &ids)[0].ok);
+        assert_eq!(lire_chaine(v).as_deref(), Some("AutoHDREnable=1;SwapEffectUpgradeEnable=1;"));
+        assert!(annuler(&stock, &ids)[0].ok);
+        assert_eq!(lire_chaine(v).as_deref(), Some("AutoHDREnable=1;SwapEffectUpgradeEnable=0;"));
+
+        // Comme après la 0.99 : chaîne écrasée, sauvegarde de la chaîne entière
+        cle.set_value(&v.nom, &"SwapEffectUpgradeEnable=1;").unwrap();
+        let vieille = json!({ format!(r"{}\{}\{}", v.ruche, v.chemin, v.nom): "AutoHDREnable=1;VRROptimizeEnable=1;" });
+        stock.donnees.lock().unwrap().sauvegardes.insert(t.id.clone(), vieille);
+        rendre_options(&stock);
+        assert_eq!(lire_chaine(v).as_deref(), Some("SwapEffectUpgradeEnable=1;AutoHDREnable=1;VRROptimizeEnable=1;"));
+        // Un HDR éteint ensuite par le joueur reste éteint
+        cle.set_value(&v.nom, &"SwapEffectUpgradeEnable=1;AutoHDREnable=0;").unwrap();
+        rendre_options(&stock);
+        assert!(annuler(&stock, &ids)[0].ok);
+        assert_eq!(lire_chaine(v).as_deref(), Some("AutoHDREnable=0;"));
+
+        // Seule option : l'annulation retire la valeur entière
+        let _ = cle.delete_value(&v.nom);
+        assert!(appliquer(&stock, &ids)[0].ok && annuler(&stock, &ids)[0].ok);
+        assert_eq!(lire_chaine(v), None);
+
+        if let Some(d) = depart {
+            cle.set_value(&v.nom, &d).unwrap();
+        }
+        let _ = std::fs::remove_dir_all(dossier);
+    }
+
+    #[test]
+    fn compte_de_l_accueil_sans_tout_relire() {
+        let dossier = std::env::temp_dir().join(format!("fps-compte-{}", std::process::id()));
+        std::fs::create_dir_all(&dossier).unwrap();
+        let stock = Stockage::ouvrir(dossier.clone());
+        let l = liste(&stock);
+        assert_eq!(conseillees(&stock).1, compter(&l).1);
+        let _ = std::fs::remove_dir_all(dossier);
     }
 }
