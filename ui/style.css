@@ -105,14 +105,15 @@ main { flex: 1; overflow-y: auto; padding: 28px 32px 40px; }
 .tb-verdict.ok { color: var(--vert); border-color: rgba(61, 220, 151, .35); background: rgba(61, 220, 151, .08); }
 .tb-verdict.attention { color: var(--orange); border-color: rgba(255, 181, 71, .35); background: rgba(255, 181, 71, .08); }
 .tb-temps { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0 16px; }
-.tb-temp { display: grid; gap: 3px; align-content: start; min-width: 0; padding: 11px 13px; border: 1px solid var(--bordure); border-radius: 11px; background: rgba(255, 255, 255, .025); --t: var(--accent); }
+.tb-temp { position: relative; overflow: hidden; cursor: pointer; transition: border-color .2s; display: grid; gap: 3px; align-content: start; min-width: 0; padding: 11px 13px; border: 1px solid var(--bordure); border-radius: 11px; background: rgba(255, 255, 255, .025); --t: var(--accent); }
+.tb-temp > svg { order: 9; width: calc(100% + 26px); height: 26px; margin: 4px -13px -11px; pointer-events: none; }
+.tb-temp path { fill: var(--t); opacity: .1; } .tb-temp polyline { fill: none; stroke: var(--t); stroke-width: 1.4; opacity: .5; vector-effect: non-scaling-stroke; }
+.tb-temp:hover { border-color: rgba(111, 157, 255, .45); }
 .tb-temp.chaud { --t: var(--orange); } .tb-temp.brulant { --t: #ff5d5d; }
 .tb-temp small, .tb-piece { color: var(--discret); font-size: 12px; }
 .tb-temp strong { font-size: 27px; line-height: 1.15; font-variant-numeric: tabular-nums; } .tb-temp:is(.chaud, .brulant) strong { color: var(--t); }
-.tb-temp i { height: 4px; margin: 3px 0 4px; border-radius: 2px; background: rgba(255, 255, 255, .07); overflow: hidden; }
-.tb-temp b { display: block; height: 100%; width: 0; border-radius: 2px; background: var(--t); transition: width .8s ease, background .4s; }
 .tb-piece { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tb-temp button { justify-self: start; margin-top: 3px; padding: 4px 9px; font-size: 12px; } .tb-temp:has(button:not([hidden])) :is(strong, i) { display: none; }
+.tb-temp button { justify-self: start; margin-top: 3px; padding: 4px 9px; font-size: 12px; } .tb-temp:has(button:not([hidden])) :is(strong, svg) { display: none; }
 .tb-controles { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 11px; }
 .tb-controle { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; column-gap: 10px; row-gap: 4px; font-size: 13.5px; }
 .tb-controle .etat { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; }

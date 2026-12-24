@@ -821,11 +821,16 @@ async function completerAnalyse() {
 }
 
 /** Les deux températures en grand sur l'accueil ; orange puis rouge quand ça chauffe (le processeur supporte plus que la carte) */
-function afficherTemperatures(cpu, gpu) {
+function afficherTemperatures(cpu, gpu, direct = false) {
   for (const [id, t, chaud, brulant] of [['#temp-cpu', cpu, 85, 95], ['#temp-gpu', gpu, 80, 87]]) {
     const z = $(id), connue = t != null;
     z.querySelector('strong').textContent = connue ? `${Math.round(t)} °C` : '–';
-    z.querySelector('b').style.width = `${connue ? Math.max(4, Math.min(100, ((t - 25) / 75) * 100)) : 0}%`;
+    // Cinq dernières minutes, sur une échelle fixe : une vraie montée se voit, un écart de 1 °C non
+    const cle = `temp-${id.slice(6)}`, h = pc3d.histoire[cle] ||= [];
+    if (connue && direct) { h.push(t); if (h.length > 150) h.shift(); }
+    const pts = h.length < 3 ? [] : h.map((v, i) => `${((i / (h.length - 1)) * 100).toFixed(1)},${(38 - Math.max(0, Math.min(1, (v - 25) / 75)) * 34).toFixed(1)}`);
+    z.querySelector('polyline').setAttribute('points', pts.join(' '));
+    z.querySelector('path').setAttribute('d', pts.length ? `M0,40 L${pts.join(' L')} L100,40Z` : '');
     z.classList.toggle('chaud', t >= chaud && t < brulant);
     z.classList.toggle('brulant', t >= brulant);
   }
@@ -838,7 +843,7 @@ async function activerCapteurs() {
   if (capteursEnCours) return;
   // Déjà accepté : HWiNFO a été fermé, ou sa version gratuite a coupé le partage après 12 h. Un clic le rouvre.
   const oui = reglages.capteurs || await confirmer('Température du processeur', `<p>Windows ne la donne pas aux applis. <strong>HWiNFO</strong>, gratuit et très connu des joueurs, sait la lire. FPS Cagoule l'installe, le règle et l'ouvre avec lui, sans fenêtre.</p>
-    <p class="discret">HWiNFO utilise son propre pilote Windows. Si un anti-triche s'en plaint (FACEIT surtout), coupe l'option dans les réglages, puis redémarre le PC.</p>`, 'Installer et afficher');
+    <p class="discret">HWiNFO prend environ 90 Mo de mémoire et utilise son propre pilote Windows. Si un anti-triche s'en plaint (FACEIT surtout), coupe l'option dans les réglages, puis redémarre le PC.</p>`, 'Installer et afficher');
   if (!oui) return ($('#capteurs').checked = !!reglages.capteurs);
   const b = $('#btn-temp-cpu');
   capteursEnCours = b.disabled = $('#capteurs').disabled = true;
@@ -858,6 +863,11 @@ async function activerCapteurs() {
   b.textContent = 'Afficher';
 }
 $('#btn-temp-cpu').addEventListener('click', activerCapteurs);
+document.querySelectorAll('[data-piece-temp]').forEach((z) => z.addEventListener('click', (e) => {
+  if (e.target.closest('button')) return;
+  pc3d.piece = z.dataset.pieceTemp;
+  document.querySelector('button[data-page="analyse"]').click();
+}));
 $('#capteurs').addEventListener('change', async (e) => {
   if (e.target.checked) return activerCapteurs();
   reglages.capteurs = false;
@@ -868,7 +878,8 @@ $('#capteurs').addEventListener('change', async (e) => {
 function actualiserPc3d() {
   // La zone thermique de la carte mère est trop vague pour être montrée en grand
   const cpuLu = pc3d.direct?.detail?.cpu;
-  if (pc3d.direct) afficherTemperatures(cpuLu?.source === 'carte mère' ? null : cpuLu?.temp, pc3d.direct.temp_gpu);
+  if (pc3d.direct) afficherTemperatures(cpuLu?.source === 'carte mère' ? null : cpuLu?.temp, pc3d.direct.temp_gpu, pc3d.direct !== pc3d.compte);
+  pc3d.compte = pc3d.direct;
   if (!pc3d.vue || !derniereAnalyse) return;
   const surAnalyse = $('#page-analyse').classList.contains('actif'), d = pc3d.direct, fiches = fichesPc(derniereAnalyse, d);
   pc3d.vue.etiqueter(fiches);
