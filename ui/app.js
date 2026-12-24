@@ -31,6 +31,7 @@ import { comparerPilotes, dejaMoinsBon } from './pilotes-fps.js';
 import { plusChaud } from './poussiere.js';
 import { monterEndurance } from './endurance-carte.js';
 import { revoirPossible } from './chaleur.js';
+import { fenetresOuvertes, peutLiberer } from './repos.js';
 import { monterChaleur } from './chaleur-fenetre.js';
 import { monterPlace } from './place-fenetre.js';
 import { monterTelephone } from './telephone.js';
@@ -2195,7 +2196,7 @@ function afficherFenetreJeu() {
         <h2 id="fj-titre">${esc(p.nom)}</h2>
         <p class="discret">${esc(p.exes.join(', '))}</p>
         <div class="boutons">
-          <label class="bouton petit">Changer l'image<input type="file" accept="image/png,image/jpeg,image/webp" data-image hidden></label>
+          <button class="petit" data-image-changer>Changer l'image</button>
           ${v?.genre === 'perso' ? '<button class="petit" data-image-origine>Image d\'origine</button>' : ''}
           ${!v?.image || v.genre === 'icone' ? '<button class="petit" data-image-chercher>Chercher l\'image</button>' : ''}
         </div>
@@ -2254,6 +2255,8 @@ $('#fenetre-jeu').addEventListener('click', async (e) => {
     } else if (b.dataset.configCopie) {
       await appel('jeux_config_remettre', { id: c.id, t: Number(b.dataset.configCopie) }, b);
       toast('Réglages remis. Ceux d\'avant sont gardés aussi.');
+    } else if (b.hasAttribute('data-image-changer')) {
+      return changerImage(p);
     } else if (b.hasAttribute('data-image-origine')) {
       await appel('jeu_image_effacer', { nom: p.nom }, b);
       return chargerVignettes(true);
@@ -2281,16 +2284,31 @@ $('#fenetre-jeu').addEventListener('change', async (e) => {
     const [largeur, hauteur, etirer] = c.value.split('x').map(Number);
     p.resolution = c.value ? { largeur, hauteur, etirer: etirer === 1 } : null;
     sauverProfils();
-  } else if (c.dataset.image !== undefined && c.files[0]) {
-    try {
-      await appel('jeu_image_choisir', { nom: p.nom, image: await reduireImage(c.files[0]) });
-      await chargerVignettes(false);
-      toast('Image changée.');
-    } catch (err) {
-      if (!String(err).includes('Erreur')) toast(`Image illisible : ${err}`, 6000);
-    }
   }
 });
+
+/** Le champ vit hors de la fiche : elle peut se redessiner pendant le choix du fichier sans perdre l'image */
+function changerImage(p) {
+  const champ = document.createElement('input');
+  champ.type = 'file';
+  champ.accept = 'image/*';
+  champ.id = 'choix-image';
+  champ.hidden = true;
+  $('#choix-image')?.remove();
+  document.body.append(champ);
+  champ.addEventListener('cancel', () => champ.remove());
+  champ.addEventListener('change', async () => {
+    const fichier = champ.files[0];
+    champ.remove();
+    if (!fichier) return;
+    let image;
+    try { image = await reduireImage(fichier); } catch { return toast('Image illisible. Essaie une image JPG, PNG ou WebP.', 6000); }
+    try { await appel('jeu_image_choisir', { nom: p.nom, image }); } catch { return; }
+    await chargerVignettes(false);
+    toast('Image changée.');
+  });
+  champ.click();
+}
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !$('#fenetre-jeu').hidden) fermerFenetreJeu();
@@ -2475,6 +2493,7 @@ function afficherReglages() {
   $('#bilan-partie').checked = reglages.bilan_partie;
   $('#moniteur-auto').checked = reglages.moniteur_auto;
   $('#moniteur-reste').checked = reglages.moniteur_reste;
+  $('#liberer').checked = reglages.liberer !== false;
   $('#ligne-moniteur-reste').hidden = !reglages.moniteur_auto;
   $('#ligne-overlay-details').hidden = !reglages.overlay;
   afficherSauvegarde();
@@ -2492,7 +2511,7 @@ function afficherReglages() {
     : '<span class="discret">Aucun programme.</span>';
 }
 
-for (const [id, champ] of [['#boost-auto', 'boost_auto'], ['#boost-max', 'boost_max'], ['#mesure-fps', 'mesure_fps'], ['#overlay', 'overlay'], ['#overlay-details', 'overlay_details'], ['#moniteur-auto', 'moniteur_auto'], ['#moniteur-reste', 'moniteur_reste'], ['#overlay-courbe', 'overlay_courbe'], ['#veille-connexion', 'veille_connexion'], ['#bilan-partie', 'bilan_partie'], ['#maj-auto', 'maj_auto'], ['#nettoyage-auto', 'nettoyage_auto'], ['#couleurs-en-jeu', 'couleurs_en_jeu'], ['#priorite-basse', 'priorite_basse'], ['#discord', 'discord']]) {
+for (const [id, champ] of [['#boost-auto', 'boost_auto'], ['#boost-max', 'boost_max'], ['#mesure-fps', 'mesure_fps'], ['#overlay', 'overlay'], ['#overlay-details', 'overlay_details'], ['#moniteur-auto', 'moniteur_auto'], ['#moniteur-reste', 'moniteur_reste'], ['#liberer', 'liberer'], ['#overlay-courbe', 'overlay_courbe'], ['#veille-connexion', 'veille_connexion'], ['#bilan-partie', 'bilan_partie'], ['#maj-auto', 'maj_auto'], ['#nettoyage-auto', 'nettoyage_auto'], ['#couleurs-en-jeu', 'couleurs_en_jeu'], ['#priorite-basse', 'priorite_basse'], ['#discord', 'discord']]) {
   $(id).addEventListener('change', (e) => {
     reglages[champ] = e.target.checked;
     sauverReglages();
@@ -5222,6 +5241,11 @@ $('#alertes').addEventListener('click', (e) => {
 // Carte graphique trop chaude pendant la partie qui vient de finir
 // Page demandée par le bilan de fin de partie ou le menu près de l'horloge
 listen('aller', (e) => allerA(e.payload));
+// Réduite depuis un moment, ou cachée par un jeu : la page dit si elle peut se fermer pour rendre sa mémoire
+listen('liberer', () => {
+  const champ = document.activeElement, saisie = !!champ?.matches?.('input:not([type]), input[type="text"], input[type="search"], textarea') && !!champ.value;
+  if (peutLiberer({ occupee: benchEnCours, attend: suivi?.attend() || 0, fenetres: fenetresOuvertes(document), charge: document.querySelectorAll('.chargement').length, saisie })) invoke('interface_liberer', { page: document.querySelector('.page.actif')?.id.slice(5) || null }).catch(() => {});
+});
 $('#btn-stats-jeux').addEventListener('click', () => allerA('jeux'));
 const telephone = monterTelephone({ $, invoke, toast });
 monterReparer({ $, invoke, toast });

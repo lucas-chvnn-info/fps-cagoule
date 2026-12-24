@@ -544,7 +544,8 @@ button.chargement::before {
 
 /* Notification */
 #toast {
-  position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+  /* Au-dessus des fenêtres, sinon le message est caché */
+  position: fixed; z-index: 90; bottom: 24px; left: 50%; transform: translateX(-50%);
   background: #2c2e32; border: 1px solid #3d3f44; padding: 12px 18px; border-radius: 12px; max-width: 560px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, .4);
 }

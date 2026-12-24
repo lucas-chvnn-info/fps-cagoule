@@ -64,6 +64,7 @@ mod serveur;
 mod smbios;
 mod stats;
 mod steam_comptes;
+mod repos;
 mod systeme;
 mod trajet;
 mod technos;
@@ -1115,6 +1116,14 @@ fn conso() -> Conso {
     c
 }
 
+/// Rien en route dans la page : la mémoire de l'interface peut être rendue
+#[tauri::command(async)]
+fn interface_liberer(app: AppHandle, page: Option<String>) {
+    if !pilotes::telecharge() {
+        repos::liberer(&app, page);
+    }
+}
+
 #[tauri::command(async)]
 fn processus_liste() -> Vec<String> {
     let mut noms: Vec<String> = systeme::processus().into_iter().map(|p| p.nom).filter(|n| n.to_lowercase().ends_with(".exe")).collect();
@@ -1406,6 +1415,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             analyser,
+            interface_liberer,
             analyser_disques,
             etat_app,
             tweaks_liste,

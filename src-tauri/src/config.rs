@@ -34,6 +34,8 @@ pub struct Reglages {
     pub moniteur_auto: bool,
     /// Le garder affiché sans jeu : le PC en 3D et l'heure
     pub moniteur_reste: bool,
+    /// Ferme l'interface réduite ou cachée par un jeu, pour rendre sa mémoire
+    pub liberer: bool,
     /// Serveur de la sauvegarde des réglages
     #[serde(rename = "tracker_serveur")]
     pub serveur: String,
@@ -75,7 +77,7 @@ pub fn applis_fond_par_defaut() -> Vec<String> {
 
 impl Default for Reglages {
     fn default() -> Self {
-        Self { capteurs: false, boost_auto: true, boost_max: false, mesure_fps: true, overlay: false, overlay_details: true, overlay_courbe: true, overlay_coin: "hg".into(), veille_connexion: true, bilan_partie: true, moniteur_auto: false, moniteur_reste: false, serveur: "https://r6.lucas-chvnn.ch".into(), maj_auto: true, nettoyage_auto: false, couleurs_en_jeu: false, fermer_applis: vec![], assistant_fait: false, mode_simple: false, oc_protection: true, pc3d: None, priorite_basse: true, priorite_basse_applis: applis_fond_par_defaut(), discord: true, sauvegarde_code: None }
+        Self { capteurs: false, boost_auto: true, boost_max: false, mesure_fps: true, overlay: false, overlay_details: true, overlay_courbe: true, overlay_coin: "hg".into(), veille_connexion: true, bilan_partie: true, moniteur_auto: false, moniteur_reste: false, liberer: true, serveur: "https://r6.lucas-chvnn.ch".into(), maj_auto: true, nettoyage_auto: false, couleurs_en_jeu: false, fermer_applis: vec![], assistant_fait: false, mode_simple: false, oc_protection: true, pc3d: None, priorite_basse: true, priorite_basse_applis: applis_fond_par_defaut(), discord: true, sauvegarde_code: None }
     }
 }
 

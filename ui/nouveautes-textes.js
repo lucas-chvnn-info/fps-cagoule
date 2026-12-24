@@ -26,6 +26,12 @@ export const ICONES = {
 };
 
 export const NOUVEAUTES = {
+  '0.141.1': [
+    { icone: 'jeux', titre: 'Image d\'un jeu', texte: '« Changer l\'image » marche à chaque fois, et les messages passent devant les fenêtres.' },
+  ],
+  '0.141.0': [
+    { icone: 'nettoyage', grande: true, titre: 'L\'app rend sa mémoire', texte: 'Réduite depuis 3 minutes ou cachée par un jeu, sa fenêtre se ferme toute seule. Le boost continue. Rouvre-la avec l\'icône près de l\'heure.' },
+  ],
   '0.140.0': [
     { icone: 'reglages', grande: true, titre: 'Boîtier aquarium', texte: 'Deux vitres, ventilateurs à droite de la carte mère et en bas, radiateur sur le côté. Dans Mon PC, bouton Personnaliser.' },
     { icone: 'chaud', grande: true, titre: 'Revoir la chaleur en 3D', texte: 'Dans Statistiques, ton PC se réchauffe sous tes yeux du début à la fin de la partie.' },
