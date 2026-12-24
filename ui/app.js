@@ -5578,6 +5578,10 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.117.0': [
+    { icone: 'eclair', titre: 'Le jeu servi en premier, partout', texte: 'Pendant une partie, les programmes de fond passent après lui sur le disque et en mémoire aussi, plus seulement sur le processeur.' },
+    { icone: 'analyse', titre: 'D\'une pièce à son direct', texte: 'Clique une pièce du PC en 3D, puis « Voir en direct ».' },
+  ],
   '0.116.0': [
     { icone: 'montage', titre: 'Tes disques en 3D, en direct', texte: 'Page Composants : la place prise, la température et les données qui entrent et sortent de chaque disque.' },
   ],

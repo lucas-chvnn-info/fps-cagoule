@@ -1638,6 +1638,10 @@ mod tests_windows {
         assert!(!systeme::cantonner(enfant.id(), &[coeurs[0].id]), "déjà limité : pas touché deux fois");
         assert!(systeme::cantonner(enfant.id(), &[]), "tous les cœurs rendus");
         assert!(systeme::cantonner(enfant.id(), &[coeurs[0].id]), "bien rendus");
+        assert!(systeme::ceder_place(enfant.id()), "disque et mémoire après le jeu");
+        assert!(!systeme::ceder_place(enfant.id()), "déjà en retrait : pas touché deux fois");
+        assert!(systeme::rendre_place(enfant.id()));
+        assert!(systeme::ceder_place(enfant.id()), "place rendue comme avant");
         let _ = enfant.kill();
         let a = systeme::alimentation();
         assert!(!a.sur_batterie || a.portable);
