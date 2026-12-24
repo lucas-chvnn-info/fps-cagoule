@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { modules } from '../scripts/precharger.mjs';
 import { qr, qrSvg } from '../ui/qr.js';
 import { nouvelleCle } from '../ui/telephone.js';
 
@@ -25,4 +27,9 @@ test('clé : 24 caractères acceptés par le serveur, sans lettre favorisée', (
   // Un tirage hors plage est ignoré
   let n = 0;
   assert.equal(nouvelleCle((k) => new Uint8Array(k).fill(n++ ? 0 : 255)), 'a'.repeat(24));
+});
+
+test('le téléphone reçoit tous les fichiers dont sa page a besoin', () => {
+  const rust = readFileSync(new URL('../src-tauri/src/main.rs', import.meta.url), 'utf8');
+  for (const f of ['moniteur-fenetre.js', ...modules('moniteur-fenetre.js').liste]) assert.ok(rust.includes(`"${f}" => ("text/javascript"`), `${f} n'est pas envoyé au téléphone (fichier_telephone, main.rs)`);
 });

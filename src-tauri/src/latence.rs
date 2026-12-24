@@ -132,6 +132,17 @@ mod tests {
         l.bilan()
     }
 
+    /// L'en-tête exact de PresentMon 2.6 avec « --v2_metrics » ; sans l'option, le délai jusqu'à l'écran n'y est pas
+    #[test]
+    fn entetes_de_presentmon() {
+        const V2: &str = "Application,ProcessID,SwapChainAddress,PresentRuntime,SyncInterval,PresentFlags,AllowsTearing,PresentMode,CPUStartTime,FrameTime,CPUBusy,CPUWait,GPULatency,GPUTime,GPUBusy,GPUWait,DisplayLatency,DisplayedTime,AnimationError,AnimationTime,MsFlipDelay,AllInputToPhotonLatency,ClickToPhotonLatency";
+        let l = lire(V2, (0..400).map(|i| format!("jeu.exe,1,0xA,DXGI,0,512,1,Hardware: Independent Flip,1.0,4.0,2.5,1.5,1.0,3.5,3.4,0.5,{},4.0,NA,NA,NA,NA,{}", 11.0, if i % 20 == 0 { "17.0" } else { "NA" }))).unwrap();
+        assert_eq!(l, Latence { image: 11.0, clic: Some(17.0), chemin: Some(Chemin::Direct), cpu: Some(2.5), gpu: Some(3.5) });
+        let mut sans = Lecteur::default();
+        sans.ligne("Application,ProcessID,SwapChainAddress,PresentRuntime,SyncInterval,PresentFlags,AllowsTearing,PresentMode,TimeInMs,MsBetweenSimulationStart,MsBetweenPresents,MsBetweenDisplayChange,MsInPresentAPI,MsRenderPresentLatency,MsUntilDisplayed");
+        assert!(!sans.entete_lu());
+    }
+
     #[test]
     fn travail_du_processeur_et_de_la_carte() {
         let l = lire("Application,SwapChainAddress,PresentMode,MsCPUBusy,MsCPUWait,MsGPULatency,MsGPUTime,MsGPUBusy,DisplayLatency", (0..400).map(|_| "jeu.exe,0xA,Hardware: Independent Flip,2.50,1.0,1.0,5.25,5.0,14.0".into())).unwrap();

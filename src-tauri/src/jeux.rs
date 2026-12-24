@@ -43,6 +43,8 @@ pub struct EnCours {
     vus: Vec<u32>,
     /// Relevé de latence de la partie
     latence: Option<fps::ReleveLatence>,
+    /// Pilotes qui bloquent le processeur pendant la partie
+    coupures: Option<crate::coupures::Releve>,
     /// Statut Discord de la partie (effacé quand il est lâché)
     presence: Option<crate::discord::Presence>,
 }
@@ -254,6 +256,7 @@ fn demarrer(app: &AppHandle, etat: &Etat, profil: &crate::config::Profil, pid: u
 
     // Sans mesure des FPS, il n'y a pas de bilan de partie où l'afficher
     let latence = capture.is_some().then(|| fps::ReleveLatence::programmer(&etat.presentmon, exe));
+    let coupures = capture.is_some().then(|| { let (attente, duree) = fps::temps_coupures(); crate::coupures::Releve::programmer(attente, duree) });
     let connexion = (capture.is_some() && reglages.veille_connexion).then(|| crate::reseau::Veille::lancer(exe));
     *etat.session.lock().unwrap() = Some(EnCours {
         profil: profil.nom.clone(),
@@ -273,6 +276,7 @@ fn demarrer(app: &AppHandle, etat: &Etat, profil: &crate::config::Profil, pid: u
         releves: Vec::new(),
         connexion,
         latence,
+        coupures,
         fond: Default::default(),
         oc_suspendu,
         oc_actif,
@@ -398,6 +402,7 @@ pub fn terminer(app: &AppHandle, etat: &Etat) -> Option<(Session, Option<f64>)> 
                 windows: systeme::version_windows(),
                 maj_jeu: s.maj_jeu,
                 latence: s.latence.as_ref().and_then(fps::ReleveLatence::bilan),
+                pilotes: s.coupures.as_ref().and_then(crate::coupures::Releve::bilan),
                 temps: crate::limites::temperatures(&s.releves, 120),
                 plantage,
                 courbe,

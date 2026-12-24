@@ -277,6 +277,9 @@ pub struct Session {
     /// Délai entre l'image calculée et l'écran, relevé pendant 30 secondes de la partie
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub latence: Option<crate::latence::Latence>,
+    /// Pilotes qui ont le plus bloqué le processeur, relevés pendant 20 secondes de la partie
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pilotes: Option<crate::coupures::Bilan>,
     /// Température de la carte graphique du début à la fin de la partie
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub temps: Vec<u8>,

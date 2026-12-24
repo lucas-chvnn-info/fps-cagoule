@@ -69,6 +69,17 @@ try {
   suivre(p, 'app');
   await jusqua('Menu', () => p.evaluate(() => !!document.querySelector('button[data-page]') && document.querySelector('#splash')?.classList.contains('fini') !== false));
   mesures.ouverture_ms = Date.now() - debut;
+  // Ce que voit l'utilisateur : la page elle-même, ouverte deux fois (la première remplit le cache de Windows)
+  const ouverture = () => p.evaluate(() => {
+    const n = performance.getEntriesByType('navigation')[0], js = performance.getEntriesByType('resource').filter((x) => /\.js/.test(x.name)), r = Math.round;
+    return { html: r(n.responseEnd), scripts: [js.length, r(Math.min(...js.map((x) => x.startTime))), r(Math.max(...js.map((x) => x.responseEnd)))], prete: r(n.domContentLoadedEventEnd), image: r(performance.getEntriesByName('first-contentful-paint')[0]?.startTime || 0) };
+  });
+  mesures.ouverture = { premiere: await ouverture() };
+  for (const tour of ['deuxieme', 'troisieme']) {
+    await p.reload();
+    await jusqua('Menu après rechargement', () => p.evaluate(() => !!document.querySelector('button[data-page]') && document.querySelector('#splash')?.classList.contains('fini') !== false));
+    mesures.ouverture[tour] = await ouverture();
+  }
   await pause(1500);
   await p.screenshot({ path: `${sortie}/01-premiere-ouverture.png` });
   await p.evaluate(() => document.querySelectorAll('.fenetre').forEach((f) => (f.hidden = true)));
@@ -270,7 +281,7 @@ foreach ($e in 0, 2) { foreach ($k in 0x11, 0x10, 0x78) { [E.T]::keybd_event($k,
   // La réactivité, relevée brute de trois façons : dit si c'est la machine de la CI ou notre façon de lancer l'outil
   const pmExe = fileURLToPath(new URL('../resources/PresentMon.exe', import.meta.url)), duree = ['--terminate_after_timed', '--timed', '3'];
   mesures.partie.brut = {};
-  for (const [nom, options, ms] of [['app', duree, 15000], ['avec affichage', ['--no_track_gpu', '--no_track_input', ...duree], 15000], ['sans affichage', ['--no_track_gpu', '--no_track_input', '--no_track_display', ...duree], 15000]]) {
+  for (const [nom, options, ms] of [['app', ['--v2_metrics', ...duree], 15000], ['app sans affichage', ['--v2_metrics', '--no_track_display', ...duree], 15000], ['avec affichage', ['--no_track_gpu', '--no_track_input', ...duree], 15000], ['sans affichage', ['--no_track_gpu', '--no_track_input', '--no_track_display', ...duree], 15000]]) {
     const r = spawnSync(pmExe, ['--process_name', 'FauxJeu.exe', '--output_stdout', '--no_console_stats', '--session_name', 'FPSCagouleEssai2', '--stop_existing_session', ...options], { encoding: 'utf8', timeout: ms });
     const l = (r.stdout || '').split(/\r?\n/).filter(Boolean);
     mesures.partie.brut[nom] = { code: r.status, lignes: l.length, entete: l[0] ?? null, exemples: l.slice(-2), erreur: (r.stderr || '').slice(0, 300) };
@@ -283,6 +294,7 @@ foreach ($e in 0, 2) { foreach ($k in 0x11, 0x10, 0x78) { [E.T]::keybd_event($k,
   mesures.partie.code = lance.exitCode;
   const { courbe, ...session } = await p.evaluate(async () => (await window.__TAURI__.core.invoke('sessions')).at(-1));
   Object.assign(mesures.partie, { session, points: courbe?.length, planApres: plan() });
+  if (!session.pilotes?.pilotes?.length) erreurs.push('pilotes pas relevés pendant la partie');
   if (session.jeu !== 'Faux jeu' || !(session.moyenne > 30) || !session.plantage?.module || mesures.partie.planApres !== planAvant) erreurs.push('partie mal mesurée ou plan d\'alimentation pas remis (voir mesures.partie)');
   await p.evaluate(async () => { const c = window.__TAURI__.core; await c.invoke('profils_set', { profils: (await c.invoke('profils_get')).filter((x) => x.nom !== 'Faux jeu') }); });
   // Quand Windows note-t-il le plantage, avec et sans ses rapports d'erreurs ?

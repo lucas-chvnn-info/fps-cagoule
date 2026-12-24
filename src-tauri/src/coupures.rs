@@ -2,12 +2,12 @@
 // Un pilote qui garde la main plus d'une milliseconde fait sauter une image. Windows note lui-même chaque passage (ETW) :
 // rien n'est installé, rien n'est changé.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// Longueur d'une tranche de la mesure en direct
 pub const TRANCHE_MS: u64 = 100;
 
-#[derive(Serialize, Clone, Debug, Default, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 pub struct Pilote {
     pub nom: String,
     pub passages: u32,
@@ -18,7 +18,7 @@ pub struct Pilote {
     pub tres_longs: u32,
 }
 
-#[derive(Serialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Bilan {
     pub secondes: f64,
     pub coeurs: usize,
@@ -153,6 +153,12 @@ mod windows {
     fn images() -> Vec<(u64, String)> {
         // Depuis Windows 11 24H2, l'adresse des pilotes n'est donnée qu'avec ce droit
         let _ = crate::systeme::prendre_droit("SeDebugPrivilege");
+        let l = images_lues();
+        crate::systeme::rendre_droit("SeDebugPrivilege");
+        l
+    }
+
+    fn images_lues() -> Vec<(u64, String)> {
         let mut l = vec![std::ptr::null_mut::<c_void>(); 2048];
         let mut octets = 0u32;
         unsafe {
@@ -254,6 +260,48 @@ mod windows {
 #[cfg(windows)]
 pub use windows::mesurer;
 
+/// Courte mesure faite toute seule pendant une partie, une seule fois. S'arrête quand elle est lâchée
+#[cfg(windows)]
+pub struct Releve {
+    arret: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    resultat: std::sync::Arc<std::sync::Mutex<Option<Bilan>>>,
+}
+
+#[cfg(windows)]
+impl Releve {
+    /// Mesure pendant `duree` après `attente`
+    pub fn programmer(attente: std::time::Duration, duree: std::time::Duration) -> Self {
+        use std::sync::atomic::Ordering;
+        let r = Self { arret: Default::default(), resultat: Default::default() };
+        let (arret, resultat, debut) = (r.arret.clone(), r.resultat.clone(), std::time::Instant::now());
+        let _ = std::thread::Builder::new().name("coupures".into()).spawn(move || {
+            while debut.elapsed() < attente {
+                std::thread::sleep(std::time::Duration::from_secs(2));
+                if arret.load(Ordering::Relaxed) {
+                    return;
+                }
+            }
+            if let Ok(mut b) = mesurer(duree, &arret, |_, _| {}) {
+                b.pilotes.truncate(4);
+                *resultat.lock().unwrap() = Some(b);
+            }
+        });
+        r
+    }
+
+    /// None tant que la mesure n'est pas finie, ou si elle a été trop courte
+    pub fn bilan(&self) -> Option<Bilan> {
+        self.resultat.lock().unwrap().clone().filter(|b| b.secondes >= 4.0)
+    }
+}
+
+#[cfg(windows)]
+impl Drop for Releve {
+    fn drop(&mut self) {
+        self.arret.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -280,16 +328,26 @@ mod tests {
     fn vraie_mesure() {
         use std::sync::atomic::AtomicBool;
         let mut tranches = vec![];
+        let cpu = || crate::systeme::temps_cpu(std::process::id()).unwrap_or(0);
+        let avant = cpu();
         let b = mesurer(std::time::Duration::from_secs(4), &AtomicBool::new(false), |i, l| tranches.push((i, l.len()))).expect("mesure");
+        println!("LECTURE coût des coupures : {} ms de processeur pour 4 s (autres tests compris)", (cpu() - avant) / 10_000);
         println!("LECTURE coupures : {:.1} s, {} perdus, {:?}", b.secondes, b.perdus, b.pilotes.iter().map(|p| (&p.nom, p.passages, p.max_us.round(), p.longs)).collect::<Vec<_>>());
         println!("LECTURE tranches : {tranches:?}");
         assert!(b.pilotes.iter().any(|p| p.nom.ends_with(".sys") || p.nom.ends_with(".exe")));
         assert!(b.pilotes.iter().map(|p| p.passages).sum::<u32>() > 100);
         assert!(tranches.len() > 25 && tranches.iter().enumerate().all(|(k, (i, _))| k == *i));
         assert!(tranches.iter().filter(|t| t.1 > 0).count() > 10);
+        // Le droit pris pour lire les pilotes est rendu : la liste est de nouveau sans adresses là où Windows les protège
+        println!("LECTURE droit rendu : {}", crate::systeme::droit_actif("SeDebugPrivilege") == Some(false));
+        assert_ne!(crate::systeme::droit_actif("SeDebugPrivilege"), Some(true));
         // Une deuxième mesure repart de zéro, et l'arrêt est immédiat
         let d = std::time::Instant::now();
         let _ = mesurer(std::time::Duration::from_secs(30), &AtomicBool::new(true), |_, _| {});
         assert!(d.elapsed().as_secs() < 10);
+        // La version des parties : rien avant la fin, puis un bilan
+        let r = Releve::programmer(std::time::Duration::ZERO, std::time::Duration::from_secs(5));
+        assert!(r.bilan().is_none());
+        assert!((0..100).any(|_| { std::thread::sleep(std::time::Duration::from_millis(200)); r.bilan().is_some() }));
     }
 }

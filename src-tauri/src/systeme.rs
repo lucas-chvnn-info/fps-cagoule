@@ -473,8 +473,60 @@ pub fn memoire_totale() -> u64 {
     }
 }
 
+/// Un droit est-il allumé en ce moment ? (tests)
+#[cfg(test)]
+pub fn droit_actif(droit: &str) -> Option<bool> {
+    use windows_sys::Win32::Foundation::LUID;
+    use windows_sys::Win32::Security::{GetTokenInformation, LookupPrivilegeValueW, TokenPrivileges, LUID_AND_ATTRIBUTES, SE_PRIVILEGE_ENABLED, TOKEN_QUERY};
+    use windows_sys::Win32::System::Threading::OpenProcessToken;
+    unsafe {
+        let (mut jeton, mut luid, mut n): (HANDLE, LUID, u32) = (std::ptr::null_mut(), std::mem::zeroed(), 0);
+        let nom: Vec<u16> = droit.encode_utf16().chain([0]).collect();
+        if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut jeton) == 0 || LookupPrivilegeValueW(std::ptr::null(), nom.as_ptr(), &mut luid) == 0 {
+            return None;
+        }
+        // Des u32 : la liste (nombre, puis couples de 12 octets) est alignée sur 4
+        let mut t = vec![0u32; 1024];
+        let ok = GetTokenInformation(jeton, TokenPrivileges, t.as_mut_ptr().cast(), 4096, &mut n) != 0;
+        CloseHandle(jeton);
+        let l = std::slice::from_raw_parts(t.as_ptr().add(1).cast::<LUID_AND_ATTRIBUTES>(), t[0] as usize);
+        l.iter().find(|p| ok && p.Luid.LowPart == luid.LowPart && p.Luid.HighPart == luid.HighPart).map(|p| p.Attributes & SE_PRIVILEGE_ENABLED != 0)
+    }
+}
+
+/// Un service Windows est-il en marche ?
+pub fn service_lance(nom: &str) -> bool {
+    use windows_sys::Win32::System::Services::{
+        CloseServiceHandle, OpenSCManagerW, OpenServiceW, QueryServiceStatus, SC_MANAGER_CONNECT, SERVICE_QUERY_STATUS, SERVICE_RUNNING, SERVICE_STATUS,
+    };
+    let large: Vec<u16> = nom.encode_utf16().chain([0]).collect();
+    unsafe {
+        let scm = OpenSCManagerW(std::ptr::null(), std::ptr::null(), SC_MANAGER_CONNECT);
+        if scm.is_null() {
+            return false;
+        }
+        let service = OpenServiceW(scm, large.as_ptr(), SERVICE_QUERY_STATUS);
+        let mut etat: SERVICE_STATUS = std::mem::zeroed();
+        let marche = !service.is_null() && QueryServiceStatus(service, &mut etat) != 0 && etat.dwCurrentState == SERVICE_RUNNING;
+        if !service.is_null() {
+            CloseServiceHandle(service);
+        }
+        CloseServiceHandle(scm);
+        marche
+    }
+}
+
 /// Active un droit que Windows garde éteint, même en administrateur
 pub fn prendre_droit(droit: &str) -> Result<(), String> {
+    regler_droit(droit, true)
+}
+
+/// Rend un droit dès qu'il ne sert plus : jamais gardé pendant une partie
+pub fn rendre_droit(droit: &str) {
+    let _ = regler_droit(droit, false);
+}
+
+fn regler_droit(droit: &str, actif: bool) -> Result<(), String> {
     use windows_sys::Win32::Foundation::{GetLastError, ERROR_SUCCESS, LUID};
     use windows_sys::Win32::Security::{
         AdjustTokenPrivileges, LookupPrivilegeValueW, LUID_AND_ATTRIBUTES, SE_PRIVILEGE_ENABLED, TOKEN_ADJUST_PRIVILEGES,
@@ -489,7 +541,7 @@ pub fn prendre_droit(droit: &str) -> Result<(), String> {
         let nom: Vec<u16> = droit.encode_utf16().chain([0]).collect();
         let mut luid: LUID = std::mem::zeroed();
         let ok = LookupPrivilegeValueW(std::ptr::null(), nom.as_ptr(), &mut luid) != 0 && {
-            let tp = TOKEN_PRIVILEGES { PrivilegeCount: 1, Privileges: [LUID_AND_ATTRIBUTES { Luid: luid, Attributes: SE_PRIVILEGE_ENABLED }] };
+            let tp = TOKEN_PRIVILEGES { PrivilegeCount: 1, Privileges: [LUID_AND_ATTRIBUTES { Luid: luid, Attributes: if actif { SE_PRIVILEGE_ENABLED } else { 0 } }] };
             // Réussit même quand le droit n'est pas donné : seule l'erreur le dit
             AdjustTokenPrivileges(jeton, 0, &tp, 0, std::ptr::null_mut(), std::ptr::null_mut()) != 0 && GetLastError() == ERROR_SUCCESS
         };

@@ -9,7 +9,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 use windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE;
 use windows_sys::Win32::NetworkManagement::IpHelper::{
-    FreeMibTable, GetBestRoute, GetIfTable2, IcmpCloseHandle, IcmpCreateFile, IcmpSendEcho, ICMP_ECHO_REPLY, IP_SUCCESS, MIB_IPFORWARDROW,
+    FreeMibTable, GetBestRoute, GetIfTable2, IcmpCloseHandle, IcmpCreateFile, IcmpSendEcho, ICMP_ECHO_REPLY, IP_SUCCESS, MIB_IF_ROW2, MIB_IPFORWARDROW,
 };
 use windows_sys::Win32::NetworkManagement::Ndis::{IfOperStatusUp, NdisPhysicalMediumNative802_11};
 
@@ -289,35 +289,46 @@ fn debit(bits: u64) -> String {
     format!("{} {unite}", (v * 10.0).round() / 10.0)
 }
 
-/// Les vraies cartes branchées, lues dans la table de Windows (PowerShell mettait près d'une seconde)
-pub fn cartes() -> Result<Vec<CarteReseau>, String> {
+/// Parcourt les vraies cartes branchées, dans la table de Windows (PowerShell mettait près d'une seconde)
+fn table<T>(f: impl Fn(&MIB_IF_ROW2) -> T) -> Result<Vec<T>, String> {
     let mut table = std::ptr::null_mut();
     if unsafe { GetIfTable2(&mut table) } != 0 || table.is_null() {
         return Err("Windows ne donne pas la liste des cartes réseau".into());
     }
-    let texte = |t: &[u16]| String::from_utf16_lossy(&t[..t.iter().position(|c| *c == 0).unwrap_or(t.len())]);
-    let l = unsafe {
+    unsafe {
         let t = &*table;
-        let lignes = std::slice::from_raw_parts(t.Table.as_ptr(), t.NumEntries as usize);
-        let l = lignes
-            .iter()
-            // Premier bit : vraie carte (pas un VPN, un filtre ou un pont)
-            .filter(|c| c.InterfaceAndOperStatusFlags._bitfield & 1 != 0 && c.OperStatus == IfOperStatusUp)
-            .map(|c| {
-                let description = texte(&c.Description);
-                let d = description.to_lowercase();
-                CarteReseau {
-                    nom: texte(&c.Alias),
-                    vitesse: debit(c.TransmitLinkSpeed),
-                    wifi: c.PhysicalMediumType == NdisPhysicalMediumNative802_11 || ["wi-fi", "wifi", "wireless"].iter().any(|m| d.contains(m)),
-                    description,
-                }
-            })
-            .collect();
+        // Premier bit : vraie carte (pas un VPN, un filtre ou un pont)
+        let l = std::slice::from_raw_parts(t.Table.as_ptr(), t.NumEntries as usize).iter().filter(|c| c.InterfaceAndOperStatusFlags._bitfield & 1 != 0 && c.OperStatus == IfOperStatusUp).map(f).collect();
         FreeMibTable(table as *const _);
-        l
-    };
-    Ok(l)
+        Ok(l)
+    }
+}
+
+fn texte(t: &[u16]) -> String {
+    String::from_utf16_lossy(&t[..t.iter().position(|c| *c == 0).unwrap_or(t.len())])
+}
+
+/// Nom et identifiant (« {1234…} ») de chaque carte branchée
+pub fn identifiants() -> Vec<(String, String)> {
+    table(|c| {
+        let g = c.InterfaceGuid;
+        let fin: String = g.data4.iter().enumerate().map(|(i, o)| if i == 2 { format!("-{o:02X}") } else { format!("{o:02X}") }).collect();
+        (texte(&c.Alias), format!("{{{:08X}-{:04X}-{:04X}-{fin}}}", g.data1, g.data2, g.data3))
+    })
+    .unwrap_or_default()
+}
+
+pub fn cartes() -> Result<Vec<CarteReseau>, String> {
+    table(|c| {
+        let description = texte(&c.Description);
+        let d = description.to_lowercase();
+        CarteReseau {
+            nom: texte(&c.Alias),
+            vitesse: debit(c.TransmitLinkSpeed),
+            wifi: c.PhysicalMediumType == NdisPhysicalMediumNative802_11 || ["wi-fi", "wifi", "wireless"].iter().any(|m| d.contains(m)),
+            description,
+        }
+    })
 }
 
 #[cfg(test)]

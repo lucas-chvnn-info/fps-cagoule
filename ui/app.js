@@ -9,6 +9,7 @@ import { creerGlobe3d } from './globe3d.js';
 import { creerTrajet3d } from './trajet3d.js';
 import { monterCoupures } from './coupures-carte.js';
 import { chemin } from './chemin.js';
+import { duree as dureeBlocage, juger as jugerPilotes } from './coupures.js';
 import { creerChemin3d } from './chemin3d.js';
 import { analyser as analyserTrajet, minimum, verdict as verdictTrajet, zones as zonesTrajet } from './trajet.js';
 import { monterVisee } from './visee-carte.js';
@@ -51,7 +52,7 @@ import { avisSouris, cmParTour, convertir, frequenceSouris, JEUX_SENSI } from '.
 import { dessinerConfig, resumerConfig } from './carte-config.js';
 import { baisse, installes } from './baisse.js';
 import { SYMPTOMES, depanner } from './depanner.js';
-import { fluidite, ramPleine } from './bilan.js';
+import { fluidite, premiereDepuis, ramPleine } from './bilan.js';
 import { expliquerModule } from './plantages.js';
 import { nomProgramme } from './noms.js';
 import { fautif, nomReseau, phraseTelecharge } from './debits.js';
@@ -4371,15 +4372,25 @@ function aRetenir(s) {
 function ligneSaccades(s) {
   const c = s.saccades;
   if (!c) return '';
-  const { parMin, titre, classe } = fluidite(s), pire = Math.max(0, ...c.pires.map((p) => p[1]));
+  const { parMin, titre, classe } = fluidite(s), pire = Math.max(0, ...c.pires.map((p) => p[1])), neuf = premiereDepuis(s, sessionsFps);
   const texte = !c.nombre ? 'Aucune image n\'a traîné pendant la partie.'
     : c.rythme ? `Les saccades reviennent toutes les ${nf(c.rythme, c.rythme < 10 ? 1 : 0)} s environ : c'est souvent un programme de fond. Ferme-les un par un pour trouver lequel.`
     : parMin < 2 ? 'Les traits orange sur la courbe montrent où.'
     : s.limite?.vram >= 97 ? 'Ta mémoire vidéo était pleine : baisse la qualité des textures.'
     : ramPleine(s.limite) ? 'Ta mémoire vive était pleine : ferme ton navigateur et tes autres programmes avant de jouer.'
-    : 'Souvent des shaders qui se préparent (après une mise à jour du jeu ou du pilote) : regarde si ça se calme après quelques parties.';
+    : neuf ? `C'est ta première partie depuis ${esc(neuf)} : le jeu refait ses shaders, ça se calme en une ou deux parties.`
+    : 'Souvent des shaders qui se préparent : regarde si ça se calme après quelques parties.';
   return `<div class="limite saccades"><div><small title="Une image qui dure au moins 2,5 fois plus longtemps que les autres">Fluidité</small><strong class="${classe}">${titre}</strong><p>${texte}</p></div>
     <div class="sac-chiffres"><div><strong>${c.nombre}</strong><small>saccade${c.nombre > 1 ? 's' : ''}</small></div><div><strong>${nf(parMin, 1)}</strong><small>par minute</small></div>${pire ? `<div><strong>${pire} ms</strong><small>la plus longue</small></div>` : ''}</div></div>`;
+}
+
+/** Le pilote qui bloquait le processeur pendant la partie ; s'il n'y en a pas, on ne le dit que quand ça a saccadé */
+function lignePilotes(s) {
+  const v = s.pilotes && jugerPilotes(s.pilotes, hzEcran());
+  if (!v?.pire || (v.etat === 'ok' && !(s.saccades?.nombre && fluidite(s).classe))) return '';
+  const p = v.pire;
+  return `<div class="limite saccades"><div><small title="Relevé pendant 20 secondes, 5 minutes après le début">Pilotes</small><strong class="${v.etat === 'ok' ? '' : 'alerte'}">${esc(v.titre)}</strong><p>${esc(v.etat === 'ok' ? 'Les saccades viennent d\'ailleurs.' : v.texte)}</p></div>
+    <div class="sac-chiffres"><div><strong>${dureeBlocage(p.max_us)}</strong><small title="${esc(p.nom)}">le plus long blocage</small></div>${p.longs ? `<div><strong>${p.longs}</strong><small>en ${Math.round(s.pilotes.secondes)} s</small></div>` : ''}</div></div>`;
 }
 
 /** Fréquence de l'écran le plus rapide, d'après la dernière analyse */
@@ -4520,7 +4531,7 @@ function afficherCourbe(s, autre = null) {
         <rect class="capteur" x="${g}" y="0" width="${L - g - d}" height="${H}" tabindex="0" aria-label="Parcourir la courbe avec les flèches"/>
       </svg>
       <div class="infobulle-courbe" hidden><strong></strong><span></span></div>
-    </div>${autre ? blocComparaison(s, autre) : ''}${courbeChaleur(s, L, g, d)}${lignePlantage(s)}${ligneSaccades(s)}${ligneLatence(s)}${ligneEcran(s)}${ligneConseilLimite(s)}${ligneConnexion(s)}${ligneLimite(s.limite, s.fond)}${lignesFond(s)}`;
+    </div>${autre ? blocComparaison(s, autre) : ''}${courbeChaleur(s, L, g, d)}${lignePlantage(s)}${ligneSaccades(s)}${lignePilotes(s)}${ligneLatence(s)}${ligneEcran(s)}${ligneConseilLimite(s)}${ligneConnexion(s)}${ligneLimite(s.limite, s.fond)}${lignesFond(s)}`;
   carte.querySelector('#comparer-a')?.addEventListener('change', (e) => { afficherCourbe(s, sessionsFps.find((x) => String(x.debut) === e.target.value) || null); $('#comparer-a')?.focus(); });
   const svg = carte.querySelector('svg.courbe');
   const survol = svg.querySelector('.survol');
@@ -5095,7 +5106,7 @@ async function redigerDiagnostic() {
     ['Plantages de l\'app', (moteur?.plantages || []).map((x) => x.replace(/^\d+/, (t) => dateCourte(Number(t))))],
     ...(suivi ? lignesSuivi(suivi) : [['Erreurs', ['Suivi indisponible']]]),
     ['Tests', Object.entries(bancs.resultats()).map(([k, r]) => `${k} : ${r.texte}`)],
-    ['Dernières parties', sessions.slice(-5).map((x) => `${x.jeu}, ${duree(x.duree_s)} : ${Math.round(x.moyenne)} FPS, 1 % bas ${Math.round(x.low1)}${x.saccades ? `, ${x.saccades.nombre} saccades` : ''}${x.latence ? ', latence mesurée' : ''}${x.temp_gpu ? `, ${x.temp_gpu} °C` : ''}${x.plantage ? ', planté' : ''}`)],
+    ['Dernières parties', sessions.slice(-5).map((x) => `${x.jeu}, ${duree(x.duree_s)} : ${Math.round(x.moyenne)} FPS, 1 % bas ${Math.round(x.low1)}${x.saccades ? `, ${x.saccades.nombre} saccades` : ''}${x.duree_s < 420 ? '' : `, relevés : ${[['réactivité', x.latence], ['pilotes', x.pilotes], ['connexion', x.connexion], ['limite', x.limite], ['températures', x.temps?.length]].map(([n, v]) => `${n} ${v ? 'oui' : 'NON'}`).join(', ')}`}${x.temp_gpu ? `, ${x.temp_gpu} °C` : ''}${x.plantage ? ', planté' : ''}`)],
     ['Réglages activés', oui.length ? [oui.join(', ')] : []],
   ])}`;
 }
@@ -5408,6 +5419,15 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.104.0': [
+    { icone: 'ecrans', titre: 'Tableau de bord du téléphone réparé', texte: 'Il restait vide depuis quelques versions. Tes FPS et tes températures y sont de retour.' },
+    { icone: 'courbe', titre: 'Pourquoi ça a saccadé', texte: 'L\'app sait si c\'est ta première partie depuis un nouveau pilote ou une mise à jour du jeu : là, c\'est normal et ça passe.' },
+  ],
+  '0.103.0': [
+    { icone: 'jouer', titre: 'La réactivité de tes jeux, pour de vrai', texte: 'Le délai entre ton clic et l\'écran n\'était pas relevé pendant les parties : c\'est réparé. Il s\'affiche après ta prochaine partie de plus de 5 minutes.' },
+    { icone: 'courbe', titre: 'Tes pilotes surveillés en jeu', texte: 'Pendant chaque partie, l\'app repère toute seule le pilote qui bloque ton processeur. La fiche de la partie dit lequel, et quoi faire.' },
+    { icone: 'eclair', titre: 'Ouverture plus rapide', texte: 'L\'app charge tous ses fichiers d\'un coup au lieu de les demander un par un.' },
+  ],
   '0.102.0': [
     { icone: 'jouer', grande: true, titre: 'De ta souris à l\'écran', texte: 'Dans les statistiques, suis ton clic en 3D : le temps perdu dans la souris, le jeu, le processeur, la carte et l\'écran, et ce qui t\'en ferait gagner le plus.' },
     { icone: 'eclair', titre: 'Tests plus rapides', texte: 'La page des tests ne t\'attend plus : ta connexion s\'affiche tout de suite.' },

@@ -75,4 +75,9 @@ test('saccades : le dernier test des pilotes compte', () => {
   assert.equal(t({}).sur, false);
   assert.equal(t({ saccades: { texte: '2,4 ms', alerte: true } }).sur, true);
   assert.equal(t({ saccades: { texte: 'Aucune', alerte: false } }), undefined);
+  // Relevé tout seul pendant la partie : il passe devant le test
+  const p = (max_us) => partie({ pilotes: { secondes: 20, pilotes: [{ nom: 'ndis.sys', passages: 9, total_us: 9, max_us, longs: 9, tres_longs: max_us > 1000 ? 9 : 0 }] } });
+  const c = depanner('saccades', { sessions: [p(3000)] }).causes[0];
+  assert.match(c.titre, /Réseau de Windows bloque/);
+  assert.deepEqual(c.action, { genre: 'page', page: 'pilotes' });
 });
