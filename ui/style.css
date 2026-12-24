@@ -1843,6 +1843,9 @@ body.menu-reduit nav button { padding: 13px 0; } body.menu-reduit nav svg { widt
 .touche-compteur { margin: 0; align-self: center; font-size: 13px; }
 .baisse-changes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 10px; }
 .baisse-changes[hidden] { display: none; }
+.baisse-pilote { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.baisse-pilote[hidden] { display: none; }
+.baisse-pilote .barre { flex: 1; max-width: 340px; }
 .baisse-changes small { color: var(--discret); margin-right: 2px; }
 .baisse-changes span { padding: 3px 10px; border-radius: 999px; background: #2c2e32; border: 1px solid #46484e; font-size: 12px; }
 /* Tableau de bord sur le téléphone */

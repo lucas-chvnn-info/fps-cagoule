@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { baisse, installes } from '../ui/baisse.js';
+import { baisse, installes, pilotePrecedent } from '../ui/baisse.js';
 
 const J = 86400, T = 1000 * J;
 /** Une partie par jour, la dernière hier */
@@ -58,4 +58,14 @@ test('programmes installés entre deux jours, sans les composants de Windows', (
   const l = [p('Discord', '20261212'), p('OBS', '20261210'), p('Vieux', '20261209'), p('Neuf', '20261213'), p('Microsoft Edge', '20261211'), p('Sans date', ''), p('Bizarre', '12/12/2026')];
   assert.deepEqual(installes(l, s(10, 22), s(12, 1)), ['Discord', 'OBS']);
   assert.deepEqual(installes([], 0, 1), []);
+});
+
+test('ancien pilote à remettre', () => {
+  const p = pilotePrecedent({ genre: 'pilote', avant: '591.44', apres: '595.10' });
+  assert.equal(p.version, '591.44');
+  assert.equal(p.url, 'https://us.download.nvidia.com/Windows/591.44/591.44-desktop-win10-win11-64bit-international-dch-whql.exe');
+  assert.match(pilotePrecedent({ genre: 'pilote', avant: '591.44' }, true).url, /-notebook-/);
+  assert.equal(pilotePrecedent({ genre: 'pilote', avant: '32.0.21001.9024' }), null, 'AMD : pas d\'adresse connue');
+  assert.equal(pilotePrecedent({ genre: 'windows', avant: '591.44' }), null);
+  assert.equal(pilotePrecedent(null), null);
 });

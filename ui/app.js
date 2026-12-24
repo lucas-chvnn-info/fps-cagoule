@@ -58,7 +58,7 @@ import { choix as choixPieces, parDefaut, simuler } from './simuler.js';
 import { jugerCharge } from './charge.js';
 import { avisSouris, cmParTour, convertir, frequenceSouris, JEUX_SENSI } from './souris.js';
 import { dessinerConfig, resumerConfig } from './carte-config.js';
-import { baisse, installes } from './baisse.js';
+import { baisse, installes, pilotePrecedent } from './baisse.js';
 import { SYMPTOMES, depanner } from './depanner.js';
 import { fluidite, premiereDepuis, ramPleine } from './bilan.js';
 import { expliquerModule } from './plantages.js';
@@ -2560,8 +2560,19 @@ function afficherBaisse(sessions, journal) {
   const texte = CAUSES[b.cause?.genre]?.(b.cause) || (b.jeuPareil ? 'Des graphismes montés dans le jeu ?' : 'Une mise à jour du jeu, ou des graphismes montés ?');
   $('#baisse-titre').textContent = `${Math.round(-b.pct)} % de FPS en moins sur ${b.jeu}`;
   $('#baisse-texte').textContent = `${b.avant} → ${b.apres} FPS depuis le ${new Date(b.depuis * 1000).toLocaleDateString('fr-CH', { day: 'numeric', month: 'long' })}. ${texte}`;
+  const ancien = pilotePrecedent(b.cause, (derniereAnalyse?.gpus || []).some((g) => /nvidia.*(laptop|notebook|max-q)/i.test(g.nom)));
+  $('#btn-baisse-pilote').hidden = !ancien || (!$('#baisse-pilote').hidden && !$('#baisse-pilote .alerte'));
+  $('#btn-baisse').classList.toggle('principal', !ancien);
+  if (ancien) $('#btn-baisse-pilote').textContent = `Remettre le ${ancien.version}`;
+  baisseVue.ancien = ancien;
   afficherChanges(b);
 }
+$('#btn-baisse-pilote').addEventListener('click', async (e) => {
+  const b = e.currentTarget, bloc = $('#baisse-pilote');
+  try { await appel('pilote_nvidia_telecharger', baisseVue.ancien, b); } catch { return; }
+  b.hidden = true;
+  suivreNvidia(bloc);
+});
 
 /** Pastilles « Aussi au même moment » : tout ce qui a changé, sauf la cause déjà dite */
 const PASTILLES = {
@@ -3731,9 +3742,8 @@ async function chargerGpu() {
   }
 }
 
-function suivreNvidia() {
+function suivreNvidia(bloc = $('#nvidia-progression')) {
   clearInterval(suiviNvidia);
-  const bloc = $('#nvidia-progression');
   bloc.hidden = false;
   const maj = async () => {
     const t = await invoke('pilote_nvidia_progression');
