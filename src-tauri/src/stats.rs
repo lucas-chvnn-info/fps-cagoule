@@ -138,8 +138,14 @@ pub struct Accumulateur {
     fenetre: HashMap<String, (u32, f64)>,
 }
 
+/// Sans image pendant si longtemps, le jeu est réduit ou le PC en veille : ce n'est pas une image lente (en ms)
+const PAUSE: f32 = 10_000.0;
+
 impl Accumulateur {
     pub fn ajouter(&mut self, swap: &str, temps: f32) {
+        if temps > PAUSE {
+            return;
+        }
         self.par_swap.entry(swap.to_string()).or_default().push(temps);
         let f = self.fenetre.entry(swap.to_string()).or_insert((0, 0.0));
         f.0 += 1;
@@ -206,6 +212,23 @@ mod tests {
         let (c, pas) = courbe(&vec![10.0f32; 360_000], 300);
         assert!(c.len() <= 300 && pas == 12.0, "{} points, pas {pas}", c.len());
         assert!(courbe(&[16.0; 5], 300).0.is_empty());
+    }
+
+    #[test]
+    fn veille_en_pleine_partie() {
+        let mut a = Accumulateur::default();
+        (0..3000).for_each(|_| a.ajouter("jeu", 10.0));
+        // Huit heures de veille, puis le jeu reprend
+        a.ajouter("jeu", 8.0 * 3_600_000.0);
+        a.fps_instantane();
+        (0..3000).for_each(|_| a.ajouter("jeu", 10.0));
+        assert_eq!(a.fps_instantane(), Some(100.0));
+        let s = calculer(a.principale()).unwrap();
+        assert!((s.moyenne - 100.0).abs() < 0.01 && s.low01 > 99.0, "{s:?}");
+        assert_eq!(courbe(a.principale(), 300).0.len(), 60);
+        // Un chargement de 4 s compte toujours
+        a.ajouter("jeu", 4000.0);
+        assert_eq!(a.principale().len(), 6001);
     }
 
     #[test]

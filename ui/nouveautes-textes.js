@@ -26,6 +26,15 @@ export const ICONES = {
 };
 
 export const NOUVEAUTES = {
+  '0.131.0': [
+    { icone: 'jouer', titre: 'Le vaisseau sur les petits écrans', texte: '« Prêt à jouer ? » garde son vaisseau en 3D même quand l\'écran est bas ou agrandi.' },
+  ],
+  '0.130.0': [
+    { icone: 'eclair', titre: 'Overclocking gardé après la veille', texte: 'Certains pilotes NVIDIA l\'oublient quand le PC sort de veille. S\'il est réglé pour le démarrage, l\'app le remet.' },
+  ],
+  '0.129.0': [
+    { icone: 'courbe', titre: 'Jeu laissé ouvert, PC en veille', texte: 'La veille n\'est plus comptée comme du temps de jeu, et ne fait plus chuter tes FPS moyens. Pareil quand un jeu reste réduit longtemps.' },
+  ],
   '0.128.0': [
     { icone: 'jeux', titre: 'Un jeu parti au ralenti est remis d\'aplomb', texte: 'Si le programme qui ouvre ton jeu tourne en priorité basse, le jeu aussi. Le Boost le voit et le remet à la normale.' },
   ],
@@ -59,14 +68,14 @@ export const NOUVEAUTES = {
   ],
   '0.118.0': [
     { icone: 'jouer', titre: 'Trop de choses par-dessus le jeu ?', texte: '« Prêt à jouer ? » te prévient quand Overwolf, RivaTuner, Medal ou NVIDIA se superposent.' },
-    { icone: 'montage', titre: 'Joyeux Noël', texte: 'Ton PC en 3D a sa guirlande et ses cadeaux. Tout s\'éteint avec « Ambiance de Noël », dans les réglages.' },
+    { icone: 'trophee', titre: 'Joyeux Noël', texte: 'Ton PC en 3D a sa guirlande et ses cadeaux. Tout s\'éteint avec « Ambiance de Noël », dans les réglages.' },
   ],
   '0.117.0': [
     { icone: 'eclair', titre: 'Le jeu servi en premier, partout', texte: 'Pendant une partie, les programmes de fond passent après lui sur le disque et en mémoire aussi, plus seulement sur le processeur.' },
     { icone: 'analyse', titre: 'D\'une pièce à son direct', texte: 'Clique une pièce du PC en 3D, puis « Voir en direct ».' },
   ],
   '0.116.0': [
-    { icone: 'montage', grande: true, titre: 'Tes disques en 3D, en direct', texte: 'Page Composants : la place prise, la température et les données qui entrent et sortent de chaque disque.' },
+    { icone: 'nettoyage', grande: true, titre: 'Tes disques en 3D, en direct', texte: 'Page Composants : la place prise, la température et les données qui entrent et sortent de chaque disque.' },
   ],
   '0.115.0': [
     { icone: 'jeux', grande: true, titre: 'DLSS, FSR, Reflex : ton jeu les a ?', texte: 'Dans la fiche de chaque jeu, avec quoi activer selon ta carte et ce qui limite tes parties.' },
