@@ -1,0 +1,43 @@
+name: essai-hwinfo
+on: { push: { branches: [essai-hwinfo] } }
+permissions: { contents: read }
+jobs:
+  essai:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - shell: pwsh
+        run: |
+          winget --version
+          winget show REALiX.HWiNFO --accept-source-agreements 2>&1 | Select-Object -First 30
+          $r = Measure-Command { winget install --id REALiX.HWiNFO --exact --silent --accept-source-agreements --accept-package-agreements --disable-interactivity 2>&1 | Out-Host }
+          "winget : code $LASTEXITCODE en $($r.TotalSeconds) s"
+          if (-not (Test-Path 'C:\Program Files\HWiNFO64\HWiNFO64.EXE')) {
+            Invoke-WebRequest 'https://www.sac.sk/download/utildiag/hwi_870x.exe' -OutFile $env:TEMP\hwi.exe
+            (Get-FileHash $env:TEMP\hwi.exe).Hash
+            Start-Process -Wait $env:TEMP\hwi.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART'
+          }
+          Get-ChildItem 'C:\Program Files\HWiNFO64' | Select-Object Name, Length | Out-Host
+          Get-Process *hwinfo* | Out-Host
+          Get-Process *hwinfo* | Stop-Process -Force
+      - shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          function Photo($nom) { $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height; [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $i.Save("$pwd\$nom.png") }
+          function Memoire { try { $m = [System.IO.MemoryMappedFiles.MemoryMappedFile]::OpenExisting('Global\HWiNFO_SENS_SM2', 'Read'); $v = $m.CreateViewAccessor(0, 48, 'Read'); $s = New-Object byte[] 4; [void]$v.ReadArray(0, $s, 0, 4); "OUI signature $([Text.Encoding]::ASCII.GetString($s)), $($v.ReadUInt32(28)) capteurs, $($v.ReadUInt32(40)) mesures"; $m.Dispose() } catch { "NON : $($_.Exception.InnerException.Message)" } }
+          $d = 'C:\Program Files\HWiNFO64'; $ini = "$d\HWiNFO64.INI"
+          "INI après installation : $(Test-Path $ini)"; if (Test-Path $ini) { Get-Content $ini }
+          Start-Process "$d\HWiNFO64.EXE" -WorkingDirectory $d; Start-Sleep 25; Photo '1-sans-reglage'; "sans réglage : $(Memoire)"
+          Get-Process *hwinfo* | Stop-Process -Force; Start-Sleep 2
+          "INI après un lancement : $(Test-Path $ini)"; if (Test-Path $ini) { Get-Content $ini }
+          Set-Content $ini -Encoding ASCII -Value "[Settings]`r`nSensorsOnly=1`r`nSensorsSM=1`r`nOpenSensors=1`r`nOpenSystemSummary=0`r`nMinimalizeMainWnd=1`r`nMinimalizeSensors=1`r`nMinimalizeSensorsClose=1`r`nShowWelcomeAndProgress=0`r`nAutoUpdate=0"
+          Start-Process "$d\HWiNFO64.EXE" -WorkingDirectory $d
+          foreach ($i in 1..8) { Start-Sleep 4; "réglé, $($i * 4) s : $(Memoire)" }
+          Photo '2-regle'
+          Get-Process *hwinfo* | Select-Object Name, @{ n='Mo'; e={ [int]($_.WorkingSet64 / 1MB) } }, CPU, MainWindowTitle | Out-Host
+          "INI final :"; Get-Content $ini
+          driverquery /fo csv | Select-String -Pattern 'hwinfo' | Out-Host
+          reg query 'HKCU\Software\HWiNFO64' /s 2>$null | Select-Object -First 60
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: photos, path: '*.png' }
