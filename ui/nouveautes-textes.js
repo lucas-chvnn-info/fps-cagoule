@@ -26,6 +26,9 @@ export const ICONES = {
 };
 
 export const NOUVEAUTES = {
+  '0.131.0': [
+    { icone: 'jouer', titre: 'Le vaisseau sur les petits écrans', texte: '« Prêt à jouer ? » garde son vaisseau en 3D même quand l\'écran est bas ou agrandi.' },
+  ],
   '0.130.0': [
     { icone: 'eclair', titre: 'Overclocking gardé après la veille', texte: 'Certains pilotes NVIDIA l\'oublient quand le PC sort de veille. S\'il est réglé pour le démarrage, l\'app le remet.' },
   ],
