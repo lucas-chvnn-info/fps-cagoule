@@ -153,6 +153,12 @@ mod windows {
     fn images() -> Vec<(u64, String)> {
         // Depuis Windows 11 24H2, l'adresse des pilotes n'est donnée qu'avec ce droit
         let _ = crate::systeme::prendre_droit("SeDebugPrivilege");
+        let l = images_lues();
+        crate::systeme::rendre_droit("SeDebugPrivilege");
+        l
+    }
+
+    fn images_lues() -> Vec<(u64, String)> {
         let mut l = vec![std::ptr::null_mut::<c_void>(); 2048];
         let mut octets = 0u32;
         unsafe {
@@ -332,6 +338,9 @@ mod tests {
         assert!(b.pilotes.iter().map(|p| p.passages).sum::<u32>() > 100);
         assert!(tranches.len() > 25 && tranches.iter().enumerate().all(|(k, (i, _))| k == *i));
         assert!(tranches.iter().filter(|t| t.1 > 0).count() > 10);
+        // Le droit pris pour lire les pilotes est rendu : la liste est de nouveau sans adresses là où Windows les protège
+        println!("LECTURE droit rendu : {}", crate::systeme::droit_actif("SeDebugPrivilege") == Some(false));
+        assert_ne!(crate::systeme::droit_actif("SeDebugPrivilege"), Some(true));
         // Une deuxième mesure repart de zéro, et l'arrêt est immédiat
         let d = std::time::Instant::now();
         let _ = mesurer(std::time::Duration::from_secs(30), &AtomicBool::new(true), |_, _| {});
