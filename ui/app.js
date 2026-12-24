@@ -12,6 +12,7 @@ import { chemin } from './chemin.js';
 import { conseilFatigue, fatigue } from './fatigue.js';
 import { conseilsUsb, nomUsb, ranger, vitesse } from './usb.js';
 import { chargeCoeur, creerPuce3d } from './puce3d.js';
+import { creerSsd3d, reunir } from './ssd3d.js';
 import { creerMemoire3d } from './memoire3d.js';
 import { creerUsb3d } from './usb3d.js';
 import { bande, conseilWifi, signal } from './wifi.js';
@@ -47,7 +48,7 @@ import { REGIONS, classerRegions, depart } from './regions.js';
 import { jugerLatence } from './latence.js';
 import { apresRemise, sautes } from './sautes.js';
 import { ouvrirSceneBoost } from './scene-boost.js';
-import { fichesPc } from './composants.js';
+import { debit as debitDisque, fichesPc, resteDisque, taille as tailleDisque } from './composants.js';
 import { CHOIX, COULEURS, configurer, phraseDetection } from './monpc.js';
 import { adversaires, comparerParties, differences, etirer } from './comparer.js';
 import { conseilAchat } from './achat.js';
@@ -870,6 +871,7 @@ function afficherPc3d(a) {
   actualiserPc3d();
   suivrePc3d();
   ouvrirPuce();
+  suivreDisques();
   return true;
 }
 function fermerPc3d() {
@@ -898,6 +900,28 @@ function nommerCoeur() {
   const c = puce.plan?.coeurs[puce.vif];
   $('#puce-nom').textContent = c ? `Cœur ${puce.vif + 1} · ${nf(chargeCoeur(c, puce.charges))} %${c.fond ? ' · programmes de fond' : ''}` : '';
 }
+/* Les disques en direct */
+const disques3d = { vue: null, l: [], zones: [] };
+function suivreDisques() {
+  const a = derniereAnalyse, m = pc3d.direct?.detail, tous = [].concat(a?.disques || []), l = reunir(tous, [].concat(a?.volumes || []), m?.debits, m?.disques), carte = $('#carte-disques');
+  if (!l.length) { carte.hidden = true; return; }
+  carte.hidden = false;
+  if (!disques3d.vue) {
+    try { disques3d.vue = creerSsd3d($('#disques-3d'), { surEchec: () => { disques3d.vue = null; $('#disques-3d').hidden = true; } }); } catch { $('#disques-3d').hidden = true; }
+  }
+  disques3d.vue?.poser(l);
+  // Textes reconstruits seulement quand un disque change ; les chiffres, à chaque mesure
+  const cle = l.map((d) => d.nom + d.lettres).join();
+  if (disques3d.cle !== cle) {
+    disques3d.cle = cle;
+    $('#disques-noms').innerHTML = l.map((d, i) => { const reste = resteDisque(tous[i]); return `<div><b title="${esc(d.nom)}">${esc(d.nom)}</b><span data-place></span><span class="debits"><span title="Lu en ce moment"><i></i><em data-lu></em></span><span title="Écrit en ce moment"><i class="ecrit"></i><em data-ecrit></em></span></span>${reste ? `<small title="Estimé avec l'usure et les heures déjà faites, à 8 h par jour">Durée de vie restante : ${reste}</small>` : ''}</div>`; }).join('');
+  }
+  [...$('#disques-noms').children].forEach((z, i) => {
+    const d = l[i], poser = (q, t) => { const x = z.querySelector(q); if (x.textContent !== t) x.textContent = t; };
+    poser('[data-place]', [d.lettres.join(' '), d.libre != null && `${tailleDisque(d.libre)} libres`, d.temp != null && `${d.temp} °C`].filter(Boolean).join(' · '));
+    poser('[data-lu]', m ? debitDisque(d.lecture) : '–'); poser('[data-ecrit]', m ? debitDisque(d.ecriture) : '–');
+  });
+}
 function suivrePuce(charges) {
   if (!charges?.length) return;
   puce.charges = charges;
@@ -909,11 +933,12 @@ function suivrePuce(charges) {
 async function suivrePc3d() {
   clearTimeout(pc3d.minuteur);
   if (!pc3d.vue) return;
-  if ((pc3d.vue.visible || puce.vue?.visible) && document.hasFocus() && !benchEnCours) {
+  if ((pc3d.vue.visible || puce.vue?.visible || disques3d.vue?.visible) && document.hasFocus() && !benchEnCours) {
     const d = await invoke('pc_direct').catch(() => null);
     if (!pc3d.vue) return;
     pc3d.direct = d;
     suivrePuce(d?.detail?.cpu?.coeurs);
+    suivreDisques();
     if (d) for (const [k, v] of [['gpu', d.charge_gpu ?? d.temp_gpu], ['cpu', d.charge_cpu], ['ram', (1 - d.memoire_libre / d.memoire_totale) * 100]]) if (v != null) (pc3d.histoire[k] = (pc3d.histoire[k] || []).slice(-59)).push(v);
     actualiserPc3d();
   }
@@ -5540,6 +5565,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.116.0': [
+    { icone: 'montage', titre: 'Tes disques en 3D, en direct', texte: 'Page Composants : la place prise, la température et les données qui entrent et sortent de chaque disque.' },
+  ],
   '0.115.0': [
     { icone: 'jeux', titre: 'DLSS, FSR, Reflex : ton jeu les a ?', texte: 'Dans la fiche de chaque jeu, avec quoi activer selon ta carte et ce qui limite tes parties.' },
   ],

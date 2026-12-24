@@ -2124,3 +2124,8 @@ body.menu-reduit nav button { padding: 13px 0; } body.menu-reduit nav svg { widt
 #fj-technos .note { margin-top: 10px; }
 @media (prefers-reduced-motion: no-preference) { #fj-technos.neuf li { animation: technos .35s calc(var(--k) * 60ms) ease-out backwards; } }
 @keyframes technos { from { opacity: 0; transform: translateY(6px); } }
+#disques-3d { height: 210px; margin: 0 -20px; } #disques-3d canvas { width: 100%; height: 100%; display: block; }
+#disques-noms { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin: 0 -20px; text-align: center; font-size: 13px; color: var(--discret); font-variant-numeric: tabular-nums; }
+#disques-noms > div { display: grid; gap: 4px; justify-items: center; align-content: start; padding: 0 12px; min-width: 0; } #disques-noms b { color: var(--texte); font-weight: 600; font-size: 14px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#disques-noms .debits { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 16px; } #disques-noms em { font-style: normal; } #disques-noms i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; background: var(--accent); } #disques-noms i.ecrit { background: #59ccf2; }
+#disques-noms small { font-size: 12px; }

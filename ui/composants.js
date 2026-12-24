@@ -3,10 +3,10 @@ import { materiel3d } from './pc3d.js';
 
 const Go = 1024 ** 3;
 const liste = (x) => [].concat(x || []);
-const taille = (o) => (!o ? '' : Number(o) >= 950e9 ? `${(Number(o) / 1e12).toFixed(1).replace('.0', '').replace('.', ',')} To` : `${Math.round(Number(o) / Go)} Go`);
+export const taille = (o) => (!o ? '' : Number(o) >= 950e9 ? `${(Number(o) / 1e12).toFixed(1).replace('.0', '').replace('.', ',')} To` : `${Math.round(Number(o) / Go)} Go`);
 const nombre = (n, d = 0) => Number(n).toFixed(d).replace('.', ',');
 const ghz = (mhz) => mhz && `${nombre(mhz / 1000, 2)} GHz`;
-const debit = (o) => (o == null ? null : o >= 1e6 ? `${nombre(o / 1e6, o < 1e7 ? 1 : 0)} Mo/s` : `${Math.round(o / 1e3)} Ko/s`);
+export const debit = (o) => (o == null ? null : o >= 1e6 ? `${nombre(o / 1e6, o < 1e7 ? 1 : 0)} Mo/s` : `${Math.round(o / 1e3)} Ko/s`);
 const jour = (d) => d && String(d).slice(0, 10).split('-').reverse().join('.');
 
 /** Au-delà, la pièce chauffe trop (°C) */
