@@ -3304,7 +3304,7 @@ $('#btn-ping').addEventListener('click', async (e) => {
   const vide = { ouvrir() {}, fermer() {} };
   bancs = monterBancs({
     connexion: { ouvrir: ouvrirGlobe, fermer: fermerGlobe }, souris: vide, visee,
-    saccades: monterCoupures({ noter: noter('saccades'), appel, listen, aller: allerA, hz: () => derniereAnalyse?.gpus?.[0]?.hz || 0 }),
+    saccades: monterCoupures({ noter: noter('saccades'), appel, listen, aller: allerA, hz: () => derniereAnalyse?.gpus?.find((g) => g.hz)?.hz || 0 }),
     casque: monterEcoute({ noter: noter('casque') }), micro: monterMicro({ noter: noter('micro') }), clavier: monterClavier({ noter: noter('clavier') }), manette: monterManette({ noter: noter('manette') }),
   });
   visee.noterRecord();

@@ -174,6 +174,8 @@ export function evaluer(info, { planPerso = null, maintenant = new Date(), extra
       'Un SSD rend Windows et les chargements de jeux plusieurs fois plus rapides.');
   }
   for (const d of info.disques || []) {
+    // 0 = neuf, 100 = fin de vie prévue ; seuls les NVMe la donnent de façon fiable
+    if (d.bus === 'NVMe' && d.usure >= 90 && d.usure <= 100) ajoute('disque-use', 'moyenne', `Le SSD « ${d.nom} » arrive en fin de vie`, `Il est usé à ${d.usure} % d'après son fabricant. Garde une copie de tes fichiers et prévois son remplaçant.`);
     if (d.sante && !/healthy|sain/i.test(d.sante)) {
       ajoute('disque-sante', 'haute', `Disque « ${d.nom} » en mauvaise santé`, 'Sauvegarde tes fichiers et prévois de le remplacer.');
     }

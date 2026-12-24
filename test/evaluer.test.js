@@ -169,3 +169,12 @@ test('un disque rapide sur une prise USB lente', () => {
   assert.equal(pb([cam]).gravite, 'info');
   assert.deepEqual([pb([cam, { nom: 'Samsung T7', genre: 'disque', bride: true }])].map((p) => [p.gravite, p.titre]), [['moyenne', 'Samsung T7 roule au ralenti']]);
 });
+
+test('SSD en fin de vie', () => {
+  const ids = (d) => evaluer({ ...pcSain, disques: [{ nom: 'x', sante: 'Healthy', bus: 'NVMe', ...d }] }, { maintenant }).problemes.map((p) => p.id);
+  assert.deepEqual(ids({ usure: 92 }), ['disque-use']);
+  assert.deepEqual(ids({ usure: 40 }), []);
+  assert.deepEqual(ids({ usure: null }), []);
+  // Un disque SATA compte parfois à l'envers
+  assert.deepEqual(ids({ usure: 98, bus: 'SATA' }), []);
+});

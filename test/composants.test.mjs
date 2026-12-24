@@ -46,3 +46,14 @@ test('chargement direct : actif, pas NVMe, ou bloqué par un programme', async (
   assert.equal(l[1], 'Bloqué par truc.sys');
   assert.match(l[2], /truc\.sys : Not supported/);
 });
+
+test('durée de vie restante d\'un SSD', async () => {
+  const { resteDisque } = await import('../ui/composants.js');
+  const r = (usure, heures, bus = 'NVMe') => resteDisque({ bus, usure, heures });
+  assert.equal(r(3, 5120), 'plus de 20 ans');
+  assert.equal(r(50, 11680), '4 ans');
+  assert.equal(r(80, 11680), '1 an');
+  assert.equal(r(95, 20000), 'moins d\'un an');
+  // Trop neuf pour le dire, compteur absent ou disque qui ne le donne pas de façon fiable
+  assert.deepEqual([r(1, 5000), r(10, 100), r(undefined, 5000), r(50, null), r(50, 9000, 'SATA')], [null, null, null, null, null]);
+});

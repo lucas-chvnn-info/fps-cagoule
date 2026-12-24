@@ -25,11 +25,11 @@ export const SYMPTOMES = [
 const PROBLEMES = {
   plante: ['bios-intel'],
   fps: ['ecran-carte-mere', 'carte-emplacement', 'batterie', 'economiseur', 'msconfig', 'ram-canal', 'temp-gpu', 'ram-pleine', 'ram-xmp', 'resizable-bar', 'pilote-gpu', 'optimisations', 'jeux', 'mode-jeu', 'game-dvr'],
-  saccades: ['carte-emplacement', 'ram-pleine', 'ram-quantite', 'disque-hdd', 'jeux-lents', 'disque-plein', 'disque-sante', 'game-dvr', 'ram-canal', 'pilote-gpu'],
+  saccades: ['carte-emplacement', 'ram-pleine', 'ram-quantite', 'disque-hdd', 'jeux-lents', 'disque-plein', 'disque-sante', 'disque-use', 'game-dvr', 'ram-canal', 'pilote-gpu'],
   lag: [],
   souris: ['ecran-carte-mere', 'souris', 'ecran-hz'],
   chaleur: ['temp-gpu', 'poussiere'],
-  lent: ['usb-lent', 'msconfig', 'disque-sante', 'disque-hdd', 'disque-plein', 'ram-pleine', 'ram-quantite', 'redemarrer', 'redemarrage', 'demarrage', 'nettoyage-espace', 'applis'],
+  lent: ['usb-lent', 'msconfig', 'disque-sante', 'disque-use', 'disque-hdd', 'disque-plein', 'ram-pleine', 'ram-quantite', 'redemarrer', 'redemarrage', 'demarrage', 'nettoyage-espace', 'applis'],
 };
 /** Optimisations qui aident vraiment pour chaque symptôme */
 const REGLAGES = {
