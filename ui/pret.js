@@ -72,3 +72,17 @@ export function jugerPret(r, nomProgramme = (n) => n) {
 
   return { verdict: points.some((p) => p.etat === 'mauvais') ? 'mauvais' : points.some((p) => p.etat === 'moyen') ? 'moyen' : 'ok', points };
 }
+
+/**
+ * Au lancement d'un jeu : la seule chose qui vaut la peine d'être dite, ou null. Le lancement lui-même occupe le PC
+ * et la connexion : seuls comptent les points qu'il ne fausse pas.
+ */
+export function alerteDepart(r, jeu, nomProgramme) {
+  const { points } = jugerPret({ ...r, jeux_maj: (r.jeux_maj || []).filter((j) => j.nom.toLowerCase() === jeu.toLowerCase()) }, nomProgramme);
+  const utile = { 'jeux-maj': () => true, courant: () => true, ping: (p) => p.etat === 'mauvais', ecran: () => true, memoire: (p) => p.etat === 'mauvais', calques: () => true };
+  for (const [id, garde] of Object.entries(utile)) {
+    const p = points.find((x) => x.id === id && x.etat !== 'ok');
+    if (p && garde(p)) return id === 'jeux-maj' ? `Mise à jour d'abord : ${p.valeur === 'En attente' ? 'Steam va la télécharger' : `${p.valeur} à télécharger`}.` : id === 'ecran' ? `Ton écran est à ${p.valeur}. ${p.texte}` : p.texte;
+  }
+  return null;
+}

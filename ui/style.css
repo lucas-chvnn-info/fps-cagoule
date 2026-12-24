@@ -452,7 +452,6 @@ h2.danger { color: var(--rouge); }
 }
 @keyframes logo-flotte { 0%, 100% { transform: rotateY(-16deg) rotateX(4deg) translateY(0); } 50% { transform: rotateY(16deg) rotateX(-3deg) translateY(-6px); } }
 @keyframes logo-sortie { to { transform: translateZ(700px) rotateY(0); opacity: 0; } }
-@keyframes yeux { 0%, 100% { filter: drop-shadow(0 0 14px rgba(80, 140, 255, .45)); } 50% { filter: drop-shadow(0 0 30px rgba(80, 140, 255, .95)); } }
 @keyframes orbite-entree { to { opacity: 1; } }
 @keyframes orbite-1 { from { transform: rotateX(70deg) rotateZ(0); } to { transform: rotateX(70deg) rotateZ(360deg); } }
 @keyframes orbite-2 { from { transform: rotateY(65deg) rotateZ(360deg); } to { transform: rotateY(65deg) rotateZ(0); } }
@@ -1754,6 +1753,7 @@ body.menu-reduit nav button { padding: 13px 0; } body.menu-reduit nav svg { widt
 .decollage canvas { position: absolute; inset: 0; width: 100%; height: 100%; } .dc-scene { perspective: 900px; }
 .dc-jaquette { display: grid; place-items: center; width: clamp(170px, 26vh, 280px); aspect-ratio: 2 / 3; border-radius: 14px; background: #1d3f8a center / cover; font-size: 64px; font-weight: 750; box-shadow: 0 0 0 1px rgba(140, 180, 255, .4), 0 0 70px rgba(47, 111, 237, .65); animation: dc-flotte 5s ease-in-out infinite alternate; }
 .dc-texte { position: relative; text-align: center; min-height: 170px; } .dc-nom { font-size: 34px; font-weight: 700; } .dc-etat { margin: 6px 0 14px; color: #b9c0cc; font-size: 17px; }
+.dc-alerte { width: fit-content; max-width: 620px; margin: 0 auto 14px; padding: 9px 15px; border: 1px solid rgba(255, 181, 71, .45); border-radius: 10px; background: rgba(60, 42, 14, .72); color: #ffcf85; font-size: 14.5px; animation: fondu .3s ease-out; } .dc-alerte[hidden] { display: none; }
 .dc-actions { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 760px; margin: 0; padding: 0; } .dc-actions li { padding: 7px 13px; border-radius: 9px; background: rgba(47, 111, 237, .22); border: 1px solid rgba(111, 157, 255, .4); font-size: 14px; animation: dc-action .3s calc(var(--i) * 90ms) both ease-out; }
 .decollage.part .dc-jaquette { animation: dc-part 1.7s cubic-bezier(.6, 0, .9, .4) forwards; }
 @keyframes dc-entre { from { opacity: 0; } } @keyframes dc-flotte { from { transform: rotateY(-17deg) rotateX(5deg) translateY(5px); } to { transform: rotateY(17deg) rotateX(-4deg) translateY(-7px); } }

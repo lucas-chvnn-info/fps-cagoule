@@ -66,7 +66,7 @@ import { nomProgramme } from './noms.js';
 import { fautif, nomReseau, phraseTelecharge } from './debits.js';
 import { creerTemps } from './temps-fenetre.js';
 import { creerPret3d } from './pret3d.js';
-import { jugerPret } from './pret.js';
+import { alerteDepart, jugerPret } from './pret.js';
 import { anneeARaconter } from './annee.js';
 import { dessinerAnnee, monterAnnee } from './annee-fenetre.js';
 import { comparables, ecart as ecartFps, effets } from './effet.js';
@@ -2031,6 +2031,8 @@ async function jouer(i) {
   const scene = decollage = jeuActuel ? null : ouvrirDecollage($('#decollage'), { nom: p.nom, image: v?.image });
   const dire = (t) => (scene ? scene.dire(t) : toast(t, 6000));
   dire(actif ? 'Changement de compte Steam…' : 'Lancement…');
+  // Vérifié pendant que le jeu s'ouvre : on ne parle que s'il y a un souci
+  if (scene) invoke('pret_a_jouer').then((r) => alerteDepart(r, p.nom, nomProgramme), () => null).then((t) => t && scene.prevenir(t));
   try {
     dire(await invoke('jeu_lancer', { nom: p.nom, compte }));
     if (compte) p.compte_steam = compte;

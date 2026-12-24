@@ -26,6 +26,9 @@ export const ICONES = {
 };
 
 export const NOUVEAUTES = {
+  '0.122.0': [
+    { icone: 'jouer', titre: 'Un souci ? Dit au décollage', texte: 'Quand tu lances un jeu, l\'app vérifie pendant qu\'il s\'ouvre : mise à jour en attente, écran pas à fond, mémoire pleine. Rien à dire ? Elle se tait.' },
+  ],
   '0.121.0': [
     { icone: 'optimisations', titre: '3 nouvelles optimisations', texte: 'Le son du jeu ne baisse plus quand un appel démarre, le bouton Xbox n\'ouvre plus la Game Bar, et les gros dossiers s\'ouvrent plus vite.' },
   ],
