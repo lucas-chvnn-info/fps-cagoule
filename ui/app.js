@@ -5460,6 +5460,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.109.0': [
+    { icone: 'tests', titre: 'Ton Wi-Fi passé au crible', texte: 'L\'app te dit si tu es sur la bande encombrée ou si le signal est faible, et quoi changer.' },
+  ],
   '0.108.0': [
     { icone: 'eclair', titre: 'Fini les figements après une partie', texte: 'L\'app pouvait se bloquer quelques secondes, ou plus, quand la petite fenêtre du bilan se fermait.' },
     { icone: 'analyse', titre: 'Prise USB trop lente', texte: 'L\'analyse te prévient si un disque ou une caméra rapides sont branchés sur une prise lente.' },

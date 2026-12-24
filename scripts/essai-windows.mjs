@@ -75,6 +75,8 @@ try {
     return { html: r(n.responseEnd), scripts: [js.length, r(Math.min(...js.map((x) => x.startTime))), r(Math.max(...js.map((x) => x.responseEnd)))], prete: r(n.domContentLoadedEventEnd), image: r(performance.getEntriesByName('first-contentful-paint')[0]?.startTime || 0) };
   });
   mesures.ouverture = { premiere: await ouverture() };
+  // Du lancement du programme à la page demandée, puis à la première image
+  mesures.lancement = await p.evaluate((t0) => { const n = Math.round(performance.timeOrigin - t0); return { page: n, image: n + Math.round(performance.getEntriesByName('first-contentful-paint')[0]?.startTime || 0) }; }, debut);
   for (const tour of ['deuxieme', 'troisieme']) {
     await p.reload();
     await jusqua('Menu après rechargement', () => p.evaluate(() => !!document.querySelector('button[data-page]') && document.querySelector('#splash')?.classList.contains('fini') !== false));
