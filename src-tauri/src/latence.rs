@@ -25,6 +25,11 @@ pub struct Latence {
     pub clic: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chemin: Option<Chemin>,
+    /// Travail du processeur puis de la carte graphique pour une image, en ms (médianes)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cpu: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gpu: Option<f64>,
 }
 
 struct Colonnes {
@@ -32,12 +37,16 @@ struct Colonnes {
     mode: Option<usize>,
     image: usize,
     clic: Option<usize>,
+    cpu: Option<usize>,
+    gpu: Option<usize>,
 }
 
 #[derive(Default)]
 struct Images {
     image: Vec<f64>,
     clic: Vec<f64>,
+    cpu: Vec<f64>,
+    gpu: Vec<f64>,
     bureau: usize,
     direct: usize,
 }
@@ -56,7 +65,7 @@ impl Lecteur {
             // Le préfixe « Ms » dépend de la version de PresentMon
             let pos = |nom: &str| c.iter().position(|x| x.trim_start_matches("Ms").eq_ignore_ascii_case(nom));
             if let Some(image) = pos("DisplayLatency") {
-                self.colonnes = Some(Colonnes { swap: pos("SwapChainAddress"), mode: pos("PresentMode"), image, clic: pos("ClickToPhotonLatency") });
+                self.colonnes = Some(Colonnes { swap: pos("SwapChainAddress"), mode: pos("PresentMode"), image, clic: pos("ClickToPhotonLatency"), cpu: pos("CPUBusy"), gpu: pos("GPUTime").or_else(|| pos("GPUBusy")) });
             }
             return;
         };
@@ -66,6 +75,8 @@ impl Lecteur {
         let Some(ms) = nombre(k.image) else { return };
         i.image.push(ms);
         i.clic.extend(k.clic.and_then(nombre));
+        i.cpu.extend(k.cpu.and_then(nombre));
+        i.gpu.extend(k.gpu.and_then(nombre));
         match k.mode.and_then(|m| c.get(m)) {
             // « Hardware Composed » : affichée par la carte graphique, sans attendre le bureau
             Some(m) if m.starts_with("Hardware") => i.direct += 1,
@@ -77,6 +88,12 @@ impl Lecteur {
     #[cfg(test)]
     pub fn entete_lu(&self) -> bool {
         self.colonnes.is_some()
+    }
+
+    /// Le travail du processeur et de la carte est dans l'en-tête
+    #[cfg(test)]
+    pub fn travail_lu(&self) -> bool {
+        self.colonnes.as_ref().is_some_and(|c| c.cpu.is_some() && c.gpu.is_some())
     }
 
     #[cfg(test)]
@@ -92,7 +109,8 @@ impl Lecteur {
             (0, 0) => None,
             (d, b) => Some(if b > d { Chemin::Bureau } else { Chemin::Direct }),
         };
-        Some(Latence { image: mediane(&mut i.image), clic, chemin })
+        let travail = |l: &mut Vec<f64>| (l.len() >= MIN_IMAGES / 2).then(|| mediane(l));
+        Some(Latence { cpu: travail(&mut i.cpu), gpu: travail(&mut i.gpu), image: mediane(&mut i.image), clic, chemin })
     }
 }
 
@@ -115,6 +133,12 @@ mod tests {
     }
 
     #[test]
+    fn travail_du_processeur_et_de_la_carte() {
+        let l = lire("Application,SwapChainAddress,PresentMode,MsCPUBusy,MsCPUWait,MsGPULatency,MsGPUTime,MsGPUBusy,DisplayLatency", (0..400).map(|_| "jeu.exe,0xA,Hardware: Independent Flip,2.50,1.0,1.0,5.25,5.0,14.0".into())).unwrap();
+        assert_eq!((l.image, l.cpu, l.gpu), (14.0, Some(2.5), Some(5.3)));
+    }
+
+    #[test]
     fn resume_du_releve() {
         let jeu = |mode: &'static str| {
             (0..400).map(move |i| {
@@ -122,10 +146,10 @@ mod tests {
                 format!("jeu.exe,1,0xA,DXGI,0,0,1,{mode},1.0,4.0,{},4.0,{clic}", if i % 10 == 0 { "NA".into() } else { "12.34".to_string() })
             })
         };
-        assert_eq!(lire(ENTETE, jeu("Hardware: Independent Flip")), Some(Latence { image: 12.3, clic: None, chemin: Some(Chemin::Direct) }));
+        assert_eq!(lire(ENTETE, jeu("Hardware: Independent Flip")), Some(Latence { image: 12.3, clic: None, chemin: Some(Chemin::Direct), cpu: None, gpu: None }));
         // Les clics tombent ici sur des images affichées
         let clics = (0..400).map(|i| format!("jeu.exe,1,0xA,DXGI,0,0,1,Composed: Flip,1.0,4.0,20.0,4.0,{}", if i % 40 == 1 { "31.0" } else { "NA" }));
-        assert_eq!(lire(ENTETE, clics), Some(Latence { image: 20.0, clic: Some(31.0), chemin: Some(Chemin::Bureau) }));
+        assert_eq!(lire(ENTETE, clics), Some(Latence { image: 20.0, clic: Some(31.0), chemin: Some(Chemin::Bureau), cpu: None, gpu: None }));
     }
 
     #[test]
@@ -140,6 +164,6 @@ mod tests {
     fn la_fenetre_du_jeu_compte() {
         // Une surimpression (autre chaîne d'images) ne fausse pas le résultat, et le préfixe « Ms » est accepté
         let l = (0..900).map(|i| if i % 3 == 0 { "jeu.exe,1,0xB,DXGI,0,0,0,Composed: Flip,1.0,4.0,50.0,4.0,NA".to_string() } else { "jeu.exe,1,0xA,DXGI,0,0,1,Hardware Composed: Independent Flip,1.0,4.0,9.0,4.0,NA".to_string() });
-        assert_eq!(lire(&ENTETE.replace("DisplayLatency", "MsDisplayLatency"), l), Some(Latence { image: 9.0, clic: None, chemin: Some(Chemin::Direct) }));
+        assert_eq!(lire(&ENTETE.replace("DisplayLatency", "MsDisplayLatency"), l), Some(Latence { image: 9.0, clic: None, chemin: Some(Chemin::Direct), cpu: None, gpu: None }));
     }
 }

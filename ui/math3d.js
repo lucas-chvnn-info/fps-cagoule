@@ -26,6 +26,17 @@ export function programmeGl(gl, sommets, pixels, attributs) {
   return o;
 }
 
+/** Cube de côté 1 centré : 36 sommets, position puis direction de la face. `pied` : posé sur le sol au lieu d'être centré */
+export function cube(pied = 0) {
+  const o = [];
+  for (let f = 0; f < 6; f++) {
+    const s = f % 2 ? 1 : -1, x = f >> 1, u = (x + 1) % 3, v = (x + 2) % 3, n = [0, 0, 0];
+    n[x] = s;
+    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { const q = [0, 0, 0]; q[x] = s / 2; q[u] = a / 2; q[v] = b / 2; q[2] += pied; o.push(...q, ...n); }
+  }
+  return new Float32Array(o);
+}
+
 export const mul = (a, b) => {
   const o = new Float32Array(16);
   for (let c = 0; c < 4; c++) for (let l = 0; l < 4; l++) o[c * 4 + l] = a[l] * b[c * 4] + a[4 + l] * b[c * 4 + 1] + a[8 + l] * b[c * 4 + 2] + a[12 + l] * b[c * 4 + 3];

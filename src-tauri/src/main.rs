@@ -1147,7 +1147,7 @@ fn reseau_regions(ids: Vec<String>) -> Vec<reseau::PingRegion> {
 }
 
 #[tauri::command(async)]
-fn reseau_cartes() -> Res<serde_json::Value> {
+fn reseau_cartes() -> Res<Vec<reseau::CarteReseau>> {
     reseau::cartes()
 }
 
@@ -1719,7 +1719,8 @@ mod tests_windows {
         let outil = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../resources/PresentMon.exe"));
         assert!(outil.exists(), "PresentMon absent");
         let l = fps::relever_latence(outil, None, 4);
-        println!("latence : en-tête {}, {} images, {:?}", l.entete_lu(), l.images(), l.bilan());
+        println!("LECTURE latence : en-tête {}, travail {}, {} images", l.entete_lu(), l.travail_lu(), l.images());
+        assert!(!l.entete_lu() || l.travail_lu());
         // Et le programme d'aide s'arrête bien tout seul
         // (Windows le liste encore un instant après sa fermeture)
         let parti = || systeme::processus().iter().all(|p| !p.nom.eq_ignore_ascii_case("PresentMon.exe"));

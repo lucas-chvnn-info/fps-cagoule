@@ -9,8 +9,9 @@ use std::thread;
 use std::time::{Duration, Instant};
 use windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE;
 use windows_sys::Win32::NetworkManagement::IpHelper::{
-    GetBestRoute, IcmpCloseHandle, IcmpCreateFile, IcmpSendEcho, ICMP_ECHO_REPLY, IP_SUCCESS, MIB_IPFORWARDROW,
+    FreeMibTable, GetBestRoute, GetIfTable2, IcmpCloseHandle, IcmpCreateFile, IcmpSendEcho, ICMP_ECHO_REPLY, IP_SUCCESS, MIB_IPFORWARDROW,
 };
+use windows_sys::Win32::NetworkManagement::Ndis::{IfOperStatusUp, NdisPhysicalMediumNative802_11};
 
 const INTERNET: Ipv4Addr = Ipv4Addr::new(1, 1, 1, 1);
 const NB_PINGS: usize = 25;
@@ -270,14 +271,53 @@ impl Drop for Veille {
 }
 
 /// Cartes réseau connectées (nom, Wi-Fi ou câble, vitesse).
-pub fn cartes() -> Result<serde_json::Value, String> {
-    ps::lire_json(
-        "ConvertTo-Json -Compress -Depth 3 -InputObject @(Get-NetAdapter -Physical | Where-Object Status -eq 'Up' | ForEach-Object {
-  [ordered]@{ nom = $_.Name; description = $_.InterfaceDescription; vitesse = $_.LinkSpeed
-    wifi = ($_.PhysicalMediaType -match '802\\.11|Wireless') -or ($_.InterfaceDescription -match 'Wi-?Fi|Wireless') }
-})",
-    )
-    .map(|v| if v.is_array() { v } else { serde_json::Value::Array(vec![v]) })
+#[derive(Serialize, Debug, PartialEq)]
+pub struct CarteReseau {
+    pub nom: String,
+    pub description: String,
+    pub vitesse: String,
+    pub wifi: bool,
+}
+
+/// « 1 Gbps », « 866.7 Mbps », comme Windows l'écrit
+fn debit(bits: u64) -> String {
+    let (v, unite) = match bits {
+        1_000_000_000.. => (bits as f64 / 1e9, "Gbps"),
+        1_000_000.. => (bits as f64 / 1e6, "Mbps"),
+        _ => (bits as f64 / 1e3, "Kbps"),
+    };
+    format!("{} {unite}", (v * 10.0).round() / 10.0)
+}
+
+/// Les vraies cartes branchées, lues dans la table de Windows (PowerShell mettait près d'une seconde)
+pub fn cartes() -> Result<Vec<CarteReseau>, String> {
+    let mut table = std::ptr::null_mut();
+    if unsafe { GetIfTable2(&mut table) } != 0 || table.is_null() {
+        return Err("Windows ne donne pas la liste des cartes réseau".into());
+    }
+    let texte = |t: &[u16]| String::from_utf16_lossy(&t[..t.iter().position(|c| *c == 0).unwrap_or(t.len())]);
+    let l = unsafe {
+        let t = &*table;
+        let lignes = std::slice::from_raw_parts(t.Table.as_ptr(), t.NumEntries as usize);
+        let l = lignes
+            .iter()
+            // Premier bit : vraie carte (pas un VPN, un filtre ou un pont)
+            .filter(|c| c.InterfaceAndOperStatusFlags._bitfield & 1 != 0 && c.OperStatus == IfOperStatusUp)
+            .map(|c| {
+                let description = texte(&c.Description);
+                let d = description.to_lowercase();
+                CarteReseau {
+                    nom: texte(&c.Alias),
+                    vitesse: debit(c.TransmitLinkSpeed),
+                    wifi: c.PhysicalMediumType == NdisPhysicalMediumNative802_11 || ["wi-fi", "wifi", "wireless"].iter().any(|m| d.contains(m)),
+                    description,
+                }
+            })
+            .collect();
+        FreeMibTable(table as *const _);
+        l
+    };
+    Ok(l)
 }
 
 #[cfg(test)]
@@ -300,6 +340,20 @@ mod tests {
         // Le premier passage pose les compteurs de la carte, le deuxième ceux des programmes
         assert!(l[..2].iter().all(Option::is_none));
         assert!(l.iter().flatten().any(|x| x.nom.eq_ignore_ascii_case("curl.exe") && x.mbps > 10.0 && !x.envoie));
+    }
+
+    /// La table de Windows dit la même chose que Get-NetAdapter
+    #[test]
+    fn cartes_comme_powershell() {
+        assert_eq!([debit(1_000_000_000), debit(866_700_000), debit(100_000_000), debit(2_500_000_000)], ["1 Gbps", "866.7 Mbps", "100 Mbps", "2.5 Gbps"]);
+        let d = Instant::now();
+        let mut l: Vec<_> = cartes().unwrap().into_iter().map(|c| (c.nom, c.description, c.vitesse)).collect();
+        println!("LECTURE cartes réseau : {} µs, {l:?}", d.elapsed().as_micros());
+        let ps = ps::json("ConvertTo-Json -Compress -Depth 3 -InputObject @(Get-NetAdapter -Physical | Where-Object Status -eq 'Up' | ForEach-Object { [ordered]@{ n = $_.Name; d = $_.InterfaceDescription; v = $_.LinkSpeed } })").unwrap();
+        let mut attendu: Vec<_> = ps.as_array().unwrap().iter().map(|c| { let t = |k: &str| c[k].as_str().unwrap_or_default().to_string(); (t("n"), t("d"), t("v")) }).collect();
+        l.sort();
+        attendu.sort();
+        assert_eq!(l, attendu);
     }
 
     #[test]

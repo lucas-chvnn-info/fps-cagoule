@@ -1,7 +1,7 @@
 // Les blocages du processeur en 3D, en direct (WebGL2, sans bibliothèque) : une rangée par famille de pilotes, une barre par dixième de seconde.
 // Une barre qui traverse la nappe dure plus d'une milliseconde : c'est une saccade.
 
-import { mul, perspective, programmeGl, regarder } from './math3d.js';
+import { cube, mul, perspective, programmeGl, regarder } from './math3d.js';
 
 export const COLONNES = 64, RANGS = 6;
 /** Colonnes d'avance : elles attendent à droite que le défilement les amène */
@@ -32,14 +32,8 @@ export function creerCoupures3d(zone, { surPlace, surEchec } = {}) {
   const toile = zone.firstChild, gl = toile.getContext('webgl2', { antialias: true, alpha: true, powerPreference: 'low-power' });
   if (!gl) { zone.replaceChildren(); return null; }
   const prog = programmeGl(gl, VS, FS, ['p', 'n', 'pose', 'al']), nappe = programmeGl(gl, VS_N, FS_N, ['p']), MAX = (COLONNES + AVANCE) * RANGS, donnees = new Float32Array(MAX * 5);
-  const forme = [];
-  for (let f = 0; f < 6; f++) {
-    const s = f % 2 ? 1 : -1, x = f >> 1, u = (x + 1) % 3, v = (x + 2) % 3, n = [0, 0, 0]; n[x] = s;
-    const coin = (a, b) => { const q = [0, 0, 0]; q[x] = s / 2; q[u] = a / 2; q[v] = b / 2; q[2] += 0.5; return q; };
-    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) forme.push(...coin(a, b), ...n);
-  }
   const vao = gl.createVertexArray(), tampon = gl.createBuffer(), vn = gl.createVertexArray();
-  gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(forme), gl.STATIC_DRAW);
+  gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, cube(0.5), gl.STATIC_DRAW);
   for (const [a, o] of [[0, 0], [1, 12]]) { gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 3, gl.FLOAT, false, 24, o); }
   gl.bindBuffer(gl.ARRAY_BUFFER, tampon); gl.bufferData(gl.ARRAY_BUFFER, donnees.byteLength, gl.DYNAMIC_DRAW);
   for (const [a, t, o] of [[2, 4, 0], [3, 1, 16]]) { gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, t, gl.FLOAT, false, 20, o); gl.vertexAttribDivisor(a, 1); }
