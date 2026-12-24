@@ -283,6 +283,7 @@ foreach ($e in 0, 2) { foreach ($k in 0x11, 0x10, 0x78) { [E.T]::keybd_event($k,
   mesures.partie.code = lance.exitCode;
   const { courbe, ...session } = await p.evaluate(async () => (await window.__TAURI__.core.invoke('sessions')).at(-1));
   Object.assign(mesures.partie, { session, points: courbe?.length, planApres: plan() });
+  if (!session.pilotes?.pilotes?.length) erreurs.push('pilotes pas relevés pendant la partie');
   if (session.jeu !== 'Faux jeu' || !(session.moyenne > 30) || !session.plantage?.module || mesures.partie.planApres !== planAvant) erreurs.push('partie mal mesurée ou plan d\'alimentation pas remis (voir mesures.partie)');
   await p.evaluate(async () => { const c = window.__TAURI__.core; await c.invoke('profils_set', { profils: (await c.invoke('profils_get')).filter((x) => x.nom !== 'Faux jeu') }); });
   // Quand Windows note-t-il le plantage, avec et sans ses rapports d'erreurs ?

@@ -82,6 +82,15 @@ fn temps_latence() -> (Duration, u32) {
     (ATTENTE_LATENCE, DUREE_LATENCE)
 }
 
+/// Attente et durée de la mesure des pilotes : après le relevé de latence, jamais en même temps
+pub fn temps_coupures() -> (Duration, Duration) {
+    #[cfg(debug_assertions)]
+    if std::env::var("FPS_CAGOULE_ESSAI_PORT").is_ok() {
+        return (Duration::from_secs(10), Duration::from_secs(5));
+    }
+    (Duration::from_secs(300), Duration::from_secs(20))
+}
+
 impl ReleveLatence {
     pub fn programmer(presentmon: &Path, exe: &str) -> Self {
         let r = Self { arret: Default::default(), resultat: Default::default() };

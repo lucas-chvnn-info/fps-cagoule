@@ -33,7 +33,7 @@ const CONSEILS = [
   ['Windows travaillait peut-être : attends deux minutes et remesure.', null],
 ];
 
-/** `b` : bilan de la mesure. → { etat: 'ok' | 'moyen' | 'mauvais', titre, texte, page, pire } */
+/** `b` : bilan de la mesure. → { etat: 'ok' | 'moyen' | 'mauvais', titre, texte, conseil, page, pire } */
 export function juger(b, hz = 0) {
   const grave = (p) => p.max_us >= 2000 || p.tres_longs >= 3, gene = (p) => p.max_us >= 1000 || p.longs >= 5;
   const l = b?.pilotes || [], pire = l.find(grave) || l.find(gene) || l[0];
@@ -42,5 +42,5 @@ export function juger(b, hz = 0) {
   if (etat === 'ok') return { etat, titre: 'Aucun pilote ne te fait saccader', texte: `Le plus long blocage a duré ${duree(pire.max_us)} : invisible en jeu.`, page: null, pire };
   const acpi = /^acpi\./i.test(pire.nom), [conseil, page] = acpi ? ['Une mise à jour du BIOS règle souvent ça.', 'pilotes'] : CONSEILS[f];
   const image = hz >= 50 ? ` À ${Math.round(hz)} Hz, une image dure ${ms(1e6 / hz)} ms.` : '';
-  return { etat, titre: etat === 'mauvais' ? `${nom} bloque ton processeur` : `${nom} prend un peu trop de temps`, texte: `Jusqu'à ${duree(pire.max_us)} d'un coup${pire.longs > 1 ? `, ${pire.longs} blocages longs en ${Math.round(b.secondes)} s` : ''}.${etat === 'mauvais' ? image : ''} ${conseil}`, page, pire };
+  return { etat, titre: etat === 'mauvais' ? `${nom} bloque ton processeur` : `${nom} prend un peu trop de temps`, texte: `Jusqu'à ${duree(pire.max_us)} d'un coup${pire.longs > 1 ? `, ${pire.longs} blocages longs en ${Math.round(b.secondes)} s` : ''}.${etat === 'mauvais' ? image : ''} ${conseil}`, conseil, page, pire };
 }

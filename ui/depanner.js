@@ -4,6 +4,7 @@
 import { astucesPour } from './astuces.js';
 import { ramPleine } from './bilan.js';
 import { fautif, nomReseau } from './debits.js';
+import { duree, juger } from './coupures.js';
 import { jugerLatence } from './latence.js';
 import { conseilLimite } from './limitefps.js';
 import { jugerPlantages } from './plantages.js';
@@ -88,9 +89,10 @@ export function depanner(symptome, { sessions = [], problemes = [], tweaks = [],
     fond(2);
     chaleur();
     limiter(['chaleur', 'carte', 'regulier'], (n, jeu) => `Limite ${jeu} à ${n} FPS`);
-    const pilotes = essais.saccades, voir = { genre: 'page', page: 'tests', cible: '#carte-coupures' };
-    if (pilotes?.alerte) ajoute(true, 'Un pilote bloque ton processeur', `Jusqu'à ${pilotes.texte} d'un coup au dernier test. La carte dit lequel, et quoi faire.`, voir);
-    else if (!pilotes) ajoute(false, 'Un pilote peut faire saccader ton PC', 'Lance la mesure et retourne jouer : elle montre lequel.', voir);
+    const pilotes = essais.saccades, voir = { genre: 'page', page: 'tests', cible: '#carte-coupures' }, jouee = l.findLast((x) => x.pilotes), v = jouee && juger(jouee.pilotes, hz);
+    if (v && v.etat !== 'ok') ajoute(true, v.titre, `Relevé pendant ta partie : jusqu'à ${duree(v.pire.max_us)} d'un coup. ${v.conseil}`, v.page ? { genre: 'page', page: v.page } : voir);
+    else if (pilotes?.alerte) ajoute(true, 'Un pilote bloque ton processeur', `Jusqu'à ${pilotes.texte} d'un coup au dernier test. La carte dit lequel, et quoi faire.`, voir);
+    else if (!pilotes && !v) ajoute(false, 'Un pilote peut faire saccader ton PC', 'Lance la mesure et retourne jouer : elle montre lequel.', voir);
     if (reglages.priorite_basse === false) ajoute(false, 'Les programmes de fond ne sont pas ralentis', 'Ils passent en même temps que le jeu au lieu d\'après.', { genre: 'reglage', id: 'priorite-basse' });
   } else if (symptome === 'lag') {
     const c = l.filter((s) => s.connexion), g = (x) => c.filter((s) => s.connexion.genre === x).length;

@@ -9,6 +9,7 @@ import { creerGlobe3d } from './globe3d.js';
 import { creerTrajet3d } from './trajet3d.js';
 import { monterCoupures } from './coupures-carte.js';
 import { chemin } from './chemin.js';
+import { duree as dureeBlocage, juger as jugerPilotes } from './coupures.js';
 import { creerChemin3d } from './chemin3d.js';
 import { analyser as analyserTrajet, minimum, verdict as verdictTrajet, zones as zonesTrajet } from './trajet.js';
 import { monterVisee } from './visee-carte.js';
@@ -4382,6 +4383,15 @@ function ligneSaccades(s) {
     <div class="sac-chiffres"><div><strong>${c.nombre}</strong><small>saccade${c.nombre > 1 ? 's' : ''}</small></div><div><strong>${nf(parMin, 1)}</strong><small>par minute</small></div>${pire ? `<div><strong>${pire} ms</strong><small>la plus longue</small></div>` : ''}</div></div>`;
 }
 
+/** Le pilote qui bloquait le processeur pendant la partie ; s'il n'y en a pas, on ne le dit que quand ça a saccadé */
+function lignePilotes(s) {
+  const v = s.pilotes && jugerPilotes(s.pilotes, hzEcran());
+  if (!v?.pire || (v.etat === 'ok' && !(s.saccades?.nombre && fluidite(s).classe))) return '';
+  const p = v.pire;
+  return `<div class="limite saccades"><div><small title="Relevé pendant 20 secondes, 5 minutes après le début">Pilotes</small><strong class="${v.etat === 'ok' ? '' : 'alerte'}">${esc(v.titre)}</strong><p>${esc(v.etat === 'ok' ? 'Les saccades viennent d\'ailleurs.' : v.texte)}</p></div>
+    <div class="sac-chiffres"><div><strong>${dureeBlocage(p.max_us)}</strong><small title="${esc(p.nom)}">le plus long blocage</small></div>${p.longs ? `<div><strong>${p.longs}</strong><small>en ${Math.round(s.pilotes.secondes)} s</small></div>` : ''}</div></div>`;
+}
+
 /** Fréquence de l'écran le plus rapide, d'après la dernière analyse */
 const hzEcran = () => Math.max(0, ...(derniereAnalyse?.gpus || []).map((g) => Number(g.hz) || 0));
 function ligneEcran(s) {
@@ -4520,7 +4530,7 @@ function afficherCourbe(s, autre = null) {
         <rect class="capteur" x="${g}" y="0" width="${L - g - d}" height="${H}" tabindex="0" aria-label="Parcourir la courbe avec les flèches"/>
       </svg>
       <div class="infobulle-courbe" hidden><strong></strong><span></span></div>
-    </div>${autre ? blocComparaison(s, autre) : ''}${courbeChaleur(s, L, g, d)}${lignePlantage(s)}${ligneSaccades(s)}${ligneLatence(s)}${ligneEcran(s)}${ligneConseilLimite(s)}${ligneConnexion(s)}${ligneLimite(s.limite, s.fond)}${lignesFond(s)}`;
+    </div>${autre ? blocComparaison(s, autre) : ''}${courbeChaleur(s, L, g, d)}${lignePlantage(s)}${ligneSaccades(s)}${lignePilotes(s)}${ligneLatence(s)}${ligneEcran(s)}${ligneConseilLimite(s)}${ligneConnexion(s)}${ligneLimite(s.limite, s.fond)}${lignesFond(s)}`;
   carte.querySelector('#comparer-a')?.addEventListener('change', (e) => { afficherCourbe(s, sessionsFps.find((x) => String(x.debut) === e.target.value) || null); $('#comparer-a')?.focus(); });
   const svg = carte.querySelector('svg.courbe');
   const survol = svg.querySelector('.survol');
