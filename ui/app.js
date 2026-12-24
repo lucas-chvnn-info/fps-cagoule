@@ -2617,6 +2617,7 @@ const CAUSES = {
 const gpuPortable = () => (derniereAnalyse?.gpus || []).some((g) => /nvidia.*(laptop|notebook|max-q)/i.test(g.nom));
 function afficherBaisse(sessions, journal) {
   extraAnalyse.poussiere = plusChaud(sessions, Date.now() / 1000);
+  extraAnalyse.poussiereCpu = plusChaud(sessions, Date.now() / 1000, 'temp_cpu');
   const b = baisse(sessions, journal), cle = b && `${b.jeu}|${b.depuis}`;
   baisseVue = b && localStorage.getItem('baisseIgnoree') !== cle ? { ...b, cle } : null;
   $('#carte-baisse').hidden = !baisseVue;

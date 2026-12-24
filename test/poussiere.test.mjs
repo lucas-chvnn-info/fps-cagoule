@@ -15,3 +15,8 @@ test('pas d\'alerte à tort', () => {
   assert.equal(plusChaud([...serie(90, FRAIS), ...serie(1, CHAUD, { moyenne: 260 })], M), null, 'plus de FPS qu\'avant');
   assert.equal(plusChaud([...serie(90, FRAIS), ...serie(1, CHAUD, { duree_s: 400 })], M), null, 'parties courtes');
 });
+test('le processeur aussi, sans mélanger avec la carte graphique', () => {
+  const cpu = (jours, temps) => serie(jours, temps).map(({ temp_gpu, ...s }) => ({ ...s, temp_gpu: 70, temp_cpu: temp_gpu }));
+  assert.equal(plusChaud([...cpu(90, FRAIS), ...cpu(1, CHAUD)], M), null);
+  assert.deepEqual(plusChaud([...cpu(90, FRAIS), ...cpu(1, CHAUD)], M, 'temp_cpu'), { jeu: 'R6', avant: 70, apres: 78, mois: 3 });
+});
