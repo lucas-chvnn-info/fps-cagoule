@@ -61,3 +61,10 @@ test('plusieurs affichages par-dessus le jeu', () => {
   assert.equal(trois.texte, 'RivaTuner, Overlay NVIDIA et Medal se greffent à ton jeu : garde un seul des 3.');
   assert.equal(point({ calques: ['NVIDIA Overlay.exe', 'Medal.exe'] }, 'calques').action, null);
 });
+test('mise à jour Steam en attente', () => {
+  assert.equal(point({ jeux_maj: [] }, 'jeux-maj'), undefined);
+  const un = point({ jeux_maj: [{ nom: 'Rocket League', reste: 3.2 * G }] }, 'jeux-maj');
+  assert.deepEqual([un.valeur, un.texte, un.etat], ['3,2 Go', 'Steam doit mettre à jour Rocket League avant de le lancer.', 'moyen']);
+  assert.equal(point({ jeux_maj: [{ nom: 'A', reste: 0 }] }, 'jeux-maj').valeur, 'En attente');
+  assert.match(point({ jeux_maj: ['A', 'B', 'C', 'D'].map((nom) => ({ nom, reste: 0 })) }, 'jeux-maj').texte, /4 jeux avant de les lancer/);
+});

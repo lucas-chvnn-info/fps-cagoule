@@ -150,14 +150,40 @@ fn paires_vdf(texte: &str) -> Vec<(String, String)> {
         .collect()
 }
 
-fn steam(avec_exes: bool) -> Vec<JeuTrouve> {
+/// Un jeu que Steam veut mettre à jour avant de le lancer
+#[derive(Serialize, Debug, PartialEq)]
+pub struct Attente {
+    pub nom: String,
+    /// Octets restant à télécharger ; 0 tant que Steam ne l'a pas calculé
+    pub reste: u64,
+}
+
+/// StateFlags : 2 = mise à jour requise, 4 = installé. Seulement un jeu installé, lancé dans les 30 derniers jours.
+fn attente(p: &[(String, String)], maintenant: u64) -> Option<Attente> {
+    let val = |k: &str| p.iter().find(|(c, _)| c == k).map(|(_, v)| v.as_str());
+    let nombre = |k: &str| val(k).and_then(|v| v.parse::<u64>().ok()).unwrap_or(0);
+    let recent = nombre("lastplayed") + 30 * 86_400 > maintenant;
+    (nombre("stateflags") & 6 == 6 && recent).then(|| Attente {
+        nom: val("name").unwrap_or_default().to_string(),
+        reste: nombre("bytestodownload").saturating_sub(nombre("bytesdownloaded")),
+    }).filter(|a| !a.nom.is_empty())
+}
+
+/// Jeux Steam joués récemment qui attendent une mise à jour
+pub fn mises_a_jour() -> Vec<Attente> {
+    let maintenant = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    manifestes().iter().filter_map(|(_, p)| attente(p, maintenant)).collect()
+}
+
+/// Fiche de chaque jeu Steam : dossier « steamapps » et ses paires clé, valeur
+fn manifestes() -> Vec<(PathBuf, Vec<(String, String)>)> {
     let Some(racine) = steam_racine() else { return vec![] };
     let mut bibliotheques = vec![racine.clone()];
     if let Ok(t) = fs::read_to_string(racine.join(r"steamapps\libraryfolders.vdf")) {
         bibliotheques.extend(paires_vdf(&t).into_iter().filter(|(k, _)| k == "path").map(|(_, v)| PathBuf::from(v)));
     }
     let mut vues = HashSet::new();
-    let mut jeux = Vec::new();
+    let mut fiches = Vec::new();
     for b in bibliotheques {
         let apps = b.join("steamapps");
         if !vues.insert(apps.to_string_lossy().to_lowercase()) {
@@ -165,29 +191,34 @@ fn steam(avec_exes: bool) -> Vec<JeuTrouve> {
         }
         let Ok(entrees) = fs::read_dir(&apps) else { continue };
         for e in entrees.flatten() {
-            let nom_fichier = e.file_name().to_string_lossy().to_string();
-            if !(nom_fichier.starts_with("appmanifest_") && nom_fichier.ends_with(".acf")) {
-                continue;
+            let nom = e.file_name().to_string_lossy().to_string();
+            if nom.starts_with("appmanifest_") && nom.ends_with(".acf") {
+                fiches.extend(fs::read_to_string(e.path()).map(|t| (apps.clone(), paires_vdf(&t))));
             }
-            let Ok(t) = fs::read_to_string(e.path()) else { continue };
-            let p = paires_vdf(&t);
-            let val = |k: &str| p.iter().find(|(c, _)| c == k).map(|(_, v)| v.clone());
-            let (Some(nom), Some(dossier)) = (val("name"), val("installdir")) else { continue };
-            // Outils de Steam, pas des jeux
-            let n = nom.to_lowercase();
-            if ["redistributable", "steamworks", "proton", "steam linux runtime", "steamvr", "wallpaper engine", "soundpad", "dedicated server"]
-                .iter()
-                .any(|m| n.contains(m))
-            {
-                continue;
-            }
-            let chemin = apps.join("common").join(&dossier);
-            let mut j = JeuTrouve::nouveau(nom, exes_si(avec_exes, &chemin), "Steam", chemin.to_string_lossy().into());
-            j.steam = val("appid").and_then(|a| a.parse().ok());
-            j.joue = val("lastplayed").and_then(|t| t.parse().ok()).filter(|t| *t > 0);
-            j.lancement = j.steam.map(|id| Lancement::Lien(format!("steam://rungameid/{id}")));
-            jeux.push(j);
         }
+    }
+    fiches
+}
+
+fn steam(avec_exes: bool) -> Vec<JeuTrouve> {
+    let mut jeux = Vec::new();
+    for (apps, p) in manifestes() {
+        let val = |k: &str| p.iter().find(|(c, _)| c == k).map(|(_, v)| v.clone());
+        let (Some(nom), Some(dossier)) = (val("name"), val("installdir")) else { continue };
+        // Outils de Steam, pas des jeux
+        let n = nom.to_lowercase();
+        if ["redistributable", "steamworks", "proton", "steam linux runtime", "steamvr", "wallpaper engine", "soundpad", "dedicated server"]
+            .iter()
+            .any(|m| n.contains(m))
+        {
+            continue;
+        }
+        let chemin = apps.join("common").join(&dossier);
+        let mut j = JeuTrouve::nouveau(nom, exes_si(avec_exes, &chemin), "Steam", chemin.to_string_lossy().into());
+        j.steam = val("appid").and_then(|a| a.parse().ok());
+        j.joue = val("lastplayed").and_then(|t| t.parse().ok()).filter(|t| *t > 0);
+        j.lancement = j.steam.map(|id| Lancement::Lien(format!("steam://rungameid/{id}")));
+        jeux.push(j);
     }
     jeux
 }
@@ -331,6 +362,18 @@ pub fn chercher() -> Vec<JeuTrouve> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mise_a_jour_en_attente() {
+        let fiche = |drapeaux: &str, joue: &str| paires_vdf(&format!("\"AppState\"\n{{\n\t\"name\"\t\t\"Mon jeu\"\n\t\"StateFlags\"\t\t\"{drapeaux}\"\n\t\"LastPlayed\"\t\t\"{joue}\"\n\t\"BytesToDownload\"\t\t\"3000\"\n\t\"BytesDownloaded\"\t\t\"1000\"\n}}"));
+        let attendue = Some(Attente { nom: "Mon jeu".into(), reste: 2000 });
+        assert_eq!(attente(&fiche("6", "1000000"), 1_000_100), attendue);
+        assert_eq!(attente(&fiche("1030", "1000000"), 1_000_100), attendue, "téléchargement commencé");
+        assert_eq!(attente(&fiche("4", "1000000"), 1_000_100), None, "à jour");
+        assert_eq!(attente(&fiche("1026", "1000000"), 1_000_100), None, "première installation");
+        assert_eq!(attente(&fiche("6", "1000000"), 9_000_000), None, "pas joué depuis longtemps");
+        assert_eq!(attente(&[], 5), None);
+    }
 
     #[test]
     fn lancement_des_jeux_riot() {

@@ -26,6 +26,10 @@ export const ICONES = {
 };
 
 export const NOUVEAUTES = {
+  '0.120.0': [
+    { icone: 'jouer', grande: true, titre: 'Paré au décollage', texte: '« Prêt à jouer ? » en 3D : chaque point vérifié allume son segment, et tout au bleu, les moteurs démarrent.' },
+    { icone: 'jeux', titre: 'Mise à jour en attente ?', texte: '« Prêt à jouer ? » te prévient si Steam doit d\'abord mettre ton jeu à jour.' },
+  ],
   '0.119.0': [
     { icone: 'sauvegarde', titre: 'Rien ne reste au ralenti', texte: 'Si l\'app est coupée en pleine partie, tes programmes de fond retrouvent leur vitesse à son prochain lancement.' },
   ],

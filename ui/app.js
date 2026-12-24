@@ -535,6 +535,7 @@ $('#pret-liste').addEventListener('click', async (e) => {
   const a = pret.points[e.target.closest('[data-pret]')?.dataset.pret]?.action;
   if (!a) return;
   if (a.genre === 'page') { fermerPret(); return allerA(a.page); }
+  if (a.genre === 'steam') return void appel('ouvrir_lien', { lien: 'steam://open/downloads' }, e.target).catch(() => {});
   if (!(await confirmer(`Fermer ${a.nom}`, `<p>Toutes les fenêtres de ${esc(a.nom)} vont être fermées. Enregistre ce qui doit l'être avant.</p>`, 'Fermer'))) return;
   try {
     await appel('fermer_programme', { nom: a.programme }, e.target);

@@ -7,7 +7,7 @@ const nombre = (v) => (v >= 10 ? String(Math.round(v)) : v.toFixed(1).replace('.
 /**
  * `r` : relevé, `nomProgramme(exe)` : nom lisible.
  * Renvoie { verdict: 'ok' | 'moyen' | 'mauvais', points: [{ id, nom, etat, valeur, texte, action }] }.
- * action : { genre: 'fermer', programme, nom } | { genre: 'page', page } | null. Une mesure absente n'apparaît pas.
+ * action : { genre: 'fermer', programme, nom } | { genre: 'page', page } | { genre: 'steam' } | null. Une mesure absente n'apparaît pas.
  */
 export function jugerPret(r, nomProgramme = (n) => n) {
   const points = [], ajoute = (id, nom, etat, valeur, texte = '', action = null) => points.push({ id, nom, etat, valeur, texte, action });
@@ -54,6 +54,11 @@ export function jugerPret(r, nomProgramme = (n) => n) {
   }
   if (r.sur_batterie || r.economiseur) ajoute('courant', 'Alimentation', 'mauvais', r.sur_batterie ? 'Batterie' : 'Économie', r.sur_batterie ? 'Branche le chargeur : sur batterie, tes FPS chutent.' : 'Coupe l\'économiseur de batterie de Windows.');
 
+  const maj = r.jeux_maj || [];
+  if (maj.length) {
+    const reste = maj.reduce((t, j) => t + j.reste, 0) / 2 ** 30;
+    ajoute('jeux-maj', 'Mise à jour du jeu', 'moyen', reste >= 0.05 ? `${nombre(reste)} Go` : 'En attente', `Steam doit mettre à jour ${maj.length > 3 ? `${maj.length} jeux` : maj.map((j) => j.nom).join(', ')} avant de ${maj.length > 1 ? 'les' : 'le'} lancer.`, { genre: 'steam' });
+  }
   // Un seul ne gêne pas ; à plusieurs, ils se marchent dessus dans le jeu
   const l = (r.calques || []).filter((c) => CALQUES[c]);
   if (l.length > 1) {

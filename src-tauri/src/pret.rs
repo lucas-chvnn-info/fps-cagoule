@@ -34,6 +34,8 @@ pub struct Releve {
     pub accessoires: Vec<crate::accessoires::Accessoire>,
     /// Programmes ouverts qui se greffent à l'image des jeux
     pub calques: Vec<&'static str>,
+    /// Jeux que Steam veut mettre à jour avant de les lancer
+    pub jeux_maj: Vec<crate::bibliotheques::Attente>,
 }
 
 /// Leur affichage passe par l'intérieur du jeu. Discord et Steam n'y sont pas : le premier a changé de méthode, le second est rarement coupable.
@@ -106,6 +108,7 @@ pub fn relever() -> Releve {
         redemarrage: redemarrage_attendu(),
         accessoires: crate::accessoires::lire(),
         calques: calques(systeme::processus().iter().map(|p| p.nom.as_str())),
+        jeux_maj: crate::bibliotheques::mises_a_jour(),
     }
 }
 

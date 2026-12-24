@@ -1271,7 +1271,8 @@ fn pilote_nvidia_installer() -> Res<()> {
 /// Pages officielles des fabricants (liste fermée : l'interface ne peut pas ouvrir n'importe quoi).
 #[tauri::command(async)]
 fn ouvrir_lien(lien: String) -> Res<()> {
-    const AUTORISES: [&str; 6] = [
+    const AUTORISES: [&str; 7] = [
+        "steam://open/downloads",
         "https://github.com/lucas-chvnn-info/r6-cagoule/releases/latest",
         "https://www.amd.com/fr/products/software/ryzen-master.html",
         "https://www.intel.com/content/www/us/en/download/17881/intel-extreme-tuning-utility-intel-xtu.html",
