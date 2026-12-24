@@ -60,8 +60,9 @@ fn installer() -> Result<PathBuf, String> {
     chemin().ok_or_else(|| format!("HWiNFO ne s'est pas installé. {secours}"))
 }
 
+/// Par ShellExecute : HWiNFO demande les droits administrateur, et un lancement direct est refusé (erreur 740)
 fn ouvrir(exe: &Path) -> Result<(), String> {
-    std::process::Command::new(exe).current_dir(exe.parent().unwrap_or(exe)).spawn().map(|_| ()).map_err(|e| format!("HWiNFO ne s'ouvre pas : {e}"))
+    crate::lancement::ouvrir(&exe.to_string_lossy(), "", exe.parent())
 }
 
 /// Installe HWiNFO s'il manque, le règle et l'ouvre. Renvoie la température, ou rien si ce processeur n'en donne pas.
