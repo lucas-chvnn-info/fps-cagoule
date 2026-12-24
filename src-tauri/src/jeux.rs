@@ -366,6 +366,12 @@ pub fn terminer(app: &AppHandle, etat: &Etat) -> Option<(Session, Option<f64>)> 
     crate::mesures::fin_de_partie();
     crate::wifi::rendre();
     if !s.retraits.is_empty() {
+        // Ouverts dans les dernières secondes, pas encore vus : ils ont hérité de la lenteur
+        for p in systeme::processus().iter().filter(|p| !s.vus.contains(&p.pid)) {
+            if let Some(parent) = s.retraits.iter().find(|r| r.pid == p.parent) {
+                crate::retrait::liberer(p.pid, parent, &s.coeurs_fond);
+            }
+        }
         s.retraits.iter().for_each(|r| { crate::retrait::rendre(r); });
         crate::retrait::oublier(etat.stock.dossier());
     }
@@ -548,11 +554,18 @@ fn abaisser_fond(etat: &Etat, procs: &[systeme::Processus]) {
     }
     let avant = s.retraits.len();
     for p in procs {
-        if p.pid == s.pid || s.vus.contains(&p.pid) || !liste.iter().any(|a| a.eq_ignore_ascii_case(&p.nom)) {
+        if p.pid == s.pid || s.vus.contains(&p.pid) {
             continue;
         }
-        s.vus.push(p.pid);
-        s.retraits.extend(crate::retrait::mettre(p.pid, vocal(&p.nom), &s.coeurs_fond));
+        let parent = s.retraits.iter().find(|r| r.pid == p.parent);
+        if liste.iter().any(|a| a.eq_ignore_ascii_case(&p.nom)) {
+            let r = crate::retrait::mettre_enfant(p.pid, vocal(&p.nom), &s.coeurs_fond, parent);
+            s.vus.push(p.pid);
+            s.retraits.extend(r);
+        } else if let Some(parent) = parent {
+            crate::retrait::liberer(p.pid, parent, &s.coeurs_fond);
+            s.vus.push(p.pid);
+        }
     }
     if s.retraits.len() != avant {
         crate::retrait::noter(etat.stock.dossier(), &s.retraits);

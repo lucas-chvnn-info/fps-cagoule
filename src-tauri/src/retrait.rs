@@ -33,6 +33,36 @@ pub fn mettre(pid: u32, vocal: bool, coeurs: &[u32]) -> Option<Retrait> {
     (r.economie || r.place.is_some() || r.cantonne || r.classe.is_some()).then_some(r)
 }
 
+/// Windows transmet la lenteur : un programme ouvert par un programme en retrait y est dès sa naissance. Ce qu'il faudra lui rendre,
+/// ou rien s'il a déjà fait son propre choix.
+fn herite(pid: u32, parent: &Retrait, coeurs: &[u32]) -> Option<Retrait> {
+    // Plus vieux que son parent : c'est un autre programme, qui avait ce numéro avant
+    let depart = systeme::depart(pid).filter(|d| *d >= parent.depart)?;
+    let r = Retrait {
+        pid,
+        depart,
+        classe: parent.classe.filter(|_| systeme::en_priorite_basse(pid)),
+        economie: false,
+        place: parent.place.filter(|p| systeme::place(pid) == Some((p.0.min(1), p.1.min(2)))),
+        cantonne: parent.cantonne && systeme::est_cantonne(pid, coeurs),
+    };
+    (r.classe.is_some() || r.place.is_some() || r.cantonne).then_some(r)
+}
+
+/// Comme `mettre`, pour un programme ouvert pendant la partie
+pub fn mettre_enfant(pid: u32, vocal: bool, coeurs: &[u32], parent: Option<&Retrait>) -> Option<Retrait> {
+    let recu = parent.and_then(|p| herite(pid, p, coeurs));
+    match (mettre(pid, vocal, coeurs), recu) {
+        (Some(m), Some(h)) => Some(Retrait { classe: m.classe.or(h.classe), place: m.place.or(h.place), cantonne: m.cantonne || h.cantonne, ..m }),
+        (m, h) => m.or(h),
+    }
+}
+
+/// Un programme que l'utilisateur n'a pas mis dans la liste n'a pas à être lent à cause de celui qui l'a ouvert
+pub fn liberer(pid: u32, parent: &Retrait, coeurs: &[u32]) -> bool {
+    herite(pid, parent, coeurs).is_some_and(|r| rendre(&r))
+}
+
 /// Faux si le programme a été fermé entre-temps
 pub fn rendre(r: &Retrait) -> bool {
     if systeme::depart(r.pid) != Some(r.depart) {

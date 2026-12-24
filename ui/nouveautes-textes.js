@@ -26,6 +26,9 @@ export const ICONES = {
 };
 
 export const NOUVEAUTES = {
+  '0.126.0': [
+    { icone: 'eclair', titre: 'Après la partie, tout repart vraiment à fond', texte: 'Un onglet ou une fenêtre ouverts pendant ta partie pouvaient rester lents après. Ils retrouvent leur vitesse eux aussi.' },
+  ],
   '0.125.0': [
     { icone: 'eclair', titre: 'Un vrai bug de lenteur réparé', texte: 'Rarement, l\'app pouvait s\'emballer : un cœur du processeur à fond et des Go de mémoire, jusqu\'à ce que tu la fermes. C\'est fini.', grande: true },
   ],
