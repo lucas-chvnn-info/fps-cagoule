@@ -217,6 +217,10 @@ fn demarrer(app: &AppHandle, etat: &Etat, profil: &crate::config::Profil, pid: u
                 Err(e) => actions.push(format!("Mémoire en veille : {e}")),
             }
         }
+        // Ouvert par un programme lui-même ralenti : le jeu l'est aussi
+        if systeme::vitesse_normale(pid) {
+            actions.push("Le jeu était parti en priorité basse : remis à la normale".into());
+        }
         if profil.priorite_haute {
             actions.push(if systeme::priorite_haute(pid) {
                 "Priorité haute donnée au jeu".into()

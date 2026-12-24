@@ -2,7 +2,7 @@
 // node scripts/essai-windows.mjs <exe> <dossier des captures>
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { constants, getPriority, setPriority, tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
 
@@ -284,7 +284,10 @@ foreach ($e in 0, 2) { foreach ($k in 0x11, 0x10, 0x78) { [E.T]::keybd_event($k,
   const enJeu = () => p.evaluate(async () => (await window.__TAURI__.core.invoke('etat_app')).jeu);
   // detached : sinon Node met le jeu dans un groupe où Windows ne note pas les plantages (DIE_ON_UNHANDLED_EXCEPTION)
   const lance = spawn(jeu, ['60'], { stdio: 'ignore', detached: true });
-  mesures.partie = { detecte: await jusqua('Jeu détecté', enJeu, 20000), planAvant };
+  // Comme un jeu ouvert par un programme ralenti : le Boost doit le voir
+  setPriority(lance.pid, constants.priority.PRIORITY_BELOW_NORMAL);
+  mesures.partie = { detecte: await jusqua('Jeu détecté', enJeu, 20000), planAvant, priorite: getPriority(lance.pid) };
+  if (mesures.partie.priorite >= 0 || !mesures.partie.detecte?.actions?.some((a) => a.includes('priorité basse'))) erreurs.push(`jeu resté en priorité basse (${mesures.partie.priorite})`);
   mesures.partie.fps = await jusqua('FPS en direct', async () => (await enJeu())?.fps, 20000);
   mesures.partie.plan = plan();
   touche();
