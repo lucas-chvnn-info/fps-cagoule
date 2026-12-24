@@ -26,6 +26,10 @@ export const ICONES = {
 };
 
 export const NOUVEAUTES = {
+  '0.139.0': [
+    { icone: 'benchmark', grande: true, titre: 'Ton PC en vue thermique', texte: 'À la fin du test d\'endurance, il s\'affiche en 3D, coloré par la chaleur qu\'il a atteinte.' },
+    { icone: 'reglages', titre: 'Tes réglages HWiNFO restent intacts', texte: 'Si tu l\'utilisais déjà, tes noms de capteurs avec accents ne sont plus abîmés.' },
+  ],
   '0.138.0': [
     { icone: 'chaud', titre: 'Avant et après le dépoussiérage', texte: 'Relance le test d\'endurance : l\'app te dit combien de degrés tu as gagnés depuis le test d\'avant.' },
     { icone: 'jeux', titre: 'Processeur trop chaud pendant une partie', texte: 'L\'app te prévient à la fin et te dit quoi faire, comme pour la carte graphique.' },
