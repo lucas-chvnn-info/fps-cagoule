@@ -34,3 +34,15 @@ test('fiches : sans mesure ni détail (ancienne analyse)', () => {
   assert.ok(!f.gpu && !f.disques);
   assert.ok(fichesPc(a, { detail: { cpu: { temp: 95, source: 'HWiNFO' } } }).cpu.alerte);
 });
+
+test('chargement direct : actif, pas NVMe, ou bloqué par un programme', async () => {
+  const { ligneDirect } = await import('../ui/composants.js');
+  assert.equal(ligneDirect(undefined)[1], null);
+  assert.equal(ligneDirect({ ok: true })[1], 'Actif');
+  assert.equal(ligneDirect({ ok: false, pilote: 'storahci.sys' })[1], 'Non');
+  assert.equal(ligneDirect({ ok: false, pilote: '' })[1], 'Non');
+  assert.equal(ligneDirect({ ok: false, pilote: 'iaStorVD.sys' })[1], 'Bloqué par Intel RST');
+  const l = ligneDirect({ ok: false, pilote: 'truc.sys', raison: 'Not supported' });
+  assert.equal(l[1], 'Bloqué par truc.sys');
+  assert.match(l[2], /truc\.sys : Not supported/);
+});

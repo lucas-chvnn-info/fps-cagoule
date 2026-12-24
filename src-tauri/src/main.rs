@@ -1,6 +1,7 @@
 // FPS Cagoule : analyse, optimisation et boost par jeu pour Windows 11.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod acces_direct;
 mod accessoires;
 mod amd;
 mod benchmark;
@@ -78,6 +79,8 @@ fn analyser() -> Res<serde_json::Value> {
     if let (Some(o), Some((nombre, pompe))) = (a.as_object_mut(), mesures::ventilos()) {
         o.insert("ventilos".into(), serde_json::json!({ "nombre": nombre, "pompe": pompe }));
     }
+    let directs: Vec<_> = a["volumes"].as_array().into_iter().flatten().filter_map(|v| acces_direct::lire(v["lettre"].as_str()?)).collect();
+    a["direct"] = serde_json::json!(directs);
     Ok(a)
 }
 

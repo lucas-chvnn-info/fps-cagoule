@@ -613,6 +613,38 @@
     ]
   },
   {
+    "id": "maj-pas-en-jeu",
+    "categorie": "windows",
+    "titre": "Pas de redémarrage pendant que tu joues",
+    "description": "Windows ne redémarre plus tout seul pour ses mises à jour entre 10 h et 4 h du matin. Elles s'installent toujours. Windows affichera que ces heures sont gérées par une organisation : c'est ce réglage.",
+    "gain": "moyen",
+    "redemarrage": false,
+    "niveau": "recommande",
+    "valeurs": [
+      {
+        "ruche": "HKLM",
+        "chemin": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate",
+        "nom": "SetActiveHours",
+        "type": "dword",
+        "valeur": 1
+      },
+      {
+        "ruche": "HKLM",
+        "chemin": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate",
+        "nom": "ActiveHoursStart",
+        "type": "dword",
+        "valeur": 10
+      },
+      {
+        "ruche": "HKLM",
+        "chemin": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate",
+        "nom": "ActiveHoursEnd",
+        "type": "dword",
+        "valeur": 4
+      }
+    ]
+  },
+  {
     "id": "partage-maj",
     "categorie": "reseau",
     "titre": "Ne plus partager les mises à jour en P2P",

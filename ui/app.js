@@ -1076,7 +1076,6 @@ function afficherTweaks() {
     ul.innerHTML = tweaks.filter((t) => t.categorie === ul.dataset.categorie).map(ligneTweak).join('');
   });
   const dispo = tweaks.filter((t) => t.disponible);
-  const actifs = dispo.filter((t) => t.actif).length;
   afficherReacteur(dispo);
   const reste = tweaks.filter(aActiver).length;
   $('#resume-tweaks').textContent = reste ? `Encore ${reste} à activer.` : 'Tout ce qui est conseillé est actif.';
