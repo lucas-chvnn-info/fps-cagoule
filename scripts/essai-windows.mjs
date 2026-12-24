@@ -2,7 +2,7 @@
 // node scripts/essai-windows.mjs <exe> <dossier des captures>
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { constants, getPriority, setPriority, tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
 
@@ -125,6 +125,12 @@ try {
   mesures.presentmon = { code: pm.status, lignes: lignesPm.length, entete: lignesPm[0] ?? null, exemples: lignesPm.slice(-3), erreur: (pm.stderr || String(pm.error ?? '')).slice(0, 400) };
   // Analyse complète : chaque lecture de Windows doit répondre, et vite
   await jusqua('Première analyse', () => p.evaluate(() => !document.querySelector('#btn-analyser').classList.contains('chargement')), 90000);
+  // Le moteur seul pèse une vingtaine de Mo : au-delà de 200, quelque chose s'emballe. Dit à quel moment
+  const peser = async (quand) => {
+    const mo = Math.round((await p.evaluate(() => window.__TAURI__.core.invoke('conso'))).app_mo);
+    (mesures.moteur_mo ??= {})[quand] = mo;
+    if (mo > 200) erreurs.push(`moteur à ${mo} Mo ${quand}`);
+  };
   mesures.analyse = await p.evaluate(async () => {
     const { invoke } = window.__TAURI__.core, ms = {};
     for (const c of ['analyser', 'analyser_disques', 'tweaks_liste', 'nettoyage_analyser', 'demarrage_liste', 'applis_windows', 'jeux_configs', 'disques_rapides', 'pc_direct', 'ecrans_liste', 'bios_infos']) {
@@ -140,6 +146,22 @@ try {
   await pause(300);
   await jusqua('Analyse', () => p.evaluate(() => !document.querySelector('#btn-analyser').classList.contains('chargement')), 90000);
   mesures.analyse.complete = Date.now() - avantAnalyse;
+  await peser('après l\'analyse');
+  // Fuites : chaque lecture fréquente appelée 60 fois ; poignées Windows et mémoire du moteur ne doivent pas monter
+  const moteur = () => JSON.parse(ps(`$x = Get-Process -Id ${app.pid}; @{ poignees = $x.HandleCount; mo = [math]::Round($x.PrivateMemorySize64 / 1MB, 1) } | ConvertTo-Json -Compress`));
+  mesures.fuites = {};
+  for (const c of ['conso', 'pc_direct', 'sante_pc', 'etat_app', 'moniteur_lire', 'ecrans_liste', 'disques_rapides', 'usb_lire', 'bios_infos', 'processus_liste', 'peripheriques', 'demarrage_liste', 'astuces_lire', 'sessions']) {
+    const appeler = (n) => p.evaluate(async (c, n) => { for (const fin = performance.now() + 12000; n-- && performance.now() < fin;) await window.__TAURI__.core.invoke(c).catch(() => {}); return n + 1; }, c, n);
+    await appeler(5);
+    // Un travail de fond peut tomber pendant la mesure : une vraie fuite, elle, se répète
+    const passages = [];
+    do {
+      const avant = moteur(), manque = await appeler(60), apres = moteur();
+      passages.push({ appels: 60 - manque, poignees: apres.poignees - avant.poignees, mo: +(apres.mo - avant.mo).toFixed(1) });
+    } while (passages.length < 3 && (passages.at(-1).poignees > 40 || passages.at(-1).mo > 25));
+    mesures.fuites[c] = passages;
+    if (passages.length === 3 && (passages[2].poignees > 40 || passages[2].mo > 25)) erreurs.push(`fuite dans ${c} : ${JSON.stringify(passages)}`);
+  }
   mesures.conseils = await p.evaluate(() => [...document.querySelectorAll('#problemes li')].map((x) => x.innerText.replace(/\s+/g, ' ')));
   await p.evaluate(() => document.querySelector('.tb-rang').scrollIntoView({ block: 'center' }));
   await pause(900);
@@ -217,6 +239,7 @@ try {
   await jusqua('Arrêt du test d\'endurance', () => p.evaluate(() => document.querySelector('#endurance').classList.contains('fini')), 40000);
   mesures.endurance = await p.evaluate(() => ({ titre: document.querySelector('#en-titre').textContent, cpu: document.querySelector('#en-v-cpu').getAttribute('d')?.slice(0, 80) }));
   await p.evaluate(() => document.querySelector('#en-stop').click());
+  await peser('après les tests');
   // Téléphone : activé par l'interrupteur, page et mesures lues comme le ferait un téléphone, puis coupé
   await p.evaluate(() => { document.querySelector('button[data-page="reglages"]').click(); document.querySelector('#telephone-actif').click(); });
   await jusqua('QR code du téléphone', () => p.evaluate(() => !document.querySelector('#telephone').hidden), 20000);
@@ -266,7 +289,10 @@ foreach ($e in 0, 2) { foreach ($k in 0x11, 0x10, 0x78) { [E.T]::keybd_event($k,
   const enJeu = () => p.evaluate(async () => (await window.__TAURI__.core.invoke('etat_app')).jeu);
   // detached : sinon Node met le jeu dans un groupe où Windows ne note pas les plantages (DIE_ON_UNHANDLED_EXCEPTION)
   const lance = spawn(jeu, ['60'], { stdio: 'ignore', detached: true });
-  mesures.partie = { detecte: await jusqua('Jeu détecté', enJeu, 20000), planAvant };
+  // Comme un jeu ouvert par un programme ralenti : le Boost doit le voir
+  setPriority(lance.pid, constants.priority.PRIORITY_BELOW_NORMAL);
+  mesures.partie = { detecte: await jusqua('Jeu détecté', enJeu, 20000), planAvant, priorite: getPriority(lance.pid) };
+  if (mesures.partie.priorite >= 0 || !mesures.partie.detecte?.actions?.some((a) => a.includes('priorité basse'))) erreurs.push(`jeu resté en priorité basse (${mesures.partie.priorite})`);
   mesures.partie.fps = await jusqua('FPS en direct', async () => (await enJeu())?.fps, 20000);
   mesures.partie.plan = plan();
   touche();
@@ -344,6 +370,7 @@ if ($e) { 'noté, lu ' + [math]::Round(((Get-Date) - $f).TotalSeconds, 1) + ' s 
   await jusqua('Fermeture du bilan', async () => !(await trouver('bilan.html')()), 30000);
   ecran('99-ecran');
   mesures.fenetre_ouverte = poids(10);
+  await peser('à la fin');
   // Fenêtre fermée : l'app reste près de l'horloge et ne doit presque rien prendre
   ps(`(Get-Process -Id ${app.pid}).CloseMainWindow()`);
   await pause(15000);

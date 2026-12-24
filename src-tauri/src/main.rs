@@ -1312,6 +1312,8 @@ fn preparer_commandes() {
 
 fn main() {
     jalon("programme");
+    // Avant tout le reste : la fenêtre et les jeux lancés d'ici héritent de la vitesse de l'app
+    systeme::vitesse_normale(std::process::id());
     preparer_commandes();
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _dossier| fenetres::ouvrir_principale(app)))
@@ -1625,6 +1627,12 @@ mod tests_windows {
         let avant = systeme::priorite_basse(enfant.id()).expect("priorité basse");
         assert!(systeme::priorite_basse(enfant.id()).is_none(), "déjà en priorité basse : pas touché deux fois");
         assert!(systeme::remettre_priorite(enfant.id(), avant));
+        // Comme l'app ouverte par le Planificateur de tâches
+        assert!(systeme::priorite_basse(enfant.id()).is_some() && systeme::rendre_place(enfant.id(), (1, 4)));
+        assert!(systeme::vitesse_normale(enfant.id()), "était ralenti");
+        assert!(!systeme::en_priorite_basse(enfant.id()));
+        assert_eq!(systeme::place(enfant.id()), Some((2, 5)));
+        assert!(!systeme::vitesse_normale(enfant.id()), "déjà normal : pas touché");
         assert!(systeme::economiser(enfant.id()), "mode efficacité");
         assert!(!systeme::economiser(enfant.id()), "déjà réglé : pas touché deux fois");
         assert!(systeme::ne_plus_economiser(enfant.id()));
@@ -1656,6 +1664,30 @@ mod tests_windows {
         let _ = enfant.kill();
         let _ = enfant.wait();
         assert!(!retrait::rendre(&r), "programme fermé : on n'y touche plus");
+        // Un programme en retrait en ouvre un autre : lui aussi est lent dès sa naissance, et doit être rendu
+        let mut mere = std::process::Command::new("cmd")
+            .args(["/d", "/c", "ping -n 3 127.0.0.1 >nul & ping -n 40 127.0.0.1 >nul"])
+            .creation_flags(0x0000_0020)
+            .spawn()
+            .unwrap();
+        systeme::rendre_place(mere.id(), (2, 5));
+        let choisis = [coeurs[0].id];
+        let r = retrait::mettre(mere.id(), false, &choisis).expect("mère en retrait");
+        let premier = systeme::processus().into_iter().find(|p| p.parent == mere.id() && p.nom.eq_ignore_ascii_case("ping.exe")).map(|p| p.pid);
+        let fille = (0..60).find_map(|_| {
+            std::thread::sleep(std::time::Duration::from_millis(250));
+            systeme::processus().into_iter().find(|p| p.parent == mere.id() && p.nom.eq_ignore_ascii_case("ping.exe") && Some(p.pid) != premier).map(|p| p.pid)
+        }).expect("deuxième ping");
+        println!("LECTURE héritage : mère éco {:?}, fille éco {:?}, priorité basse {}, place {:?}, cœurs {}", systeme::economie(mere.id()), systeme::economie(fille), systeme::en_priorite_basse(fille), systeme::place(fille), systeme::est_cantonne(fille, &choisis));
+        assert!(systeme::en_priorite_basse(fille), "héritée");
+        let h = retrait::mettre_enfant(fille, false, &choisis, Some(&r)).expect("fille en retrait");
+        assert!(h.classe.is_some() && h.cantonne, "{h:?}");
+        assert!(retrait::rendre(&h));
+        assert!(!systeme::en_priorite_basse(fille) && systeme::place(fille) == Some((2, 5)) && !systeme::est_cantonne(fille, &choisis), "tout est rendu : {:?}", systeme::place(fille));
+        assert!(!retrait::liberer(fille, &r, &choisis), "plus rien à rendre");
+        systeme::terminer(fille);
+        let _ = mere.kill();
+        let _ = mere.wait();
         let a = systeme::alimentation();
         assert!(!a.sur_batterie || a.portable);
         // Requêtes du journal d'événements valides (une requête mal formée renverrait faux aussi : on vérifie

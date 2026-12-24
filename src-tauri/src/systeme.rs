@@ -93,8 +93,25 @@ pub fn priorite_basse(pid: u32) -> Option<u32> {
     (avant == NORMAL_PRIORITY_CLASS && unsafe { SetPriorityClass(h.0, BELOW_NORMAL_PRIORITY_CLASS) } != 0).then_some(avant)
 }
 
+pub fn en_priorite_basse(pid: u32) -> bool {
+    use windows_sys::Win32::System::Threading::{GetPriorityClass, BELOW_NORMAL_PRIORITY_CLASS};
+    Poignee::ouvrir(PROCESS_QUERY_LIMITED_INFORMATION, pid).is_some_and(|h| unsafe { GetPriorityClass(h.0) } == BELOW_NORMAL_PRIORITY_CLASS)
+}
+
 pub fn remettre_priorite(pid: u32, classe: u32) -> bool {
     Poignee::ouvrir(PROCESS_SET_INFORMATION, pid).map_or(false, |h| unsafe { SetPriorityClass(h.0, classe) != 0 })
+}
+
+/// Le Planificateur de tâches ouvre l'app en priorité basse, et tout ce qu'elle lance en hérite : Steam, les jeux, sa propre fenêtre.
+/// Vrai si le programme était ralenti et ne l'est plus.
+pub fn vitesse_normale(pid: u32) -> bool {
+    use windows_sys::Win32::System::Threading::NORMAL_PRIORITY_CLASS;
+    if !en_priorite_basse(pid) {
+        return false;
+    }
+    let place = place(pid).unwrap_or((2, 5));
+    rendre_place(pid, (place.0.max(2), place.1.max(5)));
+    remettre_priorite(pid, NORMAL_PRIORITY_CLASS)
 }
 
 /// Mode efficacité de Windows : le programme tourne à basse fréquence, sur les cœurs économes s'il y en a.
@@ -102,6 +119,12 @@ pub fn remettre_priorite(pid: u32, classe: u32) -> bool {
 pub fn economiser(pid: u32) -> bool {
     let Some(h) = Poignee::ouvrir(PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION, pid) else { return false };
     lire_economie(&h).is_some_and(|e| e.ControlMask == 0) && ecrire_economie(&h, 1)
+}
+
+/// (choisi, au ralenti) : mode efficacité d'un programme
+#[cfg(test)]
+pub fn economie(pid: u32) -> Option<(u32, u32)> {
+    lire_economie(&Poignee::ouvrir(PROCESS_QUERY_LIMITED_INFORMATION, pid)?).map(|e| (e.ControlMask, e.StateMask))
 }
 
 /// Windows décide à nouveau seul de la vitesse du programme
@@ -151,7 +174,6 @@ fn lire_place(h: &Poignee) -> Option<(u32, u32)> {
 }
 
 /// Priorités (disque, mémoire) d'un programme : 2 et 5 en temps normal
-#[cfg(test)]
 pub fn place(pid: u32) -> Option<(u32, u32)> {
     lire_place(&Poignee::ouvrir(PROCESS_QUERY_LIMITED_INFORMATION, pid)?)
 }
@@ -203,6 +225,17 @@ pub fn cantonner(pid: u32, ids: &[u32]) -> bool {
         return false;
     }
     unsafe { SetProcessDefaultCpuSets(h.0, if ids.is_empty() { std::ptr::null() } else { ids.as_ptr() }, ids.len() as u32) != 0 }
+}
+
+/// Limité exactement à ces processeurs
+pub fn est_cantonne(pid: u32, ids: &[u32]) -> bool {
+    use windows_sys::Win32::System::Threading::GetProcessDefaultCpuSets;
+    let Some(h) = Poignee::ouvrir(PROCESS_QUERY_LIMITED_INFORMATION, pid) else { return false };
+    let (mut l, mut n) = (vec![0u32; ids.len()], 0u32);
+    if ids.is_empty() || unsafe { GetProcessDefaultCpuSets(h.0, l.as_mut_ptr(), l.len() as u32, &mut n) } == 0 || n as usize != ids.len() {
+        return false;
+    }
+    l.iter().all(|i| ids.contains(i))
 }
 
 /// Groupe de processus (« job » Windows) fermé avec l'app : tout outil qu'on y rattache (FFmpeg, PresentMon)
