@@ -5366,6 +5366,7 @@ async function redigerDiagnostic() {
   return `FPS Cagoule ${moteur?.version ?? '?'} · ${new Date().toLocaleString('fr-CH')}\n\n${rediger([
     ['PC', [moteur?.windows && `Windows ${moteur.windows}`, ...(derniereAnalyse ? resumerConfig(derniereAnalyse).lignes.map((x) => x.join(' : ')) : []), moteur?.pilote && `Pilote graphique : ${moteur.pilote}`].filter(Boolean)],
     ['Interface', [`Page ${page}, ${innerWidth} × ${innerHeight} à ${Math.round(devicePixelRatio * 100)} %`, `Dessinée par ${carteDeLInterface()}`, ips == null ? 'Aucune image en 4 s' : `${ips} images par seconde`, conso && `Mémoire : ${Math.round(conso.app_mo)} + ${Math.round(conso.interface_mo)} Mo`].filter(Boolean)],
+    ['Capteurs', moteur?.capteurs ? [moteur.capteurs] : []],
     ['Plantages de l\'app', (moteur?.plantages || []).map((x) => x.replace(/^\d+/, (t) => dateCourte(Number(t))))],
     ...(suivi ? lignesSuivi(suivi) : [['Erreurs', ['Suivi indisponible']]]),
     ['Tests', Object.entries(bancs.resultats()).map(([k, r]) => `${k} : ${r.texte}`)],

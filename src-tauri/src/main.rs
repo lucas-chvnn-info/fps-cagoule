@@ -504,11 +504,12 @@ struct Diagnostic {
     windows: Option<String>,
     pilote: Option<String>,
     plantages: Vec<String>,
+    capteurs: String,
 }
 
 #[tauri::command(async)]
 fn diagnostic_moteur(app: AppHandle) -> Diagnostic {
-    Diagnostic { version: env!("CARGO_PKG_VERSION"), windows: systeme::version_windows(), pilote: systeme::pilote_graphique(), plantages: diagnostic::plantages(etat(&app).stock.dossier()) }
+    Diagnostic { version: env!("CARGO_PKG_VERSION"), windows: systeme::version_windows(), pilote: systeme::pilote_graphique(), plantages: diagnostic::plantages(etat(&app).stock.dossier()), capteurs: mesures::capteurs_diagnostic() }
 }
 
 #[tauri::command(async)]

@@ -79,7 +79,9 @@ pub fn hwinfo(b: &[u8], maintenant: i64) -> Option<Plus> {
         }
     }
     Some(Plus {
-        cpu: LIBELLES.iter().find_map(|n| temps.iter().find(|t| t.0 == *n)).map(|t| t.1),
+        // Sans capteur global, le cœur le plus chaud (« Distance to TjMAX » est un écart, pas une température)
+        cpu: LIBELLES.iter().find_map(|n| temps.iter().find(|t| t.0 == *n)).map(|t| t.1)
+            .or_else(|| max(&|n| ["core ", "p-core ", "e-core ", "cpu ccd"].iter().any(|d| n.starts_with(d)) && !n.contains("distance"))),
         cpu_watts: l.iter().find(|m| m.0 == 5 && m.1.eq_ignore_ascii_case("cpu package power")).map(|m| m.2).filter(|w| (0.5..1000.0).contains(w)),
         gpu_point: max(&|n| n.starts_with("gpu hot spot")),
         gpu_memoire: max(&|n| n.starts_with("gpu memory junction")),
@@ -89,6 +91,13 @@ pub fn hwinfo(b: &[u8], maintenant: i64) -> Option<Plus> {
         chipset: max(&|n| n == "chipset" || n.starts_with("pch")),
         ventilos,
     })
+}
+
+/// Pour le diagnostic : chaque capteur de température, de ventilateur et de watts, sous le nom que HWiNFO lui donne
+pub fn hwinfo_noms(b: &[u8], maintenant: i64) -> Option<Vec<String>> {
+    let mut l: Vec<String> = mesures_hwinfo(b, maintenant)?.into_iter().map(|(genre, nom, v)| format!("{nom} {v:.0} {}", match genre { 1 => "°C", 3 => "tr/min", _ => "W" })).collect();
+    l.truncate(60);
+    Some(l)
 }
 
 /// Ventilateurs du boîtier et du processeur qui tournent d'après HWiNFO (sans la carte graphique), et présence d'une pompe
@@ -160,7 +169,14 @@ mod tests {
         let p = hwinfo(&b, 1000).unwrap();
         assert_eq!((p.cpu, p.cpu_watts, p.gpu_point, p.gpu_memoire), (None, Some(88.4), Some(74.0), Some(82.0)));
         assert_eq!((p.ram, p.carte_mere, p.vrm, p.chipset), (Some(46.5), Some(38.0), Some(55.0), None), "200 °C n'est pas une vraie mesure");
+        assert_eq!(hwinfo_noms(&b, 1000).unwrap()[..2], ["CPU Package Power 88 W", "GPU Power 210 W"]);
         assert_eq!(p.ventilos, vec![("CPU".to_string(), 913), ("Chassis1".to_string(), 0)]);
+    }
+
+    #[test]
+    fn processeur_sans_capteur_global() {
+        let b = faux_hwinfo(&[(1, "Core 0", "C", 61.0), (1, "Core 1", "C", 66.0), (1, "Core 1 Distance to TjMAX", "C", 89.0), (1, "GPU Temperature", "C", 80.0)], 1000);
+        assert_eq!(hwinfo(&b, 1000).unwrap().cpu, Some(66.0));
     }
 
     #[test]
