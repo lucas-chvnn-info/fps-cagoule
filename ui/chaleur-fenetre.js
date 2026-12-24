@@ -33,8 +33,9 @@ export function monterChaleur({ scene }) {
     etat(false);
   }
   function avancer(t) {
-    p = Math.min(1, p + Math.min(100, t - avant) / DUREE_MS);
-    avant = t;
+    // L'heure de la première image peut précéder le départ, le temps que la 3D se prépare
+    p = Math.min(1, p + Math.min(250, Math.max(0, t - avant)) / DUREE_MS);
+    avant = Math.max(avant, t);
     montrer();
     if (p >= 1) return pause();
     demande = requestAnimationFrame(avancer);
