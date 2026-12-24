@@ -7,6 +7,7 @@ import { remplissage } from './remplissage.js';
 import { nouveautesManquees, trierNouveautes } from './nouveautes.js';
 import { creerGlobe3d } from './globe3d.js';
 import { creerTrajet3d } from './trajet3d.js';
+import { monterCoupures } from './coupures-carte.js';
 import { analyser as analyserTrajet, minimum, verdict as verdictTrajet, zones as zonesTrajet } from './trajet.js';
 import { monterVisee } from './visee-carte.js';
 import { monterClavier } from './clavier-carte.js';
@@ -3257,6 +3258,7 @@ $('#btn-ping').addEventListener('click', async (e) => {
   const vide = { ouvrir() {}, fermer() {} };
   bancs = monterBancs({
     connexion: { ouvrir: ouvrirGlobe, fermer: fermerGlobe }, souris: vide, visee,
+    saccades: monterCoupures({ noter: noter('saccades'), appel, listen, aller: allerA, hz: () => derniereAnalyse?.gpus?.[0]?.hz || 0 }),
     casque: monterEcoute({ noter: noter('casque') }), micro: monterMicro({ noter: noter('micro') }), clavier: monterClavier({ noter: noter('clavier') }), manette: monterManette({ noter: noter('manette') }),
   });
   visee.noterRecord();
@@ -5373,6 +5375,10 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.101.0': [
+    { icone: 'courbe', grande: true, titre: 'Quel pilote te fait saccader ?', texte: 'Dans les tests, l\'app mesure en direct et en 3D combien de temps chaque pilote bloque ton processeur. Lance-la, retourne jouer, et elle te dit lequel et quoi faire.' },
+    { icone: 'eclair', titre: 'Des pages plus rapides', texte: 'Les optimisations se rouvrent sans tout relire, et chaque page glisse dans le bon sens.' },
+  ],
   '0.100.0': [
     { icone: 'chaud', grande: true, titre: 'Ton PC en vue thermique', texte: 'Tes pièces prennent la couleur de leur vraie température, et tu vois l\'air entrer, chauffer et ressortir. Page Composants, « Vue thermique ».' },
     { icone: 'courbe', grande: true, titre: 'Où part ton ping', texte: 'Le trajet jusqu\'au serveur en 3D : ta box, ton opérateur, puis Internet. Tu vois d\'un coup d\'œil où se perd le temps. Onglet Tests, Connexion.' },
@@ -5972,6 +5978,7 @@ const ACTIONS = [
   { titre: 'Tester mon casque', mots: 'son audio pas gauche droite ecouteurs', icone: 'tests', page: 'tests', cible: '#ecoute-carte' },
   { titre: 'Tester mon micro', mots: 'voix son discord vocal gresille bruit volume entendre', icone: 'tests', page: 'tests', cible: '#micro-carte' },
   { titre: 'Tester ma manette', mots: 'gamepad joystick stick drift derive zone morte xbox dualsense vibration', icone: 'tests', page: 'tests', cible: '#manette-carte' },
+  { titre: 'Quel pilote me fait saccader', mots: 'saccade latence dpc latencymon micro coupure freeze stutter pilote', icone: 'tests', page: 'tests', cible: '#carte-coupures' },
   { titre: 'Tester mon clavier', mots: 'touches double frappe ghosting', icone: 'tests', page: 'tests', cible: '#clavier-carte' },
   { titre: 'Tester ma connexion', mots: 'ping internet lag box wifi', icone: 'tests', faire: () => { allerA('tests'); bancs.montrer('connexion'); $('#btn-ping').click(); $('#btn-ping').scrollIntoView({ block: 'center' }); } },
   { titre: 'Tableau de bord sur mon deuxième écran', mots: 'moniteur fps temperatures', icone: 'ecrans', faire: () => $('#btn-moniteur').click() },

@@ -13,6 +13,7 @@ mod capteurs;
 mod charge;
 mod config;
 mod connexion;
+mod coupures;
 mod copies;
 mod cout_demarrage;
 mod demarrage;
@@ -1119,6 +1120,22 @@ fn reseau_charge(app: AppHandle) -> Res<charge::Resultat> {
     charge::tester(&app)
 }
 
+static COUPURES_ARRET: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Quel pilote bloque le processeur, et combien de temps. Marche aussi pendant une partie
+#[tauri::command(async)]
+fn coupures_mesurer(app: AppHandle, secondes: u64) -> Res<coupures::Bilan> {
+    COUPURES_ARRET.store(false, std::sync::atomic::Ordering::Relaxed);
+    coupures::mesurer(std::time::Duration::from_secs(secondes.clamp(3, 60)), &COUPURES_ARRET, |i, l| {
+        let _ = app.emit("coupures", (i, l));
+    })
+}
+
+#[tauri::command]
+fn coupures_arreter() {
+    COUPURES_ARRET.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
 #[tauri::command(async)]
 fn reseau_trajet(id: String) -> Res<reseau::Trajet> {
     reseau::trajet(&id)
@@ -1377,6 +1394,8 @@ fn main() {
             reseau_charge,
             reseau_regions,
             reseau_trajet,
+            coupures_mesurer,
+            coupures_arreter,
             reseau_cartes,
             peripheriques,
             pilote_chercher_web,

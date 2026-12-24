@@ -14,7 +14,7 @@ test('programme de fond : le plus gourmand, sauf s\'il est déjà ralenti ou pro
   const c = depanner('saccades', { sessions, reglages: { priorite_basse: true } }).causes[0];
   assert.deepEqual(c.action, { genre: 'fond', nom: 'chrome.exe' });
   assert.match(c.texte, /6,0 %/);
-  assert.deepEqual(depanner('saccades', { sessions, reglages: { priorite_basse: true, priorite_basse_applis: ['Chrome.exe'] } }).causes, []);
+  assert.deepEqual(depanner('saccades', { sessions, essais: { saccades: { texte: 'Aucune', alerte: false } }, reglages: { priorite_basse: true, priorite_basse_applis: ['Chrome.exe'] } }).causes, []);
 });
 test('lag : la maison, Internet, ou une connexion stable', () => {
   const s = (genre) => partie({ connexion: { genre } }), r = { veille_connexion: true };
@@ -68,4 +68,11 @@ test('mémoire vive pleine : dans les saccades et les FPS bas, avec le chemin ve
     assert.equal(c.action.cible, '#carte-memoire', symptome);
   }
   assert.ok(!titres(depanner('saccades', { sessions: [s(80), s(70)] })).some((t) => /mémoire vive/.test(t)));
+});
+
+test('saccades : le dernier test des pilotes compte', () => {
+  const t = (essais) => depanner('saccades', { essais }).causes.find((c) => c.action?.cible === '#carte-coupures');
+  assert.equal(t({}).sur, false);
+  assert.equal(t({ saccades: { texte: '2,4 ms', alerte: true } }).sur, true);
+  assert.equal(t({ saccades: { texte: 'Aucune', alerte: false } }), undefined);
 });

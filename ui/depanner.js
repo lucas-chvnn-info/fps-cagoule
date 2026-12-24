@@ -88,6 +88,9 @@ export function depanner(symptome, { sessions = [], problemes = [], tweaks = [],
     fond(2);
     chaleur();
     limiter(['chaleur', 'carte', 'regulier'], (n, jeu) => `Limite ${jeu} à ${n} FPS`);
+    const pilotes = essais.saccades, voir = { genre: 'page', page: 'tests', cible: '#carte-coupures' };
+    if (pilotes?.alerte) ajoute(true, 'Un pilote bloque ton processeur', `Jusqu'à ${pilotes.texte} d'un coup au dernier test. La carte dit lequel, et quoi faire.`, voir);
+    else if (!pilotes) ajoute(false, 'Un pilote peut faire saccader ton PC', 'Lance la mesure et retourne jouer : elle montre lequel.', voir);
     if (reglages.priorite_basse === false) ajoute(false, 'Les programmes de fond ne sont pas ralentis', 'Ils passent en même temps que le jeu au lieu d\'après.', { genre: 'reglage', id: 'priorite-basse' });
   } else if (symptome === 'lag') {
     const c = l.filter((s) => s.connexion), g = (x) => c.filter((s) => s.connexion.genre === x).length;

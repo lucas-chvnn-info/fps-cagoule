@@ -473,36 +473,42 @@ pub fn memoire_totale() -> u64 {
     }
 }
 
-/// Vide la liste de mémoire en veille (comme l'outil ISLC) : évite les saccades quand Windows
-/// tarde à libérer de la mémoire pour le jeu. Renvoie le nombre d'octets rendus disponibles.
-pub fn vider_memoire_veille() -> Result<u64, String> {
-    use windows_sys::Win32::Foundation::LUID;
+/// Active un droit que Windows garde éteint, même en administrateur
+pub fn prendre_droit(droit: &str) -> Result<(), String> {
+    use windows_sys::Win32::Foundation::{GetLastError, ERROR_SUCCESS, LUID};
     use windows_sys::Win32::Security::{
         AdjustTokenPrivileges, LookupPrivilegeValueW, LUID_AND_ATTRIBUTES, SE_PRIVILEGE_ENABLED, TOKEN_ADJUST_PRIVILEGES,
         TOKEN_PRIVILEGES, TOKEN_QUERY,
     };
     use windows_sys::Win32::System::Threading::OpenProcessToken;
+    unsafe {
+        let mut jeton: HANDLE = std::ptr::null_mut();
+        if OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &mut jeton) == 0 {
+            return Err("Droits administrateur nécessaires".into());
+        }
+        let nom: Vec<u16> = droit.encode_utf16().chain([0]).collect();
+        let mut luid: LUID = std::mem::zeroed();
+        let ok = LookupPrivilegeValueW(std::ptr::null(), nom.as_ptr(), &mut luid) != 0 && {
+            let tp = TOKEN_PRIVILEGES { PrivilegeCount: 1, Privileges: [LUID_AND_ATTRIBUTES { Luid: luid, Attributes: SE_PRIVILEGE_ENABLED }] };
+            // Réussit même quand le droit n'est pas donné : seule l'erreur le dit
+            AdjustTokenPrivileges(jeton, 0, &tp, 0, std::ptr::null_mut(), std::ptr::null_mut()) != 0 && GetLastError() == ERROR_SUCCESS
+        };
+        CloseHandle(jeton);
+        if ok { Ok(()) } else { Err("Privilège refusé par Windows".into()) }
+    }
+}
+
+/// Vide la liste de mémoire en veille (comme l'outil ISLC) : évite les saccades quand Windows
+/// tarde à libérer de la mémoire pour le jeu. Renvoie le nombre d'octets rendus disponibles.
+pub fn vider_memoire_veille() -> Result<u64, String> {
     type SetInfo = unsafe extern "system" fn(u32, *mut core::ffi::c_void, u32) -> i32;
     const SYSTEM_MEMORY_LIST_INFORMATION: u32 = 80;
     const MEMORY_PURGE_STANDBY_LIST: i32 = 4;
 
     let avant = memoire_libre();
+    // Le privilège « profiler un seul processus » est nécessaire, même en administrateur
+    prendre_droit("SeProfileSingleProcessPrivilege")?;
     unsafe {
-        // Le privilège « profiler un seul processus » est nécessaire, même en administrateur
-        let mut jeton: HANDLE = std::ptr::null_mut();
-        if OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &mut jeton) == 0 {
-            return Err("Droits administrateur nécessaires".into());
-        }
-        let nom: Vec<u16> = "SeProfileSingleProcessPrivilege\0".encode_utf16().collect();
-        let mut luid: LUID = std::mem::zeroed();
-        let ok = LookupPrivilegeValueW(std::ptr::null(), nom.as_ptr(), &mut luid) != 0 && {
-            let tp = TOKEN_PRIVILEGES { PrivilegeCount: 1, Privileges: [LUID_AND_ATTRIBUTES { Luid: luid, Attributes: SE_PRIVILEGE_ENABLED }] };
-            AdjustTokenPrivileges(jeton, 0, &tp, 0, std::ptr::null_mut(), std::ptr::null_mut()) != 0
-        };
-        CloseHandle(jeton);
-        if !ok {
-            return Err("Privilège refusé par Windows".into());
-        }
         let f: SetInfo = std::mem::transmute(ntdll(b"NtSetSystemInformation\0").ok_or("Fonction Windows introuvable")?);
         let mut commande = MEMORY_PURGE_STANDBY_LIST;
         let statut = f(SYSTEM_MEMORY_LIST_INFORMATION, &mut commande as *mut i32 as *mut core::ffi::c_void, 4);

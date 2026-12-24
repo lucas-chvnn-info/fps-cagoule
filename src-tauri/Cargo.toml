@@ -1,6 +1,6 @@
 [package]
 name = "fps-cagoule"
-version = "0.100.0"
+version = "0.101.0"
 description = "Analyse, optimisation et boost par jeu pour Windows 11"
 authors = ["Lucas Chavanne"]
 license = "MIT"
@@ -41,6 +41,8 @@ windows-sys = { version = "0.61", features = [
   "Win32_UI_WindowsAndMessaging",
   "Win32_UI_Input_KeyboardAndMouse",
   "Win32_System_Diagnostics_Debug",
+  "Win32_System_Diagnostics_Etw",
+  "Win32_System_Time",
   "Win32_System_Services",
   "Win32_System_Registry",
   "Win32_Security_Credentials",
