@@ -26,6 +26,9 @@ export const ICONES = {
 };
 
 export const NOUVEAUTES = {
+  '0.132.0': [
+    { icone: 'analyse', grande: true, titre: 'Températures CPU et GPU en grand', texte: 'Sur l\'accueil et à côté des FPS en jeu. Pour le processeur, clique une fois sur « Afficher ».' },
+  ],
   '0.131.0': [
     { icone: 'jouer', titre: 'Le vaisseau sur les petits écrans', texte: '« Prêt à jouer ? » garde son vaisseau en 3D même quand l\'écran est bas ou agrandi.' },
   ],

@@ -370,6 +370,15 @@ if ($e) { 'noté, lu ' + [math]::Round(((Get-Date) - $f).TotalSeconds, 1) + ' s 
   await jusqua('Fermeture du bilan', async () => !(await trouver('bilan.html')()), 30000);
   ecran('99-ecran');
   mesures.fenetre_ouverte = poids(10);
+  // Température du processeur : HWiNFO vraiment installé, réglé et lu (la machine de test n'a pas de capteur : null est normal)
+  const avantCapteurs = Date.now();
+  mesures.capteurs = await p.evaluate(() => window.__TAURI__.core.invoke('capteurs_activer').then((t) => ({ t }), (e) => ({ erreur: String(e) })));
+  mesures.capteurs.ms = Date.now() - avantCapteurs;
+  mesures.capteurs.processus = Number(ps('@(Get-Process HWiNFO64 -ErrorAction SilentlyContinue).Count'));
+  ecran('96-capteurs');
+  await p.evaluate(() => window.__TAURI__.core.invoke('capteurs_couper'));
+  mesures.capteurs.apres = Number(ps('@(Get-Process HWiNFO64 -ErrorAction SilentlyContinue).Count'));
+  if (mesures.capteurs.erreur || mesures.capteurs.processus !== 1 || mesures.capteurs.apres !== 0) erreurs.push(`capteurs : ${JSON.stringify(mesures.capteurs)}`);
   await peser('à la fin');
   // Fenêtre fermée : l'app reste près de l'horloge et ne doit presque rien prendre
   ps(`(Get-Process -Id ${app.pid}).CloseMainWindow()`);

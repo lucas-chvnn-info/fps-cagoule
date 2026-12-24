@@ -820,7 +820,54 @@ async function completerAnalyse() {
   if (await relireAnalyse().then(() => true, () => false)) afficherMateriel();
 }
 
+/** Les deux températures en grand sur l'accueil ; orange puis rouge quand ça chauffe (le processeur supporte plus que la carte) */
+function afficherTemperatures(cpu, gpu) {
+  for (const [id, t, chaud, brulant] of [['#temp-cpu', cpu, 85, 95], ['#temp-gpu', gpu, 80, 87]]) {
+    const z = $(id), connue = t != null;
+    z.querySelector('strong').textContent = connue ? `${Math.round(t)} °C` : '–';
+    z.querySelector('b').style.width = `${connue ? Math.max(4, Math.min(100, ((t - 25) / 75) * 100)) : 0}%`;
+    z.classList.toggle('chaud', t >= chaud && t < brulant);
+    z.classList.toggle('brulant', t >= brulant);
+  }
+  $('#btn-temp-cpu').hidden = cpu != null;
+}
+
+/** Windows ne donne pas la température du processeur : HWiNFO la lit, installé et réglé après accord */
+let capteursEnCours = false;
+async function activerCapteurs() {
+  if (capteursEnCours) return;
+  const oui = await confirmer('Température du processeur', `<p>Windows ne la donne pas aux applis. <strong>HWiNFO</strong>, gratuit et très connu des joueurs, sait la lire. FPS Cagoule l'installe, le règle et l'ouvre avec lui, sans fenêtre.</p>
+    <p class="discret">HWiNFO utilise son propre pilote Windows. Si un anti-triche s'en plaint (FACEIT surtout), coupe l'option dans les réglages, puis redémarre le PC.</p>`, 'Installer et afficher');
+  if (!oui) return ($('#capteurs').checked = !!reglages.capteurs);
+  const b = $('#btn-temp-cpu');
+  capteursEnCours = b.disabled = $('#capteurs').disabled = true;
+  b.textContent = $('#capteurs-etat').textContent = 'Installation…';
+  try {
+    const t = await invoke('capteurs_activer');
+    reglages.capteurs = true;
+    $('#capteurs-etat').textContent = t != null ? `${Math.round(t)} °C` : 'HWiNFO est ouvert, mais ce processeur ne donne pas sa température.';
+    toast(t != null ? `Processeur à ${Math.round(t)} °C` : 'HWiNFO est ouvert, mais ce processeur ne donne pas sa température.', 6000);
+    majSante();
+  } catch (e) {
+    $('#capteurs-etat').textContent = '';
+    toast(String(e), 9000);
+  }
+  $('#capteurs').checked = !!reglages.capteurs;
+  capteursEnCours = b.disabled = $('#capteurs').disabled = false;
+  b.textContent = 'Afficher';
+}
+$('#btn-temp-cpu').addEventListener('click', activerCapteurs);
+$('#capteurs').addEventListener('change', async (e) => {
+  if (e.target.checked) return activerCapteurs();
+  reglages.capteurs = false;
+  $('#capteurs-etat').textContent = '';
+  await invoke('capteurs_couper').catch(() => {});
+});
+
 function actualiserPc3d() {
+  // La zone thermique de la carte mère est trop vague pour être montrée en grand
+  const cpuLu = pc3d.direct?.detail?.cpu;
+  if (pc3d.direct) afficherTemperatures(cpuLu?.source === 'carte mère' ? null : cpuLu?.temp, pc3d.direct.temp_gpu);
   if (!pc3d.vue || !derniereAnalyse) return;
   const surAnalyse = $('#page-analyse').classList.contains('actif'), d = pc3d.direct, fiches = fichesPc(derniereAnalyse, d);
   pc3d.vue.etiqueter(fiches);
@@ -2403,6 +2450,7 @@ function afficherReglages() {
   $('#mesure-fps').checked = reglages.mesure_fps;
   $('#overlay').checked = reglages.overlay;
   $('#overlay-details').checked = reglages.overlay_details;
+  $('#capteurs').checked = !!reglages.capteurs;
   $('#overlay-courbe').checked = reglages.overlay_courbe;
   afficherCompteur();
   $('#veille-connexion').checked = reglages.veille_connexion;
@@ -2920,15 +2968,18 @@ async function majSante() {
   if (!tableau.materiel) {
     const [g, c] = await Promise.all([invoke('carte_graphique').catch(() => null), invoke('processeur').catch(() => null)]);
     tableau.materiel = { g, c };
-    $('#tb-gpu').textContent = g?.nom || 'Carte graphique inconnue';
-    $('#tb-cpu').textContent = c?.nom || '';
-    $('#tb-gpu').title = $('#tb-gpu').textContent;
-    $('#tb-cpu').title = $('#tb-cpu').textContent;
+    const court = (n) => n.replace(/\((R|TM)\)/gi, '').replace(/^(NVIDIA GeForce|NVIDIA|AMD Radeon|AMD|Intel Core|Intel) /, '').replace(/ (\d+-Core )?Processor.*$/, '');
+    for (const [id, nom] of [['#tb-gpu', g?.nom || 'Inconnue'], ['#tb-cpu', c?.nom || '']]) {
+      $(id).textContent = court(nom);
+      $(id).title = nom;
+    }
   }
   const [s, conso] = await Promise.all([invoke('sante_pc').catch(() => null), invoke('conso').catch(() => null)]);
   if (!s) return;
   const controles = [];
-  if (s.temp_gpu)
+  afficherTemperatures(s.temp_cpu, s.temp_gpu);
+  // La valeur est déjà en grand : une ligne seulement si elle chauffe
+  if (s.temp_gpu >= 83)
     controles.push({
       nom: 'Carte graphique',
       valeur: `${s.temp_gpu} °C`,

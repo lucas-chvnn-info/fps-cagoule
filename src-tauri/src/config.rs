@@ -13,6 +13,8 @@ use crate::secours::{ecrire_json, ecrire_texte, lire_json};
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Reglages {
+    /// HWiNFO ouvert avec l'app, pour la température du processeur
+    pub capteurs: bool,
     pub boost_auto: bool,
     /// Pendant les parties : plan Performances optimales, minuteur 0,5 ms, mémoire en veille vidée
     pub boost_max: bool,
@@ -73,7 +75,7 @@ pub fn applis_fond_par_defaut() -> Vec<String> {
 
 impl Default for Reglages {
     fn default() -> Self {
-        Self { boost_auto: true, boost_max: false, mesure_fps: true, overlay: false, overlay_details: true, overlay_courbe: true, overlay_coin: "hg".into(), veille_connexion: true, bilan_partie: true, moniteur_auto: false, moniteur_reste: false, serveur: "https://r6.lucas-chvnn.ch".into(), maj_auto: true, nettoyage_auto: false, couleurs_en_jeu: false, fermer_applis: vec![], assistant_fait: false, mode_simple: false, oc_protection: true, pc3d: None, priorite_basse: true, priorite_basse_applis: applis_fond_par_defaut(), discord: true, sauvegarde_code: None }
+        Self { capteurs: false, boost_auto: true, boost_max: false, mesure_fps: true, overlay: false, overlay_details: true, overlay_courbe: true, overlay_coin: "hg".into(), veille_connexion: true, bilan_partie: true, moniteur_auto: false, moniteur_reste: false, serveur: "https://r6.lucas-chvnn.ch".into(), maj_auto: true, nettoyage_auto: false, couleurs_en_jeu: false, fermer_applis: vec![], assistant_fait: false, mode_simple: false, oc_protection: true, pc3d: None, priorite_basse: true, priorite_basse_applis: applis_fond_par_defaut(), discord: true, sauvegarde_code: None }
     }
 }
 
