@@ -7,6 +7,10 @@ on:
 jobs:
   maj:
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        depuis: ['0.32.3', '0.97.1']
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -15,15 +19,15 @@ jobs:
         with:
           node-version: 20
       - run: npm install --no-save puppeteer-core@23
-      - name: Installe la 0.32.3 puis la met à jour
+      - name: Installe la ${{ matrix.depuis }} puis la met à jour
         timeout-minutes: 10
         shell: pwsh
         run: |
-          gh release download v0.32.3 -p '*setup.exe' -O "$env:RUNNER_TEMP\ancienne.exe"
+          gh release download v${{ matrix.depuis }} -p '*setup.exe' -O "$env:RUNNER_TEMP\ancienne.exe"
           $v = (gh release view --json tagName -q .tagName).TrimStart('v')
-          node scripts/essai-maj.mjs "$env:RUNNER_TEMP\ancienne.exe" $v captures
+          node scripts/essai-maj.mjs "$env:RUNNER_TEMP\ancienne.exe" $v captures ${{ matrix.depuis }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: captures-maj
+          name: captures-maj-${{ matrix.depuis }}
           path: captures

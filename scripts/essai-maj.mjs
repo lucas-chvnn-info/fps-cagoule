@@ -4,7 +4,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import puppeteer from 'puppeteer-core';
 
-const [ancien, attendue, sortie] = process.argv.slice(2), PORT = 9333, mesures = {}, erreurs = [];
+const [ancien, attendue, sortie, depuis = '0.32.3'] = process.argv.slice(2), PORT = 9333, mesures = {}, erreurs = [];
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const exe = `${process.env.LOCALAPPDATA}\\FPS Cagoule\\fps-cagoule.exe`, dossier = `${process.env.APPDATA}\\ch.lucas-chvnn.fps-cagoule`;
 const ps = (s) => execFileSync('powershell', ['-NoProfile', '-Command', s]).toString().trim();
@@ -77,7 +77,7 @@ try {
   if (!apres.priorite_basse_applis?.includes('spotify.exe')) erreurs.push('applis ralenties perdues');
   if (!mesures.apres.profils.includes('Jeu à moi')) erreurs.push('jeu ajouté perdu');
   if (sessions.length !== 12) erreurs.push(`historique : ${sessions.length} parties sur 12`);
-  if (!mesures.apres.avantSeparation) erreurs.push('copie pour R6 Cagoule absente');
+  if (depuis === '0.32.3' && !mesures.apres.avantSeparation) erreurs.push('copie pour R6 Cagoule absente');
   if (etat.version !== attendue) erreurs.push(`version ${etat.version}`);
   if (libre && mesures.apres.optimisation?.actif) {
     mesures.annulee = await appeler(p, 'tweaks_annuler', { ids: [libre.id] }).catch((e) => `échec : ${e}`);
