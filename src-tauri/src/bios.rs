@@ -10,6 +10,7 @@ pub fn infos() -> serde_json::Value {
     let carte = materiel::pilotes_graphiques(&["PCI"]).into_iter().filter_map(|(_, noeud, cle)| Some((cle.get_value::<String, _>("DriverDesc").ok()?, noeud))).min_by_key(|(n, _)| !gpu::decrire(n, "").dediee);
     serde_json::json!({
         "fabricant": b.carte_fabricant, "modele": b.carte_modele, "biosVersion": b.bios, "biosDate": b.date_bios, "uefi": uefi(),
+        "secureBoot": secure_boot(), "tpm": tpm(), "memoireIsolee": memoire_isolee(),
         "cpu": systeme::info_processeur().nom,
         "ram": b.barrettes.iter().map(|r| serde_json::json!({ "vitesse": r.vitesse.unwrap_or(0), "reelle": r.reglee.unwrap_or(0), "type": r.type_ })).collect::<Vec<_>>(),
         "gpu": carte.as_ref().map(|c| &c.0),
@@ -22,6 +23,30 @@ fn uefi() -> bool {
     use windows_sys::Win32::System::SystemInformation::{FirmwareTypeUefi, GetFirmwareType};
     let mut t = 0;
     unsafe { GetFirmwareType(&mut t) != 0 && t == FirmwareTypeUefi }
+}
+
+/// None : Windows ne le dit pas (démarrage à l'ancienne, sans UEFI)
+fn secure_boot() -> Option<bool> {
+    let cle = winreg::RegKey::predef(winreg::enums::HKEY_LOCAL_MACHINE).open_subkey(r"SYSTEM\CurrentControlSet\Control\SecureBoot\State").ok()?;
+    cle.get_value::<u32, _>("UEFISecureBootEnabled").ok().map(|v| v == 1)
+}
+
+/// Version de la puce de sécurité (1 ou 2) ; 0 : absente ou coupée dans le BIOS
+fn tpm() -> u32 {
+    use windows_sys::Win32::System::TpmBaseServices::{Tbsi_GetDeviceInfo, TPM_DEVICE_INFO};
+    let mut i: TPM_DEVICE_INFO = unsafe { std::mem::zeroed() };
+    if unsafe { Tbsi_GetDeviceInfo(std::mem::size_of_val(&i) as u32, (&mut i as *mut TPM_DEVICE_INFO).cast()) } == 0 { i.tpmVersion } else { 0 }
+}
+
+/// « Intégrité de la mémoire » de la Sécurité Windows, vraiment en marche
+fn memoire_isolee() -> bool {
+    #[link(name = "ntdll")]
+    extern "system" {
+        fn NtQuerySystemInformation(genre: i32, donnees: *mut u8, taille: u32, lus: *mut u32) -> i32;
+    }
+    // SystemCodeIntegrityInformation : taille, puis options ; 0x400, les pilotes sont vérifiés à part du noyau
+    let (mut d, mut lus) = ([8u32, 0], 0u32);
+    unsafe { NtQuerySystemInformation(103, d.as_mut_ptr().cast(), 8, &mut lus) == 0 && d[1] & 0x400 != 0 }
 }
 
 /// Plus grande plage de mémoire que Windows a donnée à cet appareil, en octets
@@ -130,6 +155,16 @@ if (-not $bar -and $gpu) {
         for c in ["fabricant", "modele", "biosVersion", "biosDate", "uefi", "cpu", "ram", "gpu", "barMo"] {
             assert_eq!(n[c], a[c], "{c}");
         }
+        // Ce que demandent les anti-triches, comme Windows le dit lui-même
+        let p = crate::ps::lire_json(r#"[ordered]@{
+  secure = $(try { [bool](Confirm-SecureBootUEFI -ErrorAction Stop) } catch { $null })
+  tpm = $(try { [string](Get-CimInstance -Namespace root/cimv2/Security/MicrosoftTpm -ClassName Win32_Tpm -ErrorAction Stop).SpecVersion } catch { '' })
+  isolee = $(try { @((Get-CimInstance -Namespace root/Microsoft/Windows/DeviceGuard -ClassName Win32_DeviceGuard -ErrorAction Stop).SecurityServicesRunning) -contains 2 } catch { $false })
+} | ConvertTo-Json -Compress"#).unwrap();
+        println!("LECTURE exigences : {} {} {} / PowerShell {p}", n["secureBoot"], n["tpm"], n["memoireIsolee"]);
+        assert_eq!(n["secureBoot"].as_bool().unwrap_or(false), p["secure"].as_bool().unwrap_or(false));
+        assert_eq!(n["tpm"] == 2, p["tpm"].as_str().unwrap_or("").starts_with("2.0"));
+        assert_eq!(n["memoireIsolee"], p["isolee"]);
         // Les plages de mémoire se lisent, même sur un PC sans carte graphique PCI
         let l: Vec<_> = crate::accessoires::presents(Some("PCI")).into_iter().filter_map(|(id, n)| Some((id, super::plus_grande_plage(n)?))).collect();
         println!("LECTURE plages : {l:?}");

@@ -12,6 +12,13 @@ const jour = (d) => d && String(d).slice(0, 10).split('-').reverse().join('.');
 /** Au-delà, la pièce chauffe trop (°C) */
 export const CHAUD = { cpu: 90, gpu: 85, disque: 70 };
 
+/** Durée de vie qui reste à un SSD NVMe s'il continue comme avant, ou null. Sous 3 % d'usure ou 500 h, trop tôt pour le dire */
+export function resteDisque(x, parJour = 8) {
+  if (x.bus !== 'NVMe' || !(x.usure >= 3 && x.usure <= 100) || !(x.heures >= 500)) return null;
+  const ans = (x.heures / x.usure) * (100 - x.usure) / (parJour * 365);
+  return ans >= 20 ? 'plus de 20 ans' : ans >= 1.5 ? `${Math.round(ans)} ans` : ans >= 1 ? '1 an' : 'moins d\'un an';
+}
+
 /** Chargement direct (DirectStorage) d'un lecteur : les pilotes de Windows qui disent non = pas un SSD NVMe, les autres sont un programme installé */
 export function ligneDirect(x) {
   if (!x || /^(ntfs|refs)/i.test(x.pilote || '')) return ['· Accès direct', null];
@@ -95,6 +102,7 @@ export function fichesPc(a, d) {
             [x.nom, `${x.bus} ${taille(x.taille)}`],
             ['· Température', tempDisque(x) != null && `${tempDisque(x)} °C`],
             ['· Usure', usure(x), '0 % = neuf, 100 % = fin de vie prévue par le fabricant'],
+            ['· Reste environ', resteDisque(x), 'Estimé avec l\'usure et les heures déjà faites, à 8 h par jour'],
             ['· En marche', x.heures > 0 && `${Number(x.heures).toLocaleString('fr-CH')} h`],
           ]),
           ...volumes.flatMap((v) => [[`Lecteur ${v.lettre}`, `${taille(v.libre)} libres sur ${taille(v.taille)}`], ligneDirect(liste(a.direct).find((x) => x.lettre === v.lettre))]),

@@ -8,7 +8,7 @@ export const LECTURES = new Set(('etat_app tweaks_liste astuces_lire changements
   + 'reglages_get sessions conso processus_liste demarrage_auto_get ecrans_liste couleurs_get reseau_cartes peripheriques usb_lire reparer_etat '
   + 'place_avancement pilote_nvidia_progression analyser analyser_disques endurance_lire moniteur_lire').split(' '));
 
-export function patient(demander, prevenir = () => {}, attentes = [5000, 15000]) {
+export function patient(demander, prevenir = () => {}, attentes = [3000, 12000]) {
   return new Promise((ok, non) => {
     let fils = [];
     const fin = (f) => (v) => { fils.forEach(clearTimeout); f(v); };

@@ -1,7 +1,7 @@
 import { lignesSuivi, rediger, suivi } from './diagnostic.js';
 import { resumerSemaine, dessinerSemaineCarte } from './carte-semaine.js';
 import { creerEcran3d } from './ecran3d.js';
-import { evaluer, cableLent, jeuxLents, barEteint, carteBar, microcodeManquant, trierMasques } from './evaluer.js';
+import { exigencesAntitriche, evaluer, cableLent, jeuxLents, barEteint, carteBar, microcodeManquant, trierMasques } from './evaluer.js';
 import { creerPc3d, materiel3d } from './pc3d.js';
 import { remplissage } from './remplissage.js';
 import { nouveautesManquees, trierNouveautes } from './nouveautes.js';
@@ -3304,7 +3304,7 @@ $('#btn-ping').addEventListener('click', async (e) => {
   const vide = { ouvrir() {}, fermer() {} };
   bancs = monterBancs({
     connexion: { ouvrir: ouvrirGlobe, fermer: fermerGlobe }, souris: vide, visee,
-    saccades: monterCoupures({ noter: noter('saccades'), appel, listen, aller: allerA, hz: () => derniereAnalyse?.gpus?.[0]?.hz || 0 }),
+    saccades: monterCoupures({ noter: noter('saccades'), appel, listen, aller: allerA, hz: () => derniereAnalyse?.gpus?.find((g) => g.hz)?.hz || 0 }),
     casque: monterEcoute({ noter: noter('casque') }), micro: monterMicro({ noter: noter('micro') }), clavier: monterClavier({ noter: noter('clavier') }), manette: monterManette({ noter: noter('manette') }),
   });
   visee.noterRecord();
@@ -3709,19 +3709,24 @@ $('#page-pilotes').addEventListener('click', (e) => {
   if (lien) appel('ouvrir_lien', { lien: LIENS[lien] });
 });
 
+function afficherWU(l, frais) {
+  $('#wu-resultats').innerHTML = l.length
+    ? `<ul class="liste-wu">${l
+        .map((m) => `<li><label><input type="checkbox" value="${esc(m.id)}" checked${frais ? '' : ' disabled'}><span>${esc(m.titre)}<small>${esc(m.fabricant || '')}${m.date ? ` · ${new Date(m.date).toLocaleDateString('fr-CH')}` : ''}${m.taille ? ` · ${Mo(m.taille)}` : ''}</small></span></label></li>`)
+        .join('')}</ul><div class="boutons"><button class="principal" id="btn-wu-installer"${frais ? '' : ' disabled'}>Installer la sélection</button></div>`
+    : frais ? '<p class="ok">Windows Update n\'a rien de plus récent.</p>' : '';
+}
 async function rechercherWU() {
   const b = $('#btn-wu');
   b.disabled = true;
   b.textContent = 'Recherche en cours…';
-  $('#wu-resultats').innerHTML = '';
   try {
-    majWU = await appel('pilotes_wu_rechercher');
-    $('#wu-resultats').innerHTML = majWU.length
-      ? `<ul class="liste-wu">${majWU
-          .map((m) => `<li><label><input type="checkbox" value="${esc(m.id)}" checked><span>${esc(m.titre)}<small>${esc(m.fabricant || '')}${m.date ? ` · ${new Date(m.date).toLocaleDateString('fr-CH')}` : ''}${m.taille ? ` · ${Mo(m.taille)}` : ''}</small></span></label></li>`)
-          .join('')}</ul><div class="boutons"><button class="principal" id="btn-wu-installer">Installer la sélection</button></div>`
-      : '<p class="ok">Windows Update n\'a rien de plus récent.</p>';
-    afficherPeripheriques();
+    // Windows Update met souvent plus de dix secondes : la dernière liste s'affiche en attendant, sans pouvoir être cochée
+    await souvenirs.dabord('wu', () => appel('pilotes_wu_rechercher'), (l, frais) => {
+      if (frais) majWU = l;
+      afficherWU(l, frais);
+      if (frais) afficherPeripheriques();
+    }, false);
   } finally {
     b.disabled = false;
     b.textContent = 'Relancer la recherche';
@@ -4860,10 +4865,10 @@ async function majConso() {
 
 // Chemins habituels des menus ; ils bougent un peu selon les versions du BIOS
 const GUIDES_BIOS = [
-  { re: /asus/i, nom: 'ASUS', touche: 'Suppr (ou F2)', xmp: 'Ai Tweaker → Ai Overclock Tuner → XMP I (ou EXPO)', rebar: 'Advanced → PCI Subsystem Settings → Above 4G Decoding, puis Re-Size BAR Support', pbo: 'Ai Tweaker → Precision Boost Overdrive' },
-  { re: /micro-star|\bmsi\b/i, nom: 'MSI', touche: 'Suppr', xmp: 'OC → A-XMP / EXPO (ou le bouton XMP en haut du mode EZ)', rebar: 'Settings → Advanced → PCI Subsystem Settings → Re-Size BAR Support', pbo: 'OC → Advanced CPU Configuration → AMD Overclocking → Precision Boost Overdrive' },
-  { re: /gigabyte/i, nom: 'Gigabyte', touche: 'Suppr', xmp: 'Tweaker → Extreme Memory Profile (X.M.P.)', rebar: 'Settings → IO Ports → Above 4G Decoding et Re-Size BAR Support', pbo: 'Tweaker → Advanced CPU Settings → Precision Boost Overdrive' },
-  { re: /asrock/i, nom: 'ASRock', touche: 'F2 ou Suppr', xmp: 'OC Tweaker → DRAM Configuration → Load XMP (ou EXPO) Setting', rebar: 'Advanced → Chipset Configuration → Above 4G Decoding et Re-Size BAR (C.A.M.)', pbo: 'OC Tweaker → CPU Configuration → Precision Boost Overdrive' },
+  { re: /asus/i, nom: 'ASUS', secure: 'Boot → Secure Boot → OS Type : Windows UEFI Mode', tpm: 'Advanced → AMD fTPM configuration (ou PCH-FW Configuration)', touche: 'Suppr (ou F2)', xmp: 'Ai Tweaker → Ai Overclock Tuner → XMP I (ou EXPO)', rebar: 'Advanced → PCI Subsystem Settings → Above 4G Decoding, puis Re-Size BAR Support', pbo: 'Ai Tweaker → Precision Boost Overdrive' },
+  { re: /micro-star|\bmsi\b/i, nom: 'MSI', secure: 'Settings → Security → Secure Boot', tpm: 'Settings → Security → Trusted Computing → Security Device Support', touche: 'Suppr', xmp: 'OC → A-XMP / EXPO (ou le bouton XMP en haut du mode EZ)', rebar: 'Settings → Advanced → PCI Subsystem Settings → Re-Size BAR Support', pbo: 'OC → Advanced CPU Configuration → AMD Overclocking → Precision Boost Overdrive' },
+  { re: /gigabyte/i, nom: 'Gigabyte', secure: 'Boot → Secure Boot (CSM coupé)', tpm: 'Settings → Miscellaneous → Trusted Computing', touche: 'Suppr', xmp: 'Tweaker → Extreme Memory Profile (X.M.P.)', rebar: 'Settings → IO Ports → Above 4G Decoding et Re-Size BAR Support', pbo: 'Tweaker → Advanced CPU Settings → Precision Boost Overdrive' },
+  { re: /asrock/i, nom: 'ASRock', secure: 'Security → Secure Boot', tpm: 'Security → AMD fTPM (ou Intel Platform Trust Technology)', touche: 'F2 ou Suppr', xmp: 'OC Tweaker → DRAM Configuration → Load XMP (ou EXPO) Setting', rebar: 'Advanced → Chipset Configuration → Above 4G Decoding et Re-Size BAR (C.A.M.)', pbo: 'OC Tweaker → CPU Configuration → Precision Boost Overdrive' },
 ];
 
 let bios = null;
@@ -4928,6 +4933,8 @@ function etatsBios(b) {
   else items.push({ statut: 'inconnu', titre: 'Resizable BAR', texte: 'Impossible à lire depuis Windows sur ton PC. Pour vérifier : panneau de configuration NVIDIA → Informations système → « Resizable BAR », ou AMD Adrenalin → Performances → Smart Access Memory.', chemin: carteBar(gpu) ? ou('rebar') : '' });
 
   if (b.uefi === false) items.push({ statut: 'info', titre: 'Mode de démarrage ancien (CSM / Legacy)', texte: "Windows démarre en mode BIOS ancien : le Resizable BAR a besoin du mode UEFI. Le passage demande de convertir le disque système (outil mbr2gpt de Microsoft) : ne le fais que si tu es à l'aise, ou fais-toi aider." });
+
+  items.push(...exigencesAntitriche(b).map(({ cle, ...x }) => (cle ? { ...x, chemin: guide ? `Dans ton BIOS ${guide.nom} : ${guide[cle]}.` : 'Cherche « Secure Boot » et « TPM » dans les menus « Security » ou « Boot » de ton BIOS.' } : x)));
 
   const cpu = b.cpu || '';
   if (/Ryzen/i.test(cpu)) {
@@ -5511,6 +5518,13 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.114.0': [
+    { icone: 'recherche', titre: 'Pilotes sans attente', texte: 'La dernière liste s\'affiche tout de suite pendant que Windows Update cherche.' },
+  ],
+  '0.113.0': [
+    { icone: 'reglages', titre: 'Prêt pour les anti-triches ?', texte: 'Réglages du BIOS : l\'app vérifie Secure Boot, TPM 2.0 et l\'intégrité de la mémoire, que Call of Duty, FACEIT ou la division Légende de R6 exigent.' },
+    { icone: 'nettoyage', titre: 'Durée de vie de ton SSD', texte: 'Page Composants : les années qu\'il lui reste, et une alerte quand il arrive en fin de vie.' },
+  ],
   '0.112.0': [
     { icone: 'jeux', titre: 'Des cœurs réservés à ton jeu', texte: 'Pendant tes parties, les programmes de fond n\'ont droit qu\'à quelques cœurs du processeur. Tout redevient normal à la fin.' },
     { icone: 'analyse', titre: 'Tes cœurs en 3D', texte: 'Page Composants : chaque cœur du processeur monte et descend avec son travail, en direct.' },

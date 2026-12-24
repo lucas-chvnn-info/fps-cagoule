@@ -12,6 +12,21 @@ const GO = 1024 ** 3;
 
 // Liste des problèmes détectés : gravite 'haute' | 'moyenne' | 'info'.
 // `correctif` renvoie à une optimisation que l'app peut appliquer elle-même.
+/** Ce que les anti-triches demandent au PC : { statut, titre, texte, cle } ; rien si une ancienne version a lu le BIOS */
+export function exigencesAntitriche(b) {
+  if (!b || b.tpm === undefined) return [];
+  const manque = [b.secureBoot !== true && 'Secure Boot', b.tpm !== 2 && 'le TPM 2.0'].filter(Boolean), legende = 'La division Légende de Rainbow Six Siege';
+  if (manque.length) {
+    return [{ statut: 'a-faire', cle: b.secureBoot !== true ? 'secure' : 'tpm', titre: 'Secure Boot et TPM 2.0', texte: `Il manque ${manque.join(' et ')}. Call of Duty en ligne, Battlefield 6, Valorant, FACEIT et la division Légende de Rainbow Six Siege refusent de se lancer sans. ${b.uefi === false ? 'Windows doit d\'abord démarrer en mode UEFI. ' : ''}Avant d'y toucher, note ta clé de récupération BitLocker si ton disque est chiffré.` }];
+  }
+  return [
+    { statut: 'ok', titre: 'Secure Boot et TPM 2.0', texte: 'Actifs : ton PC remplit ce que demandent Call of Duty en ligne, Battlefield 6, Valorant et FACEIT.' },
+    b.memoireIsolee
+      ? { statut: 'ok', titre: 'Intégrité de la mémoire', texte: `Active. ${legende} l'exige. Elle peut coûter quelques FPS : si tu n'y joues pas, tu peux la couper dans la zone risquée.` }
+      : { statut: 'info', titre: 'Intégrité de la mémoire', texte: `Coupée : c'est mieux pour les FPS. ${legende} l'exige pourtant. Pour y jouer : Sécurité Windows → Sécurité des appareils → Isolation du noyau.` },
+  ];
+}
+
 /** Jeux sur un disque à plateaux alors qu'un SSD a de la place : { noms, ssd, libre }, ou null. `disques` : voir espace.rs */
 export function jeuxLents(disques) {
   const ssd = (disques || []).filter((d) => d.rotatif === false && d.libre > 60 * 1024 ** 3).sort((a, b) => b.libre - a.libre)[0];
@@ -174,6 +189,8 @@ export function evaluer(info, { planPerso = null, maintenant = new Date(), extra
       'Un SSD rend Windows et les chargements de jeux plusieurs fois plus rapides.');
   }
   for (const d of info.disques || []) {
+    // 0 = neuf, 100 = fin de vie prévue ; seuls les NVMe la donnent de façon fiable
+    if (d.bus === 'NVMe' && d.usure >= 90 && d.usure <= 100) ajoute('disque-use', 'moyenne', `Le SSD « ${d.nom} » arrive en fin de vie`, `Il est usé à ${d.usure} % d'après son fabricant. Garde une copie de tes fichiers et prévois son remplaçant.`);
     if (d.sante && !/healthy|sain/i.test(d.sante)) {
       ajoute('disque-sante', 'haute', `Disque « ${d.nom} » en mauvaise santé`, 'Sauvegarde tes fichiers et prévois de le remplacer.');
     }

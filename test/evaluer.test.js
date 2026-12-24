@@ -169,3 +169,26 @@ test('un disque rapide sur une prise USB lente', () => {
   assert.equal(pb([cam]).gravite, 'info');
   assert.deepEqual([pb([cam, { nom: 'Samsung T7', genre: 'disque', bride: true }])].map((p) => [p.gravite, p.titre]), [['moyenne', 'Samsung T7 roule au ralenti']]);
 });
+
+test('SSD en fin de vie', () => {
+  const ids = (d) => evaluer({ ...pcSain, disques: [{ nom: 'x', sante: 'Healthy', bus: 'NVMe', ...d }] }, { maintenant }).problemes.map((p) => p.id);
+  assert.deepEqual(ids({ usure: 92 }), ['disque-use']);
+  assert.deepEqual(ids({ usure: 40 }), []);
+  assert.deepEqual(ids({ usure: null }), []);
+  // Un disque SATA compte parfois à l'envers
+  assert.deepEqual(ids({ usure: 98, bus: 'SATA' }), []);
+});
+
+test('ce que demandent les anti-triches', async () => {
+  const { exigencesAntitriche: e } = await import('../ui/evaluer.js');
+  const s = (b) => e(b).map((x) => x.statut);
+  assert.deepEqual(s({ secureBoot: true, tpm: 2, memoireIsolee: true }), ['ok', 'ok']);
+  assert.deepEqual(s({ secureBoot: true, tpm: 2, memoireIsolee: false }), ['ok', 'info']);
+  const sans = e({ secureBoot: false, tpm: 2 })[0];
+  assert.deepEqual([sans.statut, sans.cle], ['a-faire', 'secure']);
+  assert.match(sans.texte, /Il manque Secure Boot\./);
+  assert.match(e({ secureBoot: null, tpm: 0, uefi: false })[0].texte, /Secure Boot et le TPM 2\.0.*mode UEFI/);
+  assert.equal(e({ secureBoot: true, tpm: 0 })[0].cle, 'tpm');
+  // BIOS lu par une version plus ancienne
+  assert.deepEqual([e({}), e(null)], [[], []]);
+});
