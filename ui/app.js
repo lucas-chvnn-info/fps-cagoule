@@ -5418,6 +5418,10 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.103.0': [
+    { icone: 'courbe', titre: 'Tes pilotes surveillés en jeu', texte: 'Pendant chaque partie, l\'app repère toute seule le pilote qui bloque ton processeur. La fiche de la partie dit lequel, et quoi faire.' },
+    { icone: 'eclair', titre: 'Ouverture plus rapide', texte: 'L\'app charge tous ses fichiers d\'un coup au lieu de les demander un par un.' },
+  ],
   '0.102.0': [
     { icone: 'jouer', grande: true, titre: 'De ta souris à l\'écran', texte: 'Dans les statistiques, suis ton clic en 3D : le temps perdu dans la souris, le jeu, le processeur, la carte et l\'écran, et ce qui t\'en ferait gagner le plus.' },
     { icone: 'eclair', titre: 'Tests plus rapides', texte: 'La page des tests ne t\'attend plus : ta connexion s\'affiche tout de suite.' },
