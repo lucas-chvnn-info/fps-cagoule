@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resumerPartie } from '../ui/bilan.js';
+import { resumerPartie, premiereDepuis } from '../ui/bilan.js';
 const p = (x = {}) => ({ jeu: 'R6', duree_s: 1800, moyenne: 200, courbe: Array(60).fill(200), pas_s: 30, ...x });
 
 test('partie sans souci, avec et sans habitude', () => {
@@ -35,4 +35,16 @@ test('mémoire vive pleine pendant la partie', () => {
   assert.match(resumerPartie(p({ limite: { genre: 'gpu', vram: 60, ram: 96 } })).conseil, /Mémoire vive pleine/);
   assert.doesNotMatch(resumerPartie(p({ limite: { genre: 'gpu', vram: 60, ram: 80 } })).conseil, /Mémoire vive/);
   assert.match(resumerPartie(p({ limite: { genre: 'gpu', vram: 99, ram: 96 } })).conseil, /textures/, 'la mémoire vidéo d\'abord');
+});
+
+test('première partie depuis une mise à jour', () => {
+  const l = [{ jeu: 'A', debut: 1, pilote: '590', maj_jeu: 5 }, { jeu: 'B', debut: 3, pilote: '580', maj_jeu: 9 }, { jeu: 'A', debut: 2, pilote: '591', maj_jeu: 5 }];
+  assert.equal(premiereDepuis({ jeu: 'A', debut: 4, pilote: '591', maj_jeu: 5 }, l), null);
+  assert.match(premiereDepuis({ jeu: 'A', debut: 4, pilote: '592', maj_jeu: 5 }, l), /pilote graphique \(592\)/);
+  assert.equal(premiereDepuis({ jeu: 'A', debut: 4, pilote: '591', maj_jeu: 6 }, l), 'la mise à jour du jeu');
+  assert.equal(premiereDepuis({ jeu: 'C', debut: 4, pilote: '1' }, l), null);
+});
+test('un pilote bloque le processeur : dit en fin de partie', () => {
+  const pilotes = { secondes: 20, pilotes: [{ nom: 'ndis.sys', passages: 9, total_us: 9, max_us: 3000, longs: 9, tres_longs: 9 }] };
+  assert.match(resumerPartie({ moyenne: 100, pilotes }).conseil, /Réseau de Windows bloque ton processeur/);
 });

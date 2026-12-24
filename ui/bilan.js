@@ -1,5 +1,6 @@
 // Bilan d'une partie : l'essentiel en une phrase, pour la petite fenêtre qui s'ouvre quand on quitte un jeu.
 
+import { juger } from './coupures.js';
 import { fautif, nomReseau } from './debits.js';
 import { nomProgramme } from './noms.js';
 import { expliquerModule } from './plantages.js';
@@ -12,6 +13,14 @@ export function fluidite(s) {
   const parMin = s.saccades.nombre / Math.max(1, (s.courbe.length * s.pas_s) / 60);
   const [titre, classe] = parMin < 0.5 ? ['Très fluide', ''] : parMin < 2 ? ['Quelques à-coups', ''] : ['Saccadé', 'alerte'];
   return { parMin, titre, classe };
+}
+
+/** Première partie de ce jeu depuis une mise à jour qui oblige à refaire les shaders : ce qui a changé, ou null */
+export function premiereDepuis(s, sessions) {
+  const avant = sessions.filter((x) => x.jeu === s.jeu && x.debut < s.debut).reduce((a, x) => (!a || x.debut > a.debut ? x : a), null);
+  if (!avant) return null;
+  if (s.pilote && avant.pilote && s.pilote !== avant.pilote) return `le nouveau pilote graphique (${s.pilote})`;
+  return s.maj_jeu && avant.maj_jeu && s.maj_jeu !== avant.maj_jeu ? 'la mise à jour du jeu' : null;
 }
 
 /**
@@ -29,6 +38,7 @@ export function resumerPartie(partie, habitude = null) {
     : fautif(partie.connexion) ? `Du lag pendant que ${nomReseau(partie.connexion.telecharge.nom)} ${partie.connexion.telecharge.envoie ? 'envoyait des fichiers' : 'téléchargeait'} : mets-le en pause.`
     : partie.connexion?.genre === 'maison' ? 'Du lag entre ton PC et ta box : essaie un câble.'
     : partie.connexion?.genre === 'internet' ? 'Du lag côté Internet, pas de chez toi.'
+    : partie.pilotes && juger(partie.pilotes).etat === 'mauvais' ? `${juger(partie.pilotes).titre}. ${juger(partie.pilotes).conseil}`
     : f?.classe && partie.saccades.rythme ? `Des saccades toutes les ${Math.round(partie.saccades.rythme)} s : sûrement un programme de fond.`
     : gros ? `${nomProgramme(gros.nom)} prenait ${gros.cpu.toFixed(1).replace('.', ',')} % de ton processeur.`
     : ecart != null && ecart <= -8 ? 'Moins de FPS que d\'habitude.'

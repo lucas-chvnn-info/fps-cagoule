@@ -52,7 +52,7 @@ import { avisSouris, cmParTour, convertir, frequenceSouris, JEUX_SENSI } from '.
 import { dessinerConfig, resumerConfig } from './carte-config.js';
 import { baisse, installes } from './baisse.js';
 import { SYMPTOMES, depanner } from './depanner.js';
-import { fluidite, ramPleine } from './bilan.js';
+import { fluidite, premiereDepuis, ramPleine } from './bilan.js';
 import { expliquerModule } from './plantages.js';
 import { nomProgramme } from './noms.js';
 import { fautif, nomReseau, phraseTelecharge } from './debits.js';
@@ -4372,13 +4372,14 @@ function aRetenir(s) {
 function ligneSaccades(s) {
   const c = s.saccades;
   if (!c) return '';
-  const { parMin, titre, classe } = fluidite(s), pire = Math.max(0, ...c.pires.map((p) => p[1]));
+  const { parMin, titre, classe } = fluidite(s), pire = Math.max(0, ...c.pires.map((p) => p[1])), neuf = premiereDepuis(s, sessionsFps);
   const texte = !c.nombre ? 'Aucune image n\'a traîné pendant la partie.'
     : c.rythme ? `Les saccades reviennent toutes les ${nf(c.rythme, c.rythme < 10 ? 1 : 0)} s environ : c'est souvent un programme de fond. Ferme-les un par un pour trouver lequel.`
     : parMin < 2 ? 'Les traits orange sur la courbe montrent où.'
     : s.limite?.vram >= 97 ? 'Ta mémoire vidéo était pleine : baisse la qualité des textures.'
     : ramPleine(s.limite) ? 'Ta mémoire vive était pleine : ferme ton navigateur et tes autres programmes avant de jouer.'
-    : 'Souvent des shaders qui se préparent (après une mise à jour du jeu ou du pilote) : regarde si ça se calme après quelques parties.';
+    : neuf ? `C'est ta première partie depuis ${esc(neuf)} : le jeu refait ses shaders, ça se calme en une ou deux parties.`
+    : 'Souvent des shaders qui se préparent : regarde si ça se calme après quelques parties.';
   return `<div class="limite saccades"><div><small title="Une image qui dure au moins 2,5 fois plus longtemps que les autres">Fluidité</small><strong class="${classe}">${titre}</strong><p>${texte}</p></div>
     <div class="sac-chiffres"><div><strong>${c.nombre}</strong><small>saccade${c.nombre > 1 ? 's' : ''}</small></div><div><strong>${nf(parMin, 1)}</strong><small>par minute</small></div>${pire ? `<div><strong>${pire} ms</strong><small>la plus longue</small></div>` : ''}</div></div>`;
 }
@@ -5105,7 +5106,7 @@ async function redigerDiagnostic() {
     ['Plantages de l\'app', (moteur?.plantages || []).map((x) => x.replace(/^\d+/, (t) => dateCourte(Number(t))))],
     ...(suivi ? lignesSuivi(suivi) : [['Erreurs', ['Suivi indisponible']]]),
     ['Tests', Object.entries(bancs.resultats()).map(([k, r]) => `${k} : ${r.texte}`)],
-    ['Dernières parties', sessions.slice(-5).map((x) => `${x.jeu}, ${duree(x.duree_s)} : ${Math.round(x.moyenne)} FPS, 1 % bas ${Math.round(x.low1)}${x.saccades ? `, ${x.saccades.nombre} saccades` : ''}${x.latence ? ', latence mesurée' : ''}${x.temp_gpu ? `, ${x.temp_gpu} °C` : ''}${x.plantage ? ', planté' : ''}`)],
+    ['Dernières parties', sessions.slice(-5).map((x) => `${x.jeu}, ${duree(x.duree_s)} : ${Math.round(x.moyenne)} FPS, 1 % bas ${Math.round(x.low1)}${x.saccades ? `, ${x.saccades.nombre} saccades` : ''}${x.duree_s < 420 ? '' : `, relevés : ${[['réactivité', x.latence], ['pilotes', x.pilotes], ['connexion', x.connexion], ['limite', x.limite], ['températures', x.temps?.length]].map(([n, v]) => `${n} ${v ? 'oui' : 'NON'}`).join(', ')}`}${x.temp_gpu ? `, ${x.temp_gpu} °C` : ''}${x.plantage ? ', planté' : ''}`)],
     ['Réglages activés', oui.length ? [oui.join(', ')] : []],
   ])}`;
 }
