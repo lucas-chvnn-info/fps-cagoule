@@ -23,15 +23,12 @@ pub struct Infos {
     pub carte_fabricant: String,
     pub carte_modele: String,
     pub socket: String,
-    pub l2_ko: Option<u64>,
-    pub l3_ko: Option<u64>,
     pub emplacements: u32,
     pub barrettes: Vec<Barrette>,
 }
 
 struct Structure<'a> {
     genre: u8,
-    poignee: u16,
     /// Partie fixe, en-tête compris
     corps: &'a [u8],
     textes: Vec<&'a [u8]>,
@@ -66,7 +63,7 @@ fn structures(mut b: &[u8]) -> Vec<Structure<'_>> {
         // Des textes terminés par zéro, puis un zéro de plus ; deux zéros s'il n'y a pas de texte
         let fin = reste.windows(2).position(|w| w == [0, 0]).unwrap_or(reste.len());
         let textes = if fin == 0 { vec![] } else { reste[..fin].split(|c| *c == 0).collect() };
-        l.push(Structure { genre: b[0], poignee: u16::from_le_bytes([b[2], b[3]]), corps, textes });
+        l.push(Structure { genre: b[0], corps, textes });
         b = reste.get(fin + 2..).unwrap_or(&[]);
         if l.last().is_some_and(|s| s.genre == 127) {
             break;
@@ -92,19 +89,6 @@ fn date(d: &str) -> Option<String> {
     ((1..=12).contains(&m) && (1..=31).contains(&j)).then(|| format!("{a:04}-{m:02}-{j:02}"))
 }
 
-/// Taille d'un cache du processeur, en Ko
-fn cache(l: &[Structure], poignee: Option<u16>) -> Option<u64> {
-    let s = l.iter().find(|s| s.genre == 7 && Some(s.poignee) == poignee)?;
-    let ko = match s.u16(9)? {
-        0xffff => {
-            let v = s.u32(0x17)?;
-            (v & 0x7fff_ffff) as u64 * if v >> 31 == 1 { 64 } else { 1 }
-        }
-        v => (v & 0x7fff) as u64 * if v >> 15 == 1 { 64 } else { 1 },
-    };
-    (ko > 0).then_some(ko)
-}
-
 /// `b` : la table seule, sans l'en-tête de Windows
 pub fn lire(b: &[u8]) -> Infos {
     let l = structures(b);
@@ -117,7 +101,6 @@ pub fn lire(b: &[u8]) -> Infos {
     }
     if let Some(s) = l.iter().find(|s| s.genre == 4) {
         r.socket = s.texte(4);
-        (r.l2_ko, r.l3_ko) = (cache(&l, s.u16(0x1c)), cache(&l, s.u16(0x1e)));
     }
     // 3 : mémoire du système (pas celle d'une carte graphique ou d'un BIOS)
     r.emplacements = l.iter().filter(|s| s.genre == 16 && s.u8(5) == Some(3)).filter_map(|s| s.u16(0x0d)).map(u32::from).sum();
@@ -165,9 +148,7 @@ mod tests {
         [
             structure(0, 1, 0x1a, &[(4, &[1, 2]), (8, &[3])], &["American Megatrends", "3044", "08/21/2026"]),
             structure(2, 2, 0x0f, &[(4, &[1, 2])], &["ASUSTeK COMPUTER INC.", "TUF GAMING B650-PLUS "]),
-            structure(7, 7, 0x1b, &[(9, &[0, 0x20])], &[]),
-            structure(7, 8, 0x1b, &[(9, &[0xff, 0xff]), (0x17, &[0, 6, 0, 0x80])], &["L3"]),
-            structure(4, 4, 0x30, &[(4, &[1]), (0x1c, &[7, 0]), (0x1e, &[8, 0])], &["AM5"]),
+            structure(4, 4, 0x30, &[(4, &[1])], &["AM5"]),
             structure(16, 16, 0x17, &[(5, &[3]), (0x0d, &[4, 0])], &[]),
             structure(17, 17, 0x5c, &[(0x0c, &[0, 0x40]), (0x10, &[1]), (0x12, &[34]), (0x15, &[0x70, 0x17]), (0x17, &[2]), (0x1a, &[3]), (0x20, &[0xc0, 0x12]), (0x26, &[0x4c, 4])], &["DIMM_A2", "G Skill", "F5-6000J3038F16G "]),
             structure(17, 18, 0x5c, &[(0x10, &[1])], &["DIMM_A1"]),
@@ -182,7 +163,7 @@ mod tests {
         let r = lire(&table());
         assert_eq!((r.bios.as_str(), r.date_bios.as_deref()), ("3044", Some("2026-08-21")));
         assert_eq!((r.carte_fabricant.as_str(), r.carte_modele.as_str()), ("ASUSTeK COMPUTER INC.", "TUF GAMING B650-PLUS"));
-        assert_eq!((r.socket.as_str(), r.l2_ko, r.l3_ko), ("AM5", Some(8192), Some(98304)));
+        assert_eq!(r.socket, "AM5");
         assert_eq!((r.emplacements, r.barrettes.len()), (4, 2));
         let b = &r.barrettes[0];
         assert_eq!((b.octets >> 30, b.vitesse, b.reglee, b.type_, b.tension), (16, Some(6000), Some(4800), 34, Some(1100)));

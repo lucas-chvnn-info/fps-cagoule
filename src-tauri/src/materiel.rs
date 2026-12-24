@@ -15,7 +15,8 @@ pub fn lire() -> Value {
     let nt = cle(HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
     let build = nt.as_ref().and_then(|k| k.get_value::<String, _>("CurrentBuildNumber").ok()).unwrap_or_default();
     let cpu = cle(HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0");
-    let (coeurs, threads) = coeurs();
+    let (coeurs, l2, l3) = coeurs();
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
     let plan = plan();
     json!({
         "os": {
@@ -24,9 +25,9 @@ pub fn lire() -> Value {
             "joursAllume": (systeme::allume_depuis() as f64 / 8640.0).round() / 10.0,
         },
         "cpu": {
-            "nom": systeme::info_processeur().nom, "coeurs": coeurs, "threads": threads,
+            "nom": systeme::info_processeur().nom, "coeurs": if coeurs > 0 { coeurs } else { threads }, "threads": threads,
             "mhz": cpu.and_then(|k| k.get_value::<u32, _>("~MHz").ok()),
-            "socket": b.socket, "l2Ko": b.l2_ko, "l3Ko": b.l3_ko, "virtualisation": virtualisation(),
+            "socket": b.socket, "l2Ko": l2, "l3Ko": l3, "virtualisation": virtualisation(),
         },
         "gpus": cartes(),
         "ram": b.barrettes.iter().map(|r| json!({
@@ -92,16 +93,17 @@ fn nom_windows(nt: &Option<RegKey>, build: &str) -> String {
     })
 }
 
-fn coeurs() -> (usize, usize) {
-    use windows_sys::Win32::System::SystemInformation::{GetLogicalProcessorInformation, RelationProcessorCore, SYSTEM_LOGICAL_PROCESSOR_INFORMATION as Info};
-    let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
+/// Cœurs du processeur, et ses caches L2 et L3 en Ko
+fn coeurs() -> (usize, u32, u32) {
+    use windows_sys::Win32::System::SystemInformation::{GetLogicalProcessorInformation, RelationCache, RelationProcessorCore, SYSTEM_LOGICAL_PROCESSOR_INFORMATION as Info};
     let mut taille = 0u32;
     unsafe { GetLogicalProcessorInformation(std::ptr::null_mut(), &mut taille) };
-    let n = taille as usize / std::mem::size_of::<Info>();
-    let mut l: Vec<Info> = vec![unsafe { std::mem::zeroed() }; n];
-    let ok = unsafe { GetLogicalProcessorInformation(l.as_mut_ptr(), &mut taille) } != 0;
-    let c = if ok { l.iter().filter(|i| i.Relationship == RelationProcessorCore).count() } else { 0 };
-    (if c > 0 { c } else { threads }, threads)
+    let mut l: Vec<Info> = vec![unsafe { std::mem::zeroed() }; taille as usize / std::mem::size_of::<Info>()];
+    if unsafe { GetLogicalProcessorInformation(l.as_mut_ptr(), &mut taille) } == 0 {
+        return (0, 0, 0);
+    }
+    let cache = |niveau| l.iter().filter(|i| i.Relationship == RelationCache).map(|i| unsafe { i.Anonymous.Cache }).filter(|c| c.Level == niveau).map(|c| c.Size / 1024).sum();
+    (l.iter().filter(|i| i.Relationship == RelationProcessorCore).count(), cache(2), cache(3))
 }
 
 /// Permise par le BIOS, ou déjà utilisée par Windows
@@ -199,6 +201,16 @@ mod tests {
         assert_eq!(date("?"), None);
     }
 
+    /// Absent, vide et zéro veulent dire la même chose : inconnu
+    fn sans_vides(v: Option<&Value>) -> Option<Value> {
+        match v? {
+            Value::Array(l) => Some(l.iter().map(|x| sans_vides(Some(x))).collect()),
+            Value::Object(m) => Some(m.iter().filter_map(|(c, x)| Some((c.clone(), sans_vides(Some(x))?))).collect()),
+            x if x.is_null() || *x == json!("") || *x == json!(0) => None,
+            x => Some(x.clone()),
+        }
+    }
+
     /// La lecture directe dit la même chose que l'ancienne, par PowerShell
     #[test]
     fn comme_powershell() {
@@ -211,13 +223,13 @@ mod tests {
         println!("LECTURE materiel par PowerShell : {} ms : {a}", debut.elapsed().as_millis());
         let mut ecarts = vec![];
         for c in ["/os/nom", "/os/version", "/os/build", "/cpu/nom", "/cpu/coeurs", "/cpu/threads", "/cpu/socket", "/cpu/l2Ko", "/cpu/l3Ko", "/cpu/virtualisation", "/ram", "/plan", "/reglages", "/carteMere", "/bios", "/dateBios", "/emplacementsRam", "/portable"] {
-            let vide = |v: Option<&Value>| v.filter(|v| !v.is_null() && **v != json!("") && **v != json!(0)).cloned();
-            if vide(n.pointer(c)) != vide(a.pointer(c)) {
+            if sans_vides(n.pointer(c)) != sans_vides(a.pointer(c)) {
                 ecarts.push(format!("{c} : {:?} au lieu de {:?}", n.pointer(c), a.pointer(c)));
             }
         }
         for c in ["nom", "pilote", "datePilote", "hz", "largeur", "hauteur"] {
-            let l = |v: &Value| v["gpus"].as_array().unwrap().iter().map(|g| g[c].to_string()).collect::<Vec<_>>();
+            // L'écran virtuel de Hyper-V est à « 1 Hz » pour WMI
+            let l = |v: &Value| v["gpus"].as_array().unwrap().iter().zip(a["gpus"].as_array().unwrap()).filter(|(_, g)| c != "hz" || g["hz"].as_u64() > Some(1)).map(|(g, _)| g[c].to_string()).collect::<Vec<_>>();
             if l(&n) != l(&a) {
                 ecarts.push(format!("gpus {c} : {:?} au lieu de {:?}", l(&n), l(&a)));
             }

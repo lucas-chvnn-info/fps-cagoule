@@ -5483,6 +5483,10 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.111.0': [
+    { icone: 'eclair', titre: 'Analyse presque instantanée', texte: 'Ton PC, son BIOS et tes applis sont lus directement, sans attendre Windows.' },
+    { icone: 'tests', titre: 'Wi-Fi plus stable en jeu', texte: 'Pendant tes parties, Windows arrête de chercher d\'autres réseaux : moins de pics de ping.' },
+  ],
   '0.110.0': [
     { icone: 'analyse', titre: 'Ta mémoire vive en 3D', texte: 'Tes barrettes se remplissent case par case : survole un programme pour voir la place qu\'il prend.' },
     { icone: 'eclair', titre: 'Plantages lus en un éclair', texte: 'L\'app lit directement le journal de Windows.' },
