@@ -59,14 +59,14 @@ export const NOUVEAUTES = {
   ],
   '0.118.0': [
     { icone: 'jouer', titre: 'Trop de choses par-dessus le jeu ?', texte: '« Prêt à jouer ? » te prévient quand Overwolf, RivaTuner, Medal ou NVIDIA se superposent.' },
-    { icone: 'montage', titre: 'Joyeux Noël', texte: 'Ton PC en 3D a sa guirlande et ses cadeaux. Tout s\'éteint avec « Ambiance de Noël », dans les réglages.' },
+    { icone: 'trophee', titre: 'Joyeux Noël', texte: 'Ton PC en 3D a sa guirlande et ses cadeaux. Tout s\'éteint avec « Ambiance de Noël », dans les réglages.' },
   ],
   '0.117.0': [
     { icone: 'eclair', titre: 'Le jeu servi en premier, partout', texte: 'Pendant une partie, les programmes de fond passent après lui sur le disque et en mémoire aussi, plus seulement sur le processeur.' },
     { icone: 'analyse', titre: 'D\'une pièce à son direct', texte: 'Clique une pièce du PC en 3D, puis « Voir en direct ».' },
   ],
   '0.116.0': [
-    { icone: 'montage', grande: true, titre: 'Tes disques en 3D, en direct', texte: 'Page Composants : la place prise, la température et les données qui entrent et sortent de chaque disque.' },
+    { icone: 'nettoyage', grande: true, titre: 'Tes disques en 3D, en direct', texte: 'Page Composants : la place prise, la température et les données qui entrent et sortent de chaque disque.' },
   ],
   '0.115.0': [
     { icone: 'jeux', grande: true, titre: 'DLSS, FSR, Reflex : ton jeu les a ?', texte: 'Dans la fiche de chaque jeu, avec quoi activer selon ta carte et ce qui limite tes parties.' },
