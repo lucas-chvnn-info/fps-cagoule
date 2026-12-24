@@ -26,6 +26,9 @@ export const ICONES = {
 };
 
 export const NOUVEAUTES = {
+  '0.121.0': [
+    { icone: 'optimisations', titre: '3 nouvelles optimisations', texte: 'Le son du jeu ne baisse plus quand un appel démarre, le bouton Xbox n\'ouvre plus la Game Bar, et les gros dossiers s\'ouvrent plus vite.' },
+  ],
   '0.120.0': [
     { icone: 'jouer', grande: true, titre: 'Paré au décollage', texte: '« Prêt à jouer ? » en 3D : chaque point vérifié allume son segment, et tout au bleu, les moteurs démarrent.' },
     { icone: 'jeux', titre: 'Mise à jour en attente ?', texte: '« Prêt à jouer ? » te prévient si Steam doit d\'abord mettre ton jeu à jour.' },
