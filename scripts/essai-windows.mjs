@@ -53,6 +53,17 @@ try {
   ecran('00-bilan-ecran');
   mesures.bilan = await bilan.evaluate(() => ({ jeu: document.querySelector('#jeu').textContent, fps: document.querySelector('#fps').textContent, deborde: document.documentElement.scrollHeight > innerHeight || document.documentElement.scrollWidth > innerWidth }));
 
+  /** Une page : temps avant la première image, temps avant la dernière réponse de Windows, et chaque commande */
+  const chrono = (page) => p.evaluate(async (n) => {
+    const { suivi } = await import('./diagnostic.js'), image = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
+    suivi.durees.clear();
+    const t = performance.now();
+    document.querySelector(`button[data-page="${n}"]`).click();
+    await image();
+    const affichee = Math.round(performance.now() - t);
+    for (let vide = 0; vide < 4 && performance.now() - t < 20000;) { vide = suivi.attend() ? 0 : vide + 1; await new Promise((r) => setTimeout(r, 25)); }
+    return { affichee, prete: Math.round(performance.now() - t - 100), lentes: Object.fromEntries([...suivi.durees].filter(([, ms]) => ms >= 60).sort((a, b) => b[1] - a[1])) };
+  }, page);
   // Tauri enlève « index.html » de l'adresse
   p = await jusqua('Fenêtre principale', async () => (await nav.pages()).find((x) => /^https?:\/\/tauri\.localhost\/(index\.html)?([?#]|$)/.test(x.url())));
   suivre(p, 'app');
@@ -62,6 +73,10 @@ try {
   await p.screenshot({ path: `${sortie}/01-premiere-ouverture.png` });
   await p.evaluate(() => document.querySelectorAll('.fenetre').forEach((f) => (f.hidden = true)));
   const pages = await p.evaluate(() => [...new Set([...document.querySelectorAll('button[data-page]')].map((b) => b.dataset.page))]);
+  // Vitesse : chaque page à la première ouverture, puis en y revenant
+  mesures.vitesse = {};
+  for (const tour of ['premiere', 'retour']) for (const n of ['optimisations', 'nettoyage', 'pilotes', 'oc', 'jeux', 'fps', 'analyse', 'ecrans', 'tests', 'benchmark', 'reglages', 'accueil']) (mesures.vitesse[n] ||= {})[tour] = await chrono(n);
+  console.log(JSON.stringify(mesures.vitesse, null, 1));
   mesures.pages = {};
   for (const [i, nom] of pages.entries()) {
     await p.evaluate((n) => document.querySelector(`button[data-page="${n}"]`).click(), nom);

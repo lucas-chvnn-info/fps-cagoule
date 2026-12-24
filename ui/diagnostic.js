@@ -12,7 +12,7 @@ export const masquer = (t) => String(t)
 
 /** Suivi des commandes et des erreurs. `maintenant` : horloge en ms */
 export function suivre(maintenant, anciennes = [], garder = () => {}) {
-  const erreurs = anciennes.slice(-MAX), lentes = new Map(), enCours = new Map();
+  const erreurs = anciennes.slice(-MAX), lentes = new Map(), enCours = new Map(), durees = new Map();
   let n = 0;
   const noter = (quoi, message) => {
     const texte = `${quoi} : ${masquer(message).slice(0, 400)}`, d = erreurs.at(-1);
@@ -26,11 +26,12 @@ export function suivre(maintenant, anciennes = [], garder = () => {}) {
     envelopper: (invoke) => (commande, ...reste) => {
       const id = ++n, debut = maintenant();
       enCours.set(id, { commande, debut });
-      const fini = () => { enCours.delete(id); const ms = maintenant() - debut; if (ms >= LENTE_MS) lentes.set(commande, Math.max(ms, lentes.get(commande) || 0)); };
+      const fini = () => { enCours.delete(id); const ms = maintenant() - debut; durees.set(commande, Math.round(ms)); if (ms >= LENTE_MS) lentes.set(commande, Math.max(ms, lentes.get(commande) || 0)); };
       const p = invoke(commande, ...reste);
       p.then(fini, (e) => { fini(); noter(commande, e?.message || e); });
       return p;
     },
+    durees, attend: () => enCours.size,
     lentes: () => [...lentes].sort((a, b) => b[1] - a[1]).slice(0, 10),
     perdues: () => [...enCours.values()].map((x) => [x.commande, maintenant() - x.debut]).filter((x) => x[1] >= PERDUE_MS),
   };
