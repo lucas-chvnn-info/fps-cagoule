@@ -26,6 +26,9 @@ export const ICONES = {
 };
 
 export const NOUVEAUTES = {
+  '0.129.0': [
+    { icone: 'courbe', titre: 'Jeu laissé ouvert, PC en veille', texte: 'La veille n\'est plus comptée comme du temps de jeu, et ne fait plus chuter tes FPS moyens. Pareil quand un jeu reste réduit longtemps.' },
+  ],
   '0.128.0': [
     { icone: 'jeux', titre: 'Un jeu parti au ralenti est remis d\'aplomb', texte: 'Si le programme qui ouvre ton jeu tourne en priorité basse, le jeu aussi. Le Boost le voit et le remet à la normale.' },
   ],

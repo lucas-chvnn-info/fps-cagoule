@@ -18,6 +18,8 @@ pub struct EnCours {
     /// Date du programme du jeu, lue au lancement
     maj_jeu: Option<u64>,
     debut: Instant,
+    /// `systeme::marche_s` au début
+    debut_marche: u64,
     debut_unix: u64,
     boost: bool,
     pub actions: Vec<String>,
@@ -75,7 +77,7 @@ impl Etat {
         s.as_ref().map(|s| InfoJeu {
             nom: s.profil.clone(),
             exe: s.exe.clone(),
-            depuis_s: s.debut.elapsed().as_secs(),
+            depuis_s: systeme::marche_s().saturating_sub(s.debut_marche),
             boost: s.boost,
             actions: s.actions.clone(),
             fps: *self.fps_live.lock().unwrap(),
@@ -274,6 +276,7 @@ fn demarrer(app: &AppHandle, etat: &Etat, profil: &crate::config::Profil, pid: u
         temoin: systeme::Temoin::ouvrir(pid),
         maj_jeu: systeme::date_exe(pid),
         debut: Instant::now(),
+        debut_marche: systeme::marche_s(),
         debut_unix: SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs()),
         boost,
         actions,
@@ -396,12 +399,13 @@ pub fn terminer(app: &AppHandle, etat: &Etat) -> Option<(Session, Option<f64>)> 
     if let Some(capture) = s.capture {
         let acc = capture.terminer();
         if let Some(st) = stats::calculer(acc.principale()) {
-            let duree_s = s.debut.elapsed().as_secs();
-            let plantage = systeme::plantage_de_la_partie(duree_s + 5, &s.exe, s.temoin.as_ref().and_then(systeme::Temoin::code));
+            // Durée jouée, sans les veilles du PC ; le journal de Windows, lui, se lit à l'heure de la montre
+            let duree_s = systeme::marche_s().saturating_sub(s.debut_marche);
+            let plantage = systeme::plantage_de_la_partie(s.debut.elapsed().as_secs() + 5, &s.exe, s.temoin.as_ref().and_then(systeme::Temoin::code));
             let (courbe, pas_s) = stats::courbe(acc.principale(), 300);
             let sac = stats::saccades(acc.principale());
             let coeurs = thread::available_parallelism().map_or(1, |n| n.get());
-            let fond = s.fond.bilan(&s.exe, s.debut.elapsed().as_secs_f64(), coeurs, systeme::est_protege);
+            let fond = s.fond.bilan(&s.exe, duree_s as f64, coeurs, systeme::est_protege);
             let partie = Session {
                 jeu: s.profil.clone(),
                 debut: s.debut_unix,

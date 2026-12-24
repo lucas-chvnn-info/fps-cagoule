@@ -1610,6 +1610,8 @@ mod tests_windows {
         // Le PC de GitHub tourne en administrateur, comme l'app
         systeme::vider_memoire_veille().expect("mémoire en veille");
         assert!(systeme::memoire_libre() > 0);
+        let marche = systeme::marche_s();
+        assert!(marche > 0 && marche <= systeme::allume_depuis() + 1, "{marche} s de marche");
         let m = systeme::memoire_par_programme();
         assert!(!m.programmes.is_empty() && m.totale_mo > m.libre_mo);
         assert!(systeme::fermer_programme("svchost.exe").is_err());

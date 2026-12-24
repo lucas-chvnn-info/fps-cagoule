@@ -638,6 +638,17 @@ pub fn disque_systeme() -> (u64, u64) {
     (libre, total)
 }
 
+/// Secondes de marche depuis le démarrage de Windows, sans les veilles (`Instant`, lui, les compte)
+pub fn marche_s() -> u64 {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn QueryUnbiasedInterruptTime(t: *mut u64) -> i32;
+    }
+    let mut t = 0u64;
+    unsafe { QueryUnbiasedInterruptTime(&mut t) };
+    t / 10_000_000
+}
+
 /// Secondes depuis le démarrage de Windows
 pub fn allume_depuis() -> u64 {
     unsafe { windows_sys::Win32::System::SystemInformation::GetTickCount64() / 1000 }
