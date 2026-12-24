@@ -836,12 +836,13 @@ function afficherTemperatures(cpu, gpu) {
 let capteursEnCours = false;
 async function activerCapteurs() {
   if (capteursEnCours) return;
-  const oui = await confirmer('Température du processeur', `<p>Windows ne la donne pas aux applis. <strong>HWiNFO</strong>, gratuit et très connu des joueurs, sait la lire. FPS Cagoule l'installe, le règle et l'ouvre avec lui, sans fenêtre.</p>
+  // Déjà accepté : HWiNFO a été fermé, ou sa version gratuite a coupé le partage après 12 h. Un clic le rouvre.
+  const oui = reglages.capteurs || await confirmer('Température du processeur', `<p>Windows ne la donne pas aux applis. <strong>HWiNFO</strong>, gratuit et très connu des joueurs, sait la lire. FPS Cagoule l'installe, le règle et l'ouvre avec lui, sans fenêtre.</p>
     <p class="discret">HWiNFO utilise son propre pilote Windows. Si un anti-triche s'en plaint (FACEIT surtout), coupe l'option dans les réglages, puis redémarre le PC.</p>`, 'Installer et afficher');
   if (!oui) return ($('#capteurs').checked = !!reglages.capteurs);
   const b = $('#btn-temp-cpu');
   capteursEnCours = b.disabled = $('#capteurs').disabled = true;
-  b.textContent = $('#capteurs-etat').textContent = 'Installation…';
+  b.textContent = $('#capteurs-etat').textContent = reglages.capteurs ? 'Ouverture…' : 'Installation…';
   try {
     const t = await invoke('capteurs_activer');
     reglages.capteurs = true;
