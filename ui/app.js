@@ -115,6 +115,8 @@ document.addEventListener('visibilitychange', sommeil);
 
 // Navigation : quelques grandes parties dans le menu, leurs pages en onglets dans l'en-tête
 const groupeDe = (page) => document.querySelector(`.onglets-page button[data-page="${page}"]`)?.closest('.onglets-page');
+/** Toutes les pages, dans l'ordre du menu puis des onglets */
+const ordrePages = () => [...document.querySelectorAll('nav button')].flatMap((n) => (n.dataset.groupe ? [...document.querySelectorAll(`.onglets-page[data-groupe="${n.dataset.groupe}"] button`)].map((x) => x.dataset.page) : [n.dataset.page]));
 /** Dernier onglet ouvert de chaque partie : on y revient en cliquant dans le menu */
 const dernierOnglet = {};
 function placerOnglets(page) {
@@ -142,9 +144,13 @@ document.querySelectorAll('.onglets-page').forEach((barre) => barre.addEventList
 }));
 document.querySelectorAll('button[data-page]').forEach((b) =>
   b.addEventListener('click', () => {
+    const avant = document.querySelector('.page.actif')?.id.slice(5), page = $(`#page-${b.dataset.page}`), ordre = ordrePages();
+    // Les blocs arrivent du côté où l'on va ; même partie : seuls les blocs bougent, pas les onglets
+    page.style.setProperty('--sens', Math.sign(ordre.indexOf(b.dataset.page) - ordre.indexOf(avant)) || 0);
     document.querySelectorAll('button[data-page], .page').forEach((e) => e.classList.remove('actif'));
     b.classList.add('actif');
-    $(`#page-${b.dataset.page}`).classList.add('actif');
+    page.classList.toggle('meme-partie', !!avant && avant !== b.dataset.page && !!groupeDe(avant) && groupeDe(avant) === groupeDe(b.dataset.page));
+    page.classList.add('actif');
     placerOnglets(b.dataset.page);
     $('main').scrollTop = 0;
     afficherPc3d(derniereAnalyse);
