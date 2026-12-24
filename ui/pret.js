@@ -1,5 +1,6 @@
 // « Prêt à jouer ? » : ce que vaut le relevé pris juste avant une partie (voir pret.rs).
 
+const CALQUES = { 'Overwolf.exe': 'Overwolf', 'RTSS.exe': 'RivaTuner', 'NVIDIA Overlay.exe': 'Overlay NVIDIA', 'Medal.exe': 'Medal', 'AMDRSServ.exe': 'Overlay AMD' };
 const mediane = (l) => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)];
 const nombre = (v) => (v >= 10 ? String(Math.round(v)) : v.toFixed(1).replace('.', ','));
 
@@ -53,6 +54,12 @@ export function jugerPret(r, nomProgramme = (n) => n) {
   }
   if (r.sur_batterie || r.economiseur) ajoute('courant', 'Alimentation', 'mauvais', r.sur_batterie ? 'Batterie' : 'Économie', r.sur_batterie ? 'Branche le chargeur : sur batterie, tes FPS chutent.' : 'Coupe l\'économiseur de batterie de Windows.');
 
+  // Un seul ne gêne pas ; à plusieurs, ils se marchent dessus dans le jeu
+  const l = (r.calques || []).filter((c) => CALQUES[c]);
+  if (l.length > 1) {
+    const noms = l.map((c) => CALQUES[c]), ferme = l.find((c) => c === 'Overwolf.exe' || c === 'RTSS.exe'), duo = l.includes('Overwolf.exe') && l.includes('RTSS.exe');
+    ajoute('calques', 'Par-dessus le jeu', 'moyen', `${l.length} programmes`, duo ? 'Overwolf et RivaTuner se gênent : saccades, parfois plantages. Garde un seul des deux.' : `${noms.slice(0, -1).join(', ')} et ${noms.at(-1)} se greffent à ton jeu : garde un seul des ${l.length}.`, ferme ? { genre: 'fermer', programme: ferme, nom: CALQUES[ferme] } : null);
+  }
   // Le plus vide d'abord : un seul suffit à prévenir
   const a = r.accessoires?.[0];
   if (a) ajoute('accessoire', a.nom, a.batterie <= 10 ? 'mauvais' : a.batterie <= 25 ? 'moyen' : 'ok', `${a.batterie} %`, a.batterie <= 25 ? 'Mets-le à charger, il risque de lâcher en pleine partie.' : '');

@@ -52,3 +52,12 @@ test('accessoire Bluetooth : seulement le plus vide, et redémarrage attendu', (
   assert.equal(point({ redemarrage: true }, 'maj').etat, 'moyen');
   assert.equal(point({ redemarrage: false }, 'maj'), undefined);
 });
+test('plusieurs affichages par-dessus le jeu', () => {
+  assert.equal(point({ calques: ['NVIDIA Overlay.exe'] }, 'calques'), undefined, 'un seul ne gêne pas');
+  const duo = point({ calques: ['Overwolf.exe', 'RTSS.exe'] }, 'calques');
+  assert.match(duo.texte, /^Overwolf et RivaTuner se gênent/);
+  assert.equal(duo.action.programme, 'Overwolf.exe');
+  const trois = point({ calques: ['RTSS.exe', 'NVIDIA Overlay.exe', 'Medal.exe'] }, 'calques');
+  assert.equal(trois.texte, 'RivaTuner, Overlay NVIDIA et Medal se greffent à ton jeu : garde un seul des 3.');
+  assert.equal(point({ calques: ['NVIDIA Overlay.exe', 'Medal.exe'] }, 'calques').action, null);
+});
