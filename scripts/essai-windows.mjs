@@ -416,6 +416,29 @@ for (let i = 0; i < 2; i++) {
     encore.kill();
   } catch (e) { mesures.relances.push(String(e).slice(0, 120)); }
 }
+// Réduite, l'interface rend sa mémoire ; relancer l'app la rouvre sur la même page
+try {
+  await pause(4000);
+  const { FPS_CAGOULE_ESSAI_BILAN, ...env } = process.env, options = { env: { ...env, FPS_CAGOULE_ESSAI_PORT: String(PORT), FPS_CAGOULE_ESSAI_REPOS: '5' }, stdio: 'ignore' };
+  const seule = spawn(exe, [], options), adresse = { browserURL: `http://127.0.0.1:${PORT}`, defaultViewport: null };
+  const ouvrir = async () => { const n = await puppeteer.connect(adresse), q = (await n.pages()).find((x) => x.url().includes('index.html')); return q && (await q.evaluate(() => !!document.querySelector('#splash.fini') || !document.querySelector('#splash'))) ? q : null; };
+  const lire = () => JSON.parse(ps(`$t = Get-CimInstance Win32_Process; $i = @(${seule.pid}); do { $n = $i.Count; $i = @($i + ($t | Where-Object { $i -contains $_.ParentProcessId } | ForEach-Object ProcessId) | Select-Object -Unique) } while ($i.Count -gt $n); $p = Get-Process -Id $i -ErrorAction SilentlyContinue; @{ mo = [math]::Round(($p | Measure-Object PrivateMemorySize64 -Sum).Sum / 1MB, 1); processus = @($p).Count } | ConvertTo-Json -Compress`));
+  const q = await jusqua('Interface à libérer', ouvrir);
+  await pause(9000);
+  // Les fenêtres d'accueil (assistant, nouveautés) sont une question en cours : elles retiennent l'interface
+  await q.evaluate(() => { document.querySelector('button[data-page="ecrans"]').click(); document.querySelectorAll('[role="dialog"]').forEach((d) => { (d.closest('.fenetre') || d).hidden = true; }); });
+  await pause(3000);
+  const avant = lire();
+  ps(`Add-Type -Name F -Namespace W -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);'; [W.F]::ShowWindow((Get-Process -Id ${seule.pid}).MainWindowHandle, 6)`);
+  let apres = null;
+  await jusqua('Interface libérée', async () => (apres = lire()).processus === 1, 60000).catch(async (e) => { throw new Error(`${e.message} ${JSON.stringify(apres)}`); });
+  spawn(exe, [], options);
+  const r = await jusqua('Interface rouverte', ouvrir);
+  await pause(2500);
+  mesures.repos = { avant, apres, page: await r.evaluate(() => document.querySelector('.page.actif').id) };
+  if (mesures.repos.page !== 'page-ecrans') erreurs.push(`rouverte sur ${mesures.repos.page}`);
+  seule.kill();
+} catch (e) { mesures.repos = String(e).slice(0, 300); erreurs.push(`repos : ${mesures.repos}`); }
 writeFileSync(`${sortie}/essai.json`, JSON.stringify(mesures, null, 1));
 console.log(JSON.stringify(mesures, null, 1));
 process.exit(erreurs.length ? 1 : 0);

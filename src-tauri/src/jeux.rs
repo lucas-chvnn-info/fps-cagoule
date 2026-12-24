@@ -93,6 +93,7 @@ pub fn lancer(app: AppHandle) {
             let mut avant = (Instant::now(), systeme::marche_s());
             loop {
                 let en_jeu = verifier(&app);
+                crate::repos::veiller(&app);
                 thread::sleep(Duration::from_secs(if en_jeu { 3 } else { 4 }));
                 let maintenant = (Instant::now(), systeme::marche_s());
                 if a_dormi(maintenant.0 - avant.0, maintenant.1.saturating_sub(avant.1)) && !en_jeu {

@@ -37,6 +37,9 @@ pub fn ouvrir_sur(app: &AppHandle, page: Option<&'static str>) {
         let _ = f.set_focus();
         return;
     }
+    // Libérée pendant qu'elle était réduite : elle revient sur la même page
+    let gardee = crate::repos::page();
+    let page = page.map(str::to_string).or(gardee);
     let app2 = app.clone();
     let _ = app.run_on_main_thread(move || {
         crate::jalon("création de la fenêtre");

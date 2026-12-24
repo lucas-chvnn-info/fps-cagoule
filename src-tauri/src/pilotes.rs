@@ -166,6 +166,11 @@ pub struct Telechargement {
 
 static EN_COURS: Mutex<Option<Telechargement>> = Mutex::new(None);
 
+/// Un pilote est en téléchargement
+pub fn telecharge() -> bool {
+    EN_COURS.lock().unwrap().as_ref().is_some_and(|t| !t.fini)
+}
+
 fn curl(args: &[&str]) -> std::io::Result<std::process::Output> {
     Command::new("curl.exe").args(args).creation_flags(CREATE_NO_WINDOW).output()
 }
