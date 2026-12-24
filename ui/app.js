@@ -5459,6 +5459,10 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.108.0': [
+    { icone: 'eclair', titre: 'Fini les figements après une partie', texte: 'L\'app pouvait se bloquer quelques secondes, ou plus, quand la petite fenêtre du bilan se fermait.' },
+    { icone: 'analyse', titre: 'Prise USB trop lente', texte: 'L\'analyse te prévient si un disque ou une caméra rapides sont branchés sur une prise lente.' },
+  ],
   '0.107.0': [
     { icone: 'analyse', titre: 'Tes prises USB en 3D', texte: 'Dans Composants : ce qui est branché où, à quelle vitesse, et ce qui irait plus vite sur une autre prise.' },
   ],
