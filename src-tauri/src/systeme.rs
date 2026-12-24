@@ -108,6 +108,40 @@ fn ecrire_economie(h: &Poignee, masque: u32) -> bool {
     unsafe { SetProcessInformation(h.0, ProcessPowerThrottling, &e as *const _ as *const _, std::mem::size_of_val(&e) as u32) != 0 }
 }
 
+/// Les processeurs logiques vus par Windows
+pub fn coeurs() -> Vec<crate::coeurs::Coeur> {
+    use windows_sys::Win32::System::SystemInformation::{GetLogicalProcessorInformation, GetSystemCpuSetInformation, RelationCache, SYSTEM_CPU_SET_INFORMATION, SYSTEM_LOGICAL_PROCESSOR_INFORMATION as Info};
+    let mut taille = 0u32;
+    unsafe { GetLogicalProcessorInformation(std::ptr::null_mut(), &mut taille) };
+    let mut caches: Vec<Info> = vec![unsafe { std::mem::zeroed() }; taille as usize / std::mem::size_of::<Info>()];
+    if unsafe { GetLogicalProcessorInformation(caches.as_mut_ptr(), &mut taille) } == 0 {
+        caches.clear();
+    }
+    let l3 = |i: u8| caches.iter().filter(|c| c.Relationship == RelationCache && i < 64 && c.ProcessorMask >> i & 1 == 1)
+        .map(|c| unsafe { c.Anonymous.Cache }).find(|c| c.Level == 3).map_or(0, |c| c.Size / 1024);
+    let mut octets = 0u32;
+    unsafe { GetSystemCpuSetInformation(std::ptr::null_mut(), 0, &mut octets, std::ptr::null_mut(), 0) };
+    let mut l: Vec<SYSTEM_CPU_SET_INFORMATION> = vec![Default::default(); octets as usize / std::mem::size_of::<SYSTEM_CPU_SET_INFORMATION>()];
+    if l.is_empty() || unsafe { GetSystemCpuSetInformation(l.as_mut_ptr(), octets, &mut octets, std::ptr::null_mut(), 0) } == 0 {
+        return vec![];
+    }
+    l.iter().map(|c| unsafe { c.Anonymous.CpuSet }).filter(|c| c.Group == 0)
+        .map(|c| crate::coeurs::Coeur { id: c.Id, coeur: c.CoreIndex, classe: c.EfficiencyClass, l3_ko: l3(c.LogicalProcessorIndex) })
+        .collect()
+}
+
+/// Limite un programme à ces processeurs (liste vide : il les retrouve tous). Faux s'il avait déjà son propre choix.
+pub fn cantonner(pid: u32, ids: &[u32]) -> bool {
+    use windows_sys::Win32::System::Threading::{GetProcessDefaultCpuSets, SetProcessDefaultCpuSets, PROCESS_SET_LIMITED_INFORMATION};
+    let Some(h) = Poignee::ouvrir(PROCESS_SET_LIMITED_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION, pid) else { return false };
+    let mut deja = 0u32;
+    unsafe { GetProcessDefaultCpuSets(h.0, std::ptr::null_mut(), 0, &mut deja) };
+    if !ids.is_empty() && deja > 0 {
+        return false;
+    }
+    unsafe { SetProcessDefaultCpuSets(h.0, if ids.is_empty() { std::ptr::null() } else { ids.as_ptr() }, ids.len() as u32) != 0 }
+}
+
 /// Groupe de processus (« job » Windows) fermé avec l'app : tout outil qu'on y rattache (FFmpeg, PresentMon)
 /// est arrêté par Windows quand FPS Cagoule se ferme, plante ou se met à jour. Rien d'autre n'y est mis
 /// (les jeux et l'installateur des mises à jour doivent survivre à l'app).

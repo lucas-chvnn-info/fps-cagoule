@@ -19,6 +19,7 @@
   <link rel="modulepreload" href="chemin.js">
   <link rel="modulepreload" href="fatigue.js">
   <link rel="modulepreload" href="usb.js">
+  <link rel="modulepreload" href="puce3d.js">
   <link rel="modulepreload" href="memoire3d.js">
   <link rel="modulepreload" href="usb3d.js">
   <link rel="modulepreload" href="wifi.js">
@@ -278,6 +279,10 @@
         <div class="entete-diagnostic"><h2>Tes prises USB</h2><span id="usb-reste" class="discret"></span></div>
         <div class="usb-scene"><div id="usb-3d"></div><div id="usb-noms"></div></div>
         <div id="usb-conseils"></div>
+      </div>
+      <div class="carte" id="carte-puce" hidden>
+        <div class="entete-diagnostic"><h2>Tes cœurs en direct</h2><span class="legende-puce" id="puce-legende"><span title="Ton jeu peut les utiliser tous"><i></i>Pour ton jeu</span><span title="Pendant tes parties, les programmes de fond n'ont droit qu'à ceux-là"><i class="autres"></i>Programmes de fond</span></span></div>
+        <div class="puce-scene"><div id="puce-3d"></div><span id="puce-nom"></span></div>
       </div>
       <div class="carte" id="carte-memoire">
         <div class="entete-diagnostic"><h2>Qui utilise ta mémoire</h2><button class="petit" id="btn-memoire">Actualiser</button></div>
@@ -759,7 +764,7 @@
             <label class="option-partie"><input type="checkbox" id="boost-auto"><span class="pastille"><svg viewBox="0 0 24 24"><path d="M13.5 2 4 13.5h6.5L9.5 22 20 9.5h-6.6z"/></svg></span><strong>Boost auto</strong></label>
             <label class="option-partie" title="Plan Performances optimales, minuteur à 0,5 ms, mémoire vidée. Le PC chauffe un peu plus."><input type="checkbox" id="boost-max"><span class="pastille"><svg viewBox="0 0 24 24"><path d="M12 2.5c.6 3.2 4.8 5.3 4.8 10.2a4.8 4.8 0 0 1-9.6 0c0-2.3 1.2-3.7 2.3-4.6.1 2 1 3.2 2.3 3.4-.6-3.1-.4-6 .2-9z"/></svg></span><strong>Boost max</strong></label>
             <label class="option-partie"><input type="checkbox" id="mesure-fps"><span class="pastille"><svg viewBox="0 0 24 24"><path d="M3 17l5.5-5.5 4 3.5L20 7"/><path d="M15 7h5v5"/></svg></span><strong>Mesurer les FPS</strong></label>
-            <label class="option-partie" title="Ces programmes restent ouverts mais passent après le jeu"><input type="checkbox" id="priorite-basse"><span class="pastille"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></span><strong>Ralentir les applis de fond</strong></label>
+            <label class="option-partie" title="Ces programmes restent ouverts, mais au ralenti et sur quelques cœurs : les autres sont pour le jeu"><input type="checkbox" id="priorite-basse"><span class="pastille"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></span><strong>Ralentir les applis de fond</strong></label>
           </div>
           <div class="grille-2 listes-partie">
             <div>

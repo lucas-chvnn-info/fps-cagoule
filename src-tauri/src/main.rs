@@ -12,6 +12,7 @@ mod boutique;
 mod capteurs;
 mod charge;
 mod config;
+mod coeurs;
 mod connexion;
 mod coupures;
 mod copies;
@@ -599,6 +600,15 @@ fn oc_defaut(app: AppHandle) -> Res<()> {
         e.stock.noter_changement("overclocking", vec!["0".into()]);
     }
     Ok(())
+}
+
+/// Processeurs logiques, dans l'ordre des mesures : leur cœur, et s'il sert aux programmes de fond pendant une partie
+#[tauri::command(async)]
+fn coeurs_liste() -> Vec<serde_json::Value> {
+    let mut l = systeme::coeurs();
+    l.sort_by_key(|c| c.id);
+    let fond = coeurs::pour_le_fond(&l);
+    l.iter().map(|c| serde_json::json!({ "coeur": c.coeur, "fond": fond.contains(&c.id) })).collect()
 }
 
 #[tauri::command(async)]
@@ -1380,6 +1390,7 @@ fn main() {
             nettoyage_dernier,
             programmes_liste,
             optimiser_disques,
+            coeurs_liste,
             memoire_programmes,
             fermer_programme,
             processeur,
@@ -1607,6 +1618,13 @@ mod tests_windows {
         assert!(!systeme::economiser(enfant.id()), "déjà réglé : pas touché deux fois");
         assert!(systeme::ne_plus_economiser(enfant.id()));
         assert!(systeme::economiser(enfant.id()), "remis comme avant");
+        let coeurs = systeme::coeurs();
+        println!("LECTURE cœurs : {coeurs:?}, fond : {:?}", coeurs::pour_le_fond(&coeurs));
+        assert!(!coeurs.is_empty());
+        assert!(systeme::cantonner(enfant.id(), &[coeurs[0].id]), "limité à un cœur");
+        assert!(!systeme::cantonner(enfant.id(), &[coeurs[0].id]), "déjà limité : pas touché deux fois");
+        assert!(systeme::cantonner(enfant.id(), &[]), "tous les cœurs rendus");
+        assert!(systeme::cantonner(enfant.id(), &[coeurs[0].id]), "bien rendus");
         let _ = enfant.kill();
         let a = systeme::alimentation();
         assert!(!a.sur_batterie || a.portable);

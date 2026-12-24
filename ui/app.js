@@ -11,6 +11,7 @@ import { monterCoupures } from './coupures-carte.js';
 import { chemin } from './chemin.js';
 import { conseilFatigue, fatigue } from './fatigue.js';
 import { conseilsUsb, nomUsb, ranger, vitesse } from './usb.js';
+import { chargeCoeur, creerPuce3d } from './puce3d.js';
 import { creerMemoire3d } from './memoire3d.js';
 import { creerUsb3d } from './usb3d.js';
 import { bande, conseilWifi, signal } from './wifi.js';
@@ -867,6 +868,7 @@ function afficherPc3d(a) {
   }
   actualiserPc3d();
   suivrePc3d();
+  ouvrirPuce();
   return true;
 }
 function fermerPc3d() {
@@ -877,14 +879,40 @@ function fermerPc3d() {
   clearTimeout(pc3d.minuteur);
 }
 
+/* Les cœurs du processeur, un par un */
+const puce = { vue: null, plan: null, vif: null, charges: [] };
+async function ouvrirPuce() {
+  if (puce.plan) return;
+  const l = await invoke('coeurs_liste').catch(() => []);
+  // Au-delà de 64, Windows compte par groupes : la vue ne s'affiche pas
+  if (puce.plan || l.length < 2 || l.length > 64) return;
+  const carte = $('#carte-puce'), sans = () => { puce.vue = null; carte.hidden = true; };
+  carte.hidden = false;
+  $('#puce-legende').hidden = !l.some((c) => c.fond) || !reglages?.priorite_basse;
+  try { puce.vue = creerPuce3d($('#puce-3d'), { surCoeur: (q) => { puce.vif = q; nommerCoeur(); }, surEchec: sans }); } catch { return sans(); }
+  puce.plan = puce.vue.poser($('#puce-legende').hidden ? l.map((c) => ({ ...c, fond: false })) : l);
+  suivrePuce(puce.charges);
+}
+function nommerCoeur() {
+  const c = puce.plan?.coeurs[puce.vif];
+  $('#puce-nom').textContent = c ? `Cœur ${puce.vif + 1} · ${nf(chargeCoeur(c, puce.charges))} %${c.fond ? ' · programmes de fond' : ''}` : '';
+}
+function suivrePuce(charges) {
+  if (!charges?.length) return;
+  puce.charges = charges;
+  puce.vue?.charges(charges);
+  nommerCoeur();
+}
+
 /** Mesures toutes les 2 s, seulement quand la scène est à l'écran et l'app au premier plan */
 async function suivrePc3d() {
   clearTimeout(pc3d.minuteur);
   if (!pc3d.vue) return;
-  if (pc3d.vue.visible && document.hasFocus() && !benchEnCours) {
+  if ((pc3d.vue.visible || puce.vue?.visible) && document.hasFocus() && !benchEnCours) {
     const d = await invoke('pc_direct').catch(() => null);
     if (!pc3d.vue) return;
     pc3d.direct = d;
+    suivrePuce(d?.detail?.cpu?.coeurs);
     if (d) for (const [k, v] of [['gpu', d.charge_gpu ?? d.temp_gpu], ['cpu', d.charge_cpu], ['ram', (1 - d.memoire_libre / d.memoire_totale) * 100]]) if (v != null) (pc3d.histoire[k] = (pc3d.histoire[k] || []).slice(-59)).push(v);
     actualiserPc3d();
   }
@@ -5483,6 +5511,10 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.112.0': [
+    { icone: 'jeux', titre: 'Des cœurs réservés à ton jeu', texte: 'Pendant tes parties, les programmes de fond n\'ont droit qu\'à quelques cœurs du processeur. Tout redevient normal à la fin.' },
+    { icone: 'analyse', titre: 'Tes cœurs en 3D', texte: 'Page Composants : chaque cœur du processeur monte et descend avec son travail, en direct.' },
+  ],
   '0.111.0': [
     { icone: 'eclair', titre: 'Analyse presque instantanée', texte: 'Ton PC, son BIOS et tes applis sont lus directement, sans attendre Windows.' },
     { icone: 'tests', titre: 'Wi-Fi plus stable en jeu', texte: 'Pendant tes parties, Windows arrête de chercher d\'autres réseaux : moins de pics de ping.' },
