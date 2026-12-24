@@ -32,7 +32,7 @@ export function monterCoupures({ noter, appel, listen, aller, hz = () => 0 }) {
     $('#cp-aller').hidden = !v.page;
     $('#cp-aller').dataset.vers = v.page || '';
     $('#cp-aller').textContent = v.page === 'analyse' ? 'Voir mes disques' : 'Voir mes pilotes';
-    $('#cp-liste').innerHTML = bilan.pilotes.slice(0, 6).map((p) => `<li class="${p.max_us >= 1000 ? 'rouge' : p.max_us >= 500 ? 'orange' : ''}" title="${esc(p.nom)} : ${p.passages} passages, ${p.longs} de plus d'une demi-milliseconde" style="--p:${Math.max(1.5, (Math.sqrt(p.max_us) / Math.sqrt(haut)) * 100)}%"><span>${esc(nomPilote(p.nom))} <small>${esc(p.nom)}</small></span><i></i><strong>${duree(p.max_us)}</strong></li>`).join('');
+    $('#cp-liste').innerHTML = bilan.pilotes.slice(0, 6).map((p) => `<li class="${p.max_us >= 1000 ? 'rouge' : p.max_us >= 500 ? 'orange' : ''}" title="${esc(p.nom)} : ${p.passages} passages, ${p.longs} de plus d'une demi-milliseconde" style="--p:${Math.max(1.5, (Math.sqrt(p.max_us) / Math.sqrt(haut)) * 100)}%"><span>${esc(nomPilote(p.nom))}${nomPilote(p.nom) === p.nom ? "" : ` <small>${esc(p.nom)}</small>`}</span><i></i><strong>${duree(p.max_us)}</strong></li>`).join('');
     noter(v.etat === 'ok' ? 'Aucune' : duree(v.pire.max_us), v.etat !== 'ok');
   }
   function compter() {

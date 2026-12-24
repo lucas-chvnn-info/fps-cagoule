@@ -368,21 +368,20 @@ struct ProprieteCarte {
     v: String,
 }
 
+/// Les réglages avancés sont dans la clé du pilote de chaque carte : Get-NetAdapterAdvancedProperty mettait une demi-seconde
 fn lire_cartes(mots_cles: &[String]) -> Vec<ProprieteCarte> {
-    if mots_cles.is_empty() {
-        return vec![];
+    let branchees = crate::reseau::identifiants();
+    let Ok(classe) = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey(r"SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}") else { return vec![] };
+    let mut l = vec![];
+    for cle in classe.enum_keys().flatten().filter_map(|k| classe.open_subkey(k).ok()) {
+        let Ok(id) = cle.get_value::<String, _>("NetCfgInstanceId") else { continue };
+        let Some((nom, _)) = branchees.iter().find(|(_, g)| g.eq_ignore_ascii_case(&id)) else { continue };
+        for k in mots_cles {
+            let v = cle.get_value::<String, _>(k).or_else(|_| cle.get_value::<u32, _>(k).map(|n| n.to_string()));
+            l.extend(v.ok().map(|v| ProprieteCarte { a: nom.clone(), k: k.clone(), v }));
+        }
     }
-    let liste = mots_cles.iter().map(|m| ps::chaine(m)).collect::<Vec<_>>().join(",");
-    let script = format!(
-        "$mots = @({liste})
-ConvertTo-Json -Compress -InputObject @(Get-NetAdapter -Physical | Where-Object Status -eq 'Up' | ForEach-Object {{
-  $n = $_.Name
-  Get-NetAdapterAdvancedProperty -Name $n -AllProperties -ErrorAction SilentlyContinue |
-    Where-Object {{ $mots -contains $_.RegistryKeyword }} |
-    ForEach-Object {{ [ordered]@{{ a = $n; k = $_.RegistryKeyword; v = \"$($_.RegistryValue)\" }} }}
-}})"
-    );
-    ps::lire_json(&script).ok().and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default()
+    l
 }
 
 /// Change des propriétés de cartes réseau, puis redémarre chaque carte une seule fois.
@@ -548,19 +547,40 @@ struct EtatDefender {
 /// Dossiers de jeux présents (Steam et ses autres bibliothèques, Epic, Riot, Ubisoft, EA, Battle.net)
 /// et ceux déjà exclus de l'analyse. Erreur si Defender n'est pas l'antivirus actif.
 fn lire_defender() -> Result<EtatDefender, String> {
-    let v = ps::lire_json(
-        r#"$x86 = ${env:ProgramFiles(x86)}
-$d = @("$x86\Steam\steamapps\common", "$env:ProgramFiles\Epic Games", "$env:SystemDrive\Riot Games",
-  "$x86\Ubisoft\Ubisoft Game Launcher\games", "$env:ProgramFiles\EA Games", "$env:ProgramFiles\Electronic Arts", "$x86\Battle.net")
-$vdf = "$x86\Steam\steamapps\libraryfolders.vdf"
-if (Test-Path $vdf) {
-  Select-String -Path $vdf -Pattern '"path"\s+"(.+)"' | ForEach-Object { $d += (($_.Matches[0].Groups[1].Value -replace '\\\\', '\') + '\steamapps\common') }
-}
-$d = @($d | Where-Object { Test-Path $_ } | Select-Object -Unique)
-$ex = @((Get-MpPreference).ExclusionPath)
-ConvertTo-Json -Compress @{ dossiers = $d; exclus = @($ex | Where-Object { $d -contains $_ }) }"#,
-    )?;
-    serde_json::from_value(v).map_err(|e| e.to_string())
+    if !systeme::service_lance("WinDefend") {
+        return Err("Defender n'est pas l'antivirus actif".into());
+    }
+    let var = |n: &str| std::env::var(n).unwrap_or_default();
+    let (x86, programmes) = (var("ProgramFiles(x86)"), var("ProgramFiles"));
+    let mut candidats = vec![
+        format!(r"{x86}\Steam\steamapps\common"),
+        format!(r"{programmes}\Epic Games"),
+        format!(r"{}\Riot Games", var("SystemDrive")),
+        format!(r"{x86}\Ubisoft\Ubisoft Game Launcher\games"),
+        format!(r"{programmes}\EA Games"),
+        format!(r"{programmes}\Electronic Arts"),
+        format!(r"{x86}\Battle.net"),
+    ];
+    // Les autres bibliothèques Steam : "path"		"D:\\Jeux"
+    let vdf = std::fs::read_to_string(format!(r"{x86}\Steam\steamapps\libraryfolders.vdf")).unwrap_or_default();
+    candidats.extend(vdf.lines().filter_map(|l| {
+        let mut m = l.split('"').skip(1).step_by(2);
+        (m.next()? == "path").then_some(())?;
+        Some(format!(r"{}\steamapps\common", m.next()?.replace(r"\\", r"\")))
+    }));
+    let mut e = EtatDefender::default();
+    for c in candidats {
+        if std::path::Path::new(&c).exists() && !e.dossiers.iter().any(|d| d.eq_ignore_ascii_case(&c)) {
+            e.dossiers.push(c);
+        }
+    }
+    let exclus: Vec<String> = [r"SOFTWARE\Microsoft\Windows Defender\Exclusions\Paths", r"SOFTWARE\Policies\Microsoft\Windows Defender\Exclusions\Paths"]
+        .iter()
+        .filter_map(|k| RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey(k).ok())
+        .flat_map(|k| k.enum_values().flatten().map(|(n, _)| n).collect::<Vec<_>>())
+        .collect();
+    e.exclus = e.dossiers.iter().filter(|d| exclus.iter().any(|x| x.eq_ignore_ascii_case(d))).cloned().collect();
+    Ok(e)
 }
 
 fn exclusions(ajouter: bool, dossiers: &[String]) -> Result<(), String> {
@@ -1207,6 +1227,39 @@ mod tests_lectures {
     use super::*;
     use std::time::Instant;
 
+    fn cartes_powershell(mots_cles: &[String]) -> Vec<ProprieteCarte> {
+        if mots_cles.is_empty() {
+            return vec![];
+        }
+        let liste = mots_cles.iter().map(|m| ps::chaine(m)).collect::<Vec<_>>().join(",");
+        let script = format!(
+            "$mots = @({liste})
+    ConvertTo-Json -Compress -InputObject @(Get-NetAdapter -Physical | Where-Object Status -eq 'Up' | ForEach-Object {{
+      $n = $_.Name
+      Get-NetAdapterAdvancedProperty -Name $n -AllProperties -ErrorAction SilentlyContinue |
+        Where-Object {{ $mots -contains $_.RegistryKeyword }} |
+        ForEach-Object {{ [ordered]@{{ a = $n; k = $_.RegistryKeyword; v = \"$($_.RegistryValue)\" }} }}
+    }})"
+        );
+        ps::lire_json(&script).ok().and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default()
+    }
+
+    fn defender_powershell() -> Result<EtatDefender, String> {
+        let v = ps::lire_json(
+            r#"$x86 = ${env:ProgramFiles(x86)}
+    $d = @("$x86\Steam\steamapps\common", "$env:ProgramFiles\Epic Games", "$env:SystemDrive\Riot Games",
+      "$x86\Ubisoft\Ubisoft Game Launcher\games", "$env:ProgramFiles\EA Games", "$env:ProgramFiles\Electronic Arts", "$x86\Battle.net")
+    $vdf = "$x86\Steam\steamapps\libraryfolders.vdf"
+    if (Test-Path $vdf) {
+      Select-String -Path $vdf -Pattern '"path"\s+"(.+)"' | ForEach-Object { $d += (($_.Matches[0].Groups[1].Value -replace '\\\\', '\') + '\steamapps\common') }
+    }
+    $d = @($d | Where-Object { Test-Path $_ } | Select-Object -Unique)
+    $ex = @((Get-MpPreference).ExclusionPath)
+    ConvertTo-Json -Compress @{ dossiers = $d; exclus = @($ex | Where-Object { $d -contains $_ }) }"#,
+        )?;
+        serde_json::from_value(v).map_err(|e| e.to_string())
+    }
+
     fn chrono<T>(nom: &str, f: impl FnOnce() -> T) -> T {
         let d = Instant::now();
         let r = f();
@@ -1221,8 +1274,24 @@ mod tests_lectures {
         taches.push(r"\Tache-Qui-N-Existe-Pas".into());
         let etat = chrono("taches", || lire_taches(&taches));
         chrono("reserve seule", || ps::executer("[string](Get-WindowsReservedStorageState -ErrorAction SilentlyContinue).ReservedStorageState").ok());
-        chrono("cartes", || lire_cartes(&mots).len());
-        chrono("defender", || lire_defender().is_ok());
+        // Le registre dit la même chose que PowerShell
+        let trie = |mut l: Vec<ProprieteCarte>| { l.sort_by(|a, b| (&a.a, &a.k).cmp(&(&b.a, &b.k))); l.into_iter().map(|p| (p.a, p.k, p.v)).collect::<Vec<_>>() };
+        let (neuf, vieux) = (trie(chrono("cartes", || lire_cartes(&mots))), trie(chrono("cartes, ancienne façon", || cartes_powershell(&mots))));
+        println!("LECTURE réglages des cartes : {neuf:?}");
+        assert_eq!(neuf, vieux);
+        // Un dossier de jeux, exclu puis remis
+        let jeux = format!(r"{}\Epic Games", std::env::var("ProgramFiles").unwrap());
+        let existait = std::path::Path::new(&jeux).exists();
+        std::fs::create_dir_all(&jeux).unwrap();
+        for exclu in [false, true, false] {
+            let (r, p) = (chrono("defender", lire_defender), chrono("defender, ancienne façon", defender_powershell));
+            println!("LECTURE defender : {:?} / {:?}", r.as_ref().map(|e| (&e.dossiers, &e.exclus)), p.as_ref().map(|e| (&e.dossiers, &e.exclus)));
+            assert_eq!(r.is_ok(), p.is_ok());
+            let (Ok(r), Ok(p)) = (r, p) else { break };
+            assert_eq!((&r.dossiers, &r.exclus), (&p.dossiers, &p.exclus));
+            if r.exclus.contains(&jeux) != exclu { exclusions(exclu, &[jeux.clone()]).unwrap(); let e = lire_defender().unwrap(); println!("LECTURE exclusion {exclu} : {:?}", e.exclus); assert_eq!(e.exclus.contains(&jeux), exclu); }
+        }
+        if !existait { let _ = std::fs::remove_dir(&jeux); }
         chrono("bcd", || lire_bcd_tout().is_some());
         chrono("plans", || plans_alimentation(&[None, None]).len());
         let a = chrono("analyse du matériel", || crate::analyse::lire()).unwrap();

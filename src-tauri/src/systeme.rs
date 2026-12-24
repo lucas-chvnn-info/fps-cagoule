@@ -473,6 +473,28 @@ pub fn memoire_totale() -> u64 {
     }
 }
 
+/// Un service Windows est-il en marche ?
+pub fn service_lance(nom: &str) -> bool {
+    use windows_sys::Win32::System::Services::{
+        CloseServiceHandle, OpenSCManagerW, OpenServiceW, QueryServiceStatus, SC_MANAGER_CONNECT, SERVICE_QUERY_STATUS, SERVICE_RUNNING, SERVICE_STATUS,
+    };
+    let large: Vec<u16> = nom.encode_utf16().chain([0]).collect();
+    unsafe {
+        let scm = OpenSCManagerW(std::ptr::null(), std::ptr::null(), SC_MANAGER_CONNECT);
+        if scm.is_null() {
+            return false;
+        }
+        let service = OpenServiceW(scm, large.as_ptr(), SERVICE_QUERY_STATUS);
+        let mut etat: SERVICE_STATUS = std::mem::zeroed();
+        let marche = !service.is_null() && QueryServiceStatus(service, &mut etat) != 0 && etat.dwCurrentState == SERVICE_RUNNING;
+        if !service.is_null() {
+            CloseServiceHandle(service);
+        }
+        CloseServiceHandle(scm);
+        marche
+    }
+}
+
 /// Active un droit que Windows garde éteint, même en administrateur
 pub fn prendre_droit(droit: &str) -> Result<(), String> {
     use windows_sys::Win32::Foundation::{GetLastError, ERROR_SUCCESS, LUID};
