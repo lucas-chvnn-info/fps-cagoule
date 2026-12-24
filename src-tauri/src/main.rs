@@ -602,6 +602,15 @@ fn oc_defaut(app: AppHandle) -> Res<()> {
     Ok(())
 }
 
+/// Processeurs logiques, dans l'ordre des mesures : leur cœur, et s'il sert aux programmes de fond pendant une partie
+#[tauri::command(async)]
+fn coeurs_liste() -> Vec<serde_json::Value> {
+    let mut l = systeme::coeurs();
+    l.sort_by_key(|c| c.id);
+    let fond = coeurs::pour_le_fond(&l);
+    l.iter().map(|c| serde_json::json!({ "coeur": c.coeur, "fond": fond.contains(&c.id) })).collect()
+}
+
 #[tauri::command(async)]
 fn memoire_programmes() -> systeme::EtatMemoire {
     systeme::memoire_par_programme()
@@ -1381,6 +1390,7 @@ fn main() {
             nettoyage_dernier,
             programmes_liste,
             optimiser_disques,
+            coeurs_liste,
             memoire_programmes,
             fermer_programme,
             processeur,
