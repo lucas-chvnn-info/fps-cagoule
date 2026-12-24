@@ -191,6 +191,9 @@ export function evaluer(info, { planPerso = null, maintenant = new Date(), extra
       `${p.apres} °C sur ${p.jeu}, contre ${p.avant} °C il y a ${p.mois} mois. C'est souvent la poussière : PC éteint, un coup d'air sec dans ses ventilateurs et ceux du boîtier.`);
   }
 
+  // Réglages trouvés sur Internet qui abîment Windows (astuces.js)
+  if (extra.astuces) ajoute('astuces', extra.astuces.gravite, extra.astuces.titre, extra.astuces.detail, 'astuces');
+
   // msconfig : « Nombre de processeurs » et « Mémoire maximale » brident Windows (fausse astuce des vidéos)
   const limites = info.limitesDemarrage || [];
   if (limites.length) {

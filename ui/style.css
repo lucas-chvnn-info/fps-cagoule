@@ -2034,3 +2034,25 @@ body.menu-reduit nav button { padding: 13px 0; } body.menu-reduit nav svg { widt
 #problemes .caches { display: flex; align-items: center; gap: 10px; padding-top: 10px; border-top: 1px solid var(--bordure); font-size: 12px; color: var(--discret); }
 /* Aucun jeu trouvé : « À corriger » prend toute la largeur */
 .tb-rang:has(> .carte[hidden]) > .carte { grid-column: 1 / -1; }
+
+/* Mauvaises astuces : le bouclier fendu se referme quand tout est réparé */
+.astuces { margin-top: 18px; border-color: rgba(255, 181, 71, .35); }
+.astuces.saine { border-color: var(--bordure); }
+.as-tete { display: grid; grid-template-columns: 44px 1fr auto; gap: 16px; align-items: center; }
+.as-tete svg { width: 44px; height: 44px; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.as-tete h2, .as-tete p { margin: 0; }
+.as-bouclier { stroke: #ffb547; fill: rgba(255, 181, 71, .08); transition: stroke .6s, fill .6s; }
+.as-fente { stroke: #ffb547; stroke-dasharray: 60; stroke-dashoffset: 0; transition: stroke-dashoffset .7s ease-in; }
+.as-coche { stroke: var(--accent-clair); stroke-dasharray: 30; stroke-dashoffset: 30; opacity: 0; transition: stroke-dashoffset .5s .6s ease-out, opacity .1s .6s; }
+.saine .as-bouclier { stroke: var(--accent-clair); fill: rgba(80, 130, 255, .1); }
+.saine .as-fente { stroke-dashoffset: 60; opacity: 0; }
+.saine .as-coche { stroke-dashoffset: 0; opacity: 1; }
+#astuces-liste { list-style: none; margin: 14px 0 0; padding: 0; }
+#astuces-liste:empty { display: none; }
+#astuces-liste li { display: grid; grid-template-columns: 10px 1fr auto; gap: 14px; align-items: center; padding: 12px 0; border-top: 1px solid var(--bordure); }
+#astuces-liste i { width: 8px; height: 8px; border-radius: 50%; background: #58b7ff; }
+#astuces-liste .g-fort i { background: #ff5a66; }
+#astuces-liste .g-moyen i { background: #ffb547; }
+#astuces-liste .faite i { background: #3ddc97; }
+#astuces-liste p { margin: 2px 0 0; font-size: 13px; color: var(--discret); max-width: 78ch; }
+#astuces-liste .faite strong { color: var(--discret); font-weight: 500; }

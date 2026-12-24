@@ -1,6 +1,7 @@
 // « J'ai un problème » : à partir d'un symptôme, les causes trouvées dans les mesures du PC et des parties,
 // de la plus sûre à la moins sûre, avec un bouton pour chacune. Rien n'est inventé : sans mesure, on propose de mesurer.
 
+import { astucesPour } from './astuces.js';
 import { ramPleine } from './bilan.js';
 import { fautif, nomReseau } from './debits.js';
 import { jugerLatence } from './latence.js';
@@ -43,7 +44,7 @@ const moy = (l) => (l.length ? l.reduce((t, x) => t + x, 0) / l.length : 0);
  * Renvoie { parties (nombre de parties regardées), causes: [{ sur, titre, texte, action }] }.
  * action : { genre: 'probleme', correctif } | { genre: 'tweaks', ids } | { genre: 'fond', nom } | { genre: 'reglage', id } | { genre: 'page', page, cible } | null
  */
-export function depanner(symptome, { sessions = [], problemes = [], tweaks = [], reglages = {}, baisse = null, nomProgramme = (n) => n, tempCpu = null, plantages = null, essais = {}, hz = 0 } = {}) {
+export function depanner(symptome, { sessions = [], problemes = [], tweaks = [], reglages = {}, baisse = null, nomProgramme = (n) => n, tempCpu = null, plantages = null, essais = {}, hz = 0, astuces = [] } = {}) {
   const l = sessions.filter((s) => s.duree_s >= 300 && s.courbe?.length).slice(-5), causes = [];
   const ajoute = (sur, titre, texte, action = null) => causes.push({ sur, titre, texte, action });
   const mesurer = (champ, id, quoi) => !reglages[champ] && ajoute(false, 'Pas encore de mesure', quoi, { genre: 'reglage', id });
@@ -65,6 +66,9 @@ export function depanner(symptome, { sessions = [], problemes = [], tweaks = [],
     const jeu = sessions.at(-1)?.jeu, c = jeu && conseilLimite(sessions, jeu, hz);
     if (c && genres.includes(c.genre)) ajoute(false, titre(c.fps, jeu), c.texte, { genre: 'page', page: 'fps', cible: '#limite-conseil' });
   };
+
+  // Un réglage de Windows cassé passe avant tout le reste
+  for (const t of astucesPour(symptome, astuces)) ajoute(true, t.titre, t.description, { genre: 'probleme', correctif: 'astuces' });
 
   if (symptome === 'fps') {
     if (baisse) ajoute(true, `Tes FPS ont baissé sur ${baisse.jeu}`, `${baisse.apres} FPS au lieu de ${baisse.avant}. La carte de l'accueil dit ce qui a changé.`, { genre: 'page', page: 'accueil', cible: '#carte-baisse' });
