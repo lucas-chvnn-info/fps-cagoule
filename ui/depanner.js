@@ -29,7 +29,7 @@ const PROBLEMES = {
   lag: [],
   souris: ['ecran-carte-mere', 'souris', 'ecran-hz'],
   chaleur: ['temp-gpu', 'poussiere'],
-  lent: ['msconfig', 'disque-sante', 'disque-hdd', 'disque-plein', 'ram-pleine', 'ram-quantite', 'redemarrer', 'redemarrage', 'demarrage', 'nettoyage-espace', 'applis'],
+  lent: ['usb-lent', 'msconfig', 'disque-sante', 'disque-hdd', 'disque-plein', 'ram-pleine', 'ram-quantite', 'redemarrer', 'redemarrage', 'demarrage', 'nettoyage-espace', 'applis'],
 };
 /** Optimisations qui aident vraiment pour chaque symptôme */
 const REGLAGES = {

@@ -1,6 +1,8 @@
 // Évaluation de l'analyse du PC : liste des problèmes et score sur 100.
 // Pur JavaScript, exécuté dans l'interface uniquement quand elle est ouverte.
 
+import { nomUsb } from './usb.js';
+
 export const PLANS_PERF = [
   '8c5e7fd1-ce92-466d-be55-c3230bc7bdb8', // Performances élevées
   'e9a42b02-d5df-448d-aa00-03f14749eb61', // Performances optimales
@@ -105,6 +107,13 @@ export function evaluer(info, { planPerso = null, maintenant = new Date(), extra
   if (extra.lignesPcie >= 1 && extra.lignesPcie <= 4 && !extra.portable) {
     ajoute('carte-emplacement', 'haute', 'Ta carte graphique n\'est pas dans le bon emplacement',
       `Elle échange avec le PC par ${extra.lignesPcie === 1 ? 'une seule voie' : `${extra.lignesPcie} voies`} au lieu de 8 ou 16. PC éteint et débranché, mets-la dans l'emplacement le plus proche du processeur, bien enfoncée.`);
+  }
+
+  // USB : un disque ou une caméra rapides sur une prise lente
+  const bride = (extra.usb || []).filter((a) => a.bride).sort((a, b) => (b.genre === 'disque') - (a.genre === 'disque'))[0];
+  if (bride) {
+    ajoute('usb-lent', bride.genre === 'disque' ? 'moyenne' : 'info', `${nomUsb(bride)} roule au ralenti`,
+      'Il est dix fois plus rapide que sa prise ou son câble. Essaie une prise bleue de ton PC, ou un autre câble.', 'usb');
   }
 
   // BIOS

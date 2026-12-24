@@ -290,6 +290,7 @@ const BOUTONS_CORRECTIF = {
   jeux: ['Voir', 'jeux'],
   memoire: ['Voir', 'memoire'],
   bios: ['Voir le guide', 'bios'],
+  usb: ['Voir', 'usb'],
   ecrans: ['Régler', 'ecrans'],
   astuces: ['Réparer', 'astuces'],
 };
@@ -413,6 +414,7 @@ async function cliquerCorrectif(e) {
       allerA('analyse');
       return setTimeout(() => $('#carte-memoire').scrollIntoView({ behavior: 'smooth' }), 150);
     }
+    else if (action === 'usb') { allerA('analyse'); return defilerVers('#carte-usb'); }
     else if (action === 'pilotes') return allerA('pilotes');
     else if (action === 'ecrans') return allerA('ecrans');
     else if (action === 'astuces') { allerA('optimisations'); return defilerVers('#carte-astuces'); }
@@ -606,6 +608,7 @@ async function analyserTout() {
   etapes.hidden = false;
   etapes.innerHTML = ETAPES.map(([, nom]) => `<li><span class="icone"></span>${nom}</li>`).join('');
   const lignes = etapes.querySelectorAll('li');
+  const prises = auPlus(20000, invoke('usb_lire')).catch(() => null);
   const disques = auPlus(20000, invoke('disques_rapides')).catch(() => null), direct = auPlus(20000, invoke('pc_direct')).catch(() => null), listeEcrans = auPlus(20000, invoke('ecrans_liste')).catch(() => null), infosBios = auPlus(20000, lireBios()).catch(() => null), rates = [];
   try {
     const [info, t, mauvais, n, d, a, j] = await Promise.all(
@@ -633,6 +636,7 @@ async function analyserTout() {
     if (j) jeuxAnalyse = j;
     extraAnalyse.jeuxLents = jeuxLents(await disques);
     noterEcrans(await listeEcrans);
+    extraAnalyse.usb = await prises;
     const ib = await infosBios;
     if (ib) extraAnalyse.bios = { gpu: ib.gpu, barMo: ib.barMo, cpu: ib.cpu, biosDate: ib.biosDate };
     extraAnalyse.lignesPcie = (await direct)?.detail?.gpu?.lignes ?? null;
