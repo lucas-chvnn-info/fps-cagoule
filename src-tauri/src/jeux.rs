@@ -39,6 +39,8 @@ pub struct EnCours {
     oc_actif: bool,
     /// Programmes de fond passés en priorité basse : (pid, priorité d'avant)
     abaisses: Vec<(u32, u32)>,
+    /// Programmes de fond passés en mode efficacité
+    economes: Vec<u32>,
     /// Pids déjà vus (abaissés ou laissés tels quels), pour ne pas les retraiter toutes les 3 s
     vus: Vec<u32>,
     /// Relevé de latence de la partie
@@ -284,6 +286,7 @@ fn demarrer(app: &AppHandle, etat: &Etat, profil: &crate::config::Profil, pid: u
         oc_suspendu,
         oc_actif,
         abaisses: Vec::new(),
+        economes: Vec::new(),
         vus: Vec::new(),
         presence: None,
     });
@@ -364,6 +367,9 @@ pub fn terminer(app: &AppHandle, etat: &Etat) -> Option<(Session, Option<f64>)> 
     crate::wifi::rendre();
     for &(pid, classe) in &s.abaisses {
         systeme::remettre_priorite(pid, classe);
+    }
+    for &pid in &s.economes {
+        systeme::ne_plus_economiser(pid);
     }
     if let Some((c, m)) = s.oc_suspendu {
         let _ = crate::nvidia::appliquer_oc(c, m);
@@ -524,6 +530,12 @@ fn entretenir_memoire(etat: &Etat) {
     }
 }
 
+/// Les applis d'appel gardent leur vitesse : au ralenti, la voix grésille
+fn vocal(nom: &str) -> bool {
+    let n = nom.to_lowercase();
+    ["discord", "teams", "teamspeak", "ts3client", "mumble", "zoom", "skype"].iter().any(|v| n.contains(v))
+}
+
 /// Pendant une partie boostée : les programmes de fond de la liste passent après le jeu.
 /// Les nouveaux processus (onglets du navigateur…) sont pris au passage, toutes les 3 s.
 fn abaisser_fond(etat: &Etat, procs: &[systeme::Processus]) {
@@ -542,6 +554,9 @@ fn abaisser_fond(etat: &Etat, procs: &[systeme::Processus]) {
             continue;
         }
         s.vus.push(p.pid);
+        if !vocal(&p.nom) && systeme::economiser(p.pid) {
+            s.economes.push(p.pid);
+        }
         if let Some(classe) = systeme::priorite_basse(p.pid) {
             s.abaisses.push((p.pid, classe));
         }

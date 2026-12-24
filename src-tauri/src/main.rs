@@ -1602,6 +1602,10 @@ mod tests_windows {
         let avant = systeme::priorite_basse(enfant.id()).expect("priorité basse");
         assert!(systeme::priorite_basse(enfant.id()).is_none(), "déjà en priorité basse : pas touché deux fois");
         assert!(systeme::remettre_priorite(enfant.id(), avant));
+        assert!(systeme::economiser(enfant.id()), "mode efficacité");
+        assert!(!systeme::economiser(enfant.id()), "déjà réglé : pas touché deux fois");
+        assert!(systeme::ne_plus_economiser(enfant.id()));
+        assert!(systeme::economiser(enfant.id()), "remis comme avant");
         let _ = enfant.kill();
         let a = systeme::alimentation();
         assert!(!a.sur_batterie || a.portable);
