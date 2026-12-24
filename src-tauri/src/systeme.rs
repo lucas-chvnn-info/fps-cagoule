@@ -276,6 +276,15 @@ fn filetime(f: &FILETIME) -> u64 {
     ((f.dwHighDateTime as u64) << 32) | f.dwLowDateTime as u64
 }
 
+/// Heure de lancement d'un programme (centaines de nanosecondes)
+pub fn depart(pid: u32) -> Option<u64> {
+    let h = Poignee::ouvrir(PROCESS_QUERY_LIMITED_INFORMATION, pid)?;
+    unsafe {
+        let (mut a, mut b, mut k, mut u): (FILETIME, FILETIME, FILETIME, FILETIME) = std::mem::zeroed();
+        (GetProcessTimes(h.0, &mut a, &mut b, &mut k, &mut u) != 0).then(|| filetime(&a))
+    }
+}
+
 /// Temps de processeur utilisé par un programme depuis son lancement (centaines de nanosecondes)
 pub fn temps_cpu(pid: u32) -> Option<u64> {
     let h = Poignee::ouvrir(PROCESS_QUERY_LIMITED_INFORMATION, pid)?;

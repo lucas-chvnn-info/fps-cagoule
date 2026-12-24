@@ -26,6 +26,9 @@ export const ICONES = {
 };
 
 export const NOUVEAUTES = {
+  '0.119.0': [
+    { icone: 'sauvegarde', titre: 'Rien ne reste au ralenti', texte: 'Si l\'app est coupée en pleine partie, tes programmes de fond retrouvent leur vitesse à son prochain lancement.' },
+  ],
   '0.118.0': [
     { icone: 'jouer', titre: 'Trop de choses par-dessus le jeu ?', texte: '« Prêt à jouer ? » te prévient quand Overwolf, RivaTuner, Medal ou NVIDIA se superposent.' },
     { icone: 'montage', titre: 'Joyeux Noël', texte: 'Ton PC en 3D a sa guirlande. Elle s\'éteint avec « Ambiance de Noël », dans les réglages.' },
@@ -35,10 +38,10 @@ export const NOUVEAUTES = {
     { icone: 'analyse', titre: 'D\'une pièce à son direct', texte: 'Clique une pièce du PC en 3D, puis « Voir en direct ».' },
   ],
   '0.116.0': [
-    { icone: 'montage', titre: 'Tes disques en 3D, en direct', texte: 'Page Composants : la place prise, la température et les données qui entrent et sortent de chaque disque.' },
+    { icone: 'montage', grande: true, titre: 'Tes disques en 3D, en direct', texte: 'Page Composants : la place prise, la température et les données qui entrent et sortent de chaque disque.' },
   ],
   '0.115.0': [
-    { icone: 'jeux', titre: 'DLSS, FSR, Reflex : ton jeu les a ?', texte: 'Dans la fiche de chaque jeu, avec quoi activer selon ta carte et ce qui limite tes parties.' },
+    { icone: 'jeux', grande: true, titre: 'DLSS, FSR, Reflex : ton jeu les a ?', texte: 'Dans la fiche de chaque jeu, avec quoi activer selon ta carte et ce qui limite tes parties.' },
   ],
   '0.114.0': [
     { icone: 'recherche', titre: 'Pilotes sans attente', texte: 'La dernière liste s\'affiche tout de suite pendant que Windows Update cherche.' },
@@ -48,11 +51,11 @@ export const NOUVEAUTES = {
     { icone: 'nettoyage', titre: 'Durée de vie de ton SSD', texte: 'Page Composants : les années qu\'il lui reste, et une alerte quand il arrive en fin de vie.' },
   ],
   '0.112.0': [
-    { icone: 'jeux', titre: 'Des cœurs réservés à ton jeu', texte: 'Pendant tes parties, les programmes de fond n\'ont droit qu\'à quelques cœurs du processeur. Tout redevient normal à la fin.' },
+    { icone: 'jeux', grande: true, titre: 'Des cœurs réservés à ton jeu', texte: 'Pendant tes parties, les programmes de fond n\'ont droit qu\'à quelques cœurs du processeur. Tout redevient normal à la fin.' },
     { icone: 'analyse', titre: 'Tes cœurs en 3D', texte: 'Page Composants : chaque cœur du processeur monte et descend avec son travail, en direct.' },
   ],
   '0.111.0': [
-    { icone: 'eclair', titre: 'Analyse presque instantanée', texte: 'Ton PC, son BIOS et tes applis sont lus directement, sans attendre Windows.' },
+    { icone: 'eclair', grande: true, titre: 'Analyse presque instantanée', texte: 'Ton PC, son BIOS et tes applis sont lus directement, sans attendre Windows.' },
     { icone: 'tests', titre: 'Wi-Fi plus stable en jeu', texte: 'Pendant tes parties, Windows arrête de chercher d\'autres réseaux : moins de pics de ping.' },
     { icone: 'jeux', titre: 'Programmes de fond au ralenti', texte: 'Pendant tes parties, navigateur et lanceurs passent en mode efficacité. Les applis d\'appel gardent leur vitesse.' },
     { icone: 'reglages', titre: 'Plus d\'attente sans fin', texte: 'Si Windows perd une réponse après une partie, l\'app la redemande toute seule.' },
