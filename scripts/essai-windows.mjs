@@ -1,7 +1,7 @@
 // Essai de la vraie app sur un vrai Windows (CI) : elle s'ouvre, chaque page s'affiche sans erreur, le bilan de partie aussi.
 // node scripts/essai-windows.mjs <exe> <dossier des captures>
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
@@ -15,7 +15,7 @@ const partie = {
 };
 const debut = Date.now();
 const app = spawn(exe, [], {
-  env: { ...process.env, FPS_CAGOULE_ESSAI_PORT: String(PORT), FPS_CAGOULE_ESSAI_BILAN: JSON.stringify({ partie, habitude: 150 }) },
+  env: { ...process.env, FPS_CAGOULE_ESSAI_PORT: String(PORT), FPS_CAGOULE_ESSAI_BLOCAGES: '1', FPS_CAGOULE_ESSAI_BILAN: JSON.stringify({ partie, habitude: 150 }) },
   stdio: 'inherit',
 });
 let fini = false;
@@ -354,6 +354,10 @@ if ($e) { 'noté, lu ' + [math]::Round(((Get-Date) - $f).TotalSeconds, 1) + ' s 
   mesures.commandes = await Promise.race([pause(5000), p?.evaluate(async () => { const { suivi } = await import('./diagnostic.js'); return { perdues: suivi.perdues(), lentes: suivi.lentes(), erreurs: suivi.erreurs }; })]).catch((x) => String(x)) ?? 'page sans réponse';
 }
 mesures.erreurs = erreurs;
+// Attentes du fil principal de plus de 150 ms : [instant, attente, retard du témoin] en ms
+try {
+  mesures.blocages = readFileSync(`${process.env.APPDATA}/ch.lucas-chvnn.fps-cagoule/blocages.txt`, 'utf8').trim().split('\n').filter(Boolean).map((l) => l.trim().split(' ').map(Number));
+} catch (e) { mesures.blocages = String(e).slice(0, 120); }
 writeFileSync(`${sortie}/essai.json`, JSON.stringify(mesures, null, 1));
 console.log(JSON.stringify(mesures, null, 1));
 fini = true;

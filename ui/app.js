@@ -5428,6 +5428,9 @@ const ICONES_NOUVEAUTES = {
 };
 
 const NOUVEAUTES = {
+  '0.106.0': [
+    { icone: 'eclair', titre: 'Page Pilotes bien plus rapide', texte: 'L\'app lit tes appareils directement dans Windows, sans passer par un autre programme.' },
+  ],
   '0.105.0': [
     { icone: 'courbe', titre: 'Un jeu qui ralentit avec le temps', texte: 'Si tes FPS fondent au fil d\'une longue partie, l\'app te dit au bout de combien de minutes, et quoi faire.' },
   ],
