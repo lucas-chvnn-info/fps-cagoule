@@ -240,7 +240,7 @@ fn bilan_fermer(app: AppHandle, quoi: Option<String>) {
         }
         _ => {}
     }
-    fenetres::fermer_bilan(&app);
+    fenetres::fermer_en_douceur(&app, "bilan");
 }
 
 #[tauri::command(async)]
@@ -1003,7 +1003,7 @@ fn essai_ecran_ouvrir(app: AppHandle, id: String, nom: String, hz: u32, max: u32
 
 #[tauri::command(async)]
 fn essai_ecran_fermer(app: AppHandle) {
-    fenetres::fermer_essai_ecran(&app);
+    fenetres::fermer_en_douceur(&app, "essai-ecran");
 }
 
 /// « Prêt à jouer ? » : relevé de 2 à 3 secondes
