@@ -93,8 +93,9 @@ pub fn hwinfo(b: &[u8], maintenant: i64) -> Option<Plus> {
 
 /// Ventilateurs du boîtier et du processeur qui tournent d'après HWiNFO (sans la carte graphique), et présence d'une pompe
 pub fn hwinfo_ventilos(b: &[u8], maintenant: i64) -> Option<(usize, bool)> {
-    let tournent = hwinfo(b, maintenant)?.ventilos.into_iter().filter(|v| v.1 >= 150);
-    let (pompes, autres): (Vec<_>, Vec<_>) = tournent.map(|v| v.0.to_lowercase()).partition(|n| n.contains("pump") || n.contains("aio"));
+    // Une pompe dépasse 2000 tr/min : en dessous, c'est un ventilateur branché sur la prise de la pompe
+    let tournent = hwinfo(b, maintenant)?.ventilos.into_iter().filter(|v| v.1 >= 150).map(|v| (v.0.to_lowercase(), v.1));
+    let (pompes, autres): (Vec<_>, Vec<_>) = tournent.partition(|(n, v)| *v >= 2000 && (n.contains("pump") || n.contains("aio")));
     (!pompes.is_empty() || !autres.is_empty()).then_some((autres.len(), !pompes.is_empty()))
 }
 
@@ -169,6 +170,7 @@ mod tests {
         assert_eq!(hwinfo_ventilos(&b, 2000), None);
         assert_eq!(hwinfo_ventilos(&faux_hwinfo(&[(1, "CPU", "°C", 50.0)], 1000), 1000), None);
         assert_eq!(hwinfo_ventilos(b"rien", 0), None);
+        assert_eq!(hwinfo_ventilos(&faux_hwinfo(&[(3, "AIO Pump", "RPM", 1150.0)], 1000), 1000), Some((1, false)), "ventilateur sur la prise de la pompe");
     }
     #[test]
     fn core_temp_coeur_le_plus_chaud() {

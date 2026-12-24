@@ -47,9 +47,12 @@ export function configurer(a, choix) {
   // Nombre de ventilateurs mesuré : réparti derrière, puis devant, puis en haut (celui du processeur et ceux du radiateur ne comptent pas)
   if (d.ventilos != null && !['avant', 'dessus', 'arriere'].some((k) => choix && valide(k, choix[k]))) {
     let n = Math.max(0, d.ventilos - (c.froid === 'aio' ? c.radiateur / 120 : 1));
-    c.arriere = n > 0 ? 1 : 0; n -= c.arriere;
-    c.avant = Math.min(3, n); n -= c.avant;
-    c.dessus = Math.min(3, n);
+    // Un ou zéro : ils passent sans doute par un hub, qui n'en montre qu'un. On garde le boîtier courant.
+    if (n >= 2) {
+      c.arriere = 1; n -= 1;
+      c.avant = Math.min(3, n); n -= c.avant;
+      c.dessus = Math.min(3, n);
+    }
   }
   // Un radiateur occupe la place des ventilateurs du même côté
   if (c.froid === 'aio') c[c.place] = 0;

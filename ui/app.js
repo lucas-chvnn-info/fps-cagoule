@@ -851,6 +851,8 @@ async function activerCapteurs() {
   try {
     const t = await invoke('capteurs_activer');
     reglages.capteurs = true;
+    // Il voit aussi les ventilateurs et la pompe : le PC en 3D se met à jour
+    if (derniereAnalyse) relireAnalyse().then(afficherMateriel).catch(() => {});
     $('#capteurs-etat').textContent = t != null ? `${Math.round(t)} °C` : 'HWiNFO est ouvert, mais ce processeur ne donne pas sa température.';
     toast(t != null ? `Processeur à ${Math.round(t)} °C` : 'HWiNFO est ouvert, mais ce processeur ne donne pas sa température.', 6000);
     majSante();
