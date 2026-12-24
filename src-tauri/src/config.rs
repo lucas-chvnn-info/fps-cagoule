@@ -169,7 +169,7 @@ pub struct Donnees {
     pub oc_coupe_apres_plantage: bool,
     /// L'OC a été baissé tout seul après un plantage en jeu (message à montrer une fois)
     pub oc_baisse_auto: Option<String>,
-    /// Carte graphique trop chaude pendant la dernière partie (montré une fois)
+    /// Carte graphique ou processeur trop chaud pendant la dernière partie (montré une fois)
     pub alerte_temp: Option<AlerteTemp>,
     /// Dernier nettoyage automatique
     pub nettoyage_auto: Option<NettoyageAuto>,
@@ -314,6 +314,9 @@ pub struct NettoyageAuto {
 pub struct AlerteTemp {
     pub jeu: String,
     pub temp: i32,
+    /// Le processeur, et non la carte graphique
+    #[serde(default)]
+    pub cpu: bool,
 }
 
 #[derive(Clone, Serialize, Deserialize)]

@@ -26,6 +26,22 @@ export const ICONES = {
 };
 
 export const NOUVEAUTES = {
+  '0.140.0': [
+    { icone: 'reglages', grande: true, titre: 'Boîtier aquarium', texte: 'Deux vitres, ventilateurs à droite de la carte mère et en bas, radiateur sur le côté. Dans Mon PC, bouton Personnaliser.' },
+    { icone: 'chaud', grande: true, titre: 'Revoir la chaleur en 3D', texte: 'Dans Statistiques, ton PC se réchauffe sous tes yeux du début à la fin de la partie.' },
+  ],
+  '0.139.0': [
+    { icone: 'benchmark', grande: true, titre: 'Ton PC en vue thermique', texte: 'À la fin du test d\'endurance, il s\'affiche en 3D, coloré par la chaleur qu\'il a atteinte.' },
+    { icone: 'reglages', titre: 'Tes réglages HWiNFO restent intacts', texte: 'Si tu l\'utilisais déjà, tes noms de capteurs avec accents ne sont plus abîmés.' },
+  ],
+  '0.138.0': [
+    { icone: 'chaud', titre: 'Avant et après le dépoussiérage', texte: 'Relance le test d\'endurance : l\'app te dit combien de degrés tu as gagnés depuis le test d\'avant.' },
+    { icone: 'jeux', titre: 'Processeur trop chaud pendant une partie', texte: 'L\'app te prévient à la fin et te dit quoi faire, comme pour la carte graphique.' },
+  ],
+  '0.137.0': [
+    { icone: 'chaud', titre: 'Trop chaud plutôt que trop vieux', texte: 'Si ton processeur ralentit parce qu\'il chauffe, l\'app te dit de mieux le refroidir avant d\'en acheter un autre.' },
+    { icone: 'eclair', titre: 'Plus rien ne grossit sous la souris', texte: 'Les derniers petits zooms du menu et des jeux ont disparu.' },
+  ],
   '0.136.0': [
     { icone: 'ecrans', titre: 'Plus de capteurs sur ton deuxième écran', texte: 'Point chaud de la carte graphique et watts du processeur, aussi sur ton téléphone.' },
     { icone: 'nettoyage', titre: 'HWiNFO se ferme avec l\'app', texte: 'Et si tu coupes la température du processeur, son pilote s\'arrête aussi, sans redémarrer.' },

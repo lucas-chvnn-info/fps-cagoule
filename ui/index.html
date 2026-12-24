@@ -38,6 +38,8 @@
   <link rel="modulepreload" href="pilotes-fps.js">
   <link rel="modulepreload" href="poussiere.js">
   <link rel="modulepreload" href="endurance-carte.js">
+  <link rel="modulepreload" href="chaleur.js">
+  <link rel="modulepreload" href="chaleur-fenetre.js">
   <link rel="modulepreload" href="place-fenetre.js">
   <link rel="modulepreload" href="telephone.js">
   <link rel="modulepreload" href="duel.js">
@@ -477,7 +479,7 @@
       <div id="bench-resultats" class="grille-bench"></div>
       <div class="carte tb-r6c" id="endurance-carte">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a2 2 0 0 0-2 2v9.500a4 4 0 1 0 4 0V5a2 2 0 0 0-2-2zM12 9v8"/></svg>
-        <div><h2>Test d'endurance</h2><p class="discret">Cinq minutes à fond : ton PC tient, ou il ralentit en chauffant ?</p><p class="discret petit-texte" id="en-dernier"></p></div>
+        <div><h2>Test d'endurance</h2><p class="discret">Cinq minutes à fond : ton PC tient, ou il ralentit en chauffant ?</p><p class="discret petit-texte" id="en-dernier"></p><p class="petit-texte" id="en-ecart" title="Le plus chaud de chaque test. Compare dans la même pièce : l'été, tout chauffe plus."></p></div>
         <div class="boutons"><button id="btn-endurance" class="principal">Lancer</button></div>
       </div>
       <table class="tableau" id="bench-historique">
@@ -1007,8 +1009,16 @@
       <p class="discret" id="pl-conseil" aria-live="polite"></p>
     </aside>
   </div>
+  <div id="chaleur-3d" role="dialog" aria-modal="true" aria-labelledby="ch-titre" hidden>
+    <div id="ch-pc" aria-hidden="true"></div>
+    <div class="en-pied">
+      <div class="en-tete"><div><strong id="ch-titre"></strong><p id="ch-texte" class="discret"></p></div>
+        <span class="ch-valeur">Carte graphique <b id="ch-gpu"></b></span><span class="ch-valeur">Processeur <b id="ch-cpu"></b></span><span class="ch-valeur">FPS <b id="ch-fps"></b></span></div>
+      <div class="ch-lecture"><button id="ch-jouer">Lire</button><input type="range" id="ch-barre" min="0" max="1000" value="0" aria-label="Moment de la partie"><output id="ch-t"></output><button id="ch-fermer" class="discret-btn">Fermer</button></div>
+    </div>
+  </div>
   <div id="endurance" role="dialog" aria-modal="true" aria-labelledby="en-titre" hidden>
-    <div id="en-scene" aria-hidden="true"></div>
+    <div id="en-scene" aria-hidden="true"></div><div id="en-pc" aria-hidden="true"></div>
     <div class="en-pied">
       <div class="en-tete"><div aria-live="polite"><strong id="en-titre"></strong><p id="en-texte" class="discret"></p></div><b id="en-reste">5:00</b><button id="en-stop">Arrêter</button></div>
       <div class="en-courbes">

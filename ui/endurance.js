@@ -35,3 +35,23 @@ export function jugerEndurance(releves) {
   if (perte >= 6) return fini('Ton PC s\'essouffle un peu', `${pire[1]} perd ${perte} % en chauffant. Rien de grave, mais un nettoyage peut aider.`, `−${perte} %`);
   return fini('Ton PC tient la distance', 'Aucune baisse, même à fond pendant plusieurs minutes.', 'Tient bien');
 }
+
+/** Essais gardés, du plus ancien au plus récent : [{ date (s), resume, gpu, cpu }]. `ancien` : le seul essai gardé par les versions d'avant, sans date */
+export function ajouterEssai(essais, essai, ancien = null) {
+  const avant = Array.isArray(essais) ? essais.filter((e) => e && typeof e === 'object') : ancien ? [ancien] : [];
+  return [...avant, essai].slice(-10);
+}
+
+/**
+ * Ce qui a changé depuis l'essai d'avant : { texte, mieux } ou null. En dessous de 3 °C, c'est la pièce ou le hasard.
+ * Un essai arrêté tôt n'a pas eu le temps de chauffer : il ne se compare pas.
+ */
+export function comparerEssais(essais) {
+  const [a, b] = (essais || []).filter((e) => !e.court).slice(-2);
+  if (!b) return null;
+  const ecarts = [['gpu', 'carte graphique'], ['cpu', 'processeur']].filter(([k]) => a[k] && b[k]).map(([k, nom]) => ({ nom, d: Math.round(b[k]) - Math.round(a[k]) }));
+  if (!ecarts.length) return null;
+  const nets = ecarts.filter((e) => Math.abs(e.d) >= 3);
+  if (!nets.length) return { texte: 'Même chaleur qu\'au test d\'avant', mieux: null };
+  return { texte: `${nets.map((e) => `${e.nom} ${e.d > 0 ? '+' : '−'}${Math.abs(e.d)} °C`).join(', ')} depuis le test d'avant`.replace(/^./, (c) => c.toUpperCase()), mieux: nets.every((e) => e.d < 0) ? true : nets.every((e) => e.d > 0) ? false : null };
+}

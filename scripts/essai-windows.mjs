@@ -375,6 +375,7 @@ if ($e) { 'noté, lu ' + [math]::Round(((Get-Date) - $f).TotalSeconds, 1) + ' s 
   mesures.capteurs = await p.evaluate(() => window.__TAURI__.core.invoke('capteurs_activer').then((t) => ({ t }), (e) => ({ erreur: String(e) })));
   mesures.capteurs.ms = Date.now() - avantCapteurs;
   mesures.capteurs.plus = await p.evaluate(() => window.__TAURI__.core.invoke('pc_direct').then((d) => d.detail?.plus ?? null, String));
+  mesures.capteurs.noms = await p.evaluate(() => window.__TAURI__.core.invoke('diagnostic_moteur').then((d) => d.capteurs, String));
   mesures.capteurs.processus = Number(ps('@(Get-Process HWiNFO64 -ErrorAction SilentlyContinue).Count'));
   ecran('96-capteurs');
   await p.evaluate(() => window.__TAURI__.core.invoke('capteurs_couper'));

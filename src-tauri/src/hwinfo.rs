@@ -34,6 +34,16 @@ fn regler(texte: &str) -> String {
     lignes.join("\r\n") + "\r\n"
 }
 
+/// Le même fichier en octets : les noms de capteurs avec accents, dans l'alphabet de Windows, ressortent intacts.
+/// Rien si le fichier est d'un genre inconnu (UTF-16) : mieux vaut ne pas y toucher.
+fn regler_octets(o: &[u8]) -> Option<Vec<u8>> {
+    if o.contains(&0) {
+        return None;
+    }
+    let texte: String = o.iter().map(|b| char::from(*b)).collect();
+    Some(regler(&texte).chars().map(|c| c as u8).collect())
+}
+
 fn ouverts() -> Vec<u32> {
     systeme::processus().into_iter().filter(|p| p.nom.eq_ignore_ascii_case(PROGRAMME)).map(|p| p.pid).collect()
 }
@@ -84,8 +94,14 @@ pub fn activer() -> Result<Option<f64>, String> {
     ouverts().into_iter().for_each(|p| { systeme::terminer(p); });
     std::thread::sleep(Duration::from_millis(800));
     let ini = exe.with_extension("INI");
-    let texte = std::fs::read(&ini).map(|o| String::from_utf8_lossy(&o).into_owned()).unwrap_or_default();
-    std::fs::write(&ini, regler(&texte)).map_err(|e| format!("Réglages de HWiNFO impossibles à écrire : {e}"))?;
+    let avant = match std::fs::read(&ini) {
+        Ok(o) => o,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => vec![],
+        Err(e) => return Err(format!("Réglages de HWiNFO impossibles à lire : {e}")),
+    };
+    if let Some(apres) = regler_octets(&avant).filter(|a| *a != avant) {
+        crate::secours::ecrire_sur(&ini, &apres).map_err(|e| format!("Réglages de HWiNFO impossibles à écrire : {e}"))?;
+    }
     ouvrir(&exe)?;
     let debut = Instant::now();
     while debut.elapsed() < Duration::from_secs(25) {
@@ -146,6 +162,18 @@ mod tests {
         let r = "SERVICE_NAME: disk\r\nDISPLAY_NAME: Disque\r\n\r\nNOM_SERVICE: HWiNFO_218\r\nDISPLAY_NAME: HWiNFO Kernel Driver (v218)\r\n        ÉTAT : 4  RUNNING\r\n";
         assert_eq!(pilotes(r), ["HWiNFO_218"]);
         assert!(pilotes("SERVICE_NAME: disk").is_empty());
+    }
+
+    #[test]
+    fn accents_intacts() {
+        // « Température » en Windows-1252 et en UTF-8, puis un octet sans lettre
+        let avant = b"[Settings]\r\nNom=Temp\xe9rature\r\nAutre=Temp\xc3\xa9rature \x81\r\n";
+        let apres = regler_octets(avant).unwrap();
+        for ligne in [&b"Nom=Temp\xe9rature\r\n"[..], b"Autre=Temp\xc3\xa9rature \x81\r\n", b"SensorsSM=1\r\n"] {
+            assert!(apres.windows(ligne.len()).any(|w| w == ligne));
+        }
+        assert_eq!(regler_octets(&apres).unwrap(), apres);
+        assert_eq!(regler_octets(b"\xff\xfe[\0S\0"), None);
     }
 
     #[test]

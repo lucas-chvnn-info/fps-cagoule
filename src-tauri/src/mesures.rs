@@ -340,6 +340,16 @@ pub fn hwinfo_ouvert() -> bool {
     memoire_partagee(r"Global\HWiNFO_SENS_SM2", |b| matches!(b.get(..4), Some(b"HWiS" | b"SiWH")).then_some(())).is_some()
 }
 
+/// Ce que HWiNFO partage en ce moment, en une phrase, pour comprendre à distance une température qui manque
+pub fn capteurs_diagnostic() -> String {
+    let secondes = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+    match memoire_partagee(r"Global\HWiNFO_SENS_SM2", |b| Some(crate::capteurs::hwinfo_noms(b, secondes))) {
+        None => "HWiNFO ne partage rien".into(),
+        Some(None) => "HWiNFO partage, mais ses mesures sont arrêtées".into(),
+        Some(Some(l)) => l.join(", "),
+    }
+}
+
 /// Température du processeur donnée par HWiNFO ou Core Temp, s'ils sont ouverts
 pub fn temp_cpu() -> Option<f64> {
     plus().and_then(|p| p.cpu).or_else(|| memoire_partagee("CoreTempMappingObjectEx", crate::capteurs::core_temp).map(|t| t.0))

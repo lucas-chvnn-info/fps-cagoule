@@ -30,6 +30,8 @@ import { remiseAZero, vuJusqua } from './remise-zero.js';
 import { comparerPilotes, dejaMoinsBon } from './pilotes-fps.js';
 import { plusChaud } from './poussiere.js';
 import { monterEndurance } from './endurance-carte.js';
+import { revoirPossible } from './chaleur.js';
+import { monterChaleur } from './chaleur-fenetre.js';
 import { monterPlace } from './place-fenetre.js';
 import { monterTelephone } from './telephone.js';
 import { fpsParJeu } from './duel.js';
@@ -49,9 +51,9 @@ import { jugerLatence } from './latence.js';
 import { apresRemise, sautes } from './sautes.js';
 import { ouvrirSceneBoost } from './scene-boost.js';
 import { debit as debitDisque, fichesPc, resteDisque, taille as tailleDisque, toursVentilos } from './composants.js';
-import { CHOIX, COULEURS, configurer, phraseDetection } from './monpc.js';
+import { changerForme, CHOIX, COULEURS, configurer, phraseDetection, propose } from './monpc.js';
 import { adversaires, comparerParties, differences, etirer } from './comparer.js';
-import { conseilAchat } from './achat.js';
+import { conseilAchat, CPU_BRIDE } from './achat.js';
 import { conseilLimite } from './limitefps.js';
 import { lireTechnos } from './technos.js';
 import { choix as choixPieces, parDefaut, simuler } from './simuler.js';
@@ -730,6 +732,7 @@ const ACHATS = {
   rien: ['Aucune', 'Tes jeux remplissent déjà ton écran. Garde ton argent.'],
   equilibre: ['Aucune en particulier', 'Selon le jeu, c\'est ton processeur ou ta carte graphique qui limite : changer une seule pièce n\'aiderait que certains jeux.'],
   plafond: ['Aucune : enlève la limite de FPS', 'Une limite bloque tes FPS. Regarde dans le jeu et dans le pilote, c\'est gratuit.'],
+  'cpu-chaud': ['Aucune : refroidis ton processeur', 'Il atteint sa température maximale et ralentit. Dépoussière son ventirad, vérifie sa pompe ou refais sa pâte thermique avant d\'acheter.'],
   chaleur: ['Aucune : refroidis ta carte graphique', 'Elle ralentit parce qu\'elle chauffe. Nettoie la poussière et ajoute de l\'air avant d\'acheter.'],
   gpu: ['Ta carte graphique', 'C\'est elle qui limite. Avant d\'acheter, essaie de baisser les graphismes.'],
   vram: ['Ta carte graphique', 'Sa mémoire est pleine : prends-en une avec plus de mémoire vidéo. En attendant, baisse les textures.'],
@@ -1040,14 +1043,14 @@ $('#pc3d-eclater').addEventListener('click', (e) => {
 });
 
 /* Ton PC : boîtier, ventilateurs, refroidissement. L'app met ce qu'elle a détecté, tes choix passent devant. */
-const TITRES_PC = { froid: 'Processeur refroidi par', radiateur: 'Radiateur (mm)', place: 'Radiateur placé', avant: 'Ventilateurs devant', dessus: 'Ventilateurs en haut', arriere: 'Ventilateur derrière', boitier: 'Boîtier', lumiere: 'Lumières' };
+const TITRES_PC = { forme: 'Boîtier', cote: 'Ventilateurs à droite de la carte mère', dessous: 'Ventilateurs en bas', froid: 'Processeur refroidi par', radiateur: 'Radiateur (mm)', place: 'Radiateur placé', avant: 'Ventilateurs devant', dessus: 'Ventilateurs en haut', arriere: 'Ventilateur derrière', boitier: 'Couleur du boîtier', lumiere: 'Lumières' };
 function afficherPersoPc() {
   const c = configurer(derniereAnalyse, reglages?.pc3d), aio = c.froid === 'aio', zone = $('#pc3d-fiche');
-  const cles = Object.keys(CHOIX).filter((k) => (aio || !['radiateur', 'place'].includes(k)) && !(aio && k === c.place));
+  const cles = Object.keys(CHOIX).filter((k) => (aio || !['radiateur', 'place'].includes(k)) && !(aio && k === c.place) && (k === 'place' || propose(k, null, c)));
   zone.dataset.piece = 'perso';
   zone.innerHTML = `<small>Ton PC</small><h2>Personnaliser</h2><p class="discret p3-detecte">${esc(phraseDetection(derniereAnalyse))}</p>${cles
     .map((k) => `<div class="p3-choix" role="group" aria-label="${TITRES_PC[k]}"><span>${TITRES_PC[k]}</span><div>${CHOIX[k]
-      .filter(([v]) => k !== 'place' || (v === 'arriere') === (c.radiateur === 120) || (c.radiateur === 120 && v !== 'arriere'))
+      .filter(([v]) => propose(k, v, c))
       .map(([v, t]) => (k === 'lumiere'
         ? `<button class="p3-couleur" data-cle="${k}" data-v="${v}" style="--c:rgb(${COULEURS[v].map((x) => Math.round(x * 255)).join(',')})" aria-label="${t}" title="${t}" aria-pressed="${c[k] === v}"></button>`
         : `<button class="petit" data-cle="${k}" data-v="${v}" aria-pressed="${c[k] === v}">${t}</button>`)).join('')}</div></div>`)
@@ -1070,7 +1073,7 @@ $('#pc3d-fiche').addEventListener('click', async (e) => {
     // On garde toute la configuration affichée : un choix ne change que lui-même
     const { ...c } = configurer(derniereAnalyse, reglages.pc3d);
     if (c.froid === 'aio') delete c[c.place];
-    reglages.pc3d = { ...c, ...(reglages.pc3d || {}), [cle]: valeur };
+    reglages.pc3d = cle === 'forme' ? changerForme({ ...c, ...(reglages.pc3d || {}) }, valeur) : { ...c, ...(reglages.pc3d || {}), [cle]: valeur };
   }
   const suite = `[data-cle="${b.dataset.cle}"][data-v="${b.dataset.v}"]`;
   afficherPersoPc();
@@ -3988,7 +3991,22 @@ async function chargerBenchmarks() {
   afficherBenchmark();
 }
 
-monterEndurance({ jeuOuvert: () => !!etat.jeu || benchEnCours, signaler: toast, occuper: (oui) => { benchEnCours = oui; pc3d.vue?.figer(oui); } });
+monterEndurance({ jeuOuvert: () => !!etat.jeu || benchEnCours, signaler: toast, occuper: (oui) => { benchEnCours = oui; pc3d.vue?.figer(oui); }, scene: (zone, t) => {
+  const vue = pcThermique(zone);
+  vue?.mesures({ tempCpu: t.cpu, tempGpu: t.gpu, chargeCpu: 100, chargeGpu: 100 });
+  return vue;
+} });
+const revoirChaleur = monterChaleur({ scene: pcThermique });
+/** Le PC en vue thermique par-dessus l'app ; null si la 3D n'est pas possible */
+function pcThermique(zone) {
+  const materiel = materielPc(derniereAnalyse);
+  if (materiel.portable || pc3d.panne) return null;
+  const vue = creerPc3d(zone, { materiel, simple: true });
+  vue.thermique(true);
+  // Celui de la page est caché dessous : inutile de dessiner les deux
+  pc3d.vue?.figer(true);
+  return { mesures: vue.mesures, detruire() { vue.detruire(); pc3d.vue?.figer(false); } };
+}
 
 async function lancerBenchmark() {
   if (benchEnCours) return;
@@ -4536,11 +4554,12 @@ const LIMITES = {
   chaleur: ['La chaleur', 'Ta carte graphique ralentit pour refroidir. Nettoie la poussière ou monte la vitesse de ses ventilateurs.'],
   plafond: ['Une limite de FPS', 'Ton PC peut faire plus : regarde la limite du jeu, la synchronisation verticale ou le pilote.'],
 };
-function ligneLimite(l, fond) {
+function ligneLimite(l, fond, tempCpu) {
   if (!l || !LIMITES[l.genre]) return '';
   let [nom, conseil] = LIMITES[l.genre];
   const gros = l.genre === 'cpu' && fond?.find((f) => !f.fixe && f.cpu >= 3);
   if (gros) conseil = `Ta carte graphique attend après lui, et ${esc(nomProgramme(gros.nom))} en prenait ${nf(gros.cpu, 1)} % à lui seul : ferme-le ou fais-le passer après le jeu.`;
+  if (l.genre === 'cpu' && tempCpu >= CPU_BRIDE) conseil = `Il est monté à ${tempCpu} °C : à cette température, il ralentit pour se protéger. Refroidis-le mieux avant de penser à le changer.`;
   const jauge = (titre, v, aide) => (v == null ? '' : `<div class="li-jauge" title="${aide}"><span>${titre}</span><div class="barre"><div style="width:${Math.min(100, v)}%"></div></div><b>${v} %</b></div>`);
   return `<div class="limite">
     <div><small>Ce qui limite tes FPS</small><strong>${nom}${l.plafond ? ` (${l.plafond})` : ''}</strong><p>${conseil}</p>${l.vram >= 97 ? '<p class="alerte">La mémoire vidéo était pleine : baisse la qualité des textures pour éviter les saccades.</p>' : ''}${ramPleine(l) ? '<p class="alerte">La mémoire vive était pleine : ferme ton navigateur et tes autres programmes avant de jouer.</p>' : ''}</div>
@@ -4708,7 +4727,7 @@ function courbeChaleur(s, L, g, d) {
     <polyline points="${pts.join(' ')}" fill="none" stroke="url(#degrade-${c.id})" stroke-width="2" stroke-linejoin="round"${c.id === 'cpu' && deux ? ' stroke-dasharray="5 3"' : ''}/>
     <text class="etiquette" x="${L - d + 10}" y="${fins[k].toFixed(1)}">${deux ? `${c.nom} ` : ''}${c.l.at(-1)} °C</text>`;
   });
-  return `<div class="chaleur"><small>${titre}</small><svg viewBox="0 0 ${L} ${H}" role="img" aria-label="${series.map((c) => `Pour ${nom[c.id]} : de ${Math.min(...c.l)} à ${Math.max(...c.l)} °C`).join('. ')}">${traces.join('')}
+  return `<div class="chaleur"><div class="ch-tete"><small>${titre}</small>${revoirPossible(s) ? '<button class="petit" id="ch-ouvrir" title="Ton PC se réchauffe du début à la fin de la partie">Revoir en 3D</button>' : ''}</div><svg viewBox="0 0 ${L} ${H}" role="img" aria-label="${series.map((c) => `Pour ${nom[c.id]} : de ${Math.min(...c.l)} à ${Math.max(...c.l)} °C`).join('. ')}">${traces.join('')}
     <text class="axe" x="${g - 8}" y="${(y(max) + 4).toFixed(1)}" text-anchor="end">${max}°</text>${max - min >= 6 ? `<text class="axe" x="${g - 8}" y="${(y(min) + 4).toFixed(1)}" text-anchor="end">${min}°</text>` : ''}
   </svg></div>`;
 }
@@ -4767,8 +4786,9 @@ function afficherCourbe(s, autre = null) {
         <rect class="capteur" x="${g}" y="0" width="${L - g - d}" height="${H}" tabindex="0" aria-label="Parcourir la courbe avec les flèches"/>
       </svg>
       <div class="infobulle-courbe" hidden><strong></strong><span></span></div>
-    </div>${autre ? blocComparaison(s, autre) : ''}${courbeChaleur(s, L, g, d)}${lignePlantage(s)}${ligneFatigue(s)}${ligneSaccades(s)}${lignePilotes(s)}${ligneLatence(s)}${ligneEcran(s)}${ligneConseilLimite(s)}${ligneConnexion(s)}${ligneLimite(s.limite, s.fond)}${lignesFond(s)}`;
+    </div>${autre ? blocComparaison(s, autre) : ''}${courbeChaleur(s, L, g, d)}${lignePlantage(s)}${ligneFatigue(s)}${ligneSaccades(s)}${lignePilotes(s)}${ligneLatence(s)}${ligneEcran(s)}${ligneConseilLimite(s)}${ligneConnexion(s)}${ligneLimite(s.limite, s.fond, s.temp_cpu)}${lignesFond(s)}`;
   carte.querySelector('#comparer-a')?.addEventListener('change', (e) => { afficherCourbe(s, sessionsFps.find((x) => String(x.debut) === e.target.value) || null); $('#comparer-a')?.focus(); });
+  carte.querySelector('#ch-ouvrir')?.addEventListener('click', (e) => revoirChaleur(s, e.currentTarget));
   const svg = carte.querySelector('svg.courbe');
   const survol = svg.querySelector('.survol');
   const bulle = carte.querySelector('.infobulle-courbe');
@@ -5168,16 +5188,20 @@ function afficherAlertes() {
   }
   if (etat.alerte_temp) {
     const a = etat.alerte_temp;
-    alertes.push(`<div class="carte banniere alerte-chaud"><p><strong>${a.temp} °C</strong> : ta carte graphique a beaucoup chauffé pendant ${esc(a.jeu)}.</p><div class="boutons"><button class="petit" data-alerte-temp>Que faire ?</button><button class="petit discret-btn" data-alerte-fermer>OK</button></div></div>`);
+    alertes.push(`<div class="carte banniere alerte-chaud"><p><strong>${a.temp} °C</strong> : ${a.cpu ? 'ton processeur' : 'ta carte graphique'} a beaucoup chauffé pendant ${esc(a.jeu)}.</p><div class="boutons"><button class="petit" data-alerte-temp="${a.cpu ? 'cpu' : 'gpu'}">Que faire ?</button><button class="petit discret-btn" data-alerte-fermer>OK</button></div></div>`);
   }
   $('#alertes').innerHTML = alertes.join('');
 }
 
-function conseilsTemperature() {
+function conseilsTemperature(cpu) {
+  const propres = cpu ? `
+      <li><strong>Dépoussière</strong> le ventirad ou le radiateur du processeur.</li>
+      <li><strong>Watercooling</strong> : vérifie que la pompe tourne.</li>
+      <li><strong>Pâte thermique</strong> : après quelques années, elle sèche. En remettre peut tout changer.</li>` : `
+      <li><strong>Dépoussière</strong> les ventilateurs du PC et de la carte graphique.</li>`;
   confirmer(
-    'Carte graphique trop chaude',
-    `<ul class="conseils-chaud">
-      <li><strong>Dépoussière</strong> les ventilateurs du PC et de la carte graphique.</li>
+    cpu ? 'Processeur trop chaud' : 'Carte graphique trop chaude',
+    `<ul class="conseils-chaud">${propres}
       <li><strong>Laisse respirer le boîtier</strong> : pas collé au mur ni enfermé dans un meuble.</li>
       <li><strong>Limite tes FPS</strong> juste au-dessus de la fréquence de ton écran, dans le jeu.</li>
       <li><strong>Overclocking</strong> : si tu en utilises un, baisse-le d'un cran.</li>
@@ -5191,7 +5215,7 @@ $('#alertes').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.hasAttribute('data-alerte-oc')) allerA('oc');
-  if (b.hasAttribute('data-alerte-temp')) return conseilsTemperature();
+  if (b.hasAttribute('data-alerte-temp')) return conseilsTemperature(b.dataset.alerteTemp === 'cpu');
   b.closest('.banniere').remove();
 });
 
@@ -5211,7 +5235,7 @@ listen('bilan_coupe', () => { reglages.bilan_partie = $('#bilan-partie').checked
 listen('alerte_temp', async () => {
   etat = await invoke('etat_app');
   afficherAlertes();
-  if (etat.alerte_temp) toast(`Ta carte graphique a atteint ${etat.alerte_temp.temp} °C pendant ${etat.alerte_temp.jeu}.`, 8000);
+  if (etat.alerte_temp) toast(`${etat.alerte_temp.cpu ? 'Ton processeur' : 'Ta carte graphique'} a atteint ${etat.alerte_temp.temp} °C pendant ${etat.alerte_temp.jeu}.`, 8000);
 });
 
 // OC baissé tout seul à la fin d'une partie, pendant que l'interface est ouverte
@@ -5366,6 +5390,7 @@ async function redigerDiagnostic() {
   return `FPS Cagoule ${moteur?.version ?? '?'} · ${new Date().toLocaleString('fr-CH')}\n\n${rediger([
     ['PC', [moteur?.windows && `Windows ${moteur.windows}`, ...(derniereAnalyse ? resumerConfig(derniereAnalyse).lignes.map((x) => x.join(' : ')) : []), moteur?.pilote && `Pilote graphique : ${moteur.pilote}`].filter(Boolean)],
     ['Interface', [`Page ${page}, ${innerWidth} × ${innerHeight} à ${Math.round(devicePixelRatio * 100)} %`, `Dessinée par ${carteDeLInterface()}`, ips == null ? 'Aucune image en 4 s' : `${ips} images par seconde`, conso && `Mémoire : ${Math.round(conso.app_mo)} + ${Math.round(conso.interface_mo)} Mo`].filter(Boolean)],
+    ['Capteurs', moteur?.capteurs ? [moteur.capteurs] : []],
     ['Plantages de l\'app', (moteur?.plantages || []).map((x) => x.replace(/^\d+/, (t) => dateCourte(Number(t))))],
     ...(suivi ? lignesSuivi(suivi) : [['Erreurs', ['Suivi indisponible']]]),
     ['Tests', Object.entries(bancs.resultats()).map(([k, r]) => `${k} : ${r.texte}`)],

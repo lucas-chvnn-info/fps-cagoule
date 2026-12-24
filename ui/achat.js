@@ -6,6 +6,8 @@ import { comparables } from './effet.js';
 import { remplissage } from './remplissage.js';
 
 export const MIN_PARTIES = 5;
+/** Température (°C) où un processeur commence à baisser sa vitesse */
+export const CPU_BRIDE = 94;
 const MAX = 30, plus = (l) => Object.entries(l).sort((a, b) => b[1] - a[1])[0];
 
 /** Ce qui freine une partie : « rien » quand elle remplit déjà l'écran */
@@ -40,5 +42,7 @@ export function conseilAchat(sessions, { hz = 0, barrettes = 0 } = {}) {
     const pleines = l.filter((s) => frein(s, hz) === 'gpu' && s.limite.vram >= 97).length;
     return pleines > n / 2 ? { ...r, genre: 'vram' } : r;
   }
+  // Un processeur trop chaud baisse sa vitesse : mieux le refroidir coûte bien moins cher que le changer
+  if (genre === 'cpu' && l.filter((s) => frein(s, hz) === 'cpu' && s.temp_cpu >= CPU_BRIDE).length > n / 2) return { ...r, genre: 'cpu-chaud', gratuit: true };
   return barrettes === 1 ? { ...r, genre: 'ram' } : r;
 }

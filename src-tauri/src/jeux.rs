@@ -466,9 +466,11 @@ pub fn terminer(app: &AppHandle, etat: &Etat) -> Option<(Session, Option<f64>)> 
             etat.stock.ajouter_session(partie);
         }
     }
-    // Carte graphique à 85 °C ou plus : message à la prochaine ouverture de l'interface
-    if let Some(t) = s.temp_max.filter(|t| *t >= SEUIL_TEMP) {
-        etat.stock.donnees.lock().unwrap().alerte_temp = Some(crate::config::AlerteTemp { jeu: s.profil.clone(), temp: t });
+    // Carte graphique à 85 °C ou processeur à 94 °C : message à la prochaine ouverture de l'interface
+    let trop_chaud = s.temp_max.filter(|t| *t >= SEUIL_TEMP).map(|t| (t, false))
+        .or_else(|| crate::limites::cpu_chaud(&s.releves).filter(|t| *t >= SEUIL_TEMP_CPU).map(|t| (t, true)));
+    if let Some((temp, cpu)) = trop_chaud {
+        etat.stock.donnees.lock().unwrap().alerte_temp = Some(crate::config::AlerteTemp { jeu: s.profil.clone(), temp, cpu });
         etat.stock.sauver();
         let _ = app.emit("alerte_temp", ());
     }
@@ -514,6 +516,9 @@ fn maj_discord(etat: &Etat) {
 
 /// Température de la carte graphique à partir de laquelle on prévient (°C)
 const SEUIL_TEMP: i32 = 85;
+
+/// Température tenue par le processeur à partir de laquelle il ralentit (°C), comme CPU_BRIDE dans ui/achat.js
+const SEUIL_TEMP_CPU: i32 = 94;
 
 pub fn restaurer_plan(etat: &Etat) {
     let (ancien, retour) = {

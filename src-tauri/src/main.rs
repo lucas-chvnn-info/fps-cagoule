@@ -112,7 +112,7 @@ struct EtatApp {
     alimentation: systeme::Alimentation,
     /// Message de baisse automatique de l'OC après un plantage (montré une fois)
     oc_baisse_auto: Option<String>,
-    /// Carte graphique trop chaude pendant la dernière partie (montré une fois)
+    /// Carte graphique ou processeur trop chaud pendant la dernière partie (montré une fois)
     alerte_temp: Option<config::AlerteTemp>,
     /// Statut Discord possible (application Discord configurée)
     discord: bool,
@@ -504,11 +504,12 @@ struct Diagnostic {
     windows: Option<String>,
     pilote: Option<String>,
     plantages: Vec<String>,
+    capteurs: String,
 }
 
 #[tauri::command(async)]
 fn diagnostic_moteur(app: AppHandle) -> Diagnostic {
-    Diagnostic { version: env!("CARGO_PKG_VERSION"), windows: systeme::version_windows(), pilote: systeme::pilote_graphique(), plantages: diagnostic::plantages(etat(&app).stock.dossier()) }
+    Diagnostic { version: env!("CARGO_PKG_VERSION"), windows: systeme::version_windows(), pilote: systeme::pilote_graphique(), plantages: diagnostic::plantages(etat(&app).stock.dossier()), capteurs: mesures::capteurs_diagnostic() }
 }
 
 #[tauri::command(async)]
