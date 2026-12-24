@@ -19,6 +19,8 @@ serde_json = "1"
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56"
+# Déjà là pour WebView2 : seule la liste des applis de Windows s'en sert
+windows = { version = "0.62", features = ["ApplicationModel", "Foundation_Collections", "Management_Deployment"] }
 windows-sys = { version = "0.61", features = [
   "Win32_Foundation",
   "Win32_System_Threading",

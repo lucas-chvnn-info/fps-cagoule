@@ -919,6 +919,7 @@ fn fichier_telephone(nom: &str) -> Option<(&'static str, &'static [u8])> {
         "" => ("text/html", include_bytes!("../../ui/moniteur.html")),
         "moniteur.css" => ("text/css", include_bytes!("../../ui/moniteur.css")),
         "moniteur.js" => ("text/javascript", include_bytes!("../../ui/moniteur.js")),
+        "relance.js" => ("text/javascript", include_bytes!("../../ui/relance.js")),
         "moniteur-fenetre.js" => ("text/javascript", include_bytes!("../../ui/moniteur-fenetre.js")),
         "bilan.js" => ("text/javascript", include_bytes!("../../ui/bilan.js")),
         "coupures.js" => ("text/javascript", include_bytes!("../../ui/coupures.js")),

@@ -219,7 +219,7 @@ mod tests {
         let ms = debut.elapsed().as_millis();
         println!("LECTURE materiel : {ms} ms : {n}");
         let debut = std::time::Instant::now();
-        let a = crate::ps::lire_json(include_str!("analyse-avant.ps1")).unwrap();
+        let a = crate::ps::lire_json(include_str!("analyse-avant.ps1").split("#=== partie").next().unwrap()).unwrap();
         println!("LECTURE materiel par PowerShell : {} ms : {a}", debut.elapsed().as_millis());
         let mut ecarts = vec![];
         for c in ["/os/nom", "/os/version", "/os/build", "/cpu/nom", "/cpu/coeurs", "/cpu/threads", "/cpu/socket", "/cpu/l2Ko", "/cpu/l3Ko", "/cpu/virtualisation", "/ram", "/plan", "/reglages", "/carteMere", "/bios", "/dateBios", "/emplacementsRam", "/portable"] {

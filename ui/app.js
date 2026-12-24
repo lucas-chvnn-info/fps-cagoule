@@ -5486,6 +5486,8 @@ const NOUVEAUTES = {
   '0.111.0': [
     { icone: 'eclair', titre: 'Analyse presque instantanée', texte: 'Ton PC, son BIOS et tes applis sont lus directement, sans attendre Windows.' },
     { icone: 'tests', titre: 'Wi-Fi plus stable en jeu', texte: 'Pendant tes parties, Windows arrête de chercher d\'autres réseaux : moins de pics de ping.' },
+    { icone: 'jeux', titre: 'Programmes de fond au ralenti', texte: 'Pendant tes parties, navigateur et lanceurs passent en mode efficacité. Les applis d\'appel gardent leur vitesse.' },
+    { icone: 'reglages', titre: 'Plus d\'attente sans fin', texte: 'Si Windows perd une réponse après une partie, l\'app la redemande toute seule.' },
   ],
   '0.110.0': [
     { icone: 'analyse', titre: 'Ta mémoire vive en 3D', texte: 'Tes barrettes se remplissent case par case : survole un programme pour voir la place qu\'il prend.' },
@@ -5495,7 +5497,7 @@ const NOUVEAUTES = {
     { icone: 'tests', titre: 'Ton Wi-Fi passé au crible', texte: 'L\'app te dit si tu es sur la bande encombrée ou si le signal est faible, et quoi changer.' },
   ],
   '0.108.0': [
-    { icone: 'eclair', titre: 'Fini les figements après une partie', texte: 'L\'app pouvait se bloquer quelques secondes, ou plus, quand la petite fenêtre du bilan se fermait.' },
+    { icone: 'eclair', titre: 'Fermeture du bilan plus rapide', texte: 'L\'app pouvait se bloquer quelques secondes quand la petite fenêtre du bilan se fermait.' },
     { icone: 'analyse', titre: 'Prise USB trop lente', texte: 'L\'analyse te prévient si un disque ou une caméra rapides sont branchés sur une prise lente.' },
   ],
   '0.107.0': [

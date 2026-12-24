@@ -1,8 +1,9 @@
 import { etaler, lire, retenir, tracer } from './moniteur.js';
+import { patient } from './relance.js';
 
 // La même page sert au deuxième écran (dans l'app) et au téléphone (servie par src-tauri/src/telephone.rs)
 const $ = (q) => document.querySelector(q), app = window.__TAURI__?.core;
-const mesurer = app ? () => (window.FERMEE ? new Promise(() => {}) : app.invoke('moniteur_lire')) : async () => {
+const mesurer = app ? () => patient(() => (window.FERMEE ? new Promise(() => {}) : app.invoke('moniteur_lire'))) : async () => {
   const r = await fetch('etat', { cache: 'no-store', signal: AbortSignal.timeout(4000) });
   if (!r.ok) throw new Error('Pas de mesure');
   return r.json();

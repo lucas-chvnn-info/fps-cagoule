@@ -160,11 +160,10 @@ pub struct AppliWindows {
     pub defaut: bool,
 }
 
-/// Noms des paquets du compte : « Microsoft.BingNews_4.55.1_x64__8wekyb3d8bbwe » donne « Microsoft.BingNews »
-fn paquets_installes() -> std::io::Result<Vec<String>> {
-    let cle = winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER)
-        .open_subkey(r"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages")?;
-    let mut l: Vec<String> = cle.enum_keys().flatten().filter_map(|k| Some(k.split_once('_')?.0.to_string())).collect();
+/// Noms des paquets installés pour ce compte, comme Get-AppxPackage
+fn paquets_installes() -> windows::core::Result<Vec<String>> {
+    let l = windows::Management::Deployment::PackageManager::new()?.FindPackagesByUserSecurityId(&windows::core::HSTRING::new())?;
+    let mut l: Vec<String> = l.into_iter().filter_map(|p| Some(p.Id().ok()?.Name().ok()?.to_string())).collect();
     l.sort_unstable();
     l.dedup();
     Ok(l)
