@@ -125,6 +125,12 @@ try {
   mesures.presentmon = { code: pm.status, lignes: lignesPm.length, entete: lignesPm[0] ?? null, exemples: lignesPm.slice(-3), erreur: (pm.stderr || String(pm.error ?? '')).slice(0, 400) };
   // Analyse complète : chaque lecture de Windows doit répondre, et vite
   await jusqua('Première analyse', () => p.evaluate(() => !document.querySelector('#btn-analyser').classList.contains('chargement')), 90000);
+  // Le moteur seul pèse une vingtaine de Mo : au-delà de 200, quelque chose s'emballe. Dit à quel moment
+  const peser = async (quand) => {
+    const mo = Math.round((await p.evaluate(() => window.__TAURI__.core.invoke('conso'))).app_mo);
+    (mesures.moteur_mo ??= {})[quand] = mo;
+    if (mo > 200) erreurs.push(`moteur à ${mo} Mo ${quand}`);
+  };
   mesures.analyse = await p.evaluate(async () => {
     const { invoke } = window.__TAURI__.core, ms = {};
     for (const c of ['analyser', 'analyser_disques', 'tweaks_liste', 'nettoyage_analyser', 'demarrage_liste', 'applis_windows', 'jeux_configs', 'disques_rapides', 'pc_direct', 'ecrans_liste', 'bios_infos']) {
@@ -140,6 +146,7 @@ try {
   await pause(300);
   await jusqua('Analyse', () => p.evaluate(() => !document.querySelector('#btn-analyser').classList.contains('chargement')), 90000);
   mesures.analyse.complete = Date.now() - avantAnalyse;
+  await peser('après l\'analyse');
   mesures.conseils = await p.evaluate(() => [...document.querySelectorAll('#problemes li')].map((x) => x.innerText.replace(/\s+/g, ' ')));
   await p.evaluate(() => document.querySelector('.tb-rang').scrollIntoView({ block: 'center' }));
   await pause(900);
@@ -217,6 +224,7 @@ try {
   await jusqua('Arrêt du test d\'endurance', () => p.evaluate(() => document.querySelector('#endurance').classList.contains('fini')), 40000);
   mesures.endurance = await p.evaluate(() => ({ titre: document.querySelector('#en-titre').textContent, cpu: document.querySelector('#en-v-cpu').getAttribute('d')?.slice(0, 80) }));
   await p.evaluate(() => document.querySelector('#en-stop').click());
+  await peser('après les tests');
   // Téléphone : activé par l'interrupteur, page et mesures lues comme le ferait un téléphone, puis coupé
   await p.evaluate(() => { document.querySelector('button[data-page="reglages"]').click(); document.querySelector('#telephone-actif').click(); });
   await jusqua('QR code du téléphone', () => p.evaluate(() => !document.querySelector('#telephone').hidden), 20000);
@@ -344,6 +352,7 @@ if ($e) { 'noté, lu ' + [math]::Round(((Get-Date) - $f).TotalSeconds, 1) + ' s 
   await jusqua('Fermeture du bilan', async () => !(await trouver('bilan.html')()), 30000);
   ecran('99-ecran');
   mesures.fenetre_ouverte = poids(10);
+  await peser('à la fin');
   // Fenêtre fermée : l'app reste près de l'horloge et ne doit presque rien prendre
   ps(`(Get-Process -Id ${app.pid}).CloseMainWindow()`);
   await pause(15000);
