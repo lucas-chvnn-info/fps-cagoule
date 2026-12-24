@@ -5,6 +5,8 @@ import { resumerPartie } from './bilan.js';
 export const POINTS = 180;
 const go = (o) => `${(o / 2 ** 30).toFixed(1).replace('.', ',')} Go`;
 const chaleur = (t) => (t >= 90 ? 'brulant' : t >= 83 ? 'chaud' : '');
+/** Un processeur supporte plus que la carte graphique : mêmes seuils que sur l'accueil et le compteur */
+const chaleurCpu = (t) => (t >= 95 ? 'brulant' : t >= 85 ? 'chaud' : '');
 
 /** Garde les `POINTS` derniers FPS. Un autre jeu repart de zéro. `h` : { cle, fps, max } */
 export function retenir(h, jeu) {
@@ -17,6 +19,7 @@ export function retenir(h, jeu) {
 /** Une seconde de mesures → les textes de l'écran. `m` : { jeu, pc, ping } */
 export function lire(m, h) {
   const { jeu, pc = {} } = m, d = pc.detail || {}, g = d.gpu || {}, c = d.cpu || {}, plein = Math.max(60, Math.ceil(h.max / 60) * 60);
+  const plus = pc.detail?.plus || {};
   const lignes = (l) => l.filter((x) => x && x[1] != null && x[1] !== '');
   const recents = h.fps.slice(-60), creux = recents.length >= 20 ? Math.round(Math.min(...recents)) : null;
   // Partie qui vient de finir : son résultat reste affiché un quart d'heure
@@ -31,13 +34,13 @@ export function lire(m, h) {
     creux: r ? (r.ecart == null ? '' : r.ecart ? `${r.ecart > 0 ? '+' : ''}${r.ecart} % par rapport à d'habitude` : 'comme d\'habitude') : creux == null || !(jeu?.fps > 0) ? '' : `au plus bas ${creux}`,
     gpu: {
       temp: pc.temp_gpu ?? null, classe: chaleur(pc.temp_gpu), charge: (pc.charge_gpu ?? 0) / 100,
-      lignes: lignes([['Charge', pc.charge_gpu == null ? null : `${pc.charge_gpu} %`], ['Fréquence', g.mhz && `${g.mhz} MHz`], ['Consommation', g.watts && `${Math.round(g.watts)} W`],
+      lignes: lignes([['Charge', pc.charge_gpu == null ? null : `${pc.charge_gpu} %`], ['Fréquence', g.mhz && `${g.mhz} MHz`], ['Point le plus chaud', plus.gpu_point && `${Math.round(plus.gpu_point)} °C`, plus.gpu_point >= 100], ['Consommation', g.watts && `${Math.round(g.watts)} W`],
         g.vram_utilisee && g.vram_totale && ['Mémoire vidéo', go(g.vram_utilisee), g.vram_utilisee / g.vram_totale >= 0.97], g.bride === 'chaleur' && ['Ralentie par', 'la chaleur', true]]),
     },
     // Sans HWiNFO ni Core Temp, la température du processeur est inconnue : sa charge prend la grande place
     cpu: {
-      temp: c.temp == null ? (pc.charge_cpu == null ? null : Math.round(pc.charge_cpu)) : Math.round(c.temp), unite: c.temp == null ? '%' : '°C', classe: chaleur(c.temp), charge: (pc.charge_cpu ?? 0) / 100,
-      lignes: lignes([c.temp != null && pc.charge_cpu != null && ['Charge', `${Math.round(pc.charge_cpu)} %`], ['Fréquence', c.mhz && `${(c.mhz / 1000).toFixed(1).replace('.', ',')} GHz`],
+      temp: c.temp == null ? (pc.charge_cpu == null ? null : Math.round(pc.charge_cpu)) : Math.round(c.temp), unite: c.temp == null ? '%' : '°C', classe: chaleurCpu(c.temp), charge: (pc.charge_cpu ?? 0) / 100,
+      lignes: lignes([c.temp != null && pc.charge_cpu != null && ['Charge', `${Math.round(pc.charge_cpu)} %`], ['Fréquence', c.mhz && `${(c.mhz / 1000).toFixed(1).replace('.', ',')} GHz`], ['Consommation', c.watts && `${Math.round(c.watts)} W`],
         pc.memoire_totale && ['Mémoire', go(pc.memoire_totale - pc.memoire_libre), pc.memoire_libre / pc.memoire_totale < 0.08], ['Ping', m.ping == null ? null : `${m.ping} ms`, m.ping >= 80]]),
     },
   };
