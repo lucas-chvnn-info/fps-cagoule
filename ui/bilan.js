@@ -45,6 +45,7 @@ export function resumerPartie(partie, habitude = null) {
     : fatigue(partie) ? `Le jeu a ralenti petit à petit. ${conseilFatigue(fatigue(partie))}`
     : ecart != null && ecart <= -8 ? 'Moins de FPS que d\'habitude.'
     : partie.temp_gpu >= 85 ? `Carte graphique jusqu'à ${partie.temp_gpu} °C : c'est chaud.`
+    : partie.temp_cpu >= 90 ? `Processeur à ${partie.temp_cpu} °C : c'est chaud, vérifie son ventilateur ou ta pompe.`
     : 'Rien à signaler, ton PC a bien tourné.';
   return { fps: Math.round(partie.moyenne), ecart, mot: f?.titre ?? null, alerte: !!f?.classe, conseil };
 }

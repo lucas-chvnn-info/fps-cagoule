@@ -250,6 +250,9 @@ pub struct Session {
     /// Température maximale de la carte graphique pendant la partie (°C, NVIDIA)
     #[serde(default)]
     pub temp_gpu: Option<i32>,
+    /// Température tenue par le processeur dans ses moments les plus chauds, si HWiNFO ou Core Temp la donne
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub temp_cpu: Option<i32>,
     /// Ce qui a limité les FPS
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub limite: Option<crate::limites::Limite>,
@@ -285,6 +288,8 @@ pub struct Session {
     /// Température de la carte graphique du début à la fin de la partie
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub temps: Vec<u8>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub temps_cpu: Vec<u8>,
     /// Le jeu s'est fermé tout seul
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plantage: Option<Plantage>,

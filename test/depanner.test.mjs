@@ -81,3 +81,10 @@ test('saccades : le dernier test des pilotes compte', () => {
   assert.match(c.titre, /Réseau de Windows bloque/);
   assert.deepEqual(c.action, { genre: 'page', page: 'pilotes' });
 });
+
+test('processeur : la chaleur relevée en jeu compte, et sans mesure on propose de l\'activer', () => {
+  const t = (sessions, x = {}) => titres(depanner('chaleur', { sessions, ...x }));
+  assert.ok(t([partie({ temp_gpu: 70, temp_cpu: 94 })]).some((x) => /Processeur à 94 °C en jeu/.test(x)));
+  assert.ok(t([partie({ temp_gpu: 70, temp_cpu: 78 })]).some((x) => /processeur va bien/.test(x)));
+  assert.ok(t([partie({ temp_gpu: 70 })]).some((x) => /On ne voit pas la température/.test(x)));
+});

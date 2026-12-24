@@ -28,3 +28,9 @@ test('différences signalées', () => {
   assert.deepEqual(differences(p({ boost: true, pilote: '591.44' }), p({ boost: false, pilote: '581.80' })), ['boost seulement sur celle-ci', 'pilote 591.44 contre 581.80']);
   assert.deepEqual(differences(p(), p()), []);
 });
+
+test('température du processeur comparée seulement si les deux parties l\'ont', () => {
+  const p = (x) => ({ moyenne: 200, low1: 150, duree_s: 1800, ...x }), noms = (a, b) => comparerParties(p(a), p(b)).filter((l) => l.nom === 'Processeur');
+  assert.equal(noms({ temp_cpu: 80 }, {}).length, 0);
+  assert.equal(noms({ temp_cpu: 88 }, { temp_cpu: 76 })[0].sens, -1);
+});

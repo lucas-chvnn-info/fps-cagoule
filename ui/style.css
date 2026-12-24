@@ -1544,6 +1544,7 @@ nav button.tr-nouveau::before { content: ''; position: absolute; top: 7px; right
 #relief-noms b { display: block; font-size: 13px; }
 #relief-noms .choisi b { color: var(--accent-clair); }
 
+.sans-cpu .col-cpu { display: none; }
 .chaleur { margin: 6px 0 4px; }
 .chaleur small { color: var(--discret); }
 .chaleur svg { display: block; width: 100%; height: auto; }
