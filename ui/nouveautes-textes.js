@@ -26,6 +26,9 @@ export const ICONES = {
 };
 
 export const NOUVEAUTES = {
+  '0.125.0': [
+    { icone: 'eclair', titre: 'Un vrai bug de lenteur réparé', texte: 'Rarement, l\'app pouvait s\'emballer : un cœur du processeur à fond et des Go de mémoire, jusqu\'à ce que tu la fermes. C\'est fini.', grande: true },
+  ],
   '0.124.0': [
     { icone: 'courbe', titre: 'Un pilote qui fait perdre des FPS ? Plus conseillé', texte: 'La page Pilotes te dit « Garde le tien » si tu as déjà essayé le nouveau et qu\'il était moins bon.' },
   ],
