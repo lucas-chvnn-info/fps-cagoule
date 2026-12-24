@@ -57,6 +57,7 @@ mod mesures;
 mod options_dx;
 mod mft;
 mod reseau;
+mod retrait;
 mod secours;
 mod serveur;
 mod smbios;
@@ -1270,7 +1271,8 @@ fn pilote_nvidia_installer() -> Res<()> {
 /// Pages officielles des fabricants (liste fermée : l'interface ne peut pas ouvrir n'importe quoi).
 #[tauri::command(async)]
 fn ouvrir_lien(lien: String) -> Res<()> {
-    const AUTORISES: [&str; 6] = [
+    const AUTORISES: [&str; 7] = [
+        "steam://open/downloads",
         "https://github.com/lucas-chvnn-info/r6-cagoule/releases/latest",
         "https://www.amd.com/fr/products/software/ryzen-master.html",
         "https://www.intel.com/content/www/us/en/download/17881/intel-extreme-tuning-utility-intel-xtu.html",
@@ -1332,6 +1334,7 @@ fn main() {
             });
             jalon("réglages");
             // L'app a été coupée en pleine partie : on remet le plan d'alimentation d'avant
+            retrait::reprendre(etat.stock.dossier());
             jeux::restaurer_plan(&etat);
             jeux::restaurer_couleurs(&etat);
             jeux::restaurer_resolution(&etat);
@@ -1645,7 +1648,19 @@ mod tests_windows {
         assert_eq!(systeme::ceder_place(enfant.id()), Some((2, 5)), "disque et mémoire après le jeu");
         assert_eq!(systeme::place(enfant.id()), Some((1, 2)));
         assert_eq!(systeme::ceder_place(enfant.id()), None, "déjà en retrait : pas touché deux fois");
+        // App tuée en pleine partie : tout est rendu au lancement suivant, et à lui seul
+        assert!(systeme::rendre_place(enfant.id(), (2, 5)) && systeme::cantonner(enfant.id(), &[]) && systeme::ne_plus_economiser(enfant.id()));
+        let dossier = std::env::temp_dir();
+        let r = retrait::mettre(enfant.id(), false, &[coeurs[0].id]).expect("mis en retrait");
+        assert!(r.cantonne && r.classe.is_some() && systeme::place(enfant.id()) == Some((1, 2)), "{r:?}");
+        retrait::noter(&dossier, &[r.clone()]);
+        assert_eq!(retrait::reprendre(&dossier), 1);
+        assert_eq!(systeme::place(enfant.id()), Some((2, 5)));
+        assert!(systeme::economiser(enfant.id()) && systeme::cantonner(enfant.id(), &[coeurs[0].id]) && systeme::priorite_basse(enfant.id()).is_some(), "tout était bien rendu");
+        assert_eq!(retrait::reprendre(&dossier), 0, "une seule fois");
         let _ = enfant.kill();
+        let _ = enfant.wait();
+        assert!(!retrait::rendre(&r), "programme fermé : on n'y touche plus");
         let a = systeme::alimentation();
         assert!(!a.sur_batterie || a.portable);
         // Requêtes du journal d'événements valides (une requête mal formée renverrait faux aussi : on vérifie

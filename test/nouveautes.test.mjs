@@ -31,3 +31,9 @@ test('résumé : les marquées d\'abord, sinon les plus récentes, rien de perdu
   assert.equal(t(trierNouveautes(g, 3).grandes), 'bhg');
   assert.equal(t(trierNouveautes(g, 4).grandes), 'hgfe', 'petit saut : simplement les plus récentes');
 });
+test('textes des nouveautés complets', async () => {
+  const { NOUVEAUTES, ICONES } = await import('../ui/nouveautes-textes.js');
+  for (const [version, l] of Object.entries(NOUVEAUTES)) for (const e of l) assert.ok(ICONES[e.icone] && e.titre && e.texte, `${version} : ${e.titre}`);
+  const { version } = JSON.parse(await (await import('node:fs/promises')).readFile(new URL('../package.json', import.meta.url)));
+  assert.ok(nouveautesManquees(NOUVEAUTES, '0.0.1', version).length > 50);
+});

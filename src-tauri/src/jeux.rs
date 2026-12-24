@@ -37,14 +37,9 @@ pub struct EnCours {
     oc_suspendu: Option<(i32, i32)>,
     /// Partie jouée avec un overclocking actif
     oc_actif: bool,
-    /// Programmes de fond passés en priorité basse : (pid, priorité d'avant)
-    abaisses: Vec<(u32, u32)>,
-    /// Programmes de fond passés en mode efficacité
-    economes: Vec<u32>,
-    /// Programmes de fond servis après le jeu sur le disque et en mémoire, et leurs priorités d'avant
-    en_retrait: Vec<(u32, (u32, u32))>,
-    /// Programmes de fond limités à quelques cœurs, et ces cœurs
-    cantonnes: Vec<u32>,
+    /// Programmes de fond qui passent après le jeu, et ce qu'il faut leur rendre
+    retraits: Vec<crate::retrait::Retrait>,
+    /// Cœurs laissés aux programmes de fond
     coeurs_fond: Vec<u32>,
     /// Pids déjà vus (abaissés ou laissés tels quels), pour ne pas les retraiter toutes les 3 s
     vus: Vec<u32>,
@@ -290,10 +285,7 @@ fn demarrer(app: &AppHandle, etat: &Etat, profil: &crate::config::Profil, pid: u
         fond: Default::default(),
         oc_suspendu,
         oc_actif,
-        abaisses: Vec::new(),
-        economes: Vec::new(),
-        en_retrait: Vec::new(),
-        cantonnes: Vec::new(),
+        retraits: Vec::new(),
         coeurs_fond: if boost && reglages.priorite_basse { crate::coeurs::pour_le_fond(&systeme::coeurs()) } else { Vec::new() },
         vus: Vec::new(),
         presence: None,
@@ -373,17 +365,9 @@ pub fn terminer(app: &AppHandle, etat: &Etat) -> Option<(Session, Option<f64>)> 
     crate::amd::fin_de_partie();
     crate::mesures::fin_de_partie();
     crate::wifi::rendre();
-    for &(pid, classe) in &s.abaisses {
-        systeme::remettre_priorite(pid, classe);
-    }
-    for &pid in &s.economes {
-        systeme::ne_plus_economiser(pid);
-    }
-    for &(pid, avant) in &s.en_retrait {
-        systeme::rendre_place(pid, avant);
-    }
-    for &pid in &s.cantonnes {
-        systeme::cantonner(pid, &[]);
+    if !s.retraits.is_empty() {
+        s.retraits.iter().for_each(|r| { crate::retrait::rendre(r); });
+        crate::retrait::oublier(etat.stock.dossier());
     }
     if let Some((c, m)) = s.oc_suspendu {
         let _ = crate::nvidia::appliquer_oc(c, m);
@@ -562,30 +546,20 @@ fn abaisser_fond(etat: &Etat, procs: &[systeme::Processus]) {
     if !actif || !s.boost || liste.is_empty() {
         return;
     }
-    let avant = s.abaisses.len();
+    let avant = s.retraits.len();
     for p in procs {
         if p.pid == s.pid || s.vus.contains(&p.pid) || !liste.iter().any(|a| a.eq_ignore_ascii_case(&p.nom)) {
             continue;
         }
         s.vus.push(p.pid);
-        if !vocal(&p.nom) && systeme::economiser(p.pid) {
-            s.economes.push(p.pid);
-        }
-        if let Some(avant) = systeme::ceder_place(p.pid) {
-            s.en_retrait.push((p.pid, avant));
-        }
-        if !s.coeurs_fond.is_empty() && systeme::cantonner(p.pid, &s.coeurs_fond) {
-            s.cantonnes.push(p.pid);
-        }
-        if let Some(classe) = systeme::priorite_basse(p.pid) {
-            s.abaisses.push((p.pid, classe));
-        }
+        s.retraits.extend(crate::retrait::mettre(p.pid, vocal(&p.nom), &s.coeurs_fond));
     }
-    if s.abaisses.len() != avant {
-        let mut noms: Vec<&str> = s.abaisses.iter().filter_map(|(pid, _)| procs.iter().find(|p| p.pid == *pid).map(|p| p.nom.as_str())).collect();
+    if s.retraits.len() != avant {
+        crate::retrait::noter(etat.stock.dossier(), &s.retraits);
+        let mut noms: Vec<&str> = s.retraits.iter().filter_map(|r| procs.iter().find(|p| p.pid == r.pid).map(|p| p.nom.as_str())).collect();
         noms.sort_unstable_by_key(|n| n.to_lowercase());
         noms.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
-        let coeurs = if s.cantonnes.is_empty() { "" } else { ", sur les cœurs que le jeu laisse libres" };
+        let coeurs = if s.retraits.iter().any(|r| r.cantonne) { ", sur les cœurs que le jeu laisse libres" } else { "" };
         let texte = format!("Passent après le jeu{coeurs} : {}", noms.join(", "));
         match s.actions.iter_mut().find(|a| a.starts_with("Passent après le jeu")) {
             Some(a) => *a = texte,
